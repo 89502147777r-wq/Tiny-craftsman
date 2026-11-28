@@ -240,20 +240,25 @@ export class Excavator {
     } else {
       // (to the teeth, then a heap over the opening: a parabola across it, its height for the rest)
       level = S.at; poly = this._belowF(S.lip);
-      const extra = want - Alip, [e0, e1] = this.lips, Hh = Math.min(L * 0.45, 1.5 * extra / L), n = 9, md = [];
-      for (let k = 1; k < n; k++) { const u = k / n, bump = 4 * u * (1 - u) * Hh, q = [e0[0] + (e1[0] - e0[0]) * u + up[0] * bump, e0[1] + (e1[1] - e0[1]) * u + up[1] * bump]; mound.add(q); md.push(q); }
-      const i0 = poly.findIndex((p) => Math.hypot(p[0] - e0[0], p[1] - e0[1]) < 1e-6), i1 = poly.findIndex((p) => Math.hypot(p[0] - e1[0], p[1] - e1[1]) < 1e-6);
-      // (the heap goes over the opening between the two lips: the polygon's run from one lip to the other along the cut line — at some
-      // tilts there are points of it between them, and the heap was not put in at all: the full bucket's top came and went — the owner)
-      if (i0 >= 0 && i1 >= 0 && i0 !== i1) {
-        const N = poly.length, onCut = (a, b) => { for (let i = (a + 1) % N; i !== b; i = (i + 1) % N) if (Math.abs(S.lip(poly[i])) > L * 0.01) return false; return true; };
-        const span = (a, b) => (b - a + N) % N;
-        let a = -1, b = -1, rev = false;
-        if (onCut(i0, i1) && (!onCut(i1, i0) || span(i0, i1) <= span(i1, i0))) { a = i0; b = i1; } else if (onCut(i1, i0)) { a = i1; b = i0; rev = true; }
-        if (a >= 0) {
-          const ins = rev ? md.slice().reverse() : md, k = span(a, b) - 1;
-          // (the cut line's own points between the lips go — the heap stands on the opening instead)
-          if (a + 1 + k <= N) poly.splice(a + 1, k, ...ins); else { poly.splice(a + 1, N - a - 1, ...ins); poly.splice(0, k - (N - a - 1)); }
+      // (the heap stands on the soil's cut — the run of the polygon on the lips' level: from lip to lip upright, or from the lower lip to
+      // the wall where the level meets it when the bucket is tilted; looked for by the lips only, it was missed at some tilts and the full
+      // bucket's top came and went — the owner)
+      const N = poly.length, on = poly.map((p) => Math.abs(S.lip(p)) <= L * 0.002);
+      const near = (q) => poly.findIndex((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6), l0 = near(this.lips[0]), l1 = near(this.lips[1]);
+      let s0 = -1, run = null;
+      // (both lips in it and next to each other: the opening is between them — the heap over it)
+      if (l0 >= 0 && l1 >= 0 && (l0 + 1) % N === l1) run = [l0, l1]; else if (l0 >= 0 && l1 >= 0 && (l1 + 1) % N === l0) run = [l1, l0];
+      else for (let i = 0; i < N; i++) if (on[i] && !on[(i - 1 + N) % N]) { s0 = i; break; }
+      if (run || s0 >= 0) {
+        if (!run) { run = []; for (let i = s0; on[i] && run.length < N; i = (i + 1) % N) run.push(i); }
+        const e0 = poly[run[0]], e1 = poly[run[run.length - 1]], cw = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
+        if (run.length >= 2 && cw > L * 0.05) {
+          const extra = want - Alip, Hh = Math.min(L * 0.45, 1.5 * extra / cw), n = 9, md = [];
+          for (let k = 1; k < n; k++) { const u = k / n, bump = 4 * u * (1 - u) * Hh, q = [e0[0] + (e1[0] - e0[0]) * u + up[0] * bump, e0[1] + (e1[1] - e0[1]) * u + up[1] * bump]; mound.add(q); md.push(q); }
+          // (the run's inner points go — the heap over the cut instead)
+          const keep = new Set(run.slice(1, -1)), first = run[0];
+          const out = []; for (let k = 0; k < N; k++) { const i = (first + k) % N; if (keep.has(i)) continue; out.push(poly[i]); if (i === first) out.push(...md); }
+          poly = out;
         }
       }
     }
