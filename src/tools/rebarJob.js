@@ -18,8 +18,8 @@ const S = MODEL_SCALE, M = (m) => m / S;
 // (the realist, 355: everything comes moving ≥ 3 frames — the bottom bars dropped 70 mm (0,12 s), the top ones lowered 70 mm with
 // gravity's ease and a 1 mm bounce, ≤ 20 in the air; the ties go as a front from the corner by the camera; the frogs set down 45 mm,
 // their feet tied as they stand, the bridge when the top bar lies on it; the U-bars slid on from outside last; the sound in bursts)
-export const CAGE_T = { start: 0.1, mat: 0.38, gap: 0.1, frogs: 0.25, top: 0.3, kin: 0.11, drop: 0.07, settle: 0.06, cap: 0.15,
-  front: [0.35, 0.15], frogDrop: 0.045, frogFall: 0.07, ubars: 0.2, ubarSlide: 0.08, ubarIn: 0.06, bounce: 0.04 };
+export const CAGE_T = { start: 0.1, mat: 0.38, gap: 0.1, frogs: 0.25, top: 0.27, kin: 0.1, drop: 0.07, settle: 0.06, cap: 0.15,
+  front: [0.35, 0.25], frogDrop: 0.045, frogFall: 0.07, ubars: 0.2, ubarSlide: 0.08, ubarIn: 0.06, bounce: 0.04 };
 const KIN_FILM = 0.35;
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _A = new THREE.Vector3(), _B = new THREE.Vector3();
 
