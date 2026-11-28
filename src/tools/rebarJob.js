@@ -87,7 +87,7 @@ export class RebarJob {
 
   _cage() {
     const r = this.rec;
-    this.chairs = r.chairs; this.frogs = r.frogs;
+    this.chairs = r.chairs; this.frogs = r.frogs; this.frogCage = r;
     this._supports(r.chairs, r.frogs, r);
     // the layers: lower bars (along X), cross bars on them; a second (top) mat if any
     const ys = [...new Set(r.bars.map((b) => +b[1].toFixed(6)))].sort((a, b) => a - b);
@@ -147,7 +147,7 @@ export class RebarJob {
     const F = this.frogs || [], nF = this.frogAt == null ? F.length : Math.max(0, Math.min(F.length, Math.ceil(F.length * (this.t - this.frogAt) / this.frogDur)));
     if (nF > (this._nF || 0)) { this._nF = nF; this.app.sfx?.play?.('rebar', { vol: 0.35, gap: 0.08 }); }
     this.nFrogs = nF;
-    v.live = { rods: this.pieces.flatMap((pc) => this._world(pc)), chairs: this.chairs || [], frogs: nF === F.length ? F : F.slice(0, nF) };
+    v.live = { rods: this.pieces.flatMap((pc) => this._world(pc)), chairs: this.chairs || [], frogs: nF === F.length ? F : F.slice(0, nF), frogCage: this.frogCage };
     v.dirty = true;
   }
 
