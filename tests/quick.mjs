@@ -1570,6 +1570,51 @@ if (want('2r')) {
 // двигались за моим пальцем … ботинки на педалях, мониторы с логотипом … при повороте камеры руки не обрывались … большие пальцы не
 // вверх»): the driver seated, his head hidden, each hand on its grip as the sticks lean, the boots on the pedals, the thumbs not up;
 // the look turned by the finger keeps the eye where it is; out of the cab — the model's own cab back, nothing cut away ----
+if (want('2sp')) {
+  // (the owner, 2026-11-28: «во время копки или толкания грунт кольями идёт вверх» — fins of ground 1–2 cells thick (3–6 cm) standing
+  // 6–30 cm over both sides, left by the bucket's cut and in its footprint's gaps: they crumble now (terrain._despike), for every machine)
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, V = tc.camera.position.constructor, mt = tc.machineTool, t = tc.terrain, M = 1 / 10.4651, o = {}, n = t.nx;
+    const frames = (k, f) => { for (let i = 0; i < k; i++) { tc.simulate(1 / 30); f?.(); } };
+    const H = (i) => t.nat[i] + t.loose[i];
+    const h0 = new Float32Array(t.nat.length); const base = () => { for (let i = 0; i < h0.length; i++) h0[i] = H(i); };
+    // fins over 6 cm among the cells that changed — not soil leaning on the bucket that stands there (a footprint cell on its low side)
+    const fins = (x, z, R = 140) => { let cnt = 0, mx = 0; const cx = Math.round(t.toCellX(x)), cz = Math.round(t.toCellZ(z));
+      for (let iz = Math.max(2, cz - R); iz < Math.min(t.rz - 2, cz + R); iz++) for (let ix = Math.max(2, cx - R); ix < Math.min(t.rx - 2, cx + R); ix++) { const i = iz * n + ix, h = H(i); if (Math.abs(h - h0[i]) < 0.02 * M) continue;
+        let r = 0; for (const a of [1, n, n + 1, n - 1]) { const lo = H(i - a) < H(i + a) ? i - a : i + a; if (t.stop[lo]) continue; r = Math.max(r, h - Math.max(H(i - a), H(i + a))); const lo2 = H(i - a) < H(i + 2 * a) ? i - a : i + 2 * a; if (!t.stop[lo2]) r = Math.max(r, Math.min(h, H(i + a)) - Math.max(H(i - a), H(i + 2 * a))); }
+        if (r > 0.06 * M) { cnt++; mx = Math.max(mx, r / M); } }
+      return [cnt, +mx.toFixed(2)]; };
+    tc.setTool('machine'); await mt.ensure(); mt.enter('excavator'); for (let i = 0; i < 200 && !mt.driving; i++) await new Promise((r) => setTimeout(r, 50));
+    const E = mt.exc; E.place(t, 0, 0, 0); frames(5); base();
+    const soil = () => { let v = 0; for (let i = 0; i < t.nat.length; i++) v += t.nat[i] + t.loose[i]; return v * t.cellArea + mt.digG.load * t.cellArea; };
+    const v0 = soil(); let worst = [0, 0], after = [0, 0];
+    const go = (k, l, r) => { mt.joystick('l', ...l); mt.joystick('r', ...r); frames(k, () => { const f = fins(0, 0); if (f[0] > worst[0]) worst = f; }); mt.joystick('l', 0, 0); mt.joystick('r', 0, 0); frames(3); const f = fins(0, 0); if (f[0] > after[0]) after = f; };
+    // a dig as a driver does it, twice; then shoving a heap with the bucket closed on the ground, slewing through it
+    for (let k = 0; k < 2; k++) { go(60, [0, -1], [0, 0]); go(12, [0, 0], [-1, 0]); go(40, [0, 0], [0, 1]); go(40, [0, 1], [0, 0]); go(40, [0, 1], [-1, 0]); go(30, [0, 0], [-1, 0]); go(60, [0, 0], [0, -1]); go(50, [1, 0], [0, 0]); go(70, [0, 0], [1, 0]); go(50, [-1, 0], [0, 0]); }
+    o.dig = { during: worst, after }; worst = [0, 0]; after = [0, 0];
+    t.deposit(0.3, 0.0, 2 / 1146, 0.8 * M, 0, 0); for (let i = 0; i < 20000 && t.active; i++) t.relax(1); base();
+    go(40, [0, 0], [0, 1]); go(80, [1, 0], [0, 0]); go(80, [-1, 0], [0, 0]); go(40, [0, 0], [0, -1]);
+    o.push = { during: worst, after };
+    // (the soil kept: what crumbles goes beside, none lost — besides the deposited heap)
+    o.lost = +((soil() - v0 - 2 / 1146 * 0) / Math.max(1e-12, v0)).toFixed(6);
+    // a fin made by hand — native 1 cell thick and 15 cm over both sides, loose 2 cells thick 20 cm: touched, it is gone the next frame,
+    // its soil beside it; a wall by formwork (zone) or concrete is not touched
+    mt.leave?.(); frames(5);
+    const ix = Math.round(t.toCellX(-0.6)), iz = Math.round(t.toCellZ(-0.6)), i = iz * n + ix, j = i + 40, k2 = i + 80, vol = () => { let v = 0; for (let q = i - 600; q < i + 600; q++) v += H(q); for (let r = -10; r <= 10; r++) for (let q = -10; q <= 50 + 40; q++) v += 0; return v; };
+    let V0 = 0; const box = []; for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 90; dx++) box.push((iz + dz) * n + ix + dx); const sumB = () => box.reduce((a, q) => a + H(q), 0);
+    V0 = sumB(); t.nat[i] += 0.15 * M; t.loose[j] += 0.2 * M; t.loose[j + 1] += 0.2 * M; t.setLooseSoil(j, t.loose[j]); t.setLooseSoil(j + 1, t.loose[j + 1]);
+    const zi = k2; t.nat[zi] += 0.15 * M; const zOld = t.zone[zi]; t.zone[zi] = 7;   // (a formwork's zone: not this rule's)
+    const Vb = sumB(); t._touch(ix - 2, iz - 2, ix + 84, iz + 2); frames(2);
+    o.hand = { native: +((H(i) - Math.max(H(i - 1), H(i + 1))) / M).toFixed(3), loose: +((Math.min(H(j), H(j + 1)) - Math.max(H(j - 1), H(j + 2))) / M).toFixed(3), zone: +((H(zi) - Math.max(H(zi - 1), H(zi + 1))) / M).toFixed(3), kept: +((sumB() - Vb) / (Vb - V0 || 1)).toFixed(4) };
+    t.zone[zi] = zOld;
+    return o;
+  });
+  check('soil: no thin fins (1–2 cells) over 6 cm where an excavator digs and shoves — after each move none (while it moves ≤ 0,3 m), none of it lost (the owner: «грунт кольями»)', o.dig.after[0] === 0 && o.push.after[0] === 0 && o.dig.during[1] <= 0.3 && Math.abs(o.lost) < 1e-4, JSON.stringify(o));
+  check('soil: a fin of ground crumbles the next frame, whatever made it (native 15 cm, loose 20 cm → ≤ 5 cm over its sides), its soil kept beside it; a formwork\'s wall left as it is', o.hand.native <= 0.05 && o.hand.loose <= 0.05 && o.hand.zone >= 0.14 && Math.abs(o.hand.kept) < 1e-3, JSON.stringify(o.hand));
+  check('soil fins: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
 if (want('2i⁰')) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const o = await page.evaluate(async () => {
