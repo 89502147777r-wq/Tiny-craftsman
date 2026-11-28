@@ -151,7 +151,7 @@ export class RebarView {
       wire(C, m, id, { ring: 'c' + key, near: 'C' + key, tail: 't' + v + key }, { ring: () => crossLoopGeometry(lo, 'ring', top), near: () => crossLoopGeometry(lo, 'near', top), tail: () => crossLoopGeometry(lo, 'tail', top, v) });
     };
     const fl = [], ul = [];   // (frogs: their poses, drawn at the end by size; U-bars)
-    const frog = (cage, f, id, tied) => { if (nf++ < this.max.frogs) { const P = frogPose(cage, f); if (P) fl.push([P, id, tied]); } };
+    const frog = (cage, f, id, tied, dy = 0) => { if (nf++ < this.max.frogs) { const P = frogPose(cage, f); if (P) fl.push([dy && !P.chair ? { ...P, y: P.y + dy } : P, id, tied]); } };
     const rod = (ax, ay, az, bx, by, bz, d, id) => {
       if (nr >= this.max.rods) return;
       A.set(ax, ay, az); B.set(bx, by, bz);
@@ -250,11 +250,10 @@ export class RebarView {
         p.set(c[0], c[1], c[2]); s.set(CHAIR_R, c[3], CHAIR_R);
         this.chairs.setMatrixAt(nc, m.compose(p, q.identity(), s)); o.chairs[nc++] = null;
       }
-      const f0 = fl.length;
-      for (const f of this.live.frogs || []) {
-        if (nf >= this.max.frogs) break;
-        frog(this.live.frogCage, f, null, !!this.live.frogsTied);
-      }
+      const f0 = fl.length, L = this.live;
+      // (each frog set down from above — frogLift; its feet tied as it stands ('feet'), the bridge once the top bar lies on it)
+      (L.frogs || []).forEach((f, i) => { if (nf < this.max.frogs) frog(L.frogCage, f, null, L.frogTie ? L.frogTie[i] : !!L.frogsTied, L.frogLift ? L.frogLift[i] : 0); });
+      for (const u of L.ubars || []) ul.push([u, null]);
       if (this.live.ties?.length) tiesFor(this.live.frogCage, this.live.ties, Infinity, f0, null);
     }
     for (const im of this._frogSets.values()) im.count = 0;
@@ -265,6 +264,7 @@ export class RebarView {
         continue;
       }
       if (tied) for (const t of P.ties) {
+        if (tied === 'feet' && t[4] !== 'loop') continue;
         p.set(t[0], t[1], t[2]);
         s.setScalar(1);
         if (t[4] === 'loop') {

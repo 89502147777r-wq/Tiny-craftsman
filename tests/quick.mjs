@@ -2497,16 +2497,27 @@ if (want("2z")) {
     }
     // (the owner: tied as it is laid — no button of its own; the whole cage, 10 × 10 m, in 2–3 s of the game's time)
     { const J = await import('/src/tools/rebarJob.js'), h5 = 5 / SC, c = RB.cageForRect({ id: 997, kind: 'rect', x0: -h5, x1: h5, z0: -h5, z1: h5, depth: 0 }, tc.terrain, { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 250 }); show(null);
+      const snd = [], sfx = tc.sfx, play0 = sfx?.play; if (sfx) sfx.play = function (n, op) { snd.push([job ? +job.t.toFixed(3) : 0, n]); return play0.call(this, n, op); };
       const job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: null }); tc.physJob = job;
-      let t = 0, maxT = 0; const seen = []; let early = 0;
+      let t = 0, uLive = 0; const seen = [], ms = []; let early = 0, jump = 0, down = 0, air = 0;
       for (let i = 0; i < 600 && tc.physJob; i++) {
-        tc.simulate(1 / 30); t += 1 / 30;
+        const w0 = performance.now(); tc.simulate(1 / 60); t += 1 / 60; ms.push(performance.now() - w0);
         const L = tc.rebarView.live; if (!L) continue;
         // (a tie shown only where its bars already lie: both bars' pieces released by then)
-        const n = L.ties?.length || 0; seen.push([+t.toFixed(2), n]);
+        const n = L.ties?.length || 0, last = seen.at(-1)?.[1] ?? 0; seen.push([+t.toFixed(2), n]);
         if (n && L.rods.length < c.bars.length * 0.4 && n > c.ties.length * 0.6) early++;
+        jump = Math.max(jump, (n - last) / c.ties.length); if (n < last) down++;
+        air = Math.max(air, job.pieces.filter((pc) => pc.kin && job.t >= pc.at && job.t < pc.at + job.kinT).length);
+        uLive = L.ubars?.length ?? uLive;
       }
+      if (sfx) sfx.play = play0;
       const r = tc.objects.all('cage').at(-1);
+      // the sound: no silence over 0,25 s while it goes, the clink ≤ 9 a second
+      const ts = snd.map(([s]) => s).sort((a, b) => a - b), gaps = ts.slice(1).map((x, k) => (x > 0.1 && ts[k] < 2.1 ? x - ts[k] : 0));
+      const clinks = snd.filter(([, n]) => n === 'rebar').map(([s]) => s); let perS = 0; for (const a of clinks) perS = Math.max(perS, clinks.filter((b) => b >= a && b < a + 1).length);
+      const bot = job.pieces.filter((pc) => !pc.kin), top = job.pieces.filter((pc) => pc.kin);
+      out.moves = { dropMm: +Math.min(...bot.map((pc) => mm(pc.lift))).toFixed(0), touch: +(2 * mm(top[0].lift) / 1000 / job.kinT).toFixed(2), air, jump: +jump.toFixed(3), down,
+        silence: +Math.max(0, ...gaps).toFixed(2), perS, uLive, uRec: r?.ubars?.length ?? -1, p95ms: +ms.sort((a, b) => a - b)[Math.floor(ms.length * 0.95)]?.toFixed(1) };
       out.quick = { n: c.bars.length, ties: c.ties.length, end: +job.end.toFixed(2), wall: +t.toFixed(2), done: !tc.physJob, tied: !!r?.tied,
         midTies: seen.find(([s]) => s >= job.end * 0.5)?.[1] ?? -1, lastLive: seen.at(-1)?.[1] ?? -1, early, mode: tc.rebarTool.constructor.name };
       out.quick.noTieMode = !/['"]tie['"]/.test(String(tc.rebarTool.down));
@@ -2533,6 +2544,7 @@ if (want("2z")) {
   check('bars of two sizes (Ø16 beside a Ø12 foot): the foot loop round both, into neither by > 0,5 mm', X.loops === 2 * X.nf && X.nf > 0 && X.wireIn <= 0.5, JSON.stringify({ loops: X.loops, nf: X.nf, wireIn: X.wireIn }));
   check('tie wire by the camera (slab 10 × 10): from 1 m ≤ 250 000 triangles and ≤ 900 tails; from 6 m none; the plain loop ≤ 80 triangles; the shapes let go with the cage', o.lod.near1m <= 250000 && o.lod.tails1m <= 900 && o.lod.far6m === 0 && o.lod.ringTri <= 80 && o.lod.leftShapes === 0 && o.lod.leftMeshes === 0, JSON.stringify(o.lod));
   check('the top mat laid bar by bar  onto the frogs, where the record has it (± 1 mm)', o.job.done && o.job.topPieces === o.job.topBars && o.job.topOffMm <= 1, JSON.stringify(o.job));
+  check('the quick cage comes moving: bottom bars dropped ≥ 60 mm, the top ones lowered meeting the frogs at > 0,5 m/s, ≤ 20 in the air; the ties a front (≤ 6 % of all a frame, never fewer); the U-bars there before it is saved; the clink ≤ 9 a second, no silence over 0,25 s', o.moves.dropMm >= 60 && o.moves.touch > 0.5 && o.moves.air <= 20 && o.moves.jump <= 0.06 && o.moves.down === 0 && o.moves.uLive === o.moves.uRec && o.moves.uRec > 0 && o.moves.perS <= 9 && o.moves.silence <= 0.25, JSON.stringify(o.moves));
   check('a slab cage 10 × 10 laid and tied in ≤ 2,5 s (the ties appear as its bars lie; no «Tie» of its own)', o.quick.done && o.quick.tied && o.quick.end <= 2.5 && o.quick.wall <= 2.6 && o.quick.midTies > 0 && o.quick.midTies < o.quick.ties && o.quick.lastLive > o.quick.midTies && o.quick.noTieMode, JSON.stringify(o.quick));
   check('frogs: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

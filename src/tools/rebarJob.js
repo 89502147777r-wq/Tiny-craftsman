@@ -15,7 +15,11 @@ import { rodsOf, meshLocal, meshCentre, frogPose } from '../world/rebar.js';
 const S = MODEL_SCALE, M = (m) => m / S;
 // (the owner: the whole cage in 2–3 s — every phase gets a fixed share of the time, the bars of a phase spread over it however many
 // they are; films keep the old bar-by-bar tempo)
-export const CAGE_T = { start: 0.1, mat: 0.4, gap: 0.1, frogs: 0.25, top: 0.25, kin: 0.25, settle: 0.15, cap: 0.15 };
+// (the realist, 355: everything comes moving ≥ 3 frames — the bottom bars dropped 70 mm (0,12 s), the top ones lowered 70 mm with
+// gravity's ease and a 1 mm bounce, ≤ 20 in the air; the ties go as a front from the corner by the camera; the frogs set down 45 mm,
+// their feet tied as they stand, the bridge when the top bar lies on it; the U-bars slid on from outside last; the sound in bursts)
+export const CAGE_T = { start: 0.1, mat: 0.4, gap: 0.1, frogs: 0.25, top: 0.27, kin: 0.12, drop: 0.07, settle: 0.1, cap: 0.15,
+  front: [0.35, 0.2], frogDrop: 0.045, frogFall: 0.07, ubars: 0.2, ubarSlide: 0.08, ubarIn: 0.06, bounce: 0.04 };
 const KIN_FILM = 0.35;
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _A = new THREE.Vector3(), _B = new THREE.Vector3();
 
@@ -33,7 +37,9 @@ export class RebarJob {
     // a cage is laid bar by bar from a finger's height (60 Hz is enough); a bar or a sheet
     // is let go from higher: finer steps, or a thin fast bar would slip through
     this.ep = new Episode(t, x0 - pad, z0 - pad, x1 + pad, z1 + pad, 2, rec.type === 'cage' ? 60 : 120);
-    this.ep.onLand = (b, v, at) => app.sfx?.play?.('rebar', { vol: Math.min(1, v / 2.5), at, gap: 0.09 });
+    this.quick = !app.filmMode && rec.type === 'cage';
+    // (quick: the clink in bursts by the clock — _sound; a body's own landing is too slow to be heard at a 70 mm drop)
+    if (!this.quick) this.ep.onLand = (b, v, at) => app.sfx?.play?.('rebar', { vol: Math.min(1, v / 2.5), at, gap: 0.09 });
     this.ep.maxV = 1;   // bars are lowered, not thrown
     // what is already there holds it up
     const near = (b) => Math.max(b[0], b[3]) > x0 - pad && Math.min(b[0], b[3]) < x1 + pad && Math.max(b[2], b[5]) > z0 - pad && Math.min(b[2], b[5]) < z1 + pad;
@@ -43,14 +49,13 @@ export class RebarJob {
       if (r.type === 'cage') this._supports(r.chairs, r.frogs, r);
     }
     this.pieces = [];   // { body, local: rods in the body frame, at: release time }
-    this.quick = !app.filmMode && rec.type === 'cage';
     this.kinT = this.quick ? CAGE_T.kin : KIN_FILM;
     this.t = 0;
     this.done = false;
     if (rec.type === 'bar') this._bar();
     else if (rec.type === 'mesh') this._mesh();
     else this._cage();
-    this.end = Math.max(...this.pieces.map((p) => p.at + (p.kin ? this.kinT : 0))) + (this.quick ? CAGE_T.settle : 0.6);
+    this.end = Math.max(...this.pieces.map((p) => p.at + (p.kin ? this.kinT : 0)), ...(this.tieAt || []).filter(Number.isFinite), this.uEnd || 0) + (this.quick ? CAGE_T.settle : 0.6);
     app.sfx?.play?.('rebar');
     this._show();
   }
@@ -103,10 +108,15 @@ export class RebarJob {
     const bottom = r.bars.filter((b) => b[1] <= ys[0] + r.d * 1.5);
     const top = r.bars.filter((b) => b[1] > ys[0] + r.d * 1.5);
     const Q = this.quick, C = CAGE_T;
+    // (quick: every phase from the edge nearest the camera — the first move seen close)
+    const cx = (r.bars.reduce((a, b) => a + b[0] + b[3], 0)) / (2 * r.bars.length), cz = (r.bars.reduce((a, b) => a + b[2] + b[5], 0)) / (2 * r.bars.length);
+    const cam = this.app.camera?.position, sx = cam && cam.x < cx ? 1 : -1, sz = cam && cam.z < cz ? 1 : -1;
+    this.from = { cx, cz, sx, sz };
+    const near = (list, along) => (Q ? list.slice().sort((a, b) => (along ? sz * ((a[2] + a[5]) - (b[2] + b[5])) : sx * ((a[0] + a[3]) - (b[0] + b[3])))) : list);
     let at = Q ? C.start : 0.15;
     const single = (b, kin, step) => {
       const c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2];
-      const pc = this._piece([[b[0] - c[0], b[1] - c[1], b[2] - c[2], b[3] - c[0], b[4] - c[1], b[5] - c[2], b[6]]], c, at, kin ? M(0.15) : M(0.01));
+      const pc = this._piece([[b[0] - c[0], b[1] - c[1], b[2] - c[2], b[3] - c[0], b[4] - c[1], b[5] - c[2], b[6]]], c, at, Q ? M(C.drop) : kin ? M(0.15) : M(0.01));
       pc.bar = r.bars.indexOf(b);
       pc.extend = 1;   // the ends are tied in a real cage: the edge cross bar does not roll off a bar's end
       // (the top mat's bars: set down by hand where they go — on the frogs' bridges and each other, tied there; not dropped: a bar
@@ -117,9 +127,12 @@ export class RebarJob {
     // (a phase: its bars spread evenly over `dur` — in the game; one by one at the old tempo in films)
     const phase = (list, kin, dur) => { const st = Q ? dur / Math.max(1, list.length) : undefined; list.forEach((b) => single(b, kin, st)); };
     // along X first (they lie on the chairs), then the cross bars on them
-    phase(bottom.filter((b) => Math.abs(b[3] - b[0]) >= Math.abs(b[5] - b[2])), false, C.mat);
+    const alongX = (b) => Math.abs(b[3] - b[0]) >= Math.abs(b[5] - b[2]);
+    this.bursts = [];   // [t0, t1, vol] — the clink while a phase lands
+    const burst = (t0, vol, tail = 0.12) => this.bursts.push([t0, at + tail, vol]);
+    let t0 = at; phase(near(bottom.filter(alongX), true), false, C.mat); burst(t0 + 0.12, 0.62);
     at += Q ? C.gap : 0.3;
-    phase(bottom.filter((b) => Math.abs(b[3] - b[0]) < Math.abs(b[5] - b[2])), false, C.mat);
+    t0 = at; phase(near(bottom.filter((b) => !alongX(b)), false), false, C.mat); burst(t0 + 0.12, 0.48);
     if (top.length) {
       // (the owner: the frogs go in between the two mats — stood on the bottom one when it is laid, one after another;
       // they were there before the first bar. Shown from frogAt on, over frogDur; the top mat comes after the last)
@@ -128,12 +141,40 @@ export class RebarJob {
       // the top mat put together on the frogs bar by bar, as on site (a 10 × 10 mat of Ø12 is ~0,9 t — nobody lowers it whole):
       // its lower bars on the bridges, then the upper ones on them
       at += Q ? C.gap / 2 : 0.3;
-      const tY = Math.min(...top.map((b) => b[1]));
-      phase(top.filter((b) => Math.abs(b[1] - tY) < r.d * 0.5), true, C.top);
-      at += Q ? C.gap / 2 : 0.3;
-      phase(top.filter((b) => Math.abs(b[1] - tY) >= r.d * 0.5), true, C.top);
+      const tY = Math.min(...top.map((b) => b[1])), lowTop = top.filter((b) => Math.abs(b[1] - tY) < r.d * 0.5);
+      this.bursts.push([this.frogAt, this.frogAt + this.frogDur + C.frogFall, 0.3]);
+      t0 = at; phase(near(lowTop, alongX(lowTop[0])), true, C.top); burst(t0 + this.kinT, 0.4, this.kinT);
+      at += Q ? 0.03 : 0.3;
+      const hiTop = top.filter((b) => Math.abs(b[1] - tY) >= r.d * 0.5);
+      t0 = at; phase(near(hiTop, alongX(hiTop[0] || lowTop[0])), true, C.top); burst(t0 + this.kinT, 0.4, this.kinT);
+      if (Q) {
+        // the frogs: in front order, each set down over frogFall; its feet tied as it stands, its bridge once the top bar over it lies
+        const key = (x, z) => -(sx * (x - cx) + sz * (z - cz));
+        const P = (r.frogs || []).map((f) => frogPose(r, f));
+        const ord = P.map((p, i) => [p ? key(p.x, p.z) : 0, i]).sort((a, b) => a[0] - b[0]);
+        this.frogT = new Array(P.length);
+        ord.forEach(([, i], k) => { this.frogT[i] = this.frogAt + this.frogDur * k / Math.max(1, P.length); });
+        const lowPcs = this.pieces.filter((pc) => pc.kin && Math.abs(r.bars[pc.bar][1] - tY) < r.d * 0.5);
+        this.bridgeT = P.map((p) => {
+          if (!p || p.chair) return 0;
+          let best = Infinity, tt = Infinity;
+          for (const pc of lowPcs) { const b = r.bars[pc.bar], dx = b[3] - b[0], dz = b[5] - b[2], L = Math.hypot(dx, dz) || 1, dd = Math.abs((p.x - b[0]) * dz - (p.z - b[2]) * dx) / L; if (dd < best) { best = dd; tt = pc.at + this.kinT + C.bounce; } }
+          return tt + 0.05;
+        });
+      }
+    }
+    // the U-bars at the free edges, last: slid on from outside, round the edges from the near corner
+    if (Q && r.ubars?.length) {
+      const key = (u) => -(sx * (u[0] - cx) + sz * (u[2] - cz));
+      const ord = r.ubars.map((u, i) => [key(u), i]).sort((a, b) => a[0] - b[0]);
+      const u0 = Math.max(at - C.top * 0.3, 0); this.uT = new Array(r.ubars.length);
+      ord.forEach(([, i], k) => { this.uT[i] = u0 + C.ubars * k / ord.length; });
+      this.uEnd = u0 + C.ubars + C.ubarSlide;
+      this.bursts.push([u0, this.uEnd, 0.35]);
     }
     // (tied as it is laid: a crossing's wire appears once both its bars lie — bottom ones landed, top ones set down)
+    this._half = Math.max(...r.bars.map((b) => Math.max(Math.abs(b[0] - cx) + Math.abs(b[2] - cz), Math.abs(b[3] - cx) + Math.abs(b[5] - cz))), 1e-6);
+    this._yMid = (Math.min(...r.bars.map((b) => b[1])) + Math.max(...r.bars.map((b) => b[1]))) / 2;
     this.tieAt = (r.ties || []).map((t) => {
       let a = 0, n = 0;
       for (const pc of this.pieces) {
@@ -141,9 +182,13 @@ export class RebarJob {
         const b = r.bars[pc.bar], dx = b[3] - b[0], dz = b[5] - b[2], L2 = dx * dx + dz * dz || 1;
         const u = Math.max(0, Math.min(1, ((t[0] - b[0]) * dx + (t[2] - b[2]) * dz) / L2));
         const ex = b[0] + dx * u - t[0], ez = b[2] + dz * u - t[2], ey = (b[1] + b[4]) / 2 - t[1];
-        if (Math.hypot(ex, ez) < b[6] && Math.abs(ey) < b[6] * 1.6) { a = Math.max(a, pc.at + (pc.kin ? this.kinT : 0.08)); n++; }
+        if (Math.hypot(ex, ez) < b[6] && Math.abs(ey) < b[6] * 1.6) { a = Math.max(a, pc.at + (pc.kin ? this.kinT + (Q ? C.bounce : 0) : Q ? 0.12 : 0.08)); n++; }
       }
-      return n ? a : Infinity;
+      if (!n) return Infinity;
+      if (!Q) return a;
+      // (a front across the mesh from the near corner — the tiers go row after row; not a flash along a whole bar)
+      const f = Math.max(0, Math.min(1, (this.from.sx * (t[0] - this.from.cx) + this.from.sz * (t[2] - this.from.cz) + this._half) / (2 * this._half)));
+      return a + 0.05 + (1 - f) * C.front[t[1] > this._yMid ? 1 : 0];
     });
   }
 
@@ -163,7 +208,9 @@ export class RebarJob {
     if (pc.kin) {
       // (set down by hand: from `lift` above to its place over kinT, eased; not there before `at`)
       if (this.t < pc.at) return [];
-      const u = Math.min(1, (this.t - pc.at) / this.kinT), up = pc.lift * (1 - u * u * (3 - 2 * u));
+      const u = Math.min(1, (this.t - pc.at) / this.kinT), tb = this.t - pc.at - this.kinT;
+      // (quick: let fall as by gravity — it meets the frogs at speed and bounces 1 mm; films: eased down)
+      const up = this.quick ? (u < 1 ? pc.lift * (1 - u * u) : tb < CAGE_T.bounce ? M(0.001) * Math.sin(Math.PI * tb / CAGE_T.bounce) : 0) : pc.lift * (1 - u * u * (3 - 2 * u));
       return pc.rods.map((b) => [b[0] + pc.c[0], b[1] + pc.c[1] + up, b[2] + pc.c[2], b[3] + pc.c[0], b[4] + pc.c[1] + up, b[5] + pc.c[2], b[6]].map((x, i) => (i < 6 ? +x.toFixed(5) : x)));
     }
     if (!pc.body) return [];
@@ -175,15 +222,44 @@ export class RebarJob {
   }
 
   _show() {
-    const v = this.app.rebarView;
+    const v = this.app.rebarView, C = CAGE_T;
     // (the frogs: none till the bottom mat lies, then one by one — each set down with a clink)
-    const F = this.frogs || [], nF = this.frogAt == null ? F.length : Math.max(0, Math.min(F.length, Math.ceil(F.length * (this.t - this.frogAt) / this.frogDur)));
-    if (nF > (this._nF || 0)) { this._nF = nF; this.app.sfx?.play?.('rebar', { vol: 0.35, gap: 0.08 }); }
-    this.nFrogs = nF;
+    const F = this.frogs || [];
+    let frogs = F, frogLift = null, frogTie = null;
+    if (this.frogT) {
+      frogs = []; frogLift = []; frogTie = [];
+      F.forEach((f, i) => {
+        const tt = this.t - this.frogT[i]; if (tt < 0) return;
+        const u = Math.min(1, tt / C.frogFall);
+        frogs.push(f); frogLift.push(M(C.frogDrop) * (1 - u * u)); frogTie.push(this.t >= this.bridgeT[i] ? true : tt >= C.frogFall + 0.05 ? 'feet' : false);
+      });
+    } else if (this.frogAt != null) frogs = F.slice(0, Math.max(0, Math.min(F.length, Math.ceil(F.length * (this.t - this.frogAt) / this.frogDur))));
+    const nF = frogs.length;
+    if (!this.quick && nF > (this._nF || 0)) this.app.sfx?.play?.('rebar', { vol: 0.35, gap: 0.08 });
+    this._nF = nF; this.nFrogs = nF;
     const ties = this.tieAt ? this.rec.ties.filter((t, i) => this.t >= this.tieAt[i]) : null;
-    if (ties && ties.length > (this._nT || 0) + 20) { this._nT = ties.length; this.app.sfx?.play?.('wire', { vol: 0.35, gap: 0.12 }); }
-    v.live = { rods: this.pieces.flatMap((pc) => this._world(pc)), chairs: this.chairs || [], frogs: nF === F.length ? F : F.slice(0, nF), frogCage: this.frogCage, ties, frogsTied: this.t >= this.end - CAGE_T.settle };
+    // the U-bars: slid on from outside over ubarSlide
+    let ubars = null;
+    if (this.uT) {
+      ubars = [];
+      this.rec.ubars.forEach((b, i) => { const tt = this.t - this.uT[i]; if (tt < 0) return; const k = 1 - Math.min(1, tt / C.ubarSlide), o = M(C.ubarIn) * k * (2 - k); ubars.push([b[0] - b[3] * o, b[1], b[2] - b[4] * o, ...b.slice(3)]); });
+    }
+    if (this.quick) this._sound(ties ? ties.length : 0);
+    v.live = { rods: this.pieces.flatMap((pc) => this._world(pc)), chairs: this.chairs || [], frogs, frogLift, frogTie, frogCage: this.frogCage, ties, ubars,
+      frogsTied: this.frogT ? undefined : this.t >= this.end - CAGE_T.settle };
     v.dirty = true;
+  }
+
+  // (quick: the clink in bursts by the clock — 7–9 a second, at the bar that has just come down; the wire's twist as the ties go)
+  _sound(nT) {
+    const sfx = this.app.sfx; if (!sfx?.play) return;
+    const b = this.bursts?.find(([a, z]) => this.t >= a && this.t <= z);
+    if (b && this.t >= (this._clink ?? 0)) {
+      this._clink = this.t + 0.11 + Math.random() * 0.03;
+      let pc = null; for (const q of this.pieces) if (q.at + (q.kin ? this.kinT : 0.12) <= this.t && (!pc || q.at > pc.at)) pc = q;
+      sfx.play('rebar', { vol: b[2], at: pc ? _p.set(pc.c[0], pc.c[1], pc.c[2]) : undefined, gap: 0.08 });
+    }
+    if (nT > (this._nT || 0) && this.t >= (this._twist ?? 0)) { this._twist = this.t + 0.17; this._nT = nT; sfx.play('wire', { vol: 0.3, gap: 0.12, rate: 0.85 + Math.random() * 0.3 }); }
   }
 
   _commit() {
