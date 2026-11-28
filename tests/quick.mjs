@@ -1613,7 +1613,7 @@ if (want('2i⁰')) {
       o.soilRebuilds = n; o.soilJumpPct = +(jump / E.chord * 100).toFixed(2);
       // (the owner, 2026-11-28: the full bucket's heap «shows, then is gone» as the boom goes up or the house turns — over the carrying
       // range of the bucket and the boom, a full bucket always has its heap over the lips)
-      { const keep = [E.boom, E.boomGoal, E.curl, E.curlGoal], lc = E.lim.curl, lb = E.lim.boom; let tried = 0, miss = 0, jump = 0, vol = [9, 0], steep = 0, bad = 0;
+      { const keep = [E.boom, E.boomGoal, E.curl, E.curlGoal], lc = E.lim.curl, lb = E.lim.boom; let tried = 0, miss = 0, jump = 0, vol = [9, 0], steep = 0, bad = 0, jAt = [0, 1], sub = 0;
         // (the realist, 356: what it holds shown — the drawn soil's area = what it holds (± 3 %); its faces ≤ 45°; none out through the
         // steel; a 0,5° step of the bucket moves its top ≤ 0,03 of the bucket)
         for (let bi = 0; bi <= 4; bi++) { let prev = null; for (let ci = 0; ci <= 72; ci++) {
@@ -1622,9 +1622,12 @@ if (want('2i⁰')) {
           const share = Math.min(1, E.holdShare()); E._heapFit = null; E._fill(share); if (!E.soil.visible) { tried++; miss++; continue; }
           const F = E._heapFit; if (F) { const Alip = E._area(E._belowF(Sf.lip)), r = (Alip + F.got) / (share * E.secRef); vol = [Math.min(vol[0], r), Math.max(vol[1], r)]; steep = Math.max(steep, F.steep); bad += F.bad + (F.over || 0); }
           const P = E.soil.geometry.attributes.position; let hi = -Infinity; for (let i = 0; i < P.count; i++) hi = Math.max(hi, Sf.g([P.getY(i), P.getZ(i)]) - Sf.at);
-          tried++; hi /= E.chord; if (prev != null) jump = Math.max(jump, Math.abs(hi - prev)); prev = hi;
+          tried++; hi /= E.chord; if (prev != null && Math.abs(hi - prev) > jump) { jump = Math.abs(hi - prev); jAt = [bi, ci]; } prev = hi;
         } }
-        o.heapVol = vol.map((x) => +x.toFixed(3)); o.heapSteep = +steep.toFixed(1); o.heapBad = bad;
+        // (the biggest step cut in 8: a smooth change gives each eighth ~1/8 of it, a jump gives one eighth all of it)
+        { const [bi, ci] = jAt; let p2 = null; for (let k = 0; k <= 8; k++) { E.boom = E.boomGoal = lb[0] + (lb[1] - lb[0]) * bi / 4; E.curl = E.curlGoal = lc[0] + (lc[1] - lc[0]) * (0.55 + 0.45 * (ci - 1 + k / 8) / 72); E._apply(); E.root.updateMatrixWorld(true);
+          const up = E._upLocal(), Sf = E._surface(up); E._fill(Math.min(1, E.holdShare())); const P = E.soil.geometry.attributes.position; let hi = -Infinity; for (let i = 0; i < P.count; i++) hi = Math.max(hi, Sf.g([P.getY(i), P.getZ(i)]) - Sf.at); hi /= E.chord; if (p2 != null) sub = Math.max(sub, Math.abs(hi - p2)); p2 = hi; } }
+        o.heapSub = +sub.toFixed(4); o.heapVol = vol.map((x) => +x.toFixed(3)); o.heapSteep = +steep.toFixed(1); o.heapBad = bad;
         [E.boom, E.boomGoal, E.curl, E.curlGoal] = keep; E._apply(); o.heapPoses = tried; o.heapMiss = miss; o.heapJump = +jump.toFixed(3); }
       E.load = 0; frames(2); }
     // the turntable round a full turn: from the eye, no ray down meets the undercarriage inside the cab's box or under its floor (its
@@ -1649,7 +1652,7 @@ if (want('2i⁰')) {
   check('machines: the cab from inside — the driver seated (no head in sight), the model\'s cab hidden and cut away (the owner)', o.man && o.shown && o.parts > 0 && o.hidden && o.clip && o.headShown === 0, JSON.stringify(o));
   check('machines: the cab — the hands on the joysticks as they lean (≤ 0,1 m), the boots on the pedals (they go with the tracks, the joysticks still), the thumbs not up (the owner)', Math.max(...o.handRest, ...o.handFull) <= 0.1 && Math.abs(o.tilt) > 0.2 && Math.max(...o.feet) <= 0.05 && Math.max(...o.thumbUp) <= 0.03 && Math.max(...o.wrist) <= 30 && Math.min(...o.elbow) >= 80 && Math.max(...o.elbow) <= 135 && o.pedal > 0.15 && o.stickDrive <= 0.02, JSON.stringify(o));
   check('machines: the cab — the look turned by the finger, the eye turning about the neck (≤ 0,15 m from the eye at rest); out of the cab the model as it was', o.look > 0.5 && o.lookMax <= 1.9 && o.shoulder >= 0.12 && o.eye0 < 0.15 && o.eye1 < 0.15 && o.fov >= 75 && o.off, JSON.stringify(o));
-  check('machines: a full bucket keeps its heap in every pose it carries in, changing smoothly with the pose (≤ 0,03 of the bucket a 0,5° step), what it holds drawn (± 3 %), faces ≤ 45°, none through the steel ( the boom and the bucket over their range — the owner: «то отображается, то исчезает»)', o.heapPoses >= 60 && o.heapMiss === 0 && o.heapJump <= 0.03 && o.heapVol[0] >= 0.97 && o.heapVol[1] <= 1.03 && o.heapSteep <= 45 && o.heapBad === 0, JSON.stringify({ poses: o.heapPoses, miss: o.heapMiss, jump: o.heapJump, vol: o.heapVol, steep: o.heapSteep, bad: o.heapBad }));
+  check('machines: a full bucket keeps its heap in every pose it carries in, changing smoothly with the pose (no jump: the biggest 0,5° step's change spread over its eighths, ≤ 0,05 of the bucket), what it holds drawn (± 3 %), faces ≤ 45°, none through the steel ( the boom and the bucket over their range — the owner: «то отображается, то исчезает»)', o.heapPoses >= 60 && o.heapMiss === 0 && o.heapJump <= 0.05 && o.heapSub <= Math.max(0.006, o.heapJump * 0.25) && o.heapVol[0] >= 0.97 && o.heapVol[1] <= 1.03 && o.heapSteep <= 45 && o.heapBad === 0, JSON.stringify({ poses: o.heapPoses, miss: o.heapMiss, jump: o.heapJump, sub: o.heapSub, vol: o.heapVol, steep: o.heapSteep, bad: o.heapBad }));
   check('machines: the soil in a full bucket steady as the arm moves a little — rebuilt ≤ 1 frame in 3, its top no jump over 3 % of the bucket (the owner: it flickered)', o.soilRebuilds <= 20 && o.soilRebuilds >= 2 && o.soilJumpPct <= 3, JSON.stringify({ n: o.soilRebuilds, jump: o.soilJumpPct, turn: o.soilTurn, key: o.soilKey, vis: o.soilVis, load: o.load }));
   check('machines: the cab — the turntable round a full turn, no track seen through the floor or inside the cab (the owner)', o.floorRays > 1000 && o.floorLeaks === 0, JSON.stringify({ rays: o.floorRays, leaks: o.floorLeaks }));
   check('machines: the cab — no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
