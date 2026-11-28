@@ -2507,7 +2507,7 @@ if (want("2z")) {
         const n = L.ties?.length || 0, last = seen.at(-1)?.[1] ?? 0; seen.push([+t.toFixed(2), n]);
         if (n && L.rods.length < c.bars.length * 0.4 && n > c.ties.length * 0.6) early++;
         jump = Math.max(jump, (n - last) / c.ties.length); if (n < last) down++;
-        air = Math.max(air, job.pieces.filter((pc) => pc.kin && job.t >= pc.at && job.t < pc.at + job.kinT).length);
+        air = Math.max(air, job.pieces.filter((pc) => pc.kin && !pc.kt && job.t >= pc.at && job.t < pc.at + job.kinT).length);
         uLive = L.ubars?.length ?? uLive;
       }
       if (sfx) sfx.play = play0;
@@ -2523,7 +2523,7 @@ if (want("2z")) {
       // the sound: no silence over 0,25 s while it goes, the clink ≤ 9 a second
       const ts = snd.map(([s]) => s).sort((a, b) => a - b), gaps = ts.slice(1).map((x, k) => (x > 0.1 && ts[k] < 2.1 ? x - ts[k] : 0));
       const clinks = snd.filter(([, n]) => n === 'rebar').map(([s]) => s); let perS = 0; for (const a of clinks) perS = Math.max(perS, clinks.filter((b) => b >= a && b < a + 1).length);
-      const bot = job.pieces.filter((pc) => !pc.kin), top = job.pieces.filter((pc) => pc.kin);
+      const bot = job.pieces.filter((pc) => pc.kt), top = job.pieces.filter((pc) => pc.kin && !pc.kt);
       out.moves = { dropMm: +Math.min(...bot.map((pc) => mm(pc.lift))).toFixed(0), touch: +(2 * mm(top[0].lift) / 1000 / job.kinT).toFixed(2), air, jump: +jump.toFixed(3), down,
         silence: +Math.max(0, ...gaps).toFixed(2), perS, uLive, uRec: r?.ubars?.length ?? -1, p95ms: +ms.sort((a, b) => a - b)[Math.floor(ms.length * 0.95)]?.toFixed(1) };
       out.quick = { n: c.bars.length, ties: c.ties.length, end: +job.end.toFixed(2), wall: +t.toFixed(2), done: !tc.physJob, tied: !!r?.tied,
