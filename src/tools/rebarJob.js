@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { Episode } from '../world/physics.js';
-import { rodsOf, meshLocal, meshCentre } from '../world/rebar.js';
+import { rodsOf, meshLocal, meshCentre, frogPose } from '../world/rebar.js';
 
 // Laying reinforcement with real physics (steel, 7850 kg/m³), one journal entry:
 //   bar   – one bar is let go a hand's height above where it should lie and comes to
@@ -12,7 +12,7 @@ import { rodsOf, meshLocal, meshCentre } from '../world/rebar.js';
 //           then the tied top mat is lowered onto the frogs
 // Bars that are already there (other cages, bars, meshes), chairs and frogs are fixed
 // supports. The final poses go into the record.
-const S = MODEL_SCALE, M = (m) => m / S;
+const S = MODEL_SCALE, M = (m) => m / S, KIN_T = 0.35;
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _A = new THREE.Vector3(), _B = new THREE.Vector3();
 
 export class RebarJob {
@@ -44,7 +44,7 @@ export class RebarJob {
     if (rec.type === 'bar') this._bar();
     else if (rec.type === 'mesh') this._mesh();
     else this._cage();
-    this.end = Math.max(...this.pieces.map((p) => p.at)) + 0.6;
+    this.end = Math.max(...this.pieces.map((p) => p.at + (p.kin ? KIN_T : 0))) + 0.6;
     app.sfx?.play?.('rebar');
     this._show();
   }
@@ -61,9 +61,12 @@ export class RebarJob {
       for (const sgn of [-1, 1]) this.ep.staticBox(_p.set(c[0], c[1] + c[3] + d * 0.3, c[2] + sgn * (d / 2 + M(0.01))), _q.identity(), M(0.015), d * 0.3, M(0.002));
     }
     for (const f of frogs || []) {
-      const y0 = f[1] + d * 0.2, y1 = f[1] + f[4] - d;   // from on the bottom mat up to under the top one
+      // (where the frog really stands — its bridge's top exactly under the top mat's lower bars, so they lie where the record has them)
+      const P = frogPose(r, f);
+      if (!P || P.chair) continue;
+      const y0 = P.y + d * 0.2, y1 = P.y + P.H;
       if (y1 <= y0) continue;
-      this.ep.staticBox(_p.set(f[0], (y0 + y1) / 2, f[2]), _q.setFromEuler(new THREE.Euler(0, f[3], 0)), (r.step || M(0.2)) * 0.2, (y1 - y0) / 2, d);
+      this.ep.staticBox(_p.set(P.x, (y0 + y1) / 2, P.z), _q.setFromEuler(new THREE.Euler(0, P.yaw, 0)), M(0.125), (y1 - y0) / 2, d / 2);
     }
   }
 
@@ -94,12 +97,15 @@ export class RebarJob {
     const bottom = r.bars.filter((b) => b[1] <= ys[0] + r.d * 1.5);
     const top = r.bars.filter((b) => b[1] > ys[0] + r.d * 1.5);
     let at = 0.15;
-    const single = (b) => {
+    const single = (b, kin) => {
       const c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2];
-      const pc = this._piece([[b[0] - c[0], b[1] - c[1], b[2] - c[2], b[3] - c[0], b[4] - c[1], b[5] - c[2], b[6]]], c, at, M(0.01));
+      const pc = this._piece([[b[0] - c[0], b[1] - c[1], b[2] - c[2], b[3] - c[0], b[4] - c[1], b[5] - c[2], b[6]]], c, at, kin ? M(0.15) : M(0.01));
       pc.bar = r.bars.indexOf(b);
       pc.extend = 1;   // the ends are tied in a real cage: the edge cross bar does not roll off a bar's end
-      at += 0.07;
+      // (the top mat's bars: set down by hand where they go — on the frogs' bridges and each other, tied there; not dropped: a bar
+      // between two frogs would sag through)
+      if (kin) pc.kin = true;
+      at += kin ? 0.12 : 0.07;
     };
     // along X first (they lie on the chairs), then the cross bars on them
     bottom.filter((b) => Math.abs(b[3] - b[0]) >= Math.abs(b[5] - b[2])).forEach(single);
@@ -110,13 +116,13 @@ export class RebarJob {
       // they were there before the first bar. Shown from frogAt on, over frogDur; the top mat comes after the last)
       this.frogAt = at + 0.35; this.frogDur = Math.min(2.2, 0.25 + (r.frogs?.length || 0) * 0.03);
       at = this.frogAt + this.frogDur;
-      // the top mat is tied as one piece and lowered onto the frogs
-      at += 0.4;
-      let cx = 0, cy = Infinity, cz = 0;
-      for (const b of top) { cx += b[0] + b[3]; cz += b[2] + b[5]; cy = Math.min(cy, b[1]); }
-      const c = [cx / (2 * top.length), cy, cz / (2 * top.length)];
-      const pc = this._piece(top.map((b) => [b[0] - c[0], b[1] - c[1], b[2] - c[2], b[3] - c[0], b[4] - c[1], b[5] - c[2], b[6]]), c, at, M(0.08));
-      pc.top = top.map((b) => r.bars.indexOf(b));
+      // the top mat put together on the frogs bar by bar, as on site (a 10 × 10 mat of Ø12 is ~0,9 t — nobody lowers it whole):
+      // its lower bars on the bridges, then the upper ones on them
+      at += 0.3;
+      const tY = Math.min(...top.map((b) => b[1]));
+      top.filter((b) => Math.abs(b[1] - tY) < r.d * 0.5).forEach((b) => single(b, true));
+      at += 0.3;
+      top.filter((b) => Math.abs(b[1] - tY) >= r.d * 0.5).forEach((b) => single(b, true));
     }
   }
 
@@ -124,15 +130,21 @@ export class RebarJob {
     if (this.done) return;
     if (this.app.journal.pending !== this.pending) { this._dispose(); return; }
     this.ep.step(dt, (time) => {
-      for (const pc of this.pieces) if (!pc.body && time >= pc.at) pc.body = this.ep.rods(pc.rods, _p.set(pc.c[0], pc.c[1] + pc.lift, pc.c[2]), _q.identity(), { extend: pc.extend });
+      for (const pc of this.pieces) if (!pc.body && !pc.kin && time >= pc.at) pc.body = this.ep.rods(pc.rods, _p.set(pc.c[0], pc.c[1] + pc.lift, pc.c[2]), _q.identity(), { extend: pc.extend });
     });
     this.t = this.ep.time;
     this._show();
-    if (this.t > this.end && this.pieces.every((pc) => pc.body) && (this.ep.still() || this.t > this.end + 3)) this._commit();
+    if (this.t > this.end && this.pieces.every((pc) => pc.body || pc.kin) && (this.ep.still() || this.t > this.end + 3)) this._commit();
   }
 
   // the rods of every piece where physics has it now
   _world(pc) {
+    if (pc.kin) {
+      // (set down by hand: from `lift` above to its place over KIN_T, eased; not there before `at`)
+      if (this.t < pc.at) return [];
+      const u = Math.min(1, (this.t - pc.at) / KIN_T), up = pc.lift * (1 - u * u * (3 - 2 * u));
+      return pc.rods.map((b) => [b[0] + pc.c[0], b[1] + pc.c[1] + up, b[2] + pc.c[2], b[3] + pc.c[0], b[4] + pc.c[1] + up, b[5] + pc.c[2], b[6]].map((x, i) => (i < 6 ? +x.toFixed(5) : x)));
+    }
     if (!pc.body) return [];
     this.ep.pose(pc.body, _p, _q);
     return pc.rods.map((b) => {

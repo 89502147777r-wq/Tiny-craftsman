@@ -122,6 +122,7 @@ async function main() {
   app.terrainMat = new URLSearchParams(location.search).get('soil') === 'light' ? (app.lightMat = makeLightTerrainMaterial(tex)) : makeTerrainMaterial(tex);
   scene.add(terrain.buildMesh(app.terrainMat));
   app.grass = new Grass(terrain); scene.add(app.grass.mesh);
+  app.grass.clear = { get rev() { return app.rebarView?.boxRev || 0; }, at: (x, z) => !!app.rebarView?.inCage(x, z) };
   app.particles = new SoilParticles(tex, terrain); scene.add(app.particles.mesh, app.particles.clods, app.particles.grit);
   app.shovel = new Shovel(tex, app); scene.add(app.shovel.root);
   app.shovel.setType(app.settings.shovel);
@@ -386,7 +387,7 @@ function step(dt, time, render = true) {
   app.grass.update();
   app.outlineView.update();
   app.formView.update();
-  app.rebarView.update(); app.rebarView.lod(app.rig.dist); app.siteProps.update(); app.dpcView.update(dt);
+  app.rebarView.update(); app.rebarView.lod(app.rig.dist, app.camera); app.siteProps.update(); app.dpcView.update(dt);
   app.lumpView.update(dt); if ((app._lumpT = (app._lumpT || 0) + dt) > 2) { app._lumpT = 0; scanLumps(app); }   // (a firm spill becomes a lump — now and then)
   app.wallView.clock = app.clock; app.wallView.update();
   app.poolView.update(dt, app);

@@ -182,9 +182,11 @@ export function floorCage(r, top) {
   const bars = [], ties = [], chairs = [], frogs = [];
   const ns = Math.round((s1 - s0) / st), nt = Math.round((t1 - t0) / st);
   for (const [yA, yB] of [[ya, yb], [yc, yd]]) {
-    for (let k = 0; k <= nt; k++) { const t = t0 + (t1 - t0) * k / nt; bars.push([...P(s0, t, yA), ...P(s1, t, yA), d]); }
-    for (let k = 0; k <= ns; k++) { const s = s0 + (s1 - s0) * k / ns; bars.push([...P(s, t0, yB), ...P(s, t1, yB), d]); }
-    for (let a = 0; a <= ns; a++) for (let b = 0; b <= nt; b++) if ((a + b) % 2 === 0) ties.push([...P(s0 + (s1 - s0) * a / ns, t0 + (t1 - t0) * b / nt, (yA + yB) / 2), d * 0.9, 0.785]);
+    // (the outer lines 50 mm in from the bars' ends: each bar runs on past its last cross bar, as on site — the realist, 2026-11-28)
+    const lt = (k) => t0 + 50 + (t1 - t0 - 100) * k / nt, ls = (k) => s0 + 50 + (s1 - s0 - 100) * k / ns;
+    for (let k = 0; k <= nt; k++) { const t = lt(k); bars.push([...P(s0, t, yA), ...P(s1, t, yA), d]); }
+    for (let k = 0; k <= ns; k++) { const s = ls(k); bars.push([...P(s, t0, yB), ...P(s, t1, yB), d]); }
+    for (let a = 0; a <= ns; a++) for (let b = 0; b <= nt; b++) if ((a + b) % 2 === 0) ties.push([...P(ls(a), lt(b), (yA + yB) / 2), d * 0.9, 0.785]);
   }
   for (let s = s0 + 300; s < s1; s += 600) for (let t = t0 + 300; t < t1; t += 600) chairs.push([...P(s, t, top), +MM(cov).toFixed(6)]);
   for (let s = s0 + 500; s < s1; s += 1000) for (let t = t0 + 500; t < t1; t += 1000) frogs.push([...P(s, t, yb + d / 2), 0, +(yc - d / 2 - yb - d / 2).toFixed(6)]);
