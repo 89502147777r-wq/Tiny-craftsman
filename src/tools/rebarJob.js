@@ -239,8 +239,11 @@ export class RebarJob {
     this.bursts = [[at + 0.12, at + S.u + 0.12, 0.5]];
     at += S.u + C.gap;
     const lo = long.filter((b) => b[1] < (yb + Math.max(...long.map((q) => q[1]))) / 2), hi = long.filter((b) => !lo.includes(b));
-    near(lo, true).forEach((b, k) => put(b, at + S.long * k / Math.max(1, lo.length), C.drop)); at += S.long;
-    near(hi, true).forEach((b, k) => put(b, at + S.long * k / Math.max(1, hi.length), C.drop)); this.bursts.push([at - S.long + 0.12, at + 0.12, 0.45]); at += S.long;
+    // (a long bar going round a corner is one bent bar — its pieces end to end let down together, not one through the other)
+    const chains = (list) => { const out = [], left = new Set(list), end = (a, b) => [[0, 0], [0, 3], [3, 0], [3, 3]].some(([u, w]) => Math.hypot(a[u] - b[w], a[u + 1] - b[w + 1], a[u + 2] - b[w + 2]) < tol);
+      for (const b of list) { if (!left.has(b)) continue; left.delete(b); const ch = [b]; for (let grew = true; grew;) { grew = false; for (const q of left) if (ch.some((c) => end(c, q))) { ch.push(q); left.delete(q); grew = true; } } out.push(ch); } return out; };
+    const lay = (list) => { const ch = chains(list); ch.forEach((c, k) => { for (const b of c) put(b, at + S.long * k / Math.max(1, ch.length), C.drop); }); at += S.long; };
+    lay(near(lo, true)); lay(near(hi, true)); this.bursts.push([at - 2 * S.long + 0.12, at + 0.12, 0.45]);
     const tops = groups.filter((g) => g.top);
     tops.forEach((g, k) => put(g.top, at + S.close * k / Math.max(1, tops.length), S.closeDrop)); this.bursts.push([at + 0.08, at + S.close + 0.08, 0.4]);
   }

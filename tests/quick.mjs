@@ -2532,7 +2532,7 @@ if (want("2z")) {
         // corners
         let corner = Infinity; for (const v of o.pts.slice(1, -1)) for (const [b] of S) corner = Math.min(corner, Math.hypot((b[0] + b[3]) / 2 - v[0], (b[2] + b[5]) / 2 - v[1]));
         // frames: no bar through another (other groups), chairs at the first frame
-        let through = 0, chairs0 = -1;
+        let through = 0, chairs0 = -1, worst = null;
         const gid = (i) => { const b = c.bars[i]; if (!isS(b)) return 'L' + i; const x = up(b) ? b[0] : (b[0] + b[3]) / 2, z = up(b) ? b[2] : (b[2] + b[5]) / 2; let best = null, bd = Infinity; for (const [q] of S) { const dd = Math.min(Math.hypot((q[0] + q[3]) / 2 - x, (q[2] + q[5]) / 2 - z), Math.hypot(q[0] - x, q[2] - z), Math.hypot(q[3] - x, q[5] - z)); if (dd < bd) { bd = dd; best = q; } } return 'S' + c.bars.indexOf(best); };
         for (let f = 0; f < 240 && tc.physJob; f++) {
           tc.simulate(1 / 60, 1 / 60); const L = tc.rebarView.live; if (!L) continue; if (chairs0 < 0) chairs0 = L.chairs.length;
@@ -2540,9 +2540,9 @@ if (want("2z")) {
           for (let a = 0; a < vis.length; a++) for (let b = a + 1; b < vis.length; b++) { const [r1, g1] = vis[a], [r2, g2] = vis[b]; if (g1 === g2) continue;
             // (two long bars of a bent corner meet end to end: one bar going round, not one through the other)
             if (g1[0] === 'L' && g2[0] === 'L' && [[0, 0], [0, 3], [3, 0], [3, 3]].some(([u, w]) => Math.hypot(r1[u] - r2[w], r1[u + 1] - r2[w + 1], r1[u + 2] - r2[w + 2]) < MMm(1))) continue;
-            const dd = segSeg(W.set(r1[0], r1[1], r1[2]), Wb.set(r1[3], r1[4], r1[5]), Wc.set(r2[0], r2[1], r2[2]), Wd.set(r2[3], r2[4], r2[5])); through = Math.max(through, (r1[6] + r2[6]) / 2 - dd); }
+            const dd = segSeg(W.set(r1[0], r1[1], r1[2]), Wb.set(r1[3], r1[4], r1[5]), Wc.set(r2[0], r2[1], r2[2]), Wd.set(r2[3], r2[4], r2[5])); const ov = (r1[6] + r2[6]) / 2 - dd; if (ov > through) { through = ov; worst = [g1, g2, r1.slice(0, 6).map((x) => Math.round(mm(x))), r2.slice(0, 6).map((x) => Math.round(mm(x)))]; } }
         }
-        res.push({ w, n: S.length, badGroup, contactMm: +mm(contact).toFixed(2), chairMm: +mm(chair).toFixed(2), cornerMm: Number.isFinite(corner) ? Math.round(mm(corner)) : null, needCornerMm: Math.round(mm(w / SC / 2 - 0.05 / SC + c.d + 0.025 / SC)), throughMm: +mm(through).toFixed(2), chairs0, secs: +job.end.toFixed(2), done: !tc.physJob });
+        res.push({ w, n: S.length, badGroup, contactMm: +mm(contact).toFixed(2), chairMm: +mm(chair).toFixed(2), cornerMm: Number.isFinite(corner) ? Math.round(mm(corner)) : null, needCornerMm: Math.round(mm(w / SC / 2 - 0.05 / SC + c.d + 0.025 / SC)), throughMm: +mm(through).toFixed(2), worst: through > MMm(0.5) ? worst : undefined, chairs0, secs: +job.end.toFixed(2), done: !tc.physJob });
         const r = tc.objects.all('cage').at(-1); if (r && r.outlineId == null) tc.objects.remove(r.id);
       }
       out.strip = res; }
