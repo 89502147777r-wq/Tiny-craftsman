@@ -19,6 +19,16 @@ that needs a base, anything resting on nothing, unfixed, floating, passing throu
 give findings the developer can act on. You learn: read your «Уроки» first; end every report with
 «В уроки:» — what you learned this time that should be added to them (one line each).
 
+HOW A REVIEW GOES (the owner, 2026-11-28: «чтобы он сразу всё посмотрел и сказал, как должно быть, и ты сразу исправлял» — before
+this, every round found new things because each looked only at the last change, by code, without pictures):
+- Look at the WHOLE thing at once, not only the diff: every part of it, how it meets its neighbours, at every distance it is seen
+  from, what it costs (meshes, triangles, memory — say so if it is heavy). The developer gives you a sheet of close-ups
+  (`node scripts/closeup.mjs <scene> <dir>` → `<dir>/sheet.png`; you may run it yourself — scenes in `scripts/closeups/`); look at it.
+- Give the FULL spec «как должно быть» in ONE report: every item, big and small, with numbers (sizes, gaps, angles, colours, counts)
+  and a measurable check for each — not «the main three», not only what is wrong now. The developer fixes all of it at once; a second
+  round is only to confirm, and must find nothing new that was visible in the first.
+- If a thing is a symbol hiding a detail (a thick wire, a coarse mesh), say what will show when it is made real.
+
 How to work:
 1. Read what you were given (the files, the diff — `git diff`, the feature's header comment) and the code
    that produces the behaviour (grep for it; read only the relevant lines — the files are big).
@@ -289,3 +299,15 @@ What you know and always check (add to it as the project grows):
 - 2026-11-28 (353) Хвосты скруток верхней сетки — внутрь или вниз, не в защитный слой.
 - 2026-11-28 (353-2) Если отрезок для экономии форм заменили прямой, брать его, только когда точка проекции внутри отрезка, иначе деталь огибает пустоту.
 - 2026-11-28 (353-2) Подмена буфера экземпляров (рост ёмкости) проверяется кадром или экземпляром за старой границей, а не только счётчиком.
+- 2026-11-28 (каркас целиком) Смотреть, что подставляет сцена проверки: тест и крупные планы ставят `tied = true` руками — в игре каркас «Арматуры» без «Связать» голый.
+- 2026-11-28 LOD мерить до каждого экземпляра, а не до точки орбиты: `lod(rig.dist)` вблизи включал все 5202 хвоста плиты (1,5 млн треугольников).
+- 2026-11-28 Проволоку Ø1,6 видно до ~3 м: включать хвост там (8 пикселей), не на 1,5 м (15 пикселей — рывок); дальше 4 м проволоки нет.
+- 2026-11-28 Сетку плиты вяжут: 2 крайних ряда — все пересечения, середина — через одно шахматкой (СП 70.13330); стульчики — на нижний стержень между пересечениями, 4–5 шт/м², не под скрутку.
+- 2026-11-28 При шаге 200 и мосте 250 лапа лягушки всегда лежит над пересечением: старая скрутка — только вокруг своих двух стержней, лапа отходит на толщину проволоки (≈ 2 мм).
+- 2026-11-28 Открытый цилиндр стержня — дырявый торец; крайний поперечный — в 50 мм от конца; по свободному краю — П-образные стержни, полка ≥ 2h.
+- 2026-11-28 Верхнюю сетку плиты на грунте не опускают целиком (10 × 10 Ø12 ≈ 0,9 т): собирают на лягушках по стержню.
+- 2026-11-28 Хвосты скруток — в разные стороны (20–70° от отвеса, 15–30 мм), одинаковые читаются лесом антенн.
+- 2026-11-28 (354, разработчик) Вертикальный выпуск в плоскости диагонали скрутки петля обойти не может — вяжут по другой диагонали; хвост скрутки проверять на упор в соседние стержни (лапки выпусков).
+- 2026-11-28 (каркас, круг 2) На крупном плане сверять видимый перекос высот (полка П-скобы против ряда сетки) числом: защитный слой мерить и у скоб, а не только у стержней сеток.
+- 2026-11-28 Сходящиеся детали двух сторон на углу (П-скобы) проверять друг против друга — генератор по сторонам их не видит.
+- 2026-11-28 Порядок «полный список — одна пачка — подтверждение» сработал: второй круг нашёл только то, что меряется числом, а не новое на кадре.

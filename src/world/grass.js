@@ -40,7 +40,9 @@ export class Grass {
     const t = this.terrain;
     // (the ground changed: the tufts are looked over again — a quarter of them a frame, round and
     // round while it goes on changing; one dug away goes a frame or two later, unseen)
-    if (t.version !== this._seen) { this._seen = t.version; this._left = this.tufts.length; }
+    // (and what is set out on the ground — a cage on its base: no weeds through it — `clear` {rev, at(x, z)})
+    const cr = this.clear?.rev ?? 0;
+    if (t.version !== this._seen || cr !== this._cr) { this._seen = t.version; this._cr = cr; this._left = this.tufts.length; }
     if (!(this._left > 0)) return;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
     let changed = false;
@@ -50,7 +52,7 @@ export class Grass {
       const i = this._k = ((this._k ?? -1) + 1) % N;
       const g = this.tufts[i];
       const k = t.index(g.x, g.z);
-      const dug = t.orig[k] - t.nat[k] > 0.0006 || t.loose[k] > 0.0012 || t.conc[k] > 0.0002;   // dug, covered or concreted
+      const dug = t.orig[k] - t.nat[k] > 0.0006 || t.loose[k] > 0.0012 || t.conc[k] > 0.0002 || !!this.clear?.at(g.x, g.z);   // dug, covered, concreted or under a cage
       // (the ground under it as it was: nothing to redo)
       const hk = t.hAt(k);
       if (g._h === hk && g._dug === dug) continue;
