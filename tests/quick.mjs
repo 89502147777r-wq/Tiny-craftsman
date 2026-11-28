@@ -2497,8 +2497,8 @@ if (want("2z")) {
     }
     // (the owner: tied as it is laid — no button of its own; the whole cage, 10 × 10 m, in 2–3 s of the game's time)
     { const J = await import('/src/tools/rebarJob.js'), h5 = 5 / SC, c = RB.cageForRect({ id: 997, kind: 'rect', x0: -h5, x1: h5, z0: -h5, z1: h5, depth: 0 }, tc.terrain, { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 250 }); show(null);
-      const snd = [], sfx = tc.sfx, play0 = sfx?.play; if (sfx) sfx.play = function (n, op) { snd.push([job ? +job.t.toFixed(3) : 0, n]); return play0.call(this, n, op); };
-      const job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: null }); tc.physJob = job;
+      let job = null; const snd = [], sfx = tc.sfx, play0 = sfx?.play; if (sfx) sfx.play = function (n, op) { snd.push([job ? +job.t.toFixed(3) : 0, n]); return play0.call(this, n, op); };
+      job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: null }); tc.physJob = job;
       let t = 0, uLive = 0; const seen = [], ms = []; let early = 0, jump = 0, down = 0, air = 0;
       for (let i = 0; i < 600 && tc.physJob; i++) {
         const w0 = performance.now(); tc.simulate(1 / 60); t += 1 / 60; ms.push(performance.now() - w0);
