@@ -2515,7 +2515,7 @@ if (want("2z")) {
     // stirrup's underside (± 0,5 mm); a stirrup's 4 bars one group whatever the width (0,3 / 0,6 / 1,5 m, an L with a 0,8 m leg); no
     // stirrup nearer a corner than half + d + 25 mm; no chair there at the first frame, each let down)
     { await (await import('/src/world/physics.js')).loadPhysics(); const J = await import('/src/tools/rebarJob.js'); const st = { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 50, slab: 250 };
-      const res = [], W = new V(), Wb = new V(), Wc = new V(), Wd = new V();
+      const res = [], W = new THREE.Vector3(), Wb = new THREE.Vector3(), Wc = new THREE.Vector3(), Wd = new THREE.Vector3();
       for (const [w, pts] of [[0.3, [[-2, 0], [2, 0]]], [0.6, [[-2, 0], [2, 0]]], [1.5, [[-2, 0], [2, 0]]], [0.4, [[-2, 0], [1, 0], [1, 0.8]]]]) {
         const o = { id: 990, type: 'outline', kind: 'trench', pts: pts.map(([x, z]) => [x / SC, z / SC]), width: w / SC, depth: 0 }, c = RB.cageForTrench(o, tc.terrain, st);
         const job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: null }); tc.physJob = job;
