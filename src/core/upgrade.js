@@ -7,7 +7,9 @@ import { pathFromV1 } from '../world/garden.js';
 //   path without v: 2 (a stage at a touch, before BUILD 253) → the path laid by hand (garden.js)
 //   lawn without v: 2 (before BUILD 254) → the lawn by hand: the same stages (its topsoil, drawn then as a
 //   layer of its own, is the ground's own now — under the grass it is not seen)
+//   cage not tied (before BUILD 355 a cage was tied by a button of its own) → tied: cages are tied as they are laid
 export function upgrade(r) {
+  if (r?.type === 'cage' && r.tied === false) return { ...r, tied: true };
   if (!r || r.v === 2) return r;
   if (r.type === 'fence') return fromV1(r);
   if (r.type === 'path') return pathFromV1(r);

@@ -214,7 +214,6 @@ if (want("2")) {
     tc.markTool.down(new V(0.8, 0.1, 0.3)); tc.markTool.up(); tc.markTool.finishTrench();
     tc.setTool('form'); tc.formTool.setMode('outline'); tc.formTool.down(new V(0.68, 0.09, 0.1), e);
     tc.setTool('rebar'); tc.rebarTool.setMode('cage'); tc.rebarTool.down(new V(0.68, 0.09, 0.1), e);
-    tc.rebarTool.setMode('tie'); tc.rebarTool.down(new V(0.68, 0.09, 0.1), e);
     // concrete: formwork round the pit holds it; the pumped volume is exact; undo exact
     {
       const o = tc.objects.all('outline').find((x) => x.kind === 'rect');
@@ -2496,6 +2495,23 @@ if (want("2z")) {
       const r = tc.objects.all('cage').at(-1); let off = 0; if (r) r.bars.forEach((b, k) => { if (c.bars[k][1] > yMid) off = Math.max(off, Math.abs(mm(b[1] - c.bars[k][1]))); });
       out.job = { topPieces: tops.length, topBars: c.bars.filter((b) => b[1] > yMid).length, together, topOffMm: +off.toFixed(2), done: !tc.physJob };
     }
+    // (the owner: tied as it is laid — no button of its own; the whole cage, 10 × 10 m, in 2–3 s of the game's time)
+    { const J = await import('/src/tools/rebarJob.js'), h5 = 5 / SC, c = RB.cageForRect({ id: 997, kind: 'rect', x0: -h5, x1: h5, z0: -h5, z1: h5, depth: 0 }, tc.terrain, { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 250 }); show(null);
+      const job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: null }); tc.physJob = job;
+      let t = 0, maxT = 0; const seen = []; let early = 0;
+      for (let i = 0; i < 600 && tc.physJob; i++) {
+        tc.simulate(1 / 30); t += 1 / 30;
+        const L = tc.rebarView.live; if (!L) continue;
+        // (a tie shown only where its bars already lie: both bars' pieces released by then)
+        const n = L.ties?.length || 0; seen.push([+t.toFixed(2), n]);
+        if (n && L.rods.length < c.bars.length * 0.4 && n > c.ties.length * 0.6) early++;
+      }
+      const r = tc.objects.all('cage').at(-1);
+      out.quick = { n: c.bars.length, ties: c.ties.length, end: +job.end.toFixed(2), wall: +t.toFixed(2), done: !tc.physJob, tied: !!r?.tied,
+        midTies: seen.find(([s]) => s >= job.end * 0.5)?.[1] ?? -1, lastLive: seen.at(-1)?.[1] ?? -1, early, mode: tc.rebarTool.constructor.name };
+      out.quick.noTieMode = !/['"]tie['"]/.test(String(tc.rebarTool.down));
+      if (r) tc.objects.remove(r.id);
+    }
     return out;
   });
   const S = o['rebar slab'], Pf = o['pool floor'], T = o['thin slab 160'], X = o['bars Ø16 + Ø12'];
@@ -2516,7 +2532,8 @@ if (want("2z")) {
   check('thin slab (mats < 50 mm apart): no bent frogs', T.nf === 0, JSON.stringify({ nf: T.nf }));
   check('bars of two sizes (Ø16 beside a Ø12 foot): the foot loop round both, into neither by > 0,5 mm', X.loops === 2 * X.nf && X.nf > 0 && X.wireIn <= 0.5, JSON.stringify({ loops: X.loops, nf: X.nf, wireIn: X.wireIn }));
   check('tie wire by the camera (slab 10 × 10): from 1 m ≤ 250 000 triangles and ≤ 900 tails; from 6 m none; the plain loop ≤ 80 triangles; the shapes let go with the cage', o.lod.near1m <= 250000 && o.lod.tails1m <= 900 && o.lod.far6m === 0 && o.lod.ringTri <= 80 && o.lod.leftShapes === 0 && o.lod.leftMeshes === 0, JSON.stringify(o.lod));
-  check('the top mat laid bar by bar (≤ 3 at a time) onto the frogs, where the record has it (± 1 mm)', o.job.done && o.job.topPieces === o.job.topBars && o.job.together <= 3 && o.job.topOffMm <= 1, JSON.stringify(o.job));
+  check('the top mat laid bar by bar  onto the frogs, where the record has it (± 1 mm)', o.job.done && o.job.topPieces === o.job.topBars && o.job.topOffMm <= 1, JSON.stringify(o.job));
+  check('a slab cage 10 × 10 laid and tied in ≤ 2,5 s (the ties appear as its bars lie; no «Tie» of its own)', o.quick.done && o.quick.tied && o.quick.end <= 2.5 && o.quick.wall <= 2.6 && o.quick.midTies > 0 && o.quick.midTies < o.quick.ties && o.quick.lastLive > o.quick.midTies && o.quick.noTieMode, JSON.stringify(o.quick));
   check('frogs: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }

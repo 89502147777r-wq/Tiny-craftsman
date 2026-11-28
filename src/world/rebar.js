@@ -165,6 +165,39 @@ export class RebarView {
       // (its two cut ends, flat)
       for (const [P, sg] of [[A, -1], [B, 1]]) { _q2.setFromUnitVectors(_zAx, _v4.copy(D).multiplyScalar(sg)); s.set(d / 2, d / 2, 1); this.caps.setMatrixAt(ncap++, m.compose(P, _q2, s)); }
     };
+    // (a cage's ties: the wire at each crossing in `list` — the record's when tied, or those whose bars already lie while it goes in)
+    const tiesFor = (r, list, nT, f0, id) => {
+      let kt = 0;
+      // (the top mesh's tie right by a frog's bridge — the bridge's own tie is there: one, not a clump of two)
+      const bridges = fl.slice(f0).map(([P]) => P).filter((P) => !P.chair);
+      for (const t of list) {
+        if (kt++ >= nT) break;
+        const X = crossOf(r, t);
+        if (X) {
+          if (X.top && bridges.some((P) => Math.hypot(P.x - t[0], P.z - t[2]) < MM(30))) continue;
+          const C = new THREE.Vector3(t[0], t[1], t[2]), obs = [
+            { p: new THREE.Vector3(t[0], t[1] - X.rl, t[2]), dir: new THREE.Vector3(X.l[0], 0, X.l[1]), r: X.rl },
+            { p: new THREE.Vector3(t[0], t[1] + X.ru, t[2]), dir: new THREE.Vector3(X.u[0], 0, X.u[1]), r: X.ru }];
+          // (an upright bar by the crossing — a wall's starter: tied on the other diagonal, the one whose plane passes farthest from it;
+          // it stays an obstacle the wire must clear)
+          const ups = (cageLevels(r)?.all || []).filter((q) => Math.hypot(q[2] - q[0], q[3] - q[1]) <= MM(1) && q[4] <= t[1] && q[5] >= t[1] && Math.hypot(q[0] - t[0], q[1] - t[2]) < MM(40));
+          const diag = (sg) => new THREE.Vector3(X.l[0] * sg + X.u[0], 0, X.l[1] * sg + X.u[1]).normalize();
+          let sg = (t[4] || 0.785) > 0 ? 1 : -1;
+          if (ups.length) {
+            const clear = (g) => { const Dv = diag(g); return Math.min(...ups.map((q) => Math.abs(-(q[0] - t[0]) * Dv.z + (q[1] - t[2]) * Dv.x))); };
+            if (clear(-sg) > clear(sg)) sg = -sg;
+            for (const q of ups) obs.push({ p: new THREE.Vector3(q[0], t[1], q[1]), dir: new THREE.Vector3(0, 1, 0), r: q[6] / 2 });
+          }
+          const Xd = diag(sg);
+          crossTie(Xd, C, obs, id, X.top, cageLevels(r)?.all); nt++;
+          continue;
+        }
+        const R = Math.round((t[3] || MM(7)) / MM(0.5)) * MM(0.5);
+        p.set(t[0], t[1], t[2]);
+        q.setFromEuler(e.set(Math.PI / 2, 0, t[4] || 0.785)); s.setScalar(1);
+        ringTie(R, m.compose(p, q, s), id, p); nt++;
+      }
+    };
     for (const r of recs) {
       if (r.type === 'bar') rod(...r.a, ...r.b, r.d, r.id);
       else if (r.type === 'mesh') { for (const b of rodsOf(r)) rod(...b, r.id); }
@@ -204,38 +237,7 @@ export class RebarView {
           this.stars.setMatrixAt(ns, m.compose(p, q, s));
           o.stars[ns++] = r.id;
         }
-        if (r.tied) {
-          let kt = 0;
-          // (the top mesh's tie right by a frog's bridge — the bridge's own tie is there: one, not a clump of two)
-          const bridges = fl.slice(f0).map(([P]) => P).filter((P) => !P.chair);
-          for (const t of r.ties) {
-            if (kt++ >= nT) break;
-            const X = crossOf(r, t);
-            if (X) {
-              if (X.top && bridges.some((P) => Math.hypot(P.x - t[0], P.z - t[2]) < MM(30))) continue;
-              const C = new THREE.Vector3(t[0], t[1], t[2]), obs = [
-                { p: new THREE.Vector3(t[0], t[1] - X.rl, t[2]), dir: new THREE.Vector3(X.l[0], 0, X.l[1]), r: X.rl },
-                { p: new THREE.Vector3(t[0], t[1] + X.ru, t[2]), dir: new THREE.Vector3(X.u[0], 0, X.u[1]), r: X.ru }];
-              // (an upright bar by the crossing — a wall's starter: tied on the other diagonal, the one whose plane passes farthest from it;
-              // it stays an obstacle the wire must clear)
-              const ups = (cageLevels(r)?.all || []).filter((q) => Math.hypot(q[2] - q[0], q[3] - q[1]) <= MM(1) && q[4] <= t[1] && q[5] >= t[1] && Math.hypot(q[0] - t[0], q[1] - t[2]) < MM(40));
-              const diag = (sg) => new THREE.Vector3(X.l[0] * sg + X.u[0], 0, X.l[1] * sg + X.u[1]).normalize();
-              let sg = (t[4] || 0.785) > 0 ? 1 : -1;
-              if (ups.length) {
-                const clear = (g) => { const Dv = diag(g); return Math.min(...ups.map((q) => Math.abs(-(q[0] - t[0]) * Dv.z + (q[1] - t[2]) * Dv.x))); };
-                if (clear(-sg) > clear(sg)) sg = -sg;
-                for (const q of ups) obs.push({ p: new THREE.Vector3(q[0], t[1], q[1]), dir: new THREE.Vector3(0, 1, 0), r: q[6] / 2 });
-              }
-              const Xd = diag(sg);
-              crossTie(Xd, C, obs, r.id, X.top, cageLevels(r)?.all); nt++;
-              continue;
-            }
-            const R = Math.round((t[3] || MM(7)) / MM(0.5)) * MM(0.5);
-            p.set(t[0], t[1], t[2]);
-            q.setFromEuler(e.set(Math.PI / 2, 0, t[4] || 0.785)); s.setScalar(1);
-            ringTie(R, m.compose(p, q, s), r.id, p); nt++;
-          }
-        }
+        if (r.tied) tiesFor(r, r.ties, nT, f0, r.id);
         // U-bars at the free edges
         for (const u of r.ubars || []) ul.push([u, r.id]);
       }
@@ -248,10 +250,12 @@ export class RebarView {
         p.set(c[0], c[1], c[2]); s.set(CHAIR_R, c[3], CHAIR_R);
         this.chairs.setMatrixAt(nc, m.compose(p, q.identity(), s)); o.chairs[nc++] = null;
       }
+      const f0 = fl.length;
       for (const f of this.live.frogs || []) {
         if (nf >= this.max.frogs) break;
-        frog(this.live.frogCage, f, null);
+        frog(this.live.frogCage, f, null, !!this.live.frogsTied);
       }
+      if (this.live.ties?.length) tiesFor(this.live.frogCage, this.live.ties, Infinity, f0, null);
     }
     for (const im of this._frogSets.values()) im.count = 0;
     for (const [P, id, tied] of fl) {
@@ -421,7 +425,7 @@ export function cageForRect(o, terrain, st) {
     for (const [ux, nx] of [[x0 + d / 2, 1], [x1 - d / 2, -1]]) for (const z of zs) ubars.push([ux, yb, z + side, nx, 0, yt - d - yb, d, leg]);
     for (const [uz, nzz] of [[z0 + d / 2, 1], [z1 - d / 2, -1]]) for (const x of xs) ubars.push([x + side, yb + d, uz, 0, nzz, yt - yb - d, d, leg]);
   }
-  return { type: 'cage', outlineId: o.id, bars, chairs, frogs, ties, ubars, tied: false, d, step };
+  return { type: 'cage', outlineId: o.id, bars, chairs, frogs, ties, ubars, tied: true, d, step };
 }
 
 // Strip-foundation cage along a trench: 2 + 2 longitudinal bars and stirrups.
@@ -455,7 +459,7 @@ export function cageForTrench(o, terrain, st) {
       chairs.push([cx - nx * half * 0.6, g, cz - nz * half * 0.6, chairH(yb - g)]);
     }
   }
-  return { type: 'cage', outlineId: o.id, bars, chairs, frogs, ties, tied: false, d, step };
+  return { type: 'cage', outlineId: o.id, bars, chairs, frogs, ties, tied: true, d, step };
 }
 
 export function meshPanel(x0, z0, x1, z1, terrain, st) {

@@ -40,12 +40,11 @@ export class BuildTool {
       return true;
     }
     if (this.mode === 'strip') { this.strip(p, e); return true; }
-    if (['outline', 'cage', 'tie'].includes(this.mode)) {
+    if (['outline', 'cage'].includes(this.mode)) {
       const o = app.outlineView.pickOutline(p.x, p.z);
       if (!o) { app.ui.toast('Коснитесь контура (разметки)'); return false; }
       if (this.mode === 'outline') this.formAround(o);
-      else if (this.mode === 'cage') this.cageIn(o);
-      else this.tie(o);
+      else this.cageIn(o);
       return true;
     }
     // drag modes
@@ -259,29 +258,10 @@ export class BuildTool {
     if (app.objects.all('cage').some((r) => r.outlineId === o.id)) { app.ui.toast('Каркас в этом контуре уже есть'); return; }
     const rec = o.kind === 'rect' ? cageForRect(o, app.terrain, app.settings) : cageForTrench(o, app.terrain, app.settings);
     app.ui.toast(`Каркас: ${rec.bars.length} стержней`);
-    // a slab cage is laid bar by bar with physics; a strip cage (stirrups, tied as a
+    // a slab cage is laid bar by bar with physics, tied as it goes (≤ 2,5 s); a strip cage (stirrups, tied as a
     // whole) is placed as it is
     if (o.kind === 'rect') this.physics(() => new RebarJob(app, rec, 'rebar-cage', { outlineId: o.id }));
     else app.journal.act('rebar-cage', { outlineId: o.id }, app.clock, () => app.objects.add(rec));
-  }
-
-  tie(o) {
-    const { app } = this;
-    const cage = app.objects.all('cage').find((r) => r.outlineId === o.id);
-    if (!cage) { app.ui.toast('Сначала разложите каркас'); return; }
-    if (cage.tied) { app.ui.toast('Уже связано'); return; }
-    // (the twister going over the crossings, the wire twisted at each; the rest done with it)
-    const ties = cage.ties, n = Math.min(28, ties.length), steps = [], parts = [], up = new THREE.Vector3(0, 1, 0);
-    const geo = new THREE.TorusGeometry(1, 0.28, 5, 10), mat = app.rebarView.ties.material;
-    for (let k = 0; k < n; k++) {
-      const tt = ties[Math.floor(k * ties.length / n)], p = new THREE.Vector3(tt[0], tt[1], tt[2]);
-      const m = new THREE.Mesh(geo, mat); m.position.copy(p); m.rotation.set(Math.PI / 2, 0, tt[4] || 0.785); m.scale.setScalar(tt[3] || MM(7)); m.visible = false; m.userData.keepGeo = true; parts.push(m);
-      steps.push([0.13, (u) => { app.handTools.set('hook', p.clone().add(new THREE.Vector3(0, MM(6), 0)), up, null, u * 40); if (u >= 1) { m.visible = true; app.sfx?.play?.('wire', { vol: 0.5, gap: 0.08, at: p }); } }]);
-    }
-    new FitJob(app, { steps, parts, commit: () => {
-      app.journal.act('rebar-tie', { id: cage.id }, app.clock, () => app.objects.update(cage.id, { tied: true }));
-      app.ui.toast(`Вязка: ${cage.ties.length} узлов`);
-    } });
   }
 
   // thin line showing what is being drawn
