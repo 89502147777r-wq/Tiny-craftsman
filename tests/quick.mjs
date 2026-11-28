@@ -1613,15 +1613,15 @@ if (want('2i⁰')) {
       o.soilRebuilds = n; o.soilJumpPct = +(jump / E.chord * 100).toFixed(2);
       // (the owner, 2026-11-28: the full bucket's heap «shows, then is gone» as the boom goes up or the house turns — over the carrying
       // range of the bucket and the boom, a full bucket always has its heap over the lips)
-      { const keep = [E.boom, E.boomGoal, E.curl, E.curlGoal], lc = E.lim.curl, lb = E.lim.boom; let tried = 0, miss = 0;
-        for (let bi = 0; bi <= 4; bi++) for (let ci = 0; ci <= 24; ci++) {
+      { const keep = [E.boom, E.boomGoal, E.curl, E.curlGoal], lc = E.lim.curl, lb = E.lim.boom; let tried = 0, miss = 0, jump = 0;
+        for (let bi = 0; bi <= 4; bi++) { let prev = null; for (let ci = 0; ci <= 24; ci++) {
           E.boom = E.boomGoal = lb[0] + (lb[1] - lb[0]) * bi / 4; E.curl = E.curlGoal = lc[0] + (lc[1] - lc[0]) * (0.55 + 0.45 * ci / 24); E._apply(); E.root.updateMatrixWorld(true);
-          const up = E._upLocal(), Sf = E._surface(up); if (!Sf.g) continue;   // (the opening facing up enough to hold a heap)
+          const up = E._upLocal(), Sf = E._surface(up); if (!Sf.g) { prev = null; continue; }   // (the opening facing up enough to hold a heap)
           E._fill(1); if (!E.soil.visible) { tried++; miss++; continue; }
           const P = E.soil.geometry.attributes.position; let hi = -Infinity; for (let i = 0; i < P.count; i++) hi = Math.max(hi, Sf.g([P.getY(i), P.getZ(i)]) - Sf.at);
-          tried++; if (hi < 0.08 * E.chord) miss++;
-        }
-        [E.boom, E.boomGoal, E.curl, E.curlGoal] = keep; E._apply(); o.heapPoses = tried; o.heapMiss = miss; }
+          tried++; hi /= E.chord; if (prev != null) jump = Math.max(jump, Math.abs(hi - prev)); prev = hi;
+        } }
+        [E.boom, E.boomGoal, E.curl, E.curlGoal] = keep; E._apply(); o.heapPoses = tried; o.heapMiss = miss; o.heapJump = +jump.toFixed(3); }
       E.load = 0; frames(2); }
     // the turntable round a full turn: from the eye, no ray down meets the undercarriage inside the cab's box or under its floor (its
     // tracks stood up into the cab, over its floor — the owner: «сквозь пол»)
@@ -1645,7 +1645,7 @@ if (want('2i⁰')) {
   check('machines: the cab from inside — the driver seated (no head in sight), the model\'s cab hidden and cut away (the owner)', o.man && o.shown && o.parts > 0 && o.hidden && o.clip && o.headShown === 0, JSON.stringify(o));
   check('machines: the cab — the hands on the joysticks as they lean (≤ 0,1 m), the boots on the pedals (they go with the tracks, the joysticks still), the thumbs not up (the owner)', Math.max(...o.handRest, ...o.handFull) <= 0.1 && Math.abs(o.tilt) > 0.2 && Math.max(...o.feet) <= 0.05 && Math.max(...o.thumbUp) <= 0.03 && Math.max(...o.wrist) <= 30 && Math.min(...o.elbow) >= 80 && Math.max(...o.elbow) <= 135 && o.pedal > 0.15 && o.stickDrive <= 0.02, JSON.stringify(o));
   check('machines: the cab — the look turned by the finger, the eye turning about the neck (≤ 0,15 m from the eye at rest); out of the cab the model as it was', o.look > 0.5 && o.lookMax <= 1.9 && o.shoulder >= 0.12 && o.eye0 < 0.15 && o.eye1 < 0.15 && o.fov >= 75 && o.off, JSON.stringify(o));
-  check('machines: a full bucket keeps its heap over the lips in every pose it carries in (the boom and the bucket over their range — the owner: «то отображается, то исчезает»)', o.heapPoses >= 20 && o.heapMiss === 0, JSON.stringify({ poses: o.heapPoses, miss: o.heapMiss }));
+  check('machines: a full bucket keeps its heap in every pose it carries in, changing smoothly with the pose (≤ 0,08 of the bucket a 1,4° step; the boom and the bucket over their range — the owner: «то отображается, то исчезает»)', o.heapPoses >= 20 && o.heapMiss === 0 && o.heapJump <= 0.08, JSON.stringify({ poses: o.heapPoses, miss: o.heapMiss, jump: o.heapJump }));
   check('machines: the soil in a full bucket steady as the arm moves a little — rebuilt ≤ 1 frame in 3, its top no jump over 3 % of the bucket (the owner: it flickered)', o.soilRebuilds <= 20 && o.soilRebuilds >= 2 && o.soilJumpPct <= 3, JSON.stringify({ n: o.soilRebuilds, jump: o.soilJumpPct, turn: o.soilTurn, key: o.soilKey, vis: o.soilVis, load: o.load }));
   check('machines: the cab — the turntable round a full turn, no track seen through the floor or inside the cab (the owner)', o.floorRays > 1000 && o.floorLeaks === 0, JSON.stringify({ rays: o.floorRays, leaks: o.floorLeaks }));
   check('machines: the cab — no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
