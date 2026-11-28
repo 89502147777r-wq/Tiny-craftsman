@@ -447,27 +447,35 @@ export function cageForTrench(o, terrain, st) {
   const floor = groundMax(terrain, bb, (x, z) => contains(o, x, z));
   const top = TRAY.soil + MM(st.slab) * 0.5;  // a low plinth above ground
   const yb = floor + cover, yt = Math.max(yb + 4 * d, top - cover);
+  // (a long bar inside a stirrup touches both its legs: (d + ds) / 2 off the stirrup's axis each way — not ds; the realist)
+  const k = (d + ds) / 2;
   const bars = [], chairs = [], frogs = [], ties = [];
-  const L = offsetPolyline(o.pts, half - ds), R = offsetPolyline(o.pts, -(half - ds));
-  for (const side of [L, R]) for (const y of [yb + ds, yt - ds]) {
+  const L = offsetPolyline(o.pts, half - k), R = offsetPolyline(o.pts, -(half - k));
+  for (const side of [L, R]) for (const y of [yb + k, yt - k]) {
     for (let i = 0; i < side.length - 1; i++) bars.push([side[i][0], y, side[i][1], side[i + 1][0], y, side[i + 1][1], d]);
   }
-  // stirrups (хомуты) along each segment
+  // stirrups (хомуты) along each segment — their four bars together (bottom, the two legs, the closing top bar); the first and the last
+  // ≥ half + d + 25 mm off a corner (not into the next segment's bars — the realist)
+  const end = half + d + MM(25);
   for (let i = 0; i < o.pts.length - 1; i++) {
     const [ax, az] = o.pts[i], [bx, bz] = o.pts[i + 1];
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
     const nx = -dz / len, nz = dx / len;
-    for (let t = step / 2; t < len; t += step) {
-      const cx = ax + dx / len * t, cz = az + dz / len * t;
+    const t0 = i > 0 ? end : step / 2, t1 = i < o.pts.length - 2 ? len - end : len - step / 2;
+    if (t1 < t0) continue;
+    const n = Math.max(1, Math.round((t1 - t0) / step)), dt = n > 0 ? (t1 - t0) / n : 0;
+    for (let j = 0; j <= n; j++) {
+      const t = t0 + dt * j, cx = ax + dx / len * t, cz = az + dz / len * t;
       const p1 = [cx + nx * half, cz + nz * half], p2 = [cx - nx * half, cz - nz * half];
       bars.push([p1[0], yb, p1[1], p2[0], yb, p2[1], ds]);
       bars.push([p1[0], yt, p1[1], p2[0], yt, p2[1], ds]);
       bars.push([p1[0], yb, p1[1], p1[0], yt, p1[1], ds]);
       bars.push([p2[0], yb, p2[1], p2[0], yt, p2[1], ds]);
-      for (const pp of [p1, p2]) for (const y of [yb + ds, yt - ds]) ties.push([pp[0] - nx * ds * (pp === p1 ? 1 : -1), y, pp[1] - nz * ds * (pp === p1 ? 1 : -1), d * 0.9, 0.785]);
+      for (const pp of [p1, p2]) for (const y of [yb + k, yt - k]) ties.push([pp[0] - nx * k * (pp === p1 ? 1 : -1), y, pp[1] - nz * k * (pp === p1 ? 1 : -1), d * 0.9, 0.785]);
       const g = terrain.inside(cx, cz) ? terrain.heightAt(cx, cz) : floor;
-      chairs.push([cx + nx * half * 0.6, g, cz + nz * half * 0.6, chairH(yb - g)]);
-      chairs.push([cx - nx * half * 0.6, g, cz - nz * half * 0.6, chairH(yb - g)]);
+      // (the cradle's top under the stirrup's bottom bar — its underside, not its axis)
+      chairs.push([cx + nx * half * 0.6, g, cz + nz * half * 0.6, chairH(yb - ds / 2 - g)]);
+      chairs.push([cx - nx * half * 0.6, g, cz - nz * half * 0.6, chairH(yb - ds / 2 - g)]);
     }
   }
   return { type: 'cage', outlineId: o.id, bars, chairs, frogs, ties, tied: true, d, step };

@@ -260,7 +260,9 @@ export class BuildTool {
     app.ui.toast(`Каркас: ${rec.bars.length} стержней`);
     // a slab cage is laid bar by bar with physics, tied as it goes (≤ 2,5 s); a strip cage (stirrups, tied as a
     // whole) is placed as it is
-    if (o.kind === 'rect') this.physics(() => new RebarJob(app, rec, 'rebar-cage', { outlineId: o.id }));
+    // (a strip cage in the game: stirrup after stirrup along the trench, then its long bars let down into them, tied as it goes — ~1,2 s;
+    // in films as before, placed whole)
+    if (o.kind === 'rect' || !app.filmMode) this.physics(() => new RebarJob(app, rec, 'rebar-cage', { outlineId: o.id }));
     else app.journal.act('rebar-cage', { outlineId: o.id }, app.clock, () => app.objects.add(rec));
   }
 
