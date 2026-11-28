@@ -2456,6 +2456,16 @@ if (want("2z")) {
         // U-bars: one by each bar ending at a free edge; legs ≥ 400; the upright in the cover; into no bar
         const ub = c.ubars || [], ends = hz.length / 2;
         let uIn = 0; for (const im of v.ubars.children) { const rU = im.geometry.userData.r; for (let k = 0; k < Math.min(im.count, 16); k++) { for (const [p1, q1] of segsOf(lineOf(im, k))) for (const b of c.bars) { A.set(b[0], b[1], b[2]); B.set(b[3], b[4], b[5]); uIn = Math.max(uIn, -(segSeg(p1, q1, A, B) - rU - b[6] / 2)); } } }
+        // (their cover under and over, each other at the corners)
+        let uLo = 1e9, uHi = -1e9, uX = 0; const ul = [];
+        for (const im of v.ubars.children) { const rU = im.geometry.userData.r; for (let k = 0; k < im.count; k++) { const L = lineOf(im, k); ul.push(segsOf(L).map(([a, b]) => [a, b, rU])); for (const p of L) { uLo = Math.min(uLo, p.y - rU); uHi = Math.max(uHi, p.y + rU); } } }
+        for (let i = 0; i < ul.length; i++) for (let j = i + 1; j < ul.length; j++) for (const [a1, b1, r1] of ul[i]) for (const [a2, b2, r2] of ul[j]) uX = Math.max(uX, -(segSeg(a1, b1, a2, b2) - r1 - r2));
+        const gB = Math.min(...c.chairs.map((ch) => ch[1])), slabTop = Math.max(...hz.map((b) => b[1] + b[6] / 2)) + MMm(40);
+        Object.assign(q, { uCoverLo: +mm(uLo - (yb - c.d / 2 - MMm(40))).toFixed(1), uOverTop: +mm(uHi - (slabTop - MMm(40))).toFixed(1), uCross: +mm(uX).toFixed(2) });
+        // (the top mesh's tails: their slope down into the cell)
+        let tMin = 90, tMax = 0;
+        for (const im of kids(v.tieTails)) { const pos = im.geometry.attributes.position; for (let k = 0; k < im.count; k++) { im.getMatrixAt(k, m); if (m.elements[13] < yMid) continue; const a = P.fromBufferAttribute(pos, 0).applyMatrix4(m).clone(); let far = a, fd = 0; for (let i = 0; i < pos.count; i += 5) { const b = P.fromBufferAttribute(pos, i).applyMatrix4(m); const dd = b.distanceTo(a); if (dd > fd) { fd = dd; far = b.clone(); } } const D = far.sub(a), ang = Math.atan2(Math.abs(D.y), Math.hypot(D.x, D.z)) * 180 / Math.PI; tMin = Math.min(tMin, ang); tMax = Math.max(tMax, ang); } }
+        Object.assign(q, { topTailMin: +tMin.toFixed(0), topTailMax: +tMax.toFixed(0) });
         Object.assign(q, { ubars: ub.length, barEnds: hz.length, uLeg: ub.length ? +mm(ub[0][7]).toFixed(0) : 0, uCover: ub.length ? +mm(ub[0][0] - c.d / 2 - (-0.3)).toFixed(1) : 0, uIn: +mm(uIn).toFixed(2) });
         // no weeds under the cage
         for (let i = 0; i < 8; i++) tc.grass.update();
@@ -2500,6 +2510,8 @@ if (want("2z")) {
   check('rebar slab: the bars end 25–60 mm past the last cross bar, cut flat (2 caps a bar)', S.endMin >= 25 && S.endMax <= 60 && S.caps === 2 * S.rods, JSON.stringify({ endMin: S.endMin, endMax: S.endMax, caps: S.caps, rods: S.rods }));
   check('rebar slab: chairs 4,0–5,5 a m², ≥ 60 mm off the crossings, the saddle at the bar\'s underside (± 0,5 mm), no wire in them', S.chairsM2 >= 4 && S.chairsM2 <= 5.5 && S.chairOff >= 60 && S.saddle <= 0.5 && S.wireInChair === 0, JSON.stringify({ m2: S.chairsM2, off: S.chairOff, saddle: S.saddle, wireIn: S.wireInChair }));
   check('rebar slab: U-bars at the free edges — one by each bar ending there, legs ≥ 400 mm, the upright 40 ± 2 mm in from the face, into no bar (≤ 0,5 mm)', S.ubars === S.barEnds && S.uLeg >= 400 && Math.abs(S.uCover - 40) <= 2 && S.uIn <= 0.5, JSON.stringify({ ubars: S.ubars, ends: S.barEnds, leg: S.uLeg, cover: S.uCover, uIn: S.uIn }));
+  check('rebar slab: the U-bars in the cover (≥ 39 mm over the base, under the top − 40 + 1), none through another at the corners (≤ 0,5 mm)', S.uCoverLo >= -1 && S.uOverTop <= 1 && S.uCross <= 0.5, JSON.stringify({ lo: S.uCoverLo, overTop: S.uOverTop, cross: S.uCross }));
+  check('rebar slab: the top mesh\'s tails slope 25–65° down into the cell', S.topTailMin >= 25 && S.topTailMax <= 65, JSON.stringify({ min: S.topTailMin, max: S.topTailMax }));
   check('rebar slab: no weeds under the cage', S.weeds === 0, JSON.stringify({ weeds: S.weeds }));
   check('thin slab (mats < 50 mm apart): no bent frogs', T.nf === 0, JSON.stringify({ nf: T.nf }));
   check('bars of two sizes (Ø16 beside a Ø12 foot): the foot loop round both, into neither by > 0,5 mm', X.loops === 2 * X.nf && X.nf > 0 && X.wireIn <= 0.5, JSON.stringify({ loops: X.loops, nf: X.nf, wireIn: X.wireIn }));
