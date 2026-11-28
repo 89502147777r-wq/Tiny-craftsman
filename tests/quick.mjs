@@ -2349,6 +2349,54 @@ if (want("2v")) {
     await browser.close();
   }
 }
+if (want("2z")) {
+  // (2026-11-28, the owner's screenshot: «почему лягушки так выглядят и так примыкают к нижнему и верхнему рядам» — a thin tube
+  // scaled with its height, its feet sunk into the bottom mesh, its bridge through the top mesh's lower bars). Every frog drawn
+  // of two cages (the rebar tool's slab cage and the pool's floor): no point of it inside a bar; its feet on a bar of the bottom
+  // mesh and its bridge under a bar of the top mesh (≤ 1 mm); as thick as the cage's bars
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, THREE = await import('three'), RB = await import('/src/world/rebar.js'), PL = await import('/src/world/pool.js');
+    const SC = (await import('/src/config.js')).MODEL_SCALE, mm = (v) => v * SC * 1000;
+    const out = [];
+    const cages = [
+      ['rebar slab', RB.cageForRect({ id: 999, kind: 'rect', x0: -0.6, x1: 0.6, z0: -0.6, z1: 0.6, depth: 0 }, tc.terrain, { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 250 })],
+      ['pool floor', PL.floorCage({ id: 998, o: [-0.9, -0.9], u: [1, 0], L: 3000, W: 2000 }, 0.02)],
+    ];
+    for (const [name, c] of cages) {
+      for (const r of tc.objects.all().filter((q) => q.type === 'cage')) tc.objects.remove(r.id);
+      tc.objects.add(c); tc.rebarView.dirty = true; tc.rebarView.update();
+      const v = tc.rebarView, meshes = v.frogs.isInstancedMesh ? [v.frogs] : v.frogs.children;
+      const m = new THREE.Matrix4(), P = new THREE.Vector3();
+      const A = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Vector3();
+      let worst = 1e9, nf = 0, feet = [], bridge = [], thick = [];
+      for (const im of meshes) for (let k = 0; k < im.count; k++) {
+        im.getMatrixAt(k, m); nf++;
+        const pos = im.geometry.attributes.position, pts = [];
+        for (let i = 0; i < pos.count; i++) pts.push(P.fromBufferAttribute(pos, i).applyMatrix4(m).clone());
+        const y0 = Math.min(...pts.map((q) => q.y)), y1 = Math.max(...pts.map((q) => q.y));
+        let lo = 1e9, hi = 1e9;
+        for (const b of c.bars) {
+          A.set(b[0], b[1], b[2]); B.set(b[3], b[4], b[5]); const L = new THREE.Line3(A, B), rb = b[6] / 2;
+          let dmin = 1e9;
+          for (const q of pts) { L.closestPointToPoint(q, true, Q); dmin = Math.min(dmin, q.distanceTo(Q) - rb); }
+          worst = Math.min(worst, dmin);
+          if (Math.abs(b[1] - b[4]) < 1e-6 && dmin < (0.0015 / SC)) { if (b[1] < (y0 + y1) / 2) lo = Math.min(lo, Math.abs(y0 - (b[1] + rb))); else hi = Math.min(hi, Math.abs(y1 - (b[1] - rb))); }
+        }
+        feet.push(lo); bridge.push(hi);
+        // (its thickness: the narrowest across, at the feet's height)
+        thick.push(2 * im.geometry.parameters.radius * m.getMaxScaleOnAxis());
+        if (nf > 40) break;
+      }
+      out.push({ name, nf, inside: +mm(-worst).toFixed(1), feet: +mm(Math.max(...feet)).toFixed(1), bridge: +mm(Math.max(...bridge)).toFixed(1), thick: +mm(Math.min(...thick)).toFixed(1), d: +mm(c.d).toFixed(1) });
+    }
+    return out;
+  });
+  for (const q of o) check(`frogs (${q.name}): none inside a bar (≤ 0,5 mm), feet on the bottom mesh and the bridge under the top one (≤ 1 mm), as thick as the bars`,
+    q.nf > 0 && q.inside <= 0.5 && q.feet <= 1 && q.bridge <= 1 && Math.abs(q.thick - q.d) < 1, JSON.stringify(q));
+  check('frogs: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
 // ---- 2m. The realist (.claude/agents/realist.md): checks of what the game shows against how it really is ----
 if (want("2m")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
