@@ -243,7 +243,19 @@ export class Excavator {
       const extra = want - Alip, [e0, e1] = this.lips, Hh = Math.min(L * 0.45, 1.5 * extra / L), n = 9, md = [];
       for (let k = 1; k < n; k++) { const u = k / n, bump = 4 * u * (1 - u) * Hh, q = [e0[0] + (e1[0] - e0[0]) * u + up[0] * bump, e0[1] + (e1[1] - e0[1]) * u + up[1] * bump]; mound.add(q); md.push(q); }
       const i0 = poly.findIndex((p) => Math.hypot(p[0] - e0[0], p[1] - e0[1]) < 1e-6), i1 = poly.findIndex((p) => Math.hypot(p[0] - e1[0], p[1] - e1[1]) < 1e-6);
-      if (i0 >= 0 && i1 >= 0) { if ((i0 + 1) % poly.length === i1) poly.splice(i1, 0, ...md); else if ((i1 + 1) % poly.length === i0) poly.splice(i0, 0, ...md.reverse()); }
+      // (the heap goes over the opening between the two lips: the polygon's run from one lip to the other along the cut line — at some
+      // tilts there are points of it between them, and the heap was not put in at all: the full bucket's top came and went — the owner)
+      if (i0 >= 0 && i1 >= 0 && i0 !== i1) {
+        const N = poly.length, onCut = (a, b) => { for (let i = (a + 1) % N; i !== b; i = (i + 1) % N) if (Math.abs(S.lip(poly[i])) > L * 0.01) return false; return true; };
+        const span = (a, b) => (b - a + N) % N;
+        let a = -1, b = -1, rev = false;
+        if (onCut(i0, i1) && (!onCut(i1, i0) || span(i0, i1) <= span(i1, i0))) { a = i0; b = i1; } else if (onCut(i1, i0)) { a = i1; b = i0; rev = true; }
+        if (a >= 0) {
+          const ins = rev ? md.slice().reverse() : md, k = span(a, b) - 1;
+          // (the cut line's own points between the lips go — the heap stands on the opening instead)
+          if (a + 1 + k <= N) poly.splice(a + 1, k, ...ins); else { poly.splice(a + 1, N - a - 1, ...ins); poly.splice(0, k - (N - a - 1)); }
+        }
+      }
     }
     if (poly.length < 3) { this.soil.visible = false; return; }
     // (its top: the points on the level or the heap — between two of them more points, for the lumps to show)
