@@ -252,6 +252,8 @@ export class Excavator {
     const TAN = Math.tan(40 * Math.PI / 180), hv = [up[1], -up[0]], sOf = (p) => p[0] * hv[0] + p[1] * hv[1], yOf = (p) => p[0] * up[0] + p[1] * up[1];
     const isLip = (p) => this.lips.some((l) => Math.hypot(p[0] - l[0], p[1] - l[1]) < 1e-6), free0 = isLip(e0), free1 = isLip(e1);
     const n = 14, s0 = sOf(e0), s1 = sOf(e1), y0 = yOf(e0), y1 = yOf(e1), ds = Math.abs(s1 - s0) / n;
+    // (the upper lip: the one that is not this cut's free end — the top of the wall it leans on)
+    const uL = this.lips.find((l) => !(Math.hypot(l[0] - e0[0], l[1] - e0[1]) < 1e-6 && free0) && !(Math.hypot(l[0] - e1[0], l[1] - e1[1]) < 1e-6 && free1)) || this.lips[0], yU = yOf(uL), sU = sOf(uL);
     const P = this.sec, inSec = (q) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
     const [l0, l1] = this.lips, lx = l1[0] - l0[0], ly = l1[1] - l0[1], cen = P.reduce((a, p) => [a[0] + p[0] / P.length, a[1] + p[1] / P.length], [0, 0]);
     const side = (q) => Math.sign(lx * (q[1] - l0[1]) - ly * (q[0] - l0[0])), inner = side(cen);
@@ -263,6 +265,8 @@ export class Excavator {
       for (let k = 1; k < n; k++) {
         const u = k / n, Lp = [e0[0] + (e1[0] - e0[0]) * u, e0[1] + (e1[1] - e0[1]) * u], sp = sOf(Lp);
         let Y = Yt; if (free0) Y = Math.min(Y, y0 + TAN * Math.abs(sp - s0)); if (free1) Y = Math.min(Y, y1 + TAN * Math.abs(sp - s1));
+        // (leaning on the wall only up to its top edge — the upper lip: over it the heap's face from there is no steeper than it stands)
+        if (!(free0 && free1)) Y = Math.min(Y, yU + TAN * Math.abs(sp - sU));
         let hh = Math.max(0, Y - yOf(Lp));
         if (hh > 0 && !ok([Lp[0] + up[0] * hh, Lp[1] + up[1] * hh])) { let a = 0, b = hh; for (let it = 0; it < 12; it++) { const m = (a + b) / 2; if (ok([Lp[0] + up[0] * m, Lp[1] + up[1] * m])) a = m; else b = m; } hh = a; }
         h.push([Lp, hh]);
@@ -278,8 +282,10 @@ export class Excavator {
     if (most > extra) { let a = yMin, b = yMax; for (let it = 0; it < 22; it++) { const m = (a + b) / 2; if (area(shape(m)) < extra) a = m; else b = m; } H = shape((a + b) / 2); }
     const pts = H.map(([Lp, v]) => [Lp[0] + up[0] * v, Lp[1] + up[1] * v]), all = [e0, ...pts, e1];
     // (for the tests: its steepest face to the level, and points through the steel)
-    let steep = 0; for (let k = 1; k < all.length; k++) { const dS = Math.abs(sOf(all[k]) - sOf(all[k - 1])), dY = Math.abs(yOf(all[k]) - yOf(all[k - 1])); if (dS > 1e-9 && yOf(all[k]) !== yOf(all[k - 1])) steep = Math.max(steep, Math.atan2(dY, dS)); }
-    this._heapFit = { need: extra, got: area(H), most, steep: steep * 180 / Math.PI, bad: pts.filter((q) => !ok(q)).length };
+    // (the faces only — not where the soil meets the steel: the last bit to the wall)
+    let over = 0; if (!(free0 && free1)) for (const q of pts) if (yOf(q) > yU + TAN * Math.abs(sOf(q) - sU) + this.chord * 0.002) over++;
+    let steep = 0; for (let k = 1; k < all.length; k++) { if ((k === 1 && !free0) || (k === all.length - 1 && !free1)) continue; const dS = Math.abs(sOf(all[k]) - sOf(all[k - 1])), dY = Math.abs(yOf(all[k]) - yOf(all[k - 1])); if (dS > 1e-9 && yOf(all[k]) !== yOf(all[k - 1])) steep = Math.max(steep, Math.atan2(dY, dS)); }
+    this._heapFit = { need: extra, got: area(H), most, steep: steep * 180 / Math.PI, bad: pts.filter((q) => !ok(q)).length, over };
     return pts;
   }
   // the soil in it (share of a heaped bucket): up to where it would run out, a heap on top — as dug soil lies in a

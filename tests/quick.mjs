@@ -1620,7 +1620,7 @@ if (want('2i⁰')) {
           E.boom = E.boomGoal = lb[0] + (lb[1] - lb[0]) * bi / 4; E.curl = E.curlGoal = lc[0] + (lc[1] - lc[0]) * (0.55 + 0.45 * ci / 72); E._apply(); E.root.updateMatrixWorld(true);
           const up = E._upLocal(), Sf = E._surface(up); if (!Sf.g) { prev = null; continue; }   // (the opening facing up enough to hold a heap)
           const share = Math.min(1, E.holdShare()); E._heapFit = null; E._fill(share); if (!E.soil.visible) { tried++; miss++; continue; }
-          const F = E._heapFit; if (F) { const Alip = E._area(E._belowF(Sf.lip)), r = (Alip + F.got) / (share * E.secRef); vol = [Math.min(vol[0], r), Math.max(vol[1], r)]; steep = Math.max(steep, F.steep); bad += F.bad; }
+          const F = E._heapFit; if (F) { const Alip = E._area(E._belowF(Sf.lip)), r = (Alip + F.got) / (share * E.secRef); vol = [Math.min(vol[0], r), Math.max(vol[1], r)]; steep = Math.max(steep, F.steep); bad += F.bad + (F.over || 0); }
           const P = E.soil.geometry.attributes.position; let hi = -Infinity; for (let i = 0; i < P.count; i++) hi = Math.max(hi, Sf.g([P.getY(i), P.getZ(i)]) - Sf.at);
           tried++; hi /= E.chord; if (prev != null) jump = Math.max(jump, Math.abs(hi - prev)); prev = hi;
         } }
