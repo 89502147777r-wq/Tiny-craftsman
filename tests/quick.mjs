@@ -213,7 +213,13 @@ if (want("2")) {
     tc.markTool.down(new V(0.55, 0.1, 0.1)); tc.markTool.move(new V(0.8, 0.1, 0.1)); tc.markTool.up();
     tc.markTool.down(new V(0.8, 0.1, 0.3)); tc.markTool.up(); tc.markTool.finishTrench();
     tc.setTool('form'); tc.formTool.setMode('outline'); tc.formTool.down(new V(0.68, 0.09, 0.1), e);
+    await (await import('/src/world/physics.js')).loadPhysics();
     tc.setTool('rebar'); tc.rebarTool.setMode('cage'); tc.rebarTool.down(new V(0.68, 0.09, 0.1), e);
+    // (the strip cage goes in stirrup by stirrup, its long bars let down into them, tied as it goes: ≤ 1,5 s; on the plan; nothing at once)
+    { const job = tc.physJob, n0 = tc.objects.all('cage').length; let s = 0, jump = 0, last = 0;
+      for (; s < 200 && tc.physJob; s++) { tc.simulate(1 / 60, 1 / 60); const L = tc.rebarView.live; if (L) { jump = Math.max(jump, (L.rods.length - last) / Math.max(1, job?.rec.bars.length)); last = L.rods.length; } }
+      const r = tc.objects.all('cage').at(-1), off = job && r ? Math.max(...r.bars.flatMap((b, k) => b.slice(0, 6).map((x, i) => Math.abs(x - job.rec.bars[k][i])))) * SC * 1000 : -1;
+      out.strip = { job: !!job, secs: +(s / 60).toFixed(2), added: tc.objects.all('cage').length - n0, tied: !!r?.tied, offMm: +off.toFixed(2), jump: +jump.toFixed(3), stirrups: job ? new Set(job.pieces.filter((p) => Math.abs(job.rec.bars[p.bar][4] - job.rec.bars[p.bar][1]) > job.rec.d).map((p) => p.at)).size : 0 }; }
     // concrete: formwork round the pit holds it; the pumped volume is exact; undo exact
     {
       const o = tc.objects.all('outline').find((x) => x.kind === 'rect');
@@ -379,6 +385,7 @@ if (want("2")) {
   check('free brickwork: along the slab edge, continues the course (260 mm, level), next course 77 mm up, red with nothing under, on blockwork, undo; blocks on the free bricks, side by side', play.tiers?.laid === 4 && play.tiers.okAll && play.tiers.red && play.tiers.along && Math.abs(play.tiers.stepMm - 260) < 1 && play.tiers.level && Math.abs(play.tiers.upMm - 77) < 1 && Math.abs(play.tiers.onBlockMm - 12) < 2 && play.tiers.undo && Math.abs(play.tiers.blockOnBricks?.glueMm - 3) < 1 && play.tiers.blockOnBricks.noWall && play.tiers.blockOnBricks.besideLevel && Math.abs(play.tiers.blockOnBricks.stepMm - 603) < 2, JSON.stringify(play.tiers));
   check('walls: a block carried from the pallet (let go in the open → back), laid at its place with mortar, undo', play.walls.refused && play.walls.laid && play.walls.bed && play.walls.errMm < 2 && play.walls.back && play.walls.rows === 3, JSON.stringify(play.walls));
   check('shovel takes spilled fresh concrete and tips it into the form, volume exact, undo', play.shovelConc.loaded && play.shovelConc.took && play.shovelConc.vol < 1e-6 && play.shovelConc.undo, JSON.stringify(play.shovelConc));
+  check('strip cage: laid in the game in ≤ 1,5 s — stirrup after stirrup, then the long bars, tied as it goes; saved on the plan (≤ 0,5 mm), ≤ 8 % of its bars a frame', play.strip.job && play.strip.secs <= 1.5 && play.strip.added === 1 && play.strip.tied && play.strip.offMm <= 0.5 && play.strip.jump <= 0.08 && play.strip.stirrups >= 5, JSON.stringify(play.strip));
   check('trench, formwork, cage and ties placed', play.objects.outlines === 2 && play.objects.forms >= 8 && play.objects.cages === 1 && play.objects.tied, JSON.stringify(play.objects));
   await page.reload({ timeout: 120000 });   // (a loaded container: the load event can take more than 30 s)
   await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 120000 });
@@ -2277,7 +2284,9 @@ if (want("2u")) {
     o.man = !!C.man; o.shown = G.visible; o.mats = [...mt._lcabMats].map((m) => m.name).sort().join(',');
     o.clip = [...mt._lcabMats].every((m) => m.clippingPlanes?.length === 6);
     const names = new Set(); G.traverse((m) => { if (m.isMesh && m.name) names.add(m.name.replace(/-[lr]$/, '')); });
-    o.parts = ['door', 'door-glass', 'seal', 'side-mesh', 'roof-mesh', 'lapbar', 'console', 'armrest', 'panel', 'pedal', 'latch', 'hinge'].filter((n) => !names.has(n));
+    o.parts = ['door-glass', 'side-mesh', 'roof-mesh', 'console', 'armrest', 'panel', 'pedal', 'latch', 'hinge'].filter((n) => !names.has(n));
+    // (the owner, 2026-11-28: the front — glass only: no frame, no seal, no wiper, no lap bar)
+    o.gone = ['door', 'seal', 'wiper', 'blade', 'lapbar', 'lapbar-pivot'].filter((n) => names.has(n));
     // the eye: inside the model's cab (the cab's box between the model's side covers, under its roof)
     const e = mt.loader.root.worldToLocal(tc.camera.position.clone()), S = 9000 / 860; o.eye = [e.x * S, e.y * S, e.z * S].map((v) => +v.toFixed(2));
     const grip = (k) => G.worldToLocal(C.sticks[k].localToWorld(new V(0, C.gripH * C.gripAt, 0)));
@@ -2292,12 +2301,10 @@ if (want("2u")) {
     o.feet = ['Left', 'Right'].map((k, i) => +L(C.b[k + 'Foot']).distanceTo(C.feetAt[i ? 'r' : 'l']).toFixed(3));
     o.pedalGap = Math.min(...['Left', 'Right'].flatMap((k) => ['l', 'r'].map((p) => { const f = L(C.b[k + 'Foot']), q = G.worldToLocal(C.pedals[p].pv.localToWorld(new V(0, 0.01, 0.1))); return Math.abs(f.x - q.x) - 0.045 - 0.05; }))) * 1000 | 0;
     // (the knees under the lap bar by ≥ 12 cm; the panels standing on the armrests; the grip's top over the fist by 40–60 mm)
-    const bar = G.getObjectByName('lapbar'); bar.geometry.computeBoundingBox(); const barLow = Math.min(...[0, 0.5].map(() => 0)) + (() => { const P = bar.geometry.attributes.position; let lo = 9; for (let i = 0; i < P.count; i++) if (Math.abs(P.getX(i)) < 0.25) lo = Math.min(lo, P.getY(i)); return lo; })();
-    o.kneeGap = +(barLow - Math.max(L(C.b.LeftLeg).y, L(C.b.RightLeg).y)).toFixed(3);
     o.panelLow = Math.min(...['l', 'r'].map((k) => { const pn = G.getObjectByName('panel-' + k); const b = new (tc.camera.position.constructor === V ? (pn.geometry.boundingBox?.constructor || Object) : Object)(); void b; pn.parent.updateMatrixWorld(true); return G.worldToLocal(pn.parent.localToWorld(new V(0, -0.085, 0))).y; }));
     o.gripOver = ['l', 'r'].map((k) => +(G.worldToLocal(C.sticks[k].localToWorld(new V(0, C.gripH, 0))).y - Math.max(...['Index1', 'Index2', 'Index3'].map((j) => L(C.b[(k === 'l' ? 'Left' : 'Right') + 'Hand' + j]).y))).toFixed(3));
-    // (the door's pane ~0,6 of the width between the posts)
-    { const gl = G.getObjectByName('door-glass'); gl.geometry.computeBoundingBox(); const bb = gl.geometry.boundingBox; o.pane = +((bb.max.x - bb.min.x) / 0.94).toFixed(2); }
+    // (the door — one pane over the whole front)
+    { const gl = G.getObjectByName('door-glass'); gl.geometry.computeBoundingBox(); const bb = gl.geometry.boundingBox; o.pane = +((bb.max.x - bb.min.x) / 0.94).toFixed(2); o.paneH = +((bb.max.y - bb.min.y) / 1.5).toFixed(2); }
     // (gloves: the hands' skin grey)
     { let g = 0; C.man.traverse((m) => { const a = m.isSkinnedMesh && m.geometry.attributes.aGlove; if (a) for (let i = 0; i < a.count; i++) if (a.getX(i) > 0.5) g++; }); o.glove = g; }
     // (the bucket let down: on the ground, its bottom level, after the entry settles)
@@ -2313,7 +2320,7 @@ if (want("2u")) {
   });
   check('loader cab: the model\'s own cab cut away (body, its side covers, back glass), the real-size cab shown with every part', o.man && o.shown && o.clip && /body/.test(o.mats) && /window_cover/.test(o.mats) && /back_window/.test(o.mats) && o.parts.length === 0, JSON.stringify(o));
   check('loader cab: the eye inside its cab (between the side covers, under the roof, behind the door)', o.eye[0] > -0.85 && o.eye[0] < 0.4 && o.eye[1] > 1.6 && o.eye[1] < 2.2 && Math.abs(o.eye[2]) < 0.4, JSON.stringify(o.eye));
-  check('loader cab: the hands round the grips (the wrist ≤ 0,1 m), the wrist near straight, the elbow bent, the grip leans; the grip\'s top 40–60 mm over the fist; grey gloves; the boots on the floor beside the free pedals (≥ 30 mm); the knees ≥ 12 cm under the lap bar; the panels on the armrests; the pane ~0,6 of the width; no head; the bucket let down; the sky through the roof\'s window; the shirt dark, matt, with folds, long sleeves', Math.max(...o.handRest, ...o.handFull) <= 0.1 && Math.max(...o.wrist) <= 30 && Math.min(...o.elbow) >= 80 && Math.max(...o.elbow) <= 135 && o.tilt > 0.2 && Math.min(...o.gripOver) >= 0.035 && Math.max(...o.gripOver) <= 0.062 && o.glove > 50 && Math.max(...o.feet) <= 0.05 && o.pedalGap >= 30 && o.kneeGap >= 0.12 && o.panelLow >= -0.645 && o.pane >= 0.55 && o.pane <= 0.7 && o.headShown === 0 && o.goal[0] === 0 && o.goal[1] === 0 && Math.abs(o.arm) < 0.03 && o.roofCut && o.sky[0] === 'MeshBasicMaterial' && o.sky[1] <= 0.35 && o.shirt[0] <= 0.32 && o.shirt[1] >= 0.9 && o.shirt[2] && o.sleeve, JSON.stringify(o));
+  check('loader cab: the hands round the grips (the wrist ≤ 0,1 m), the wrist near straight, the elbow bent, the grip leans; the grip\'s top 40–60 mm over the fist; grey gloves; the boots on the floor beside the free pedals (≥ 30 mm); the panels on the armrests; the front glass only (the whole width and height, no frame, seal, wiper or lap bar); no head; the bucket let down; the sky through the roof\'s window; the shirt dark, matt, with folds, long sleeves', Math.max(...o.handRest, ...o.handFull) <= 0.1 && Math.max(...o.wrist) <= 30 && Math.min(...o.elbow) >= 80 && Math.max(...o.elbow) <= 135 && o.tilt > 0.2 && Math.min(...o.gripOver) >= 0.035 && Math.max(...o.gripOver) <= 0.062 && o.glove > 50 && Math.max(...o.feet) <= 0.05 && o.pedalGap >= 30 &&  o.panelLow >= -0.645 && o.pane >= 0.95 && o.paneH >= 0.95 && o.gone.length === 0 && o.headShown === 0 && o.goal[0] === 0 && o.goal[1] === 0 && Math.abs(o.arm) < 0.03 && o.roofCut && o.sky[0] === 'MeshBasicMaterial' && o.sky[1] <= 0.35 && o.shirt[0] <= 0.32 && o.shirt[1] >= 0.9 && o.shirt[2] && o.sleeve, JSON.stringify(o));
   check('loader cab: off — the model\'s cab back, the inside hidden', !o.offShown && !o.offClip, JSON.stringify({ offShown: o.offShown, offClip: o.offClip }));
   check('loader cab: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

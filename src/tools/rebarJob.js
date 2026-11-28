@@ -12,13 +12,14 @@ import { rodsOf, meshLocal, meshCentre, frogPose } from '../world/rebar.js';
 //           then the top mat bar by bar onto the frogs; tied as it goes
 // Bars that are already there (other cages, bars, meshes), chairs and frogs are fixed
 // supports. The final poses go into the record.
-const S = MODEL_SCALE, M = (m) => m / S;
+const S = MODEL_SCALE, M = (m) => m / S, MM = (mm) => mm / 1000 / S;
 // (the owner: the whole cage in 2–3 s — every phase gets a fixed share of the time, the bars of a phase spread over it however many
 // they are; films keep the old bar-by-bar tempo)
 // (the realist, 355: everything comes moving ≥ 3 frames — the bottom bars dropped 70 mm (0,12 s), the top ones lowered 70 mm with
 // gravity's ease and a 1 mm bounce, ≤ 20 in the air; the ties go as a front from the corner by the camera; the frogs set down 45 mm,
 // their feet tied as they stand, the bridge when the top bar lies on it; the U-bars slid on from outside last; the sound in bursts)
 export const CAGE_T = { start: 0.1, mat: 0.38, gap: 0.1, frogs: 0.25, top: 0.27, kin: 0.1, drop: 0.07, settle: 0.06, cap: 0.15,
+  strip: { stirrups: 0.45, long: 0.25, front: 0.15 },
   front: [0.35, 0.25], frogDrop: 0.045, frogFall: 0.07, ubars: 0.2, ubarSlide: 0.08, ubarIn: 0.06, bounce: 0.04 };
 const KIN_FILM = 0.35;
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _A = new THREE.Vector3(), _B = new THREE.Vector3();
@@ -130,6 +131,7 @@ export class RebarJob {
     // (a phase: its bars spread evenly over `dur` — in the game; one by one at the old tempo in films)
     const phase = (list, kin, dur) => { const st = Q ? dur / Math.max(1, list.length) : undefined; list.forEach((b) => single(b, kin, st)); };
     // along X first (they lie on the chairs), then the cross bars on them
+    if (Q && r.bars.some((b) => Math.abs(b[4] - b[1]) > r.d)) { this._strip(r, near, at); this._ties(r); return; }
     const alongX = (b) => Math.abs(b[3] - b[0]) >= Math.abs(b[5] - b[2]);
     this.bursts = [];   // [t0, t1, vol] — the clink while a phase lands
     const burst = (t0, vol, tail = 0.12) => this.bursts.push([t0, at + tail, vol]);
@@ -175,7 +177,12 @@ export class RebarJob {
       this.uEnd = u0 + C.ubars + C.ubarSlide;
       this.bursts.push([u0, this.uEnd, 0.35]);
     }
-    // (tied as it is laid: a crossing's wire appears once both its bars lie — bottom ones landed, top ones set down)
+    this._ties(r);
+  }
+
+  // (tied as it is laid: a crossing's wire appears once both its bars lie — bottom ones landed, top ones set down)
+  _ties(r) {
+    const Q = this.quick, C = CAGE_T, { cx, cz } = this.from;
     this._half = Math.max(...r.bars.map((b) => Math.max(Math.abs(b[0] - cx) + Math.abs(b[2] - cz), Math.abs(b[3] - cx) + Math.abs(b[5] - cz))), 1e-6);
     this._yMid = (Math.min(...r.bars.map((b) => b[1])) + Math.max(...r.bars.map((b) => b[1]))) / 2;
     this.tieAt = (r.ties || []).map((t) => {
@@ -191,8 +198,30 @@ export class RebarJob {
       if (!Q) return a;
       // (a front across the mesh from the near corner — the tiers go row after row; not a flash along a whole bar)
       const f = Math.max(0, Math.min(1, (this.from.sx * (t[0] - this.from.cx) + this.from.sz * (t[2] - this.from.cz) + this._half) / (2 * this._half)));
-      return a + 0.05 + f * C.front[t[1] > this._yMid ? 1 : 0];   // (f 0 by the camera: the tiers follow the layers from there)
+      return a + 0.05 + f * (this.stripFront ?? C.front[t[1] > this._yMid ? 1 : 0]);   // (f 0 by the camera: the tiers follow the layers from there)
     });
+  }
+
+  // a strip cage (quick): the stirrups one after another along the trench from the end by the camera, each let down 70 mm (its four
+  // bars together), then the long bars let down into them
+  _strip(r, near, t0) {
+    const C = CAGE_T, S = C.strip; this.stripFront = S.front; const up = (b) => Math.abs(b[4] - b[1]) > r.d, groups = [];
+    // (the record keeps a stirrup's 4 bars together: bottom, top, two uprights — the long bars are the ones over 1 m along)
+    const long = r.bars.filter((b) => !up(b) && Math.hypot(b[3] - b[0], b[5] - b[2]) > MM(1000));
+    for (let i = 0; i < r.bars.length; i++) { const b = r.bars[i]; if (long.includes(b)) continue; const g = groups.at(-1); if (g && g.length < 4) g.push(b); else groups.push([b]); }
+    const { cx, cz, sx, sz } = this.from, key = (g) => sx * ((g[0][0] + g[0][3]) / 2 - cx) + sz * ((g[0][2] + g[0][5]) / 2 - cz);
+    groups.sort((a, b) => key(a) - key(b));
+    let at = t0;
+    const put = (b, when) => {
+      const c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2];
+      const pc = this._piece([[b[0] - c[0], b[1] - c[1], b[2] - c[2], b[3] - c[0], b[4] - c[1], b[5] - c[2], b[6]]], c, when, M(C.drop));
+      pc.bar = r.bars.indexOf(b); pc.kin = true; pc.kt = Math.sqrt(2 * C.drop / 9.81);
+    };
+    groups.forEach((g, k) => { const w = at + S.stirrups * k / Math.max(1, groups.length); for (const b of g) put(b, w); });
+    this.bursts = [[at + 0.12, at + S.stirrups + 0.12, 0.5]];
+    at += S.stirrups + C.gap;
+    const L = near(long, true); L.forEach((b, k) => put(b, at + S.long * k / Math.max(1, L.length)));
+    this.bursts.push([at + 0.12, at + S.long + 0.12, 0.45]);
   }
 
   update(dt) {
