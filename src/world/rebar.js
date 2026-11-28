@@ -41,7 +41,7 @@ export class RebarView {
     this.frogTies = this.tieNear; this.frogLoops = this.tieNear;      // (old names: the frogs' wire is in the same groups)
     this._wires = []; this._geo = new Map(); this._camAt = null; this.wireAll = false;
     // U-bars at the slabs' free edges: one instanced mesh per (height, d, leg), the rebar's material
-    this.ubars = new THREE.Group(); this.ubars.name = 'ubars'; this._uSets = new Map();
+    this.ubars = new THREE.Group(); this.ubars.name = 'ubars'; this._uSets = new Map(); this._tieMemo = new WeakMap();
     // plastic wheel spacers («звёздочки») clipped on the bars: dark grey plastic
     this.stars = new THREE.InstancedMesh(makeStarGeometry(), new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.5 }), this.max.stars);
     // (the bars' own shadows: thin lines nobody sees — and the whole cage drawn again into the sun's
@@ -133,9 +133,14 @@ export class RebarView {
       // (the tail: one of 6 ways, by the crossing — not a forest of the same antennae; the first from there that runs into no bar)
       const f = Math.sin(C.x * 9137.1 + C.z * 7331.7) * 43758.5453, v0 = Math.floor((f - Math.floor(f)) * 6);
       let v = v0;
-      const near = (bars || []).filter((q) => Math.hypot((q[0] + q[2]) / 2 - C.x, (q[1] + q[3]) / 2 - C.z) < Math.hypot(q[2] - q[0], q[3] - q[1]) / 2 + MM(60));
+      // (the bars within 60 mm of the crossing in plan — by the distance to the bar itself, not to its middle: a 10 m bar's middle is
+      // «near» everything, and every tie tried all the cage's bars at 36 points)
+      const near = (bars || []).filter((q) => {
+        const dx = q[2] - q[0], dz = q[3] - q[1], L2 = dx * dx + dz * dz, u = L2 > 0 ? Math.max(0, Math.min(1, ((C.x - q[0]) * dx + (C.z - q[1]) * dz) / L2)) : 0;
+        return Math.hypot(q[0] + dx * u - C.x, q[1] + dz * u - C.z) < MM(60) + q[6];
+      });
       for (let k = 0; k < TAILS.length; k++) {
-        const vv = (v0 + k) % TAILS.length, T = tailLine(lo, top, vv);
+        const vv = (v0 + k) % TAILS.length, T = tailOf(key, lo, top, vv);
         let ok = true;
         for (let j = 1; j <= 6 && ok; j++) {
           const lp = T.at.clone().addScaledVector(T.dir, T.len * j / 6), wp = new THREE.Vector3().addScaledVector(X, lp.x).addScaledVector(Y, lp.y).addScaledVector(Z, lp.z).add(C);
@@ -172,9 +177,15 @@ export class RebarView {
       const bridges = fl.slice(f0).map(([P]) => P).filter((P) => !P.chair);
       for (const t of list) {
         if (kt++ >= nT) break;
-        const X = crossOf(r, t);
+        // (a tie's wire worked out once — its crossing, frame, shapes and tail — and kept by the tie itself: a cage going in is drawn
+        // again every frame, 2–3 thousand ties of 64 rays and a tail search each were seconds a frame)
+        let Mo = this._tieMemo.get(t);
+        if (!Mo) { Mo = { X: crossOf(r, t) }; this._tieMemo.set(t, Mo); }
+        const X = Mo.X;
+        if (X && X.top && bridges.some((P) => Math.hypot(P.x - t[0], P.z - t[2]) < MM(30))) continue;
+        if (Mo.w) { for (const w of Mo.w) { W.push({ ...w, id }); for (const k of [w.ring, w.near, w.tail]) if (k) keep.add(k); } nt++; continue; }
+        const w0 = W.length, save = () => { Mo.w = W.slice(w0).map(({ id: _i, ...w }) => (void _i, w)); };
         if (X) {
-          if (X.top && bridges.some((P) => Math.hypot(P.x - t[0], P.z - t[2]) < MM(30))) continue;
           const C = new THREE.Vector3(t[0], t[1], t[2]), obs = [
             { p: new THREE.Vector3(t[0], t[1] - X.rl, t[2]), dir: new THREE.Vector3(X.l[0], 0, X.l[1]), r: X.rl },
             { p: new THREE.Vector3(t[0], t[1] + X.ru, t[2]), dir: new THREE.Vector3(X.u[0], 0, X.u[1]), r: X.ru }];
@@ -189,13 +200,13 @@ export class RebarView {
             for (const q of ups) obs.push({ p: new THREE.Vector3(q[0], t[1], q[1]), dir: new THREE.Vector3(0, 1, 0), r: q[6] / 2 });
           }
           const Xd = diag(sg);
-          crossTie(Xd, C, obs, id, X.top, cageLevels(r)?.all); nt++;
+          crossTie(Xd, C, obs, id, X.top, cageLevels(r)?.all); nt++; save();
           continue;
         }
         const R = Math.round((t[3] || MM(7)) / MM(0.5)) * MM(0.5);
         p.set(t[0], t[1], t[2]);
         q.setFromEuler(e.set(Math.PI / 2, 0, t[4] || 0.785)); s.setScalar(1);
-        ringTie(R, m.compose(p, q, s), id, p); nt++;
+        ringTie(R, m.compose(p, q, s), id, p); nt++; save();
       }
     };
     for (const r of recs) {
@@ -783,6 +794,14 @@ function crossOf(cage, t) {
   }
   M.set(k, out);
   return out;
+}
+// (a tail way of a loop's shape: worked out once a shape — the loop's path is 64 rays; every tie of that shape has the same ways)
+const _tails = new Map();
+function tailOf(key, lo, top, v) {
+  const k = key + '|' + v;
+  let T = _tails.get(k);
+  if (!T) { if (_tails.size > 4000) _tails.clear(); T = tailLine(lo, top, v); _tails.set(k, T); }
+  return T;
 }
 // The wire round bars in its own frame (x across in its plane, y up, the plane z = 0): obs — bars {p, dir, r} (lines) or feet {p, q, r}
 // (segments), local. Each ray from the origin in the plane comes in from outside to where the wire would touch one (its centre line the
