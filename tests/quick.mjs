@@ -2361,7 +2361,9 @@ if (want("2z")) {
     const SC = (await import('/src/config.js')).MODEL_SCALE, mm = (v) => v * SC * 1000, MMm = (v) => v / 1000 / SC;
     const out = [];
     const rect = (slab) => { const c = RB.cageForRect({ id: 999, kind: 'rect', x0: -0.3, x1: 0.3, z0: -0.3, z1: 0.3, depth: 0 }, tc.terrain, { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab }); c.tied = true; return c; };
-    const cages = [['rebar slab', rect(250)], ['pool floor', PL.floorCage({ id: 998, o: [-0.9, -0.9], u: [1, 0], L: 3000, W: 2000 }, 0.02)], ['thin slab 160', rect(160)]];
+    // (bars of two sizes: the bottom mesh's top row Ø16 on the Ø12 row under, the frog Ø12 — its foot loop round both)
+    const mixed = rect(250); { const zb = mixed.bars.filter((b) => b[0] === b[3]), y0 = Math.min(...zb.map((b) => b[1])); for (const b of zb) if (Math.abs(b[1] - y0) < 1e-9) { b[6] = MMm(16); b[1] += MMm(2); b[4] += MMm(2); } }
+    const cages = [['rebar slab', rect(250)], ['pool floor', PL.floorCage({ id: 998, o: [-0.9, -0.9], u: [1, 0], L: 3000, W: 2000 }, 0.02)], ['thin slab 160', rect(160)], ['bars Ø16 + Ø12', mixed]];
     for (const [name, c] of cages) {
       for (const r of tc.objects.all().filter((q) => q.type === 'cage')) tc.objects.remove(r.id);
       tc.objects.add(c); tc.rebarView.dirty = true; tc.rebarView.update();
@@ -2394,10 +2396,13 @@ if (want("2z")) {
       const feetAll = c.frogs.map((f) => RB.frogPose(c, f)).filter((P) => P && P.feet).flatMap((P) => P.feet);
       const segD = (q, F) => { const [ax, az, bx, bz, y] = F, ex = bx - ax, ez = bz - az, u = Math.max(0, Math.min(1, ((q.x - ax) * ex + (q.z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(q.x - ax - ex * u, q.y - y, q.z - az - ez * u) - F[5] / 2; };
       let loopIn = 0, tieIn = 0;
-      const pierce = (im, lim) => { let w = 1e9; if (!im) return w; const pos = im.geometry.attributes.position; for (let k = 0; k < Math.min(im.count, lim); k++) { im.getMatrixAt(k, m); for (let i = 0; i < pos.count; i += 2) { const q = P.fromBufferAttribute(pos, i).applyMatrix4(m); for (const F of feetAll) w = Math.min(w, segD(q, F)); if (im === v.frogLoops) for (const b of hz) { A.set(b[0], b[1], b[2]); B.set(b[3], b[4], b[5]); new THREE.Line3(A, B).closestPointToPoint(q, true, Q); w = Math.min(w, q.distanceTo(Q) - b[6] / 2); } } } return w; };
-      if (v.frogLoops && v.frogLoops.count) loopIn = -pierce(v.frogLoops, 24);
-      if (feetAll.length) tieIn = -pierce(v.ties, 4000);
-      const ties = (v.frogTies?.count ?? 0) + (v.frogLoops?.count ?? 0), area = (bx1 - bx0) * (bz1 - bz0) * (SC * SC);
+      const pierce = (G, lim, gaps) => { let w = 1e9; if (!G) return w; let n = 0; for (const im of G.isInstancedMesh ? [G] : G.children) { const pos = im.geometry.attributes.position; for (let k = 0; k < im.count && n < lim; k++, n++) { im.getMatrixAt(k, m); let gF = 1e9, gB = 1e9; for (let i = 0; i < pos.count; i += 2) { const q = P.fromBufferAttribute(pos, i).applyMatrix4(m); for (const F of feetAll) { const g = segD(q, F); w = Math.min(w, g); gF = Math.min(gF, g); } if (G === v.frogLoops) for (const b of hz) { A.set(b[0], b[1], b[2]); B.set(b[3], b[4], b[5]); new THREE.Line3(A, B).closestPointToPoint(q, true, Q); const g = q.distanceTo(Q) - b[6] / 2; w = Math.min(w, g); if (Math.abs(b[1] - b[4]) < 1e-9 && b[0] === b[3]) gB = Math.min(gB, g); } } if (gaps) gaps.push(Math.abs(gF - gB)); } } return w; };
+      const gaps = [], nLoops = v.frogLoops ? (v.frogLoops.isInstancedMesh ? v.frogLoops.count : v.frogLoops.children.reduce((a, im) => a + im.count, 0)) : -1;
+      if (nLoops > 0) loopIn = -pierce(v.frogLoops, 24, gaps);
+      // (the wire's gauge: every tie, loop and tail the same, Ø 1,2–1,8 mm)
+      const gauges = [v.ties, v.tieTails, v.frogTies, v.frogLoops].flatMap((G) => (G ? (G.isInstancedMesh ? [G] : G.children) : [])).filter((im) => im.count).map((im) => { im.getMatrixAt(0, m); return +mm(2 * (im.geometry.userData.wire ?? im.geometry.parameters?.tube ?? 0) * m.getMaxScaleOnAxis()).toFixed(2); });
+      if (feetAll.length) tieIn = -Math.min(pierce(v.ties, 4000), v.tieTails ? pierce(v.tieTails, 4000) : 1e9);
+      const cnt = (G) => (G ? (G.isInstancedMesh ? G.count : G.children.reduce((x, im) => x + im.count, 0)) : 0), ties = cnt(v.frogTies) + cnt(v.frogLoops), area = (bx1 - bx0) * (bz1 - bz0) * (SC * SC);
       // (the cover: from the base the chairs stand on to the lowest bar's underside; from the top bar's top to the slab's top)
       const hs = []; for (let z = -0.3 + MMm(40); z <= 0.3 - MMm(40); z += 0.004) for (let x = -0.3 + MMm(40); x <= 0.3 - MMm(40); x += 0.004) hs.push(tc.terrain.heightAt(x, z));
       hs.sort((a, b) => a - b); const g = Math.max(hs[Math.floor((hs.length - 1) * 0.7)], 0), yLo = Math.min(...hz.map((b) => b[1] - b[6] / 2)), yHi = Math.max(...hz.map((b) => b[1] + b[6] / 2));
@@ -2408,7 +2413,9 @@ if (want("2z")) {
       const sup = []; for (let k = c.chairs.length; k < v.chairs.count; k++) { v.chairs.getMatrixAt(k, m); const y0 = m.elements[13], y1 = y0 + m.elements[5];
         sup.push([Math.min(...hz.map((b) => Math.abs(b[1] + b[6] / 2 - y0))), Math.min(...hz.map((b) => Math.abs(b[1] - b[6] / 2 - y1)))].map((x) => +mm(x).toFixed(1))); }
       const supBad = sup.filter(([a, b]) => a > 1 || b > 1).length;
-      out.push({ name, nf, bad, supBad, loopIn: +mm(loopIn).toFixed(1), tieIn: +mm(tieIn).toFixed(1), loops: v.frogLoops?.count ?? -1, bb: [bx0, bx1, bz0, bz1].map((x) => +mm(x).toFixed(0)), inside: +mm(-worst).toFixed(1), feet: +mm(Math.max(...feet, 0)).toFixed(1), bridge: +mm(Math.max(...bridge, 0)).toFixed(1), thick: +mm(Math.min(...thick, 1e9)).toFixed(1),
+      // (cost: the always-drawn ring of a cage tie ≤ 64 triangles; the tails only near — LOD)
+      const tri = (im) => im.geometry.attributes.position.count / 3, ringTri = v.ties.isInstancedMesh ? tri(v.ties) : Math.max(0, ...v.ties.children.map(tri));
+      out.push({ name, nf, bad, supBad, ringTri, tailsNearOnly: !!v.tieTails, gauges: [...new Set(gauges)], gapDiff: +mm(Math.max(0, ...gaps)).toFixed(2), tiesDrawn: v.ties.count, cageTies: c.tied ? c.ties.length : 0, loopIn: +mm(loopIn).toFixed(1), tieIn: +mm(tieIn).toFixed(1), loops: nLoops, bb: [bx0, bx1, bz0, bz1].map((x) => +mm(x).toFixed(0)), inside: +mm(-worst).toFixed(1), feet: +mm(Math.max(...feet, 0)).toFixed(1), bridge: +mm(Math.max(...bridge, 0)).toFixed(1), thick: +mm(Math.min(...thick, 1e9)).toFixed(1),
         d: +mm(c.d).toFixed(1), edge: +mm(edge).toFixed(0), ties, perM2: +(nf / area).toFixed(2), leg: +mm(leg).toFixed(1), coverLo: +mm(yLo - g).toFixed(1), coverHi: +mm(g + MMm(name.includes('160') ? 160 : 250) - yHi).toFixed(1),
         chairs: v.chairs.count, cageChairs: c.chairs.length, frogRecs: c.frogs.length });
     }
@@ -2419,10 +2426,13 @@ if (want("2z")) {
       q.nf > 0 && q.inside <= 0.5 && q.feet <= 1 && q.bridge <= 1 && Math.abs(q.thick - q.d) < 1, JSON.stringify(q));
     check(`frogs (${q.name}): all ≥ 50 mm inside the bars' ends, 3 wire ties each, the legs' straight ≥ 2 d, 0,9–1,6 a m²`,
       q.edge >= 49 && q.ties === 3 * q.nf && q.leg >= 2 * q.d && q.perM2 >= 0.9 && q.perM2 <= 1.6, JSON.stringify(q));
-    check(`frogs (${q.name}): each foot tied with an upright loop round it and its bar (into neither by > 1 mm); the cage's wire not into a foot`,
-      q.loops === 2 * q.nf && q.loopIn <= 1 && q.tieIn <= 0.5, JSON.stringify(q));
+    check(`frogs (${q.name}): each foot tied with an upright loop round it and its bar (into neither by > 1 mm); the cage's wire all there, not into a foot`,
+      q.loops === 2 * q.nf && q.loopIn <= 1 && q.tieIn <= 0.5 && q.tiesDrawn === q.cageTies, JSON.stringify(q));
+    check(`tie wire (${q.name}): a cage tie's ring ≤ 64 triangles, its twisted tail drawn only near`, q.ringTri <= 64 && q.tailsNearOnly, JSON.stringify({ ringTri: q.ringTri }));
+    check(`tie wire (${q.name}): one gauge everywhere — rings, loops, tails Ø 1,2–1,8 mm`, q.gauges.length === 1 && q.gauges[0] >= 1.2 && q.gauges[0] <= 1.8, JSON.stringify(q.gauges));
   }
   { const q = o[0]; check('rebar slab cage: the cover 40 mm to the bars\' faces, under and over', Math.abs(q.coverLo - 40) <= 1 && Math.abs(q.coverHi - 40) <= 1, JSON.stringify(q)); }
+  { const q = o[3]; check('frogs on bars of two sizes (Ø16 beside a Ø12 foot): the foot loop round both, into neither by > 1 mm, the same gap to each (±0,5 mm)', q.loops === 2 * q.nf && q.nf > 0 && q.loopIn <= 1 && q.gapDiff <= 0.5, JSON.stringify(q)); }
   { const q = o[2]; check('thin slab (mats < 50 mm apart): no bent frogs — tall plastic supports instead', q.nf === 0 && q.chairs > q.cageChairs && q.supBad === 0, JSON.stringify(q)); }
   check('frogs: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
