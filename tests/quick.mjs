@@ -1613,14 +1613,18 @@ if (want('2i⁰')) {
       o.soilRebuilds = n; o.soilJumpPct = +(jump / E.chord * 100).toFixed(2);
       // (the owner, 2026-11-28: the full bucket's heap «shows, then is gone» as the boom goes up or the house turns — over the carrying
       // range of the bucket and the boom, a full bucket always has its heap over the lips)
-      { const keep = [E.boom, E.boomGoal, E.curl, E.curlGoal], lc = E.lim.curl, lb = E.lim.boom; let tried = 0, miss = 0, jump = 0;
-        for (let bi = 0; bi <= 4; bi++) { let prev = null; for (let ci = 0; ci <= 24; ci++) {
-          E.boom = E.boomGoal = lb[0] + (lb[1] - lb[0]) * bi / 4; E.curl = E.curlGoal = lc[0] + (lc[1] - lc[0]) * (0.55 + 0.45 * ci / 24); E._apply(); E.root.updateMatrixWorld(true);
+      { const keep = [E.boom, E.boomGoal, E.curl, E.curlGoal], lc = E.lim.curl, lb = E.lim.boom; let tried = 0, miss = 0, jump = 0, vol = [9, 0], steep = 0, bad = 0;
+        // (the realist, 356: what it holds shown — the drawn soil's area = what it holds (± 3 %); its faces ≤ 45°; none out through the
+        // steel; a 0,5° step of the bucket moves its top ≤ 0,03 of the bucket)
+        for (let bi = 0; bi <= 4; bi++) { let prev = null; for (let ci = 0; ci <= 72; ci++) {
+          E.boom = E.boomGoal = lb[0] + (lb[1] - lb[0]) * bi / 4; E.curl = E.curlGoal = lc[0] + (lc[1] - lc[0]) * (0.55 + 0.45 * ci / 72); E._apply(); E.root.updateMatrixWorld(true);
           const up = E._upLocal(), Sf = E._surface(up); if (!Sf.g) { prev = null; continue; }   // (the opening facing up enough to hold a heap)
-          E._fill(1); if (!E.soil.visible) { tried++; miss++; continue; }
+          const share = Math.min(1, E.holdShare()); E._heapFit = null; E._fill(share); if (!E.soil.visible) { tried++; miss++; continue; }
+          const F = E._heapFit; if (F) { const Alip = E._area(E._belowF(Sf.lip)), r = (Alip + F.got) / (share * E.secRef); vol = [Math.min(vol[0], r), Math.max(vol[1], r)]; steep = Math.max(steep, F.steep); bad += F.bad; }
           const P = E.soil.geometry.attributes.position; let hi = -Infinity; for (let i = 0; i < P.count; i++) hi = Math.max(hi, Sf.g([P.getY(i), P.getZ(i)]) - Sf.at);
           tried++; hi /= E.chord; if (prev != null) jump = Math.max(jump, Math.abs(hi - prev)); prev = hi;
         } }
+        o.heapVol = vol.map((x) => +x.toFixed(3)); o.heapSteep = +steep.toFixed(1); o.heapBad = bad;
         [E.boom, E.boomGoal, E.curl, E.curlGoal] = keep; E._apply(); o.heapPoses = tried; o.heapMiss = miss; o.heapJump = +jump.toFixed(3); }
       E.load = 0; frames(2); }
     // the turntable round a full turn: from the eye, no ray down meets the undercarriage inside the cab's box or under its floor (its
@@ -1645,7 +1649,7 @@ if (want('2i⁰')) {
   check('machines: the cab from inside — the driver seated (no head in sight), the model\'s cab hidden and cut away (the owner)', o.man && o.shown && o.parts > 0 && o.hidden && o.clip && o.headShown === 0, JSON.stringify(o));
   check('machines: the cab — the hands on the joysticks as they lean (≤ 0,1 m), the boots on the pedals (they go with the tracks, the joysticks still), the thumbs not up (the owner)', Math.max(...o.handRest, ...o.handFull) <= 0.1 && Math.abs(o.tilt) > 0.2 && Math.max(...o.feet) <= 0.05 && Math.max(...o.thumbUp) <= 0.03 && Math.max(...o.wrist) <= 30 && Math.min(...o.elbow) >= 80 && Math.max(...o.elbow) <= 135 && o.pedal > 0.15 && o.stickDrive <= 0.02, JSON.stringify(o));
   check('machines: the cab — the look turned by the finger, the eye turning about the neck (≤ 0,15 m from the eye at rest); out of the cab the model as it was', o.look > 0.5 && o.lookMax <= 1.9 && o.shoulder >= 0.12 && o.eye0 < 0.15 && o.eye1 < 0.15 && o.fov >= 75 && o.off, JSON.stringify(o));
-  check('machines: a full bucket keeps its heap in every pose it carries in, changing smoothly with the pose (≤ 0,08 of the bucket a 1,4° step; the boom and the bucket over their range — the owner: «то отображается, то исчезает»)', o.heapPoses >= 20 && o.heapMiss === 0 && o.heapJump <= 0.08, JSON.stringify({ poses: o.heapPoses, miss: o.heapMiss, jump: o.heapJump }));
+  check('machines: a full bucket keeps its heap in every pose it carries in, changing smoothly with the pose (≤ 0,03 of the bucket a 0,5° step), what it holds drawn (± 3 %), faces ≤ 45°, none through the steel ( the boom and the bucket over their range — the owner: «то отображается, то исчезает»)', o.heapPoses >= 60 && o.heapMiss === 0 && o.heapJump <= 0.03 && o.heapVol[0] >= 0.97 && o.heapVol[1] <= 1.03 && o.heapSteep <= 45 && o.heapBad === 0, JSON.stringify({ poses: o.heapPoses, miss: o.heapMiss, jump: o.heapJump, vol: o.heapVol, steep: o.heapSteep, bad: o.heapBad }));
   check('machines: the soil in a full bucket steady as the arm moves a little — rebuilt ≤ 1 frame in 3, its top no jump over 3 % of the bucket (the owner: it flickered)', o.soilRebuilds <= 20 && o.soilRebuilds >= 2 && o.soilJumpPct <= 3, JSON.stringify({ n: o.soilRebuilds, jump: o.soilJumpPct, turn: o.soilTurn, key: o.soilKey, vis: o.soilVis, load: o.load }));
   check('machines: the cab — the turntable round a full turn, no track seen through the floor or inside the cab (the owner)', o.floorRays > 1000 && o.floorLeaks === 0, JSON.stringify({ rays: o.floorRays, leaks: o.floorLeaks }));
   check('machines: the cab — no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -2506,6 +2510,40 @@ if (want("2z")) {
       show(null); v._wirePass(new THREE.Vector3(0, 0.1, 0), true);
       out.lod.leftShapes = v._geo.size; out.lod.leftMeshes = kids(v.ties).length + kids(v.tieNear).length + kids(v.tieTails).length;
     }
+    // (the realist, 356: a strip cage as tied in a trench — U-stirrups, the long bars into their corners, the closing bars over them: no
+    // bar through another in any frame (≤ 0,5 mm); the long bars touching the legs ((d + ds) / 2 ± 0,5 mm); the chair's top under the
+    // stirrup's underside (± 0,5 mm); a stirrup's 4 bars one group whatever the width (0,3 / 0,6 / 1,5 m, an L with a 0,8 m leg); no
+    // stirrup nearer a corner than half + d + 25 mm; no chair there at the first frame, each let down)
+    { await (await import('/src/world/physics.js')).loadPhysics(); const J = await import('/src/tools/rebarJob.js'); const st = { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 50, slab: 250 };
+      const res = [], W = new V(), Wb = new V(), Wc = new V(), Wd = new V();
+      for (const [w, pts] of [[0.3, [[-2, 0], [2, 0]]], [0.6, [[-2, 0], [2, 0]]], [1.5, [[-2, 0], [2, 0]]], [0.4, [[-2, 0], [1, 0], [1, 0.8]]]]) {
+        const o = { id: 990, type: 'outline', kind: 'trench', pts: pts.map(([x, z]) => [x / SC, z / SC]), width: w / SC, depth: 0 }, c = RB.cageForTrench(o, tc.terrain, st);
+        const job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: null }); tc.physJob = job;
+        const ds = Math.min(...c.bars.map((b) => b[6])), isS = (b) => Math.abs(b[6] - ds) < 1e-9, up = (b) => Math.abs(b[4] - b[1]) > ds;
+        // groups by the job's times: a stirrup's bottom and legs one time, its top one later
+        const gOf = new Map(); job.pieces.forEach((pc) => { const b = c.bars[pc.bar]; if (!isS(b)) return; const k = [Math.round(((b[0] + b[3]) / 2) * SC * 1000 / 5), Math.round(((b[2] + b[5]) / 2) * SC * 1000 / 5)]; void k; });
+        const S = c.bars.map((b, i) => [b, i]).filter(([b]) => isS(b) && !up(b) && b[1] < Math.min(...c.bars.filter(isS).map((q) => q[1])) + 1e-6);
+        let badGroup = 0; for (const [b] of S) { const legs = job.pieces.filter((pc) => { const q = c.bars[pc.bar]; return isS(q) && up(q) && (Math.hypot(q[0] - b[0], q[2] - b[2]) < 1e-6 || Math.hypot(q[0] - b[3], q[2] - b[5]) < 1e-6); }), bp = job.pieces.find((pc) => c.bars[pc.bar] === b); if (legs.length !== 2 || legs.some((l) => Math.abs(l.at - bp.at) > 1e-9)) badGroup++; }
+        // contact of the long bars with the legs
+        const k = (c.d + ds) / 2; let contact = 0; const longs = c.bars.filter((b) => !isS(b)), legsAll = c.bars.filter((b) => isS(b) && up(b));
+        for (const L of longs) for (const g of legsAll) { const dd = segSeg(W.set(L[0], L[1], L[2]), Wb.set(L[3], L[4], L[5]), Wc.set(g[0], g[1], g[2]), Wd.set(g[3], g[4], g[5])); if (dd < k * 2) contact = Math.max(contact, Math.abs(dd - k)); }
+        // the chairs' tops under the stirrups' undersides
+        const yb = Math.min(...c.bars.filter(isS).map((q) => q[1])); const chair = Math.max(...c.chairs.map((ch) => Math.abs(ch[1] + ch[3] - (yb - ds / 2))));
+        // corners
+        let corner = Infinity; for (const v of o.pts.slice(1, -1)) for (const [b] of S) corner = Math.min(corner, Math.hypot((b[0] + b[3]) / 2 - v[0], (b[2] + b[5]) / 2 - v[1]));
+        // frames: no bar through another (other groups), chairs at the first frame
+        let through = 0, chairs0 = -1;
+        const gid = (i) => { const b = c.bars[i]; if (!isS(b)) return 'L' + i; const x = up(b) ? b[0] : (b[0] + b[3]) / 2, z = up(b) ? b[2] : (b[2] + b[5]) / 2; let best = null, bd = Infinity; for (const [q] of S) { const dd = Math.min(Math.hypot((q[0] + q[3]) / 2 - x, (q[2] + q[5]) / 2 - z), Math.hypot(q[0] - x, q[2] - z), Math.hypot(q[3] - x, q[5] - z)); if (dd < bd) { bd = dd; best = q; } } return 'S' + c.bars.indexOf(best); };
+        for (let f = 0; f < 240 && tc.physJob; f++) {
+          tc.simulate(1 / 60, 1 / 60); const L = tc.rebarView.live; if (!L) continue; if (chairs0 < 0) chairs0 = L.chairs.length;
+          const vis = job.pieces.filter((pc) => job.t >= pc.at).map((pc) => [job._world(pc)[0], gid(pc.bar)]).filter(([r]) => r);
+          for (let a = 0; a < vis.length; a++) for (let b = a + 1; b < vis.length; b++) { const [r1, g1] = vis[a], [r2, g2] = vis[b]; if (g1 === g2) continue;
+            const dd = segSeg(W.set(r1[0], r1[1], r1[2]), Wb.set(r1[3], r1[4], r1[5]), Wc.set(r2[0], r2[1], r2[2]), Wd.set(r2[3], r2[4], r2[5])); through = Math.max(through, (r1[6] + r2[6]) / 2 - dd); }
+        }
+        res.push({ w, n: S.length, badGroup, contactMm: +mm(contact).toFixed(2), chairMm: +mm(chair).toFixed(2), cornerMm: Number.isFinite(corner) ? Math.round(mm(corner)) : null, needCornerMm: Math.round(mm(w / SC / 2 - 0.05 / SC + c.d + 0.025 / SC)), throughMm: +mm(through).toFixed(2), chairs0, secs: +job.end.toFixed(2), done: !tc.physJob });
+        const r = tc.objects.all('cage').at(-1); if (r && r.outlineId == null) tc.objects.remove(r.id);
+      }
+      out.strip = res; }
     // the top mat laid bar by bar by the job (its bars where the record has them)
     { await (await import('/src/world/physics.js')).loadPhysics(); const J = await import('/src/tools/rebarJob.js');
       const c = rect(250, 0.07); show(null); v.wireAll = false;
@@ -2572,6 +2610,7 @@ if (want("2z")) {
   check('thin slab (mats < 50 mm apart): no bent frogs', T.nf === 0, JSON.stringify({ nf: T.nf }));
   check('bars of two sizes (Ø16 beside a Ø12 foot): the foot loop round both, into neither by > 0,5 mm', X.loops === 2 * X.nf && X.nf > 0 && X.wireIn <= 0.5, JSON.stringify({ loops: X.loops, nf: X.nf, wireIn: X.wireIn }));
   check('tie wire by the camera (slab 10 × 10): from 1 m ≤ 250 000 triangles and ≤ 900 tails; from 6 m none; the plain loop ≤ 80 triangles; the shapes let go with the cage', o.lod.near1m <= 250000 && o.lod.tails1m <= 900 && o.lod.far6m === 0 && o.lod.ringTri <= 80 && o.lod.leftShapes === 0 && o.lod.leftMeshes === 0, JSON.stringify(o.lod));
+  check('strip cage as tied in a trench: U-stirrups, the long bars in their corners touching the legs (± 0,5 mm), the closing bars over them; no bar through another in any frame (≤ 0,5 mm); each stirrup one group at any width (0,3 / 0,6 / 1,5 m, an L); the chairs under the stirrups (± 0,5 mm), none at the first frame; no stirrup into a corner; ≤ 1,4 s', o.strip.every((q) => q.done && q.n >= 5 && q.badGroup === 0 && q.contactMm <= 0.5 && q.throughMm <= 0.5 && q.chairMm <= 0.5 && q.chairs0 === 0 && q.secs <= 1.4 && (q.cornerMm == null || q.cornerMm >= q.needCornerMm - 1)), JSON.stringify(o.strip));
   check('the top mat laid bar by bar  onto the frogs, where the record has it (± 1 mm)', o.job.done && o.job.topPieces === o.job.topBars && o.job.topOffMm <= 1, JSON.stringify(o.job));
   check('the quick cage comes moving: bottom bars dropped ≥ 60 mm, the top ones lowered meeting the frogs at > 0,5 m/s, ≤ 20 in the air; the ties a front (≤ 6 % of all a frame, never fewer); the U-bars there before it is saved; the clink ≤ 9 a second, no silence over 0,25 s; a step ≤ 300 ms here (the ties worked out once: was 4 s)', o.moves.dropMm >= 60 && o.moves.touch > 0.5 && o.moves.air <= 20 && o.moves.jump <= 0.06 && o.moves.down === 0 && o.moves.uLive === o.moves.uRec && o.moves.uRec > 0 && o.moves.perS <= 9 && o.moves.silence <= 0.25 && o.moves.p95ms <= 300, JSON.stringify(o.moves));
   check('the quick cage goes as one wave from the corner by the camera: of the first 10 % of each mat\'s ties, of the frogs and of the U-bars ≥ 80 % in its near quarter; the bottom bars saved where the plan has them (≤ 1 mm)', o.wave.botTies >= 0.8 && o.wave.topTies >= 0.8 && o.wave.frogs >= 0.8 && o.wave.ubars >= 0.8 && o.wave.botOffMm <= 1, JSON.stringify(o.wave));

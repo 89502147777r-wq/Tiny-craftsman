@@ -19,7 +19,7 @@ const S = MODEL_SCALE, M = (m) => m / S, MM = (mm) => mm / 1000 / S;
 // gravity's ease and a 1 mm bounce, ≤ 20 in the air; the ties go as a front from the corner by the camera; the frogs set down 45 mm,
 // their feet tied as they stand, the bridge when the top bar lies on it; the U-bars slid on from outside last; the sound in bursts)
 export const CAGE_T = { start: 0.1, mat: 0.38, gap: 0.1, frogs: 0.25, top: 0.27, kin: 0.1, drop: 0.07, settle: 0.06, cap: 0.15,
-  strip: { stirrups: 0.45, long: 0.25, front: 0.15 },
+  strip: { u: 0.3, long: 0.15, close: 0.2, closeDrop: 0.035, front: 0.12 }, chairLead: 0.1, chairDrop: 0.04, chairFall: 0.09,
   front: [0.35, 0.25], frogDrop: 0.045, frogFall: 0.07, ubars: 0.2, ubarSlide: 0.08, ubarIn: 0.06, bounce: 0.04 };
 const KIN_FILM = 0.35;
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _A = new THREE.Vector3(), _B = new THREE.Vector3();
@@ -135,7 +135,13 @@ export class RebarJob {
     const alongX = (b) => Math.abs(b[3] - b[0]) >= Math.abs(b[5] - b[2]);
     this.bursts = [];   // [t0, t1, vol] — the clink while a phase lands
     const burst = (t0, vol, tail = 0.12) => this.bursts.push([t0, at + tail, vol]);
+    if (Q) at = 0.02 + C.chairLead;
     let t0 = at; phase(near(bottom.filter(alongX), true), false, C.mat); burst(t0 + 0.12, 0.62);
+    if (Q) {
+      // (the chairs under each bar along X let down just before it, from the edge by the camera)
+      const xs = this.pieces.filter((pc) => alongX(r.bars[pc.bar]));
+      this.chairT = r.chairs.map((ch) => { let best = Infinity, tt = C.start; for (const pc of xs) { const d2 = Math.abs(r.bars[pc.bar][2] - ch[2]); if (d2 < best) { best = d2; tt = pc.at; } } return Math.max(0.02, tt - C.chairLead); });
+    }
     at += Q ? C.gap : 0.3;
     t0 = at; phase(near(bottom.filter((b) => !alongX(b)), false), false, C.mat); burst(t0 + 0.12, 0.48);
     if (top.length) {
@@ -202,26 +208,41 @@ export class RebarJob {
     });
   }
 
-  // a strip cage (quick): the stirrups one after another along the trench from the end by the camera, each let down 70 mm (its four
-  // bars together), then the long bars let down into them
+  // a strip cage (quick), as tied in a trench (the realist): the chairs, then the stirrups open (U: the bottom bar and the two legs
+  // together) one after another from the end by the camera, each let down 70 mm; the long bars into the U's corners, bottom then top;
+  // the closing top bars one by one over them (35 mm); the ties after them
   _strip(r, near, t0) {
-    const C = CAGE_T, S = C.strip; this.stripFront = S.front; const up = (b) => Math.abs(b[4] - b[1]) > r.d, groups = [];
-    // (the record keeps a stirrup's 4 bars together: bottom, top, two uprights — the long bars are the ones over 1 m along)
-    const long = r.bars.filter((b) => !up(b) && Math.hypot(b[3] - b[0], b[5] - b[2]) > MM(1000));
-    for (let i = 0; i < r.bars.length; i++) { const b = r.bars[i]; if (long.includes(b)) continue; const g = groups.at(-1); if (g && g.length < 4) g.push(b); else groups.push([b]); }
-    const { cx, cz, sx, sz } = this.from, key = (g) => sx * ((g[0][0] + g[0][3]) / 2 - cx) + sz * ((g[0][2] + g[0][5]) / 2 - cz);
+    const C = CAGE_T, S = C.strip; this.stripFront = S.front;
+    const ds = Math.min(...r.bars.map((b) => b[6])), isS = (b) => Math.abs(b[6] - ds) < 1e-9 && r.d - ds > 1e-9, up = (b) => Math.abs(b[4] - b[1]) > ds;
+    const sb = r.bars.filter(isS), yb = Math.min(...sb.map((b) => Math.min(b[1], b[4]))), tol = M(0.001);
+    // (the stirrups by what they are: a bottom bar, its legs at its ends, its top bar over it — grouped by their centre, not by count)
+    const groups = sb.filter((b) => !up(b) && Math.abs(b[1] - yb) < tol).map((b) => ({ bot: b, c: [(b[0] + b[3]) / 2, (b[2] + b[5]) / 2], legs: [], top: null }));
+    const at2 = (b, x, z) => Math.hypot(b[0] - x, b[2] - z) < tol;
+    for (const b of sb) {
+      if (up(b)) { const g = groups.find((g) => at2(b, g.bot[0], g.bot[2]) || at2(b, g.bot[3], g.bot[5])); if (g) g.legs.push(b); }
+      else if (Math.abs(b[1] - yb) >= tol) { const c = [(b[0] + b[3]) / 2, (b[2] + b[5]) / 2], g = groups.find((g) => Math.hypot(g.c[0] - c[0], g.c[1] - c[1]) < tol); if (g) g.top = b; }
+    }
+    const long = r.bars.filter((b) => !isS(b));
+    const { cx, cz, sx, sz } = this.from, key = (g) => sx * (g.c[0] - cx) + sz * (g.c[1] - cz);
     groups.sort((a, b) => key(a) - key(b));
-    let at = t0;
-    const put = (b, when) => {
+    const fall = (h) => Math.sqrt(2 * h / 9.81);
+    const put = (b, when, h) => {
       const c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2];
-      const pc = this._piece([[b[0] - c[0], b[1] - c[1], b[2] - c[2], b[3] - c[0], b[4] - c[1], b[5] - c[2], b[6]]], c, when, M(C.drop));
-      pc.bar = r.bars.indexOf(b); pc.kin = true; pc.kt = Math.sqrt(2 * C.drop / 9.81);
+      const pc = this._piece([[b[0] - c[0], b[1] - c[1], b[2] - c[2], b[3] - c[0], b[4] - c[1], b[5] - c[2], b[6]]], c, when, M(h));
+      pc.bar = r.bars.indexOf(b); pc.kin = true; pc.kt = fall(h); return pc;
     };
-    groups.forEach((g, k) => { const w = at + S.stirrups * k / Math.max(1, groups.length); for (const b of g) put(b, w); });
-    this.bursts = [[at + 0.12, at + S.stirrups + 0.12, 0.5]];
-    at += S.stirrups + C.gap;
-    const L = near(long, true); L.forEach((b, k) => put(b, at + S.long * k / Math.max(1, L.length)));
-    this.bursts.push([at + 0.12, at + S.long + 0.12, 0.45]);
+    let at = 0.02 + C.chairLead; void t0;
+    const gT = groups.map((g, k) => at + S.u * k / Math.max(1, groups.length));
+    groups.forEach((g, k) => { for (const b of [g.bot, ...g.legs]) put(b, gT[k], C.drop); });
+    // (the chairs: each let down just before its stirrup)
+    this.chairT = r.chairs.map((ch) => { let best = Infinity, tt = at; groups.forEach((g, k) => { const d2 = Math.hypot(g.c[0] - ch[0], g.c[1] - ch[2]); if (d2 < best) { best = d2; tt = gT[k]; } }); return Math.max(0.02, tt - C.chairLead); });
+    this.bursts = [[at + 0.12, at + S.u + 0.12, 0.5]];
+    at += S.u + C.gap;
+    const lo = long.filter((b) => b[1] < (yb + Math.max(...long.map((q) => q[1]))) / 2), hi = long.filter((b) => !lo.includes(b));
+    near(lo, true).forEach((b, k) => put(b, at + S.long * k / Math.max(1, lo.length), C.drop)); at += S.long;
+    near(hi, true).forEach((b, k) => put(b, at + S.long * k / Math.max(1, hi.length), C.drop)); this.bursts.push([at - S.long + 0.12, at + 0.12, 0.45]); at += S.long;
+    const tops = groups.filter((g) => g.top);
+    tops.forEach((g, k) => put(g.top, at + S.close * k / Math.max(1, tops.length), S.closeDrop)); this.bursts.push([at + 0.08, at + S.close + 0.08, 0.4]);
   }
 
   update(dt) {
@@ -277,7 +298,9 @@ export class RebarJob {
       this.rec.ubars.forEach((b, i) => { const tt = this.t - this.uT[i]; if (tt < 0) return; const k = 1 - Math.min(1, tt / C.ubarSlide), o = M(C.ubarIn) * k * (2 - k); ubars.push([b[0] - b[3] * o, b[1], b[2] - b[4] * o, ...b.slice(3)]); });
     }
     if (this.quick) this._sound(ties ? ties.length : 0);
-    v.live = { rods: this.pieces.flatMap((pc) => this._world(pc)), chairs: this.chairs || [], frogs, frogLift, frogTie, frogCage: this.frogCage, ties, ubars,
+    // (the chairs: each let down 40 mm just before the bar over it — none there before; the realist)
+    const chairs = this.chairT ? (this.chairs || []).flatMap((ch, i) => { const tt = this.t - this.chairT[i]; if (tt < 0) return []; const u = Math.min(1, tt / CAGE_T.chairFall); return [[ch[0], ch[1] + M(CAGE_T.chairDrop) * (1 - u * u), ch[2], ch[3]]]; }) : this.chairs || [];
+    v.live = { rods: this.pieces.flatMap((pc) => this._world(pc)), chairs, frogs, frogLift, frogTie, frogCage: this.frogCage, ties, ubars,
       frogsTied: this.frogT ? undefined : this.t >= this.end - CAGE_T.settle };
     v.dirty = true;
   }

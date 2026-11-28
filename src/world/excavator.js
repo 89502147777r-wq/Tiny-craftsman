@@ -213,7 +213,13 @@ export class Excavator {
   holdShare() {
     if (!this.sec) return 1;
     const S = this._surface(this._upLocal());
-    return Math.min(1, (this._area(this._belowF(S.lip)) + this.heapMax * S.heap) / this.secRef);
+    const poly = this._belowF(S.lip), A = this._area(poly);
+    // (with a cut to heap on: as much as the heap there can hold — its faces at 40°, against the wall when tilted, not through the steel:
+    // what the bucket shows is what it holds; the rest runs out over the lip)
+    if (S.g) { const run = this._cut(poly, S), e0 = run && poly[run[0]], e1 = run && poly[run[run.length - 1]];
+      const cap = run && Math.hypot(e1[0] - e0[0], e1[1] - e0[1]) > this.chord * 0.05 ? (this._heap(e0, e1, Infinity, this._upLocal()), this._heapFit.most) : 0;
+      return Math.min(1, (A + cap) / this.secRef); }
+    return Math.min(1, (A + this.heapMax * S.heap) / this.secRef);
   }
   // which way what runs out leaves the lip (world, unit): along the bottom, from the hollow out over the teeth
   spillDir(out = new THREE.Vector3()) {
@@ -226,6 +232,55 @@ export class Excavator {
     // (over the teeth — the back is closed by the stick; facing down, the lower of the two)
     const up = this._upLocal(), S = this._surface(up), l = S.g ? this.lips[0] : (S.H(this.lips[0]) < S.H(this.lips[1]) ? this.lips[0] : this.lips[1]);
     return out.set(this.secX + u * this.secW / 2 * 0.9, l[0], l[1]).applyMatrix4(this.bucketP.matrixWorld);
+  }
+  // the soil's cut in a section polygon (the indices from one end to the other): both lips next to each other — the opening between
+  // them; else the run of points on the lips' level (the bucket tilted: from the lower lip to where the level meets its wall)
+  _cut(poly, S) {
+    const L = this.chord, N = poly.length, on = poly.map((p) => Math.abs(S.lip(p)) <= L * 0.002);
+    const near = (q) => poly.findIndex((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6), l0 = near(this.lips[0]), l1 = near(this.lips[1]);
+    if (l0 >= 0 && l1 >= 0 && (l0 + 1) % N === l1) return [l0, l1];
+    if (l0 >= 0 && l1 >= 0 && (l1 + 1) % N === l0) return [l1, l0];
+    let s0 = -1; for (let i = 0; i < N; i++) if (on[i] && !on[(i - 1 + N) % N]) { s0 = i; break; }
+    if (s0 < 0) return null;
+    const run = []; for (let i = s0; on[i] && run.length < N; i = (i + 1) % N) run.push(i);
+    return run.length >= 2 ? run : null;
+  }
+  // the heap over the soil's cut e0 → e1 (section points), holding `extra` (area): as dug soil lies — its faces no steeper than it stands
+  // (40°) from a free edge, flat-topped, rounded; against the bucket's wall (the bucket tilted: the cut ends on its wall, not at a lip) it
+  // leans on it — highest there, not a hollow; never out through the steel (the realist, 356). Returns the points between e0 and e1.
+  _heap(e0, e1, extra, up) {
+    const TAN = Math.tan(40 * Math.PI / 180), hv = [up[1], -up[0]], sOf = (p) => p[0] * hv[0] + p[1] * hv[1], yOf = (p) => p[0] * up[0] + p[1] * up[1];
+    const isLip = (p) => this.lips.some((l) => Math.hypot(p[0] - l[0], p[1] - l[1]) < 1e-6), free0 = isLip(e0), free1 = isLip(e1);
+    const n = 14, s0 = sOf(e0), s1 = sOf(e1), y0 = yOf(e0), y1 = yOf(e1), ds = Math.abs(s1 - s0) / n;
+    const P = this.sec, inSec = (q) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    const [l0, l1] = this.lips, lx = l1[0] - l0[0], ly = l1[1] - l0[1], cen = P.reduce((a, p) => [a[0] + p[0] / P.length, a[1] + p[1] / P.length], [0, 0]);
+    const side = (q) => Math.sign(lx * (q[1] - l0[1]) - ly * (q[0] - l0[0])), inner = side(cen);
+    // (a point of the heap may be out of the section only over the opening — past the lips' line; on the bucket's side of it, outside the
+    // section is through its steel)
+    const ok = (q) => inSec(q) || side(q) !== inner;
+    const shape = (Yt) => {
+      const h = [];
+      for (let k = 1; k < n; k++) {
+        const u = k / n, Lp = [e0[0] + (e1[0] - e0[0]) * u, e0[1] + (e1[1] - e0[1]) * u], sp = sOf(Lp);
+        let Y = Yt; if (free0) Y = Math.min(Y, y0 + TAN * Math.abs(sp - s0)); if (free1) Y = Math.min(Y, y1 + TAN * Math.abs(sp - s1));
+        let hh = Math.max(0, Y - yOf(Lp));
+        if (hh > 0 && !ok([Lp[0] + up[0] * hh, Lp[1] + up[1] * hh])) { let a = 0, b = hh; for (let it = 0; it < 12; it++) { const m = (a + b) / 2; if (ok([Lp[0] + up[0] * m, Lp[1] + up[1] * m])) a = m; else b = m; } hh = a; }
+        h.push([Lp, hh]);
+      }
+      // (the top rounded: each height with its neighbours)
+      const sm = h.map(([, v], k) => (k > 0 && k < h.length - 1 ? (h[k - 1][1] + 2 * v + h[k + 1][1]) / 4 : v));
+      return h.map(([Lp], k) => [Lp, sm[k]]);
+    };
+    const area = (H) => H.reduce((a, [, v]) => a + v * ds, 0);
+    const yMin = Math.max(y0, y1) - this.chord, yMax = Math.max(y0, y1) + this.chord * 1.5;
+    let H = shape(yMax);
+    const most = area(H);
+    if (most > extra) { let a = yMin, b = yMax; for (let it = 0; it < 22; it++) { const m = (a + b) / 2; if (area(shape(m)) < extra) a = m; else b = m; } H = shape((a + b) / 2); }
+    const pts = H.map(([Lp, v]) => [Lp[0] + up[0] * v, Lp[1] + up[1] * v]), all = [e0, ...pts, e1];
+    // (for the tests: its steepest face to the level, and points through the steel)
+    let steep = 0; for (let k = 1; k < all.length; k++) { const dS = Math.abs(sOf(all[k]) - sOf(all[k - 1])), dY = Math.abs(yOf(all[k]) - yOf(all[k - 1])); if (dS > 1e-9 && yOf(all[k]) !== yOf(all[k - 1])) steep = Math.max(steep, Math.atan2(dY, dS)); }
+    this._heapFit = { need: extra, got: area(H), most, steep: steep * 180 / Math.PI, bad: pts.filter((q) => !ok(q)).length };
+    return pts;
   }
   // the soil in it (share of a heaped bucket): up to where it would run out, a heap on top — as dug soil lies in a
   // bucket: crowned in the middle, lower at the side plates, lumpy (clods), never a level plane
@@ -243,18 +298,11 @@ export class Excavator {
       // (the heap stands on the soil's cut — the run of the polygon on the lips' level: from lip to lip upright, or from the lower lip to
       // the wall where the level meets it when the bucket is tilted; looked for by the lips only, it was missed at some tilts and the full
       // bucket's top came and went — the owner)
-      const N = poly.length, on = poly.map((p) => Math.abs(S.lip(p)) <= L * 0.002);
-      const near = (q) => poly.findIndex((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6), l0 = near(this.lips[0]), l1 = near(this.lips[1]);
-      let s0 = -1, run = null;
-      // (both lips in it and next to each other: the opening is between them — the heap over it)
-      if (l0 >= 0 && l1 >= 0 && (l0 + 1) % N === l1) run = [l0, l1]; else if (l0 >= 0 && l1 >= 0 && (l1 + 1) % N === l0) run = [l1, l0];
-      else for (let i = 0; i < N; i++) if (on[i] && !on[(i - 1 + N) % N]) { s0 = i; break; }
-      if (run || s0 >= 0) {
-        if (!run) { run = []; for (let i = s0; on[i] && run.length < N; i = (i + 1) % N) run.push(i); }
+      const run = this._cut(poly, S), N = poly.length;
+      if (run) {
         const e0 = poly[run[0]], e1 = poly[run[run.length - 1]], cw = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
         if (run.length >= 2 && cw > L * 0.05) {
-          const extra = want - Alip, Hh = Math.min(L * 0.45, 1.5 * extra / cw), n = 9, md = [];
-          for (let k = 1; k < n; k++) { const u = k / n, bump = 4 * u * (1 - u) * Hh, q = [e0[0] + (e1[0] - e0[0]) * u + up[0] * bump, e0[1] + (e1[1] - e0[1]) * u + up[1] * bump]; mound.add(q); md.push(q); }
+          const md = this._heap(e0, e1, want - Alip, up); for (const q of md) mound.add(q);
           // (the run's inner points go — the heap over the cut instead)
           const keep = new Set(run.slice(1, -1)), first = run[0];
           const out = []; for (let k = 0; k < N; k++) { const i = (first + k) % N; if (keep.has(i)) continue; out.push(poly[i]); if (i === first) out.push(...md); }

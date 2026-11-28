@@ -251,12 +251,20 @@ export class Cab {
     }
     // the door: the whole front — one pane between the posts, from the floor to the roof (the owner, 2026-11-28: «убери рамки, дугу и
     // дворник, оставь только стекло»); the hinges on the right post, the latch's handle on the left
-    { const gx = -C.right - 0.01, gb = C.floor + 0.02, gt = C.roof - 0.02;
+    // (its edges into the posts' grooves, under the roof plate and past the floor's edge: no light gap at the top or the floor — the realist)
+    { const gx = -C.right - 0.01, gb = C.floor - 0.01, gt = C.roof + 0.01;
       const gg = new THREE.PlaneGeometry(2 * gx, gt - gb); gg.translate(0, (gt + gb) / 2, 0);
       { const uv = gg.attributes.uv, P = gg.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (P.getX(i) + gx) / (2 * gx), (P.getY(i) - gb) / (gt - gb)); }   // (0…1 over the pane: the dust at its rim)
       const gl = new THREE.Mesh(gg, sheen(glassM(0))); gl.position.z = C.front - 0.02; gl.renderOrder = 5; gl.name = 'door-glass'; G.add(gl);
-      for (const y of [-0.45, 0.12]) { const h = cyl(0.022, 0.022, 0.1, dark, C.right + 0.02, y, C.front - 0.03); h.name = 'hinge'; }
-      box(0.03, 0.16, 0.04, rubber, C.left - 0.04, -0.3, C.front - 0.07, 'latch'); box(0.05, 0.03, 0.06, dark, C.left - 0.045, -0.2, C.front - 0.06, 'latch-base'); }
+      // (a frameless door: each hinge a clamp — two plates either side of the pane (10 mm between, the pane in it), its pin on the post,
+      // off the glass; the handle on the pane's inside by its left edge, the latch's keeper on the post — the realist)
+      const zG = C.front - 0.02;
+      for (const y of [-0.45, 0.12]) {
+        const h = cyl(0.016, 0.016, 0.1, dark, C.right - 0.012, y, zG); h.name = 'hinge';
+        for (const sg of [-1, 1]) box(0.06, 0.04, 0.006, dark, C.right + 0.02, y, zG + sg * 0.007, 'hinge-plate');
+      }
+      box(0.03, 0.16, 0.04, rubber, gx - 0.05, -0.3, zG - 0.004 - 0.03 - 0.02, 'latch'); box(0.05, 0.03, 0.03, dark, gx - 0.05, -0.3, zG - 0.004 - 0.015, 'latch-base');
+      box(0.02, 0.06, 0.03, dark, C.left + 0.012, -0.3, zG - 0.01, 'latch-keeper'); }
     // the consoles each side, their armrests (vinyl), the rubber boots under the grips; the panels at their fronts, facing the driver
     for (const [k, x] of [['l', 0.35], ['r', -0.35]]) {
       box(0.17, -0.7 - C.floor, 0.72, plastic, x, (C.floor - 0.7) / 2, 0.06, 'console-' + k);
