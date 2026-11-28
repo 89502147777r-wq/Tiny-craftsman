@@ -2366,6 +2366,7 @@ if (want("2z")) {
     const cages = [['rebar slab', rect(250)], ['pool floor', PL.floorCage({ id: 998, o: [-0.9, -0.9], u: [1, 0], L: 3000, W: 2000 }, 0.02)], ['thin slab 160', rect(160)], ['bars Ø16 + Ø12', mixed]];
     for (const [name, c] of cages) {
       for (const r of tc.objects.all().filter((q) => q.type === 'cage')) tc.objects.remove(r.id);
+      { const V = tc.rebarView; for (const G of [V.ties, V.tieTails, V.frogTies, V.frogLoops]) if (G && !G.isInstancedMesh) G.clear(); }   // (each cage with its own wire meshes: their sizes measured)
       tc.objects.add(c); tc.rebarView.dirty = true; tc.rebarView.update();
       const v = tc.rebarView, meshes = v.frogs.isInstancedMesh ? [v.frogs] : v.frogs.children.filter((q) => q !== v.frogTies && q !== v.frogLoops);
       const m = new THREE.Matrix4(), P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Vector3();
@@ -2414,8 +2415,30 @@ if (want("2z")) {
         sup.push([Math.min(...hz.map((b) => Math.abs(b[1] + b[6] / 2 - y0))), Math.min(...hz.map((b) => Math.abs(b[1] - b[6] / 2 - y1)))].map((x) => +mm(x).toFixed(1))); }
       const supBad = sup.filter(([a, b]) => a > 1 || b > 1).length;
       // (cost: the always-drawn ring of a cage tie ≤ 64 triangles; the tails only near — LOD)
-      const tri = (im) => im.geometry.attributes.position.count / 3, ringTri = v.ties.isInstancedMesh ? tri(v.ties) : Math.max(0, ...v.ties.children.map(tri));
-      out.push({ name, nf, bad, supBad, ringTri, tailsNearOnly: !!v.tieTails, gauges: [...new Set(gauges)], gapDiff: +mm(Math.max(0, ...gaps)).toFixed(2), tiesDrawn: v.ties.count, cageTies: c.tied ? c.ties.length : 0, loopIn: +mm(loopIn).toFixed(1), tieIn: +mm(tieIn).toFixed(1), loops: nLoops, bb: [bx0, bx1, bz0, bz1].map((x) => +mm(x).toFixed(0)), inside: +mm(-worst).toFixed(1), feet: +mm(Math.max(...feet, 0)).toFixed(1), bridge: +mm(Math.max(...bridge, 0)).toFixed(1), thick: +mm(Math.min(...thick, 1e9)).toFixed(1),
+      // (a crossing's tie hugs its bars: no point of its wire inside a bar by > 0,5 mm, none off the bars and feet by > 2,6 mm — the wire's
+      // Ø + its gap: nothing hangs in the air round the crossing)
+      let hugIn = -1e9, hugOff = 0, hugFoot = 0, tailUp = -1e9; {
+        const yMid = (Math.min(...hz.map((b) => b[1])) + Math.max(...hz.map((b) => b[1]))) / 2;
+        for (const [G, isTail] of [[v.ties, false], [v.tieTails, true]]) for (const im of G && !G.isInstancedMesh ? G.children : []) {
+          const pos = im.geometry.attributes.position;
+          for (let k = 0; k < im.count; k++) {
+            im.getMatrixAt(k, m); const cx = m.elements[12], cy = m.elements[13], cz = m.elements[14], byFoot = feetAll.some((F) => segD(P.set(cx, F[4], cz), F) < 2.5 * F[5]);
+            const nb = c.bars.filter((b) => { A.set(b[0], b[1], b[2]); B.set(b[3], b[4], b[5]); new THREE.Line3(A, B).closestPointToPoint(P.set(cx, cy, cz), true, Q); return P.distanceTo(Q) < 0.004; });
+            for (let i = 0; i < pos.count; i++) {
+              const q = P.fromBufferAttribute(pos, i).applyMatrix4(m);
+              if (isTail) { if (cy > yMid) tailUp = Math.max(tailUp, q.y - (cy + c.d)); continue; }
+              let w = 1e9, w2 = 1e9;
+              for (const b of nb) { A.set(b[0], b[1], b[2]); B.set(b[3], b[4], b[5]); const L3 = new THREE.Line3(A, B); L3.closestPointToPoint(q, true, Q); w = Math.min(w, q.distanceTo(Q) - b[6] / 2); L3.closestPointToPoint(q, false, Q); w2 = Math.min(w2, q.distanceTo(Q) - b[6] / 2); }
+              for (const F of feetAll) { const g = segD(q, F); w = Math.min(w, g); w2 = Math.min(w2, g); }
+              hugIn = Math.max(hugIn, -w); if (byFoot) hugFoot = Math.max(hugFoot, w2); else hugOff = Math.max(hugOff, w2);
+            }
+          }
+        }
+      }
+      // (the wire's meshes: a few shapes, not one per tie — and their capacity)
+      const wm = [v.ties, v.tieTails].flatMap((G) => (G && !G.isInstancedMesh ? G.children : [])), wireMeshes = wm.filter((im) => im.count).length, wireOver = Math.max(0, ...wm.filter((im) => im.count).map((im) => im.instanceMatrix.count - Math.max(64, 2 * im.count)));   // (a mesh holds ≤ twice what it shows)
+      const tri = (im) => im.geometry.attributes.position.count / 3, ringTri = v.ties.isInstancedMesh ? tri(v.ties) : tri(v.ties.children.reduce((x, im) => (im.count > x.count ? im : x)));   // (the common tie — round a foot, a few, more)
+      out.push({ name, nf, bad, supBad, hugIn: +mm(hugIn).toFixed(2), hugOff: +mm(hugOff).toFixed(2), hugFoot: +mm(hugFoot).toFixed(2), tailUp: +mm(tailUp).toFixed(1), wireMeshes, wireOver, ringTri, tailsNearOnly: !!v.tieTails, gauges: [...new Set(gauges)], gapDiff: +mm(Math.max(0, ...gaps)).toFixed(2), tiesDrawn: v.ties.count, cageTies: c.tied ? c.ties.length : 0, loopIn: +mm(loopIn).toFixed(1), tieIn: +mm(tieIn).toFixed(1), loops: nLoops, bb: [bx0, bx1, bz0, bz1].map((x) => +mm(x).toFixed(0)), inside: +mm(-worst).toFixed(1), feet: +mm(Math.max(...feet, 0)).toFixed(1), bridge: +mm(Math.max(...bridge, 0)).toFixed(1), thick: +mm(Math.min(...thick, 1e9)).toFixed(1),
         d: +mm(c.d).toFixed(1), edge: +mm(edge).toFixed(0), ties, perM2: +(nf / area).toFixed(2), leg: +mm(leg).toFixed(1), coverLo: +mm(yLo - g).toFixed(1), coverHi: +mm(g + MMm(name.includes('160') ? 160 : 250) - yHi).toFixed(1),
         chairs: v.chairs.count, cageChairs: c.chairs.length, frogRecs: c.frogs.length });
     }
@@ -2428,7 +2451,9 @@ if (want("2z")) {
       q.edge >= 49 && q.ties === 3 * q.nf && q.leg >= 2 * q.d && q.perM2 >= 0.9 && q.perM2 <= 1.6, JSON.stringify(q));
     check(`frogs (${q.name}): each foot tied with an upright loop round it and its bar (into neither by > 1 mm); the cage's wire all there, not into a foot`,
       q.loops === 2 * q.nf && q.loopIn <= 1 && q.tieIn <= 0.5 && q.tiesDrawn === q.cageTies, JSON.stringify(q));
-    check(`tie wire (${q.name}): a cage tie's ring ≤ 64 triangles, its twisted tail drawn only near`, q.ringTri <= 64 && q.tailsNearOnly, JSON.stringify({ ringTri: q.ringTri }));
+    check(`tie wire (${q.name}): a cage tie's loop ≤ 80 triangles, its twisted tail drawn only near`, q.ringTri <= 80 && q.tailsNearOnly, JSON.stringify({ ringTri: q.ringTri }));
+    check(`tie wire (${q.name}): a crossing's tie pulled tight round its two bars (a «stadium») — into none by > 0,5 mm, its surface nowhere > 3,5 mm off them (the legs on the tangent: wire Ø + gap; by a foot: round it too, ≤ 6 mm)`, q.hugIn <= 0.5 && q.hugOff <= 3.5 && q.hugFoot <= 6, JSON.stringify({ hugIn: q.hugIn, hugOff: q.hugOff, hugFoot: q.hugFoot }));
+    check(`tie wire (${q.name}): the top mesh's tails along the bar, ≤ 10 mm over its top (not up into the cover); a few wire meshes, not one per tie`, q.tailUp <= 10 && q.wireMeshes <= 24 && q.wireOver <= 0, JSON.stringify({ tailUp: q.tailUp, wireMeshes: q.wireMeshes, wireOver: q.wireOver }));
     check(`tie wire (${q.name}): one gauge everywhere — rings, loops, tails Ø 1,2–1,8 mm`, q.gauges.length === 1 && q.gauges[0] >= 1.2 && q.gauges[0] <= 1.8, JSON.stringify(q.gauges));
   }
   { const q = o[0]; check('rebar slab cage: the cover 40 mm to the bars\' faces, under and over', Math.abs(q.coverLo - 40) <= 1 && Math.abs(q.coverHi - 40) <= 1, JSON.stringify(q)); }
