@@ -2538,6 +2538,8 @@ if (want("2z")) {
           tc.simulate(1 / 60, 1 / 60); const L = tc.rebarView.live; if (!L) continue; if (chairs0 < 0) chairs0 = L.chairs.length;
           const vis = job.pieces.filter((pc) => job.t >= pc.at).map((pc) => [job._world(pc)[0], gid(pc.bar)]).filter(([r]) => r);
           for (let a = 0; a < vis.length; a++) for (let b = a + 1; b < vis.length; b++) { const [r1, g1] = vis[a], [r2, g2] = vis[b]; if (g1 === g2) continue;
+            // (two long bars of a bent corner meet end to end: one bar going round, not one through the other)
+            if (g1[0] === 'L' && g2[0] === 'L' && [[0, 0], [0, 3], [3, 0], [3, 3]].some(([u, w]) => Math.hypot(r1[u] - r2[w], r1[u + 1] - r2[w + 1], r1[u + 2] - r2[w + 2]) < MMm(1))) continue;
             const dd = segSeg(W.set(r1[0], r1[1], r1[2]), Wb.set(r1[3], r1[4], r1[5]), Wc.set(r2[0], r2[1], r2[2]), Wd.set(r2[3], r2[4], r2[5])); through = Math.max(through, (r1[6] + r2[6]) / 2 - dd); }
         }
         res.push({ w, n: S.length, badGroup, contactMm: +mm(contact).toFixed(2), chairMm: +mm(chair).toFixed(2), cornerMm: Number.isFinite(corner) ? Math.round(mm(corner)) : null, needCornerMm: Math.round(mm(w / SC / 2 - 0.05 / SC + c.d + 0.025 / SC)), throughMm: +mm(through).toFixed(2), chairs0, secs: +job.end.toFixed(2), done: !tc.physJob });
