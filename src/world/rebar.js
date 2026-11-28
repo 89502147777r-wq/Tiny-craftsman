@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MAT, MODEL_SCALE, TRAY } from '../config.js';
 import { contains, bbox, gradeY, offsetPolyline } from './outlines.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MM = (v) => v / 1000 / MODEL_SCALE; // real millimetres → model metres
 const CHAIR_R = MM(25) / 0.81;            // plastic chair: Ø50 mm footprint (geometry base radius 0.81)
@@ -26,18 +27,22 @@ export class RebarView {
     this.frogs = new THREE.Group(); this.frogs.name = 'frogs';
     this._frogMat = makeRebarMaterial(); this._frogSets = new Map();
     // (each frog's wire: one on each foot, one where the bridge crosses the top bar — seen as far as the frogs themselves)
-    this.frogTies = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.28, 3, 6), new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 0.45, metalness: 0.7 }), this.max.frogs * 3);
-    this.frogTies.castShadow = false; this.frogTies.receiveShadow = true; this.frogTies.frustumCulled = false; this.frogTies.count = 0; this.frogs.add(this.frogTies);
+    // (tie wire: annealed, black with scale — not shiny metal; every tie with its twisted tail)
+    this.wireMat = new THREE.MeshStandardMaterial({ color: 0x323232, roughness: 0.65, metalness: 0.15 });
+    // (every wire one gauge, Ø 1,6 mm, whatever the bar: baked at its own size, one instanced mesh per size — groups of them)
+    this.frogTies = new THREE.Group(); this.frogs.add(this.frogTies);
     // (a foot tied to the bar beside it: a loop round both, upright across them — in units of d)
-    this.frogLoops = new THREE.InstancedMesh(frogLoopGeometry(), this.frogTies.material, this.max.frogs * 2);
-    this.frogLoops.castShadow = false; this.frogLoops.receiveShadow = true; this.frogLoops.frustumCulled = false; this.frogLoops.count = 0; this.frogs.add(this.frogLoops);
-    this.ties = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.28, 3, 6), new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 0.45, metalness: 0.7 }), this.max.ties);
+    this.frogLoops = new THREE.Group(); this.frogs.add(this.frogLoops);
+    this.ties = new THREE.Group(); this.ties.name = 'ties';
+    // (the cage ties' twisted tails: hundreds of triangles each — drawn only within ~1,5 m, where a Ø 1,6 twist can be seen)
+    this.tieTails = new THREE.Group(); this.tieTails.name = 'tie-tails';
     // plastic wheel spacers («звёздочки») clipped on the bars: dark grey plastic
     this.stars = new THREE.InstancedMesh(makeStarGeometry(), new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.5 }), this.max.stars);
     // (the bars' own shadows: thin lines nobody sees — and the whole cage drawn again into the sun's
     // map for them; the small things — wire ties, chairs, spacers — only near the camera: lod())
     this.group.add(this.frogs);
-    for (const m of [this.rods, this.chairs, this.ties, this.stars]) {
+    this.group.add(this.ties, this.tieTails);
+    for (const m of [this.rods, this.chairs, this.stars]) {
       m.castShadow = false; m.receiveShadow = true;
       m.frustumCulled = false;
       m.count = 0;
@@ -49,7 +54,18 @@ export class RebarView {
     objects.on((id, rec) => { if (this._types.has(rec?.type) || this._known?.has(id)) this.dirty = true; });
   }
 
-  lod(dist) { const near = dist < 0.9; this.ties.visible = near; this.stars.visible = near; this.chairs.visible = dist < 1.6; this.frogs.visible = dist < 1.6; }
+  // one instanced mesh of a wire's group for this key (made by `make` the first time)
+  _wire(g, key, make, max) {
+    let im = g.children.find((c) => c.userData.key === key);
+    if (!im) {
+      im = new THREE.InstancedMesh(make(), this.wireMat, max);
+      im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.userData = { key, owner: [] };
+      g.add(im);
+    }
+    return im;
+  }
+  _put(im, mat, id) { if (im.count < im.instanceMatrix.count) { im.setMatrixAt(im.count, mat); im.userData.owner[im.count++] = id; } }
+  lod(dist) { const near = dist < 0.9; this.ties.visible = near; this.tieTails.visible = dist < 0.15; this.stars.visible = near; this.chairs.visible = dist < 1.6; this.frogs.visible = dist < 1.6; }
   update() {
     if (!this.dirty) return;
     this.dirty = false;
@@ -60,6 +76,14 @@ export class RebarView {
     const aRib = this.rods.geometry.attributes.aRib;
     const o = (this.owner = { rods: [], chairs: [], frogs: [], ties: [], stars: [] });
     let nr = 0, nc = 0, nf = 0, nt = 0, ns = 0;
+    for (const g of [this.ties, this.tieTails, this.frogTies, this.frogLoops]) for (const im of g.children) im.count = 0;
+    const tieAt = (g, R, mat, id, max) => this._put(this._wire(g, Math.round(R * MODEL_SCALE * 1e4), () => tieGeometry(R), max), mat, id);
+    // (a cage tie: its ring always (48 triangles), its tail in the near-only group)
+    const cageTie = (R, mat, id) => {
+      const k = Math.round(R * MODEL_SCALE * 1e4);
+      this._put(this._wire(this.ties, k, () => tieGeometry(R, 'ring'), this.max.ties), mat, id);
+      this._put(this._wire(this.tieTails, k, () => tieGeometry(R, 'tail'), this.max.ties), mat, id);
+    };
     const fl = [];   // (frogs: their poses, drawn at the end by size)
     const frog = (cage, f, id, tied) => { if (nf++ < this.max.frogs) { const P = frogPose(cage, f); if (P) fl.push([P, id, tied]); } };
     const rod = (ax, ay, az, bx, by, bz, d, id) => {
@@ -114,14 +138,17 @@ export class RebarView {
         }
         if (r.tied) {
           let kt = 0;
-          // (the wire at a crossing a frog's foot lies beside: not drawn — it would go through the foot, which is tied there itself)
+          // (the wire at a crossing a frog's foot lies beside: as on site, tied before the frogs — it stays on the crossing, pulled
+          // tighter so it does not go through the foot, its tail out on the far side)
           const feet = fl.length > f0 ? fl.slice(f0).flatMap(([P]) => P.feet || []) : [];
           for (const t of r.ties) {
             if (nt >= this.max.ties || kt++ >= nT) break;
-            if (feet.length && underFoot(feet, t)) continue;
-            p.set(t[0], t[1], t[2]); q.setFromEuler(e.set(Math.PI / 2, 0, t[4] || 0.785)); s.setScalar(t[3] || MM(7));
-            this.ties.setMatrixAt(nt, m.compose(p, q, s));
-            o.ties[nt++] = r.id;
+            const away = feet.length ? underFoot(feet, t) : null;
+            const R = Math.round((away ? Math.min(t[3] || MM(7), away[2]) : t[3] || MM(7)) / MM(0.5)) * MM(0.5);
+            p.set(t[0], t[1], t[2]);
+            // (the tail starts at the ring's (1, 0, 0): turned to a diagonal between the bars — by a foot, the one away from it)
+            q.setFromEuler(e.set(Math.PI / 2, 0, away ? Math.atan2(away[1], away[0]) + Math.PI / 4 : t[4] || 0.785)); s.setScalar(1);
+            cageTie(R, m.compose(p, q, s), r.id); nt++;
           }
         }
       }
@@ -140,7 +167,6 @@ export class RebarView {
       }
     }
     for (const im of this._frogSets.values()) im.count = 0;
-    let nw = 0, nl = 0;
     for (const [P, id, tied] of fl) {
       // (between mats too close for a bent frog: a tall plastic support under the top mesh instead, on what the cage stands on)
       if (P.chair) {
@@ -149,9 +175,15 @@ export class RebarView {
       }
       if (tied) for (const t of P.ties) {
         p.set(t[0], t[1], t[2]);
-        if (t[4] === 'loop') { q.setFromEuler(e.set(0, t[3], 0)); s.setScalar(P.d); this.frogLoops.setMatrixAt(nl++, m.compose(p, q, s)); continue; }
-        q.setFromEuler(e.set(Math.PI / 2, 0, t[3])); s.setScalar(P.d * 0.9);
-        this.frogTies.setMatrixAt(nw++, m.compose(p, q, s));
+        s.setScalar(1);
+        if (t[4] === 'loop') {
+          const a = t[5], b = t[6], key = Math.round(a * MODEL_SCALE * 1e4) + '|' + Math.round(b * MODEL_SCALE * 1e4);
+          q.setFromEuler(e.set(0, t[3], 0));
+          this._put(this._wire(this.frogLoops, key, () => frogLoopGeometry(a, b), this.max.frogs * 2), m.compose(p, q, s), id);
+          continue;
+        }
+        q.setFromEuler(e.set(Math.PI / 2, 0, t[3]));
+        tieAt(this.frogTies, Math.round(P.d * 0.9 / MM(0.5)) * MM(0.5), m.compose(p, q, s), id, this.max.frogs * 3);
       }
       const key = Math.round(P.H * MODEL_SCALE * 1e4) + '|' + Math.round(P.d * MODEL_SCALE * 1e4);
       let im = this._frogSets.get(key);
@@ -164,15 +196,16 @@ export class RebarView {
       im.setMatrixAt(im.count, m.compose(p, q, s)); im.userData.owner[im.count++] = id;
     }
     for (const im of this._frogSets.values()) { im.instanceMatrix.needsUpdate = true; if (im.count) im.computeBoundingSphere(); }
-    this.frogTies.count = nw; this.frogTies.instanceMatrix.needsUpdate = true;
-    this.frogLoops.count = nl; this.frogLoops.instanceMatrix.needsUpdate = true;
-    this.rods.count = nr; this.chairs.count = nc; this.ties.count = nt; this.stars.count = ns;
-    for (const im of [this.rods, this.chairs, this.ties, this.stars]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
+    for (const g of [this.ties, this.tieTails, this.frogTies, this.frogLoops]) for (const im of g.children) { im.instanceMatrix.needsUpdate = true; if (im.count) im.computeBoundingSphere(); }
+    this.ties.count = nt;
+    this.rods.count = nr; this.chairs.count = nc; this.stars.count = ns;
+    for (const im of [this.rods, this.chairs, this.stars]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
     aRib.needsUpdate = true;
   }
 
   ownerOf(hit) {
-    for (const k of ['rods', 'chairs', 'ties', 'stars']) if (hit.object === this[k]) return this.owner[k][hit.instanceId];
+    for (const k of ['rods', 'chairs', 'stars']) if (hit.object === this[k]) return this.owner[k][hit.instanceId];
+    if (hit.object?.parent === this.ties) return hit.object.userData.owner[hit.instanceId] ?? null;
     if (hit.object?.parent === this.frogs) return hit.object.userData.owner[hit.instanceId] ?? null;
     return null;
   }
@@ -527,20 +560,59 @@ function cageLevels(cage) {
   _levels.set(bars, L);
   return L;
 }
-// the wire loop round a foot and the bar beside it (axes d apart, centred between them): an upright ellipse across both, wire Ø 0,14 d
-export const LOOP = { a: 1.15, b: 0.74, r: 0.07 };
-export function frogLoopGeometry() {
-  const c = new THREE.Curve();
-  c.getPoint = (t, out = new THREE.Vector3()) => out.set(LOOP.a * Math.cos(t * 2 * Math.PI), LOOP.b * Math.sin(t * 2 * Math.PI), 0);
-  return new THREE.TubeGeometry(c, 24, LOOP.r, 4, true);
+// Tie wire — one gauge for all the tying: Ø 1,6 mm, annealed black. Geometry baked at its real size (model units, scale 1).
+export const WIRE = { r: 0.8, tail: 20, pitch: 5 };   // mm: radius, tail length, one turn of the twist
+// the tail of a hook-twisted tie: the two ends twisted round each other (half a pitch apart, axes 2 r apart) over 70 % of it, then
+// two loose ends parting by 1–2 r; from `at` along `dir`
+function wireTail(at, dir, len = MM(WIRE.tail), lean) {
+  const r = MM(WIRE.r), D = dir.clone().normalize(), U = Math.abs(D.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  const A = U.clone().cross(D).normalize(), Bv = D.clone().cross(A), turns = (0.7 * len) / MM(WIRE.pitch);
+  const strand = (ph) => {
+    const c = new THREE.Curve();
+    c.getPoint = (t, out = new THREE.Vector3()) => {
+      const tw = Math.min(t, 0.7), w = (tw / 0.7) * turns * 2 * Math.PI + ph, k = r * (1 + (t > 0.7 ? 1.5 * (t - 0.7) / 0.3 : 0));
+      return out.copy(at).addScaledVector(D, len * t).addScaledVector(A, Math.cos(w) * k).addScaledVector(Bv, Math.sin(w) * k);
+    };
+    const g = new THREE.TubeGeometry(c, lean ? 18 : 36, r, lean ? 4 : 5, false);
+    g.deleteAttribute('uv');
+    return g.toNonIndexed();
+  };
+  return [strand(0), strand(Math.PI)];
 }
+// a foot tied to the bar beside it: an upright ellipse round both, semi-axes a (across) and b (up) on the wire's centre line, in model
+// units; its tail from the top, up between the bars
+export const LOOP = { a: 1.15, b: 0.74 };
+export function frogLoopGeometry(a, b) {
+  const c = new THREE.Curve();
+  c.getPoint = (t, out = new THREE.Vector3()) => out.set(a * Math.cos(t * 2 * Math.PI), b * Math.sin(t * 2 * Math.PI), 0);
+  const ring = new THREE.TubeGeometry(c, 32, MM(WIRE.r), 6, true);
+  ring.deleteAttribute('uv');
+  const g = mergeGeometries([ring.toNonIndexed(), ...wireTail(new THREE.Vector3(0, b, 0), new THREE.Vector3(0.15, 1, 0))]);
+  g.userData.wire = MM(WIRE.r);
+  return g;
+}
+// the cage's tie at a crossing: a ring of radius R round it (in XY — laid flat by its matrix), its tail out between the bars and up
+export function tieGeometry(R, part) {
+  const ring = new THREE.TorusGeometry(R, MM(WIRE.r), part === 'ring' ? 3 : 5, part === 'ring' ? 8 : 12);
+  ring.deleteAttribute('uv');
+  const parts = part === 'ring' ? [ring.toNonIndexed()] : part === 'tail' ? wireTail(new THREE.Vector3(R, 0, 0), new THREE.Vector3(0.45, 0, -0.9), undefined, true)
+    : [ring.toNonIndexed(), ...wireTail(new THREE.Vector3(R, 0, 0), new THREE.Vector3(0.45, 0, -0.9))];
+  const g = parts.length > 1 ? mergeGeometries(parts) : parts[0];
+  g.userData.wire = MM(WIRE.r);
+  return g;
+}
+// a cage tie by a frog's foot: [the way out (x, z), the ring's radius that clears the foot] — it stays on its crossing
 function underFoot(feet, t) {
   for (const [ax, az, bx, bz, y, d] of feet) {
     if (Math.abs(t[1] - y) > d) continue;
     const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez, u = Math.max(0, Math.min(1, ((t[0] - ax) * ex + (t[2] - az) * ez) / l2));
-    if (Math.hypot(t[0] - ax - ex * u, t[2] - az - ez * u) < (t[3] || MM(7)) * 1.28 + d / 2) return true;
+    const qx = t[0] - ax - ex * u, qz = t[2] - az - ez * u, D = Math.hypot(qx, qz), R0 = t[3] || MM(7);
+    if (D < R0 + MM(WIRE.r) + d / 2 + MM(0.6)) {
+      const sx = D > 1e-9 ? qx / D : 1, sz = D > 1e-9 ? qz / D : 0;
+      return [sx, sz, Math.max(MM(3), D - d / 2 - MM(WIRE.r) - MM(0.6))];
+    }
   }
-  return false;
+  return null;
 }
 export function frogPose(cage, f) {
   const d = cage?.d || MM(12);
@@ -620,7 +692,10 @@ export function frogPose(cage, f) {
       const t = fa + d * 1.5 + (sp - fa - d * 3) * j / 12, at = sNew + k * t, dd = uAt.length ? Math.min(...uAt.map((u) => Math.abs(u - at))) : 1;
       if (dd > bd + 1e-9) { bd = dd; best = t; }
     }
-    P.ties.push([ox + B.dx * (sNew + k * best), yF, oz + B.dz * (sNew + k * best), P.yaw + Math.PI / 2, 'loop']);
+    // (round both bars, whatever their sizes: centred on the pair's outer faces — the same gap to each — the wire just clear)
+    const la = (B.d + d) / 2 + MM(WIRE.r) + MM(0.7), lb = Math.max(B.d, d) * 0.62 + MM(WIRE.r) + MM(0.7);
+    const lx = nx * (ob + side * d / 2) + B.dx * (sNew + k * best), lz = nz * (ob + side * d / 2) + B.dz * (sNew + k * best);
+    P.ties.push([lx, (yF + B.y) / 2, lz, P.yaw + Math.PI / 2, 'loop', la, lb]);
   }
   P.feet = [-1, 1].map((k) => [fx + B.dx * (sNew + k * fa), fz + B.dz * (sNew + k * fa), fx + B.dx * (sNew + k * sp), fz + B.dz * (sNew + k * sp), yF, d]);
   P.ties.push([P.x, top, P.z, P.yaw]);
