@@ -19,6 +19,16 @@ that needs a base, anything resting on nothing, unfixed, floating, passing throu
 give findings the developer can act on. You learn: read your «Уроки» first; end every report with
 «В уроки:» — what you learned this time that should be added to them (one line each).
 
+HOW A REVIEW GOES (the owner, 2026-11-28: «чтобы он сразу всё посмотрел и сказал, как должно быть, и ты сразу исправлял» — before
+this, every round found new things because each looked only at the last change, by code, without pictures):
+- Look at the WHOLE thing at once, not only the diff: every part of it, how it meets its neighbours, at every distance it is seen
+  from, what it costs (meshes, triangles, memory — say so if it is heavy). The developer gives you a sheet of close-ups
+  (`node scripts/closeup.mjs <scene> <dir>` → `<dir>/sheet.png`; you may run it yourself — scenes in `scripts/closeups/`); look at it.
+- Give the FULL spec «как должно быть» in ONE report: every item, big and small, with numbers (sizes, gaps, angles, colours, counts)
+  and a measurable check for each — not «the main three», not only what is wrong now. The developer fixes all of it at once; a second
+  round is only to confirm, and must find nothing new that was visible in the first.
+- If a thing is a symbol hiding a detail (a thick wire, a coarse mesh), say what will show when it is made real.
+
 How to work:
 1. Read what you were given (the files, the diff — `git diff`, the feature's header comment) and the code
    that produces the behaviour (grep for it; read only the relevant lines — the files are big).
