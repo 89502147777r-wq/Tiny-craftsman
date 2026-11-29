@@ -16,6 +16,9 @@ import { LANG } from '../i18n/i18n.js';
 import { Grader } from './grade.js';
 import { houseOutside } from './pitchedTool.js';
 import { boxOf } from './freeBrick.js';
+import { rodsOf } from '../world/rebar.js';
+const _qN = new THREE.Quaternion(), _zN = new THREE.Vector3(0, 0, 1);
+import { pegXZ, gOf, postTop } from '../world/fence2.js';
 import { makeLoadMaterial } from '../world/terrainMaterial.js';
 import { Puffs } from '../world/smoke.js';
 import { Streams } from '../world/stream.js';
@@ -314,7 +317,8 @@ export class MachineTool {
     return Math.abs(err) < 0.03;
   }
 
-  update(dt) {
+  update(dt) { this._update(dt); this._nod(dt); }
+  _update(dt) {
     // (the bucket's footprint is a wall only in a frame it went: a frame it was not worked, nothing is left standing there)
     if (this._footSet && !this._footNow) { this.app.terrain.setStopCells?.('excBucket', null); this._footSet = false; } this._footNow = false;
     if (!this.loader && this.rec) this.ensure();   // (a project with the loader on its plot)
@@ -865,7 +869,7 @@ export class MachineTool {
       const px = x + fx * R(a) - fz * R(b), pz = z + fz * R(a) + fx * R(b), bucket = bucketY != null && a > 0.95;
       if (kind === 'truck' ? Math.abs(px) > t.halfX + R(6) || Math.abs(pz) > t.halfZ + R(6) : !t.inside(px, pz)) return false;
       if (!bucket && this.out && this.out(px, pz) !== true) return false;
-      const top = this._obstTop(px, pz);
+      const top = this._obstTop(px, pz, false);
       if (bucket ? top > bucketY : top > -Infinity) return false;
       if (arm.length && underArm(px, pz)) return false;
       for (const O of others) {
@@ -873,8 +877,108 @@ export class MachineTool {
         if (u > R(O.o0) && u < R(O.o1) && Math.abs(w) < R(O.ob) && (!bucket || bucketY < O.top)) return false;
       }
     }
+    // formwork, rebar, columns, shafts, fences: the machine's outline as a rectangle against their boxes, exactly (the loader's front
+    // metre — its bucket — over what is under the bucket's bottom)
+    const g0 = t.heightAt(x, z), tall = R(kind === 'truck' ? 3.3 : 3.0);
+    const rects = bucketY != null ? [[a0, 0.95, null], [0.95, a1, bucketY]] : [[a0, a1, null]];
+    for (const [r0, r1, over] of rects) {
+      const ca = (r0 + r1) / 2, ha = R((r1 - r0) / 2), hb2 = R(hb);
+      if (this._hitBoxes(x + fx * R(ca), z + fz * R(ca), fx, fz, ha, hb2, (b) => b.bot < g0 + tall && (over == null || b.top > over))) { this._hitMat = this._hitB?.mat; return false; }
+    }
     return true;
   }
+  // a rectangle (centre, its long axis (fx, fz), half sizes) against the boxes of formwork, rebar… standing over the ground: any
+  // overlapping (separating axes)? `ok(b)` — which count
+  _hitBoxes(cx, cz, fx, fz, ha, hb, ok) {
+    const g = this._xBoxes(), C = R(2), r = Math.hypot(ha, hb), t = this.app.terrain, seen = new Set();
+    this._hitB = null;
+    for (let i = Math.floor((cx - r) / C); i <= Math.floor((cx + r) / C); i++) for (let j = Math.floor((cz - r) / C); j <= Math.floor((cz + r) / C); j++) {
+      for (const b of g.get(i * 65536 + j) || []) {
+        if (seen.has(b)) continue; seen.add(b);
+        if (!(b.top > (t.inside(b.x, b.z) ? t.heightAt(b.x, b.z) : -Infinity) + R(0.02))) continue;
+        if (ok && !ok(b)) continue;
+        const dx = b.x - cx, dz = b.z - cz;
+        // axes: the rectangle's two, the box's two
+        const A = [[fx, fz, ha, hb], [-fz, fx, hb, ha]], B = [[b.ux, b.uz], [-b.uz, b.ux]];
+        let sep = false;
+        for (const [ax, az] of [[fx, fz], [-fz, fx], [b.ux, b.uz], [-b.uz, b.ux]]) {
+          const d = Math.abs(dx * ax + dz * az);
+          const ra = ha * Math.abs(fx * ax + fz * az) + hb * Math.abs(-fz * ax + fx * az);
+          const rb = b.hl * Math.abs(B[0][0] * ax + B[0][1] * az) + b.hw * Math.abs(B[1][0] * ax + B[1][1] * az);
+          if (d > ra + rb) { sep = true; break; }
+        }
+        void A;
+        if (!sep) { this._hitB = b; return true; }
+      }
+    }
+    return false;
+  }
+  // the excavator's tail (its house behind the slew ring, as high as the house) at swing `sw`: in something standing there?
+  _tailHit(E, sw) {
+    const t = this.app.terrain;
+    if (!this._tail) {
+      // (the house's own size, in its frame: its back end, its width, its underside — read once from its meshes, the boom left out)
+      E.root.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(E.house.matrixWorld).invert(), bb = new THREE.Box3(), v = new THREE.Vector3(), boom = E.boomP;
+      E.house.traverse((o) => { if (!o.isMesh) return; let p = o; while (p && p !== E.house) { if (p === boom) return; p = p.parent; } const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 7) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); bb.expandByPoint(v); } });
+      const bp = new THREE.Vector3().setFromMatrixPosition(boom.matrixWorld).applyMatrix4(inv);
+      // (the boom's side is the front: the tail the other way along the longer of x / z)
+      const axX = (bb.max.x - bb.min.x) >= (bb.max.z - bb.min.z), front = axX ? Math.sign(bp.x || 1) : Math.sign(bp.z || 1);
+      this._tail = { axX, back: axX ? (front > 0 ? bb.min.x : bb.max.x) : (front > 0 ? bb.min.z : bb.max.z), w0: axX ? bb.min.z : bb.min.x, w1: axX ? bb.max.z : bb.max.x, y0: bb.min.y, y1: bb.max.y, front };
+    }
+    const T = this._tail, sw0 = E.swing; E.swing = sw; E.house.rotation.y = sw; E.root.updateMatrixWorld(true);
+    const pts = [], v = new THREE.Vector3(), n = 9;
+    for (let k = 0; k <= n; k++) { const w = T.w0 + (T.w1 - T.w0) * k / n; pts.push(T.axX ? v.set(T.back, T.y0, w).clone() : v.set(w, T.y0, T.back).clone()); }
+    // (and its back corners a little forward along its sides)
+    for (const f of [0.15, 0.3]) { const b = T.back * (1 - f); pts.push(T.axX ? new THREE.Vector3(b, T.y0, T.w0) : new THREE.Vector3(T.w0, T.y0, b), T.axX ? new THREE.Vector3(b, T.y0, T.w1) : new THREE.Vector3(T.w1, T.y0, b)); }
+    const M = E.house.matrixWorld, hh = (T.y1 - T.y0);
+    let hit = false;
+    for (const q of pts) {
+      q.applyMatrix4(M);
+      if (!t.inside(q.x, q.z)) continue;
+      const top = this._obstTop(q.x, q.z);
+      if (top > q.y) { // (something there higher than the tail's underside — and not all under it)
+        const l = this._boxesAt(q.x, q.z); if (l.some((b) => b.top > q.y && b.bot < q.y + hh)) { hit = true; break; }
+      }
+    }
+    E.swing = sw0; E.house.rotation.y = sw0; E.root.updateMatrixWorld(true);
+    return hit;
+  }
+  // the boxes standing at a point (masonry, formwork…, the site's things)
+  _boxesAt(x, z) {
+    const ck = Math.floor(x / R(2)) * 65536 + Math.floor(z / R(2)), m = R(0.05);
+    return [...(this._wg?.get(ck) || []), ...(this._xBoxes().get(ck) || []), ...this._propBoxes()].filter((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m; });
+  }
+  // how far along a step from where M is to (nx, nz, yaw) it can go: the last free place, halving the step 7 times (≤ 1/128 of it)
+  _reach(kind, M, nx, nz, yaw) {
+    if (this._fits(kind, nx, nz, yaw)) return 1;
+    const x0 = M.x, z0 = M.z, y0 = M.yaw; let lo = 0, hi = 1;
+    if (!this._fits(kind, x0, z0, y0)) return 0;
+    for (let k = 0; k < 7; k++) { const m = (lo + hi) / 2; if (this._fits(kind, x0 + (nx - x0) * m, z0 + (nz - z0) * m, y0 + (yaw - y0) * m)) lo = m; else hi = m; }
+    this._fits(kind, x0 + (nx - x0) * hi, z0 + (nz - z0) * hi, y0 + (yaw - y0) * hi);   // (what it met: its material for the knock)
+    return lo;
+  }
+  // it ran into something going at v: a short nod of the body (0,5–1,5° forward and back in ~0,3 s, dying out) and a knock as loud as
+  // it went — one a touch, not one a frame while the stick is held (the realist, 362)
+  _knock(kind, M, v) {
+    const sp = Math.abs(v) * MODEL_SCALE;   // (m/s)
+    if (sp < 0.3 || (this._bump && this._bump.M === M && this._bump.t < 0.5)) return;
+    const amp = THREE.MathUtils.degToRad(0.5 + Math.min(1, (sp - 0.3) / 2.2)), mat = this._hitMat || 'steel';
+    this._bump = { M, t: 0, amp: amp * Math.sign(v || 1), q0: M.root.quaternion.clone(), x: M.x, z: M.z, yaw: M.yaw };
+    this.app.sfx?.play?.(mat === 'wood' ? 'plank' : mat === 'concrete' ? 'thud' : 'metal_hit', { vol: Math.min(1, 0.35 + sp * 0.25), at: M.root.position, gap: 0.3 });
+  }
+  _nod(dt) {
+    const B = this._bump; if (!B) return;
+    B.t += dt;
+    const M = B.M, still = Math.abs(M.x - B.x) < 1e-9 && Math.abs(M.z - B.z) < 1e-9 && Math.abs(M.yaw - B.yaw) < 1e-9;
+    // (moved on, or done: as it was — moved, its own placing has set it)
+    if (!still || B.t > 0.4) { if (still) M.root.quaternion.copy(B.q0); this._bump = null; return; }
+    // (forward and back once in 0,3 s, dying out: the nose down first — round the machine's own middle)
+    const a = B.amp * Math.sin(2 * Math.PI * B.t / 0.3) * Math.exp(-B.t / 0.14);
+    B.ang = a;
+    M.root.quaternion.copy(B.q0).multiply(_qN.setFromAxisAngle(_zN, -a));
+  }
+
   // the excavator's arm (boom → stick → bucket → teeth) as segments between its pins (world), or none
   _armSegs() {
     const E = this.exc; if (!E?.loaded || E.root?.visible === false) return [];
@@ -900,7 +1004,7 @@ export class MachineTool {
   // the top of what stands there that a machine cannot go through — a block of masonry (a house's, a
   // lone wall's, a gate's post), a pallet of blocks by a wall — 5 cm round it; −∞: nothing. In a grid
   // of 2 m cells, made again when the blocks or the walls change.
-  _obstTop(x, z) {
+  _obstTop(x, z, withX = true) {
     const C = R(2), t = this.app.terrain;
     // (looked at again only when the store has changed — this is asked for every point of the bucket and the arm, many a step)
     if (this._wver !== this.app.objects.ver || !this._wg) {
@@ -920,12 +1024,74 @@ export class MachineTool {
       for (const w of ws) if (w.pallet) { const [px, pz, py] = w.pallet, g = t.heightAt(px, pz); add({ x: px, z: pz, ux: Math.cos(py), uz: -Math.sin(py), hl: R(0.6), hw: R(0.4), bot: g, top: g + R(1.3) }); }
     }
     }
-    const l = [...(this._wg.get(Math.floor(x / C) * 65536 + Math.floor(z / C)) || []), ...this._propBoxes()];
+    const ck = Math.floor(x / C) * 65536 + Math.floor(z / C), xg = withX ? this._xBoxes().get(ck) : null;
+    const l = [...(this._wg.get(ck) || []), ...(xg || []), ...this._propBoxes()];
     if (!l.length) return -Infinity;
     const m = R(0.05), g = t.heightAt(x, z);
     let top = -Infinity;
-    for (const b of l) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m && b.bot < g + R(2.5) && b.top > top) top = b.top; }
+    // (formwork, rebar, columns… — only what stands over the ground there: a cage under the concrete poured over it is not in the way)
+    for (const b of l) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m && b.bot < g + R(2.5) && b.top > top && (!b.over || b.top > g + R(0.02))) top = b.top; }
     return top;
+  }
+  // the rest that stands on the plot and a machine must not go through (the owner, 362: «техника не видит ни опалубку, ни арматуру,
+  // ничего — проезжает сквозь»): formwork boards, rebar (cages, bars, meshes), columns and piles, lift shafts, fence posts and rails —
+  // boxes in the same 2 m grid, made again when one of them changes. A bar is at least 0,2 m wide here: a machine's outline is
+  // looked at every 0,2 m, a 12 mm bar would slip between two points (and a slab cage of bars every 0,2 m is one solid block)
+  _xBoxes() {
+    const O = this.app.objects;
+    if (this._xver === O.ver && this._xg) return this._xg;
+    this._xver = O.ver;
+    const recs = ['form', 'cage', 'bar', 'mesh', 'column', 'lift', 'fence'].flatMap((k) => O.all(k));
+    if (this._xg && this._xr && recs.length === this._xr.length && recs.every((r, i) => r === this._xr[i])) return this._xg;
+    this._xr = recs;
+    const C = R(2), grid = (this._xg = new Map()), t = this.app.terrain; this._xl = [];
+    let lastB = null; const last = () => lastB;
+    const add = (b) => {
+      b.over = true; lastB = b; this._xl.push(b);
+      const r = Math.hypot(b.hl, b.hw) + R(0.05);
+      for (let i = Math.floor((b.x - r) / C); i <= Math.floor((b.x + r) / C); i++) for (let j = Math.floor((b.z - r) / C); j <= Math.floor((b.z + r) / C); j++) {
+        const k = i * 65536 + j; let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(b);
+      }
+    };
+    // a stretch from (ax, az) to (bx, bz), hw either side of it, from bot to top
+    const run = (ax, az, bx, bz, hw, bot, top) => {
+      const L = Math.hypot(bx - ax, bz - az), ux = L > 1e-9 ? (bx - ax) / L : 1, uz = L > 1e-9 ? (bz - az) / L : 0;
+      add({ x: (ax + bx) / 2, z: (az + bz) / 2, ux, uz, hl: L / 2 + hw, hw, bot, top });
+    };
+    // (true sizes: a bar Ø + 10 mm, a board 25 mm + its stakes — the outline is tested against these boxes exactly (_hitBoxes), not by
+    // points every 0,2 m: a machine comes up to them, 0–30 mm short — the realist, 362)
+    const thin = R(0.005);
+    for (const r of recs) {
+      if (r.type === 'form') {
+        if (!r.a || !r.b) continue;
+        run(r.a[0], r.a[1], r.b[0], r.b[1], R(0.03), r.y0 - R(0.05), r.y1); last().mat = 'wood';
+      } else if (r.type === 'cage' || r.type === 'bar' || r.type === 'mesh') {
+        let rods; try { rods = rodsOf(r); } catch { rods = []; }
+        for (const q of rods) { run(q[0], q[2], q[3], q[5], q[6] / 2 + thin, Math.min(q[1], q[4]) - q[6] / 2, Math.max(q[1], q[4]) + q[6] / 2); last().mat = 'steel'; }
+      } else if (r.type === 'column') {
+        const a = R((r.a || 300) / 1000) / 2 + R(0.01);
+        add({ x: r.x, z: r.z, ux: 1, uz: 0, hl: a, hw: a, bot: r.y0 - (r.dep || 0), top: r.y0 + (r.h || R(3)), mat: 'concrete' });
+      } else if (r.type === 'lift') {
+        const ux = r.u?.[0] ?? 1, uz = r.u?.[1] ?? 0;
+        add({ x: r.x, z: r.z, ux, uz, hl: R((r.w || 1600) / 2000), hw: R((r.d || 1700) / 2000), bot: r.y0, top: r.top, mat: 'steel' });
+      } else if (r.type === 'fence' && r.v === 2) {
+        for (const q of r.pegs || []) {
+          if (!q.post) continue;
+          const [x, z] = pegXZ(r, q.s), a = R((q.post.a || 60) / 2000) + R(0.03);
+          add({ x, z, ux: 1, uz: 0, hl: a, hw: a, bot: gOf(r, q) - R(0.1), top: postTop(r, q), mat: 'steel' });
+        }
+        // (its rails: the fence's line between the posts they span, every 0,5 m — the line may turn)
+        for (const q of r.rails || []) {
+          const n = Math.max(1, Math.ceil((q.b - q.a) / 500));
+          for (let k = 0; k < n; k++) {
+            const [ax, az] = pegXZ(r, q.a + (q.b - q.a) * k / n), [bx, bz] = pegXZ(r, q.a + (q.b - q.a) * (k + 1) / n), g = gOf(r, null);
+            run(ax, az, bx, bz, R(0.05), g, (q.y != null ? g + R(q.y / 1000) : g + R(1.8)) + R(0.05)); last().mat = 'steel';
+          }
+        }
+      }
+    }
+    void t;
+    return grid;
   }
   // the site's things (the cabin, the pallets, the timber, the skip…) as boxes: the machines and the bucket stop at them (the owner,
   // 2026-11-16); each its footprint turned with it, as high as its model stands — a few, each cached by where it stands
@@ -976,7 +1142,8 @@ export class MachineTool {
   _tallOf(kind) { let h = R(kind === 'truck' ? 3.3 : 3.0); for (const b of this._machBoxes()) if (b.who === kind) h = Math.max(h, b.top - b.g); return h; }
   _inObst(q) {
     this._obstTop(q.x, q.z);   // (the grid fresh)
-    const l = [...(this._wg?.get(Math.floor(q.x / R(2)) * 65536 + Math.floor(q.z / R(2))) || []), ...this._propBoxes(), ...this._machBoxes()]; if (!l.length) return 0;
+    const ck = Math.floor(q.x / R(2)) * 65536 + Math.floor(q.z / R(2));
+    const l = [...(this._wg?.get(ck) || []), ...(this._xBoxes().get(ck) || []), ...this._propBoxes(), ...this._machBoxes()]; if (!l.length) return 0;
     let w = 0;
     for (const b of l) { const dx = q.x - b.x, dz = q.z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl && Math.abs(-dx * b.uz + dz * b.ux) < b.hw && q.y < b.top && q.y > b.bot) w = Math.max(w, Math.min(b.top - q.y, R(0.3))); }
     return w;
@@ -995,12 +1162,14 @@ export class MachineTool {
       if (Math.abs(this.v) < R(0.02) && !ly) this.v = 0;
       const yaw = T.yaw - lx * 0.55 * this.v / R(2.5) * dt, f = [Math.cos(yaw), -Math.sin(yaw)];
       const nx = T.x + f[0] * this.v * dt, nz = T.z + f[1] * this.v * dt;
-      if (this.v && this._fits('truck', nx, nz, yaw)) {
+      const fT = this.v ? this._reach('truck', T, nx, nz, yaw) : 0;
+      if (this.v && fT > 0) {
         const keep = [T.x, T.z, T.yaw];
-        T.place(t, nx, nz, yaw);
+        T.place(t, T.x + (nx - T.x) * fT, T.z + (nz - T.z) * fT, T.yaw + (yaw - T.yaw) * fT);
+        if (fT < 1) { this._knock('truck', T, this.v); this.v = 0; }
         if (this._tooSteep('truck', T, keep)) { T.place(t, ...keep); this.v = 0; }
         else this._tracks('truck', this.v * dt);
-      } else this.v = 0;
+      } else { if (this.v) this._knock('truck', T, this.v); this.v = 0; }
       T.tipGoal = Math.max(0, Math.min(0.8, T.tipGoal - ry * 0.5 * dt));
       // the body up: the soil runs out over the tailgate, a heap behind it
       this._tipOut(dt);
@@ -1017,11 +1186,13 @@ export class MachineTool {
       if (Math.abs(this.v) < R(0.02) && !ly) this.v = 0;
       const yaw = L.yaw - lx * TURN * dt, f = [Math.cos(yaw), -Math.sin(yaw)];
       const nx = L.x + f[0] * this.v * dt, nz = L.z + f[1] * this.v * dt;
-      if (this._fits('loader', nx, nz, yaw)) {
+      const fL = this._reach('loader', L, nx, nz, yaw);
+      if (fL > 0) {
         const keep = [L.x, L.z, L.yaw];
-        L.place(t, nx, nz, yaw); moved = this.v * dt;
+        L.place(t, L.x + (nx - L.x) * fL, L.z + (nz - L.z) * fL, L.yaw + (yaw - L.yaw) * fL); moved = this.v * dt * fL;
         if (this._tooSteep('loader', L, keep)) { L.place(t, ...keep); moved = 0; this.v = 0; }
-      } else { this.v = 0; if (lx && this._fits('loader', L.x, L.z, yaw)) L.place(t, L.x, L.z, yaw); }
+        else if (fL < 1) { this._knock('loader', L, this.v); this.v = 0; }
+      } else { if (this.v) this._knock('loader', L, this.v); this.v = 0; if (lx && this._fits('loader', L.x, L.z, yaw)) L.place(t, L.x, L.z, yaw); }
       if (moved || lx) this._tracks('loader', moved);
       // (armSet: where the stick has put the arms — what the ground does to the bucket for a while, lifting
       // it where it bears on it, does not move that)
@@ -1325,8 +1496,11 @@ export class MachineTool {
     if (this.excMode === 'drive') {
       this.v += (-ly * R(1.3) - this.v) * (1 - Math.exp(-dt * 3));
       if (Math.abs(this.v) < R(0.01) && !ly) this.v = 0;
-      const yaw = E.yaw - lx * 0.8 * dt, nx = E.x + Math.cos(yaw) * this.v * dt, nz = E.z - Math.sin(yaw) * this.v * dt;
-      if ((this.v || lx) && this._fits('excavator', nx, nz, yaw)) {
+      let yaw = E.yaw - lx * 0.8 * dt, nx = E.x + Math.cos(yaw) * this.v * dt, nz = E.z - Math.sin(yaw) * this.v * dt;
+      // (up to what it meets, 0–30 mm short — not a stop in the air: the last free place of the step)
+      const fE = (this.v || lx) ? this._reach('excavator', E, nx, nz, yaw) : 0;
+      if (fE > 0 && fE < 1) { nx = E.x + (nx - E.x) * fE; nz = E.z + (nz - E.z) * fE; yaw = E.yaw + (yaw - E.yaw) * fE; this._knock('excavator', E, this.v); this._excHit = true; }
+      if ((this.v || lx) && fE > 0) {
         // (the bucket goes with the machine: its back, bottom and sides shove a heap on as it drives — the owner: driven into a heap,
         // the bucket's back went through it; the arm only shoved when it moved)
         // (as the loader's bucket does: what is loose over the bucket's bottom, in its footprint, carried on to before its leading
@@ -1360,11 +1534,18 @@ export class MachineTool {
             for (let d = 0; d <= fr - bk + t.cell; d += t.cell * 0.7) this._bulldoze(fx0 - f[0] * d, fz0 - f[1] * d, f, (E.bucketW || R(1)) / 2, by, d, true);
           }
         }
-      } else this.v = 0;
+      } else { if (this.v) this._knock('excavator', E, this.v); this.v = 0; }
+      if (this._excHit) { this._excHit = false; this.v = 0; }
     } else {
       const bog = Math.max(0.2, 1 - (this._pushLoad || 0) / 1.0);   // (shoving a heap: slower, down to a fifth at 1 m³ before it — the realist)
       this._pushLoad = (this._pushLoad || 0) * Math.exp(-dt * 1.2);
-      E.swingGoal -= lx * 1.0 * dt * bog;   // (1 rad/s: a 13–20 t machine's slew — the realist)
+      { const sg0 = E.swingGoal, sg1 = sg0 - lx * 1.0 * dt * bog;   // (1 rad/s: a 13–20 t machine's slew — the realist)
+        // (its tail — the counterweight — swung into a column, a shaft, masonry, a site's thing: the house stops at it, up to it — the
+        // realist, 362)
+        if (lx && this._tailHit(E, sg1)) {
+          let lo = 0, hi = 1; for (let k = 0; k < 7; k++) { const m = (lo + hi) / 2; if (this._tailHit(E, sg0 + (sg1 - sg0) * m)) hi = m; else lo = m; }
+          E.swingGoal = sg0 + (sg1 - sg0) * lo; if (!this._tailT || this.app.clock - this._tailT > 0.6) { this._tailT = this.app.clock; this.app.sfx?.play?.('metal_hit', { vol: 0.5, at: E.root.position, gap: 0.3 }); }
+        } else E.swingGoal = sg1; }
       E.stickGoal += ly * 0.7 * dt * bog;
     }
     E.boomGoal -= ry * 0.55 * dt * (1 - 0.15 * (E.load || 0));   // (a full bucket lifts 10–20 % slower — the realist)

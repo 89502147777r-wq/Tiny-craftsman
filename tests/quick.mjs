@@ -207,6 +207,73 @@ if (want("2mk")) {
   await browser.close();
 }
 
+// ---- 2mc. Chromium: a machine stops at formwork, rebar, a column (362) ---------------------------
+if (want("2mc")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, SC = (await import('/src/config.js')).MODEL_SCALE, M = 1 / SC, t = tc.terrain, mt = tc.machineTool, RB = await import('/src/world/rebar.js'), out = {}, V = tc.camera.position.constructor;
+    const frames = (n) => { for (let i = 0; i < n; i++) tc.simulate(1 / 30, 1 / 30); };
+    for (const r of tc.objects.all().filter((q) => ['form', 'cage', 'column', 'siteprop', 'unit', 'wall', 'bar'].includes(q.type))) tc.objects.remove(r.id);
+    const sounds = []; const p0 = tc.sfx.play.bind(tc.sfx); tc.sfx.play = (n, ...a) => { sounds.push(n); return p0(n, ...a); };
+    const st = { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 250 };
+    tc.setTool('machine'); mt.enter('loader');
+    for (let i = 0; i < 400 && !mt.loader?.loaded; i++) await new Promise((r) => setTimeout(r, 50));
+    const L = mt.loader;
+    // the loader driven 10 m towards a thing whose near face is at x = `face` (m): the gap left (mm), the nod, the knocks
+    const drive = (make, face, front = 2.0) => {
+      L.place(t, -4 * M, 0, 0); frames(2);
+      const g = t.heightAt(1 * M, 0), rec = make ? tc.objects.add(make(g)) : null; frames(1);
+      const x0 = L.x, n0 = sounds.length; let nod = 0; mt.joystick('l', 0, -1);
+      for (let i = 0; i < 150; i++) { tc.simulate(1 / 30, 1 / 30); if (mt._bump?.M === L) nod = Math.max(nod, Math.abs(mt._bump.ang || 0)); }
+      mt.joystick('l', 0, 0); for (let i = 0; i < 15; i++) { tc.simulate(1 / 30, 1 / 30); if (mt._bump?.M === L) nod = Math.max(nod, Math.abs(mt._bump.ang || 0)); }
+      const knocks = sounds.slice(n0).filter((n) => ['plank', 'thud', 'metal_hit'].includes(n)).length;
+      const res = { moved: +((L.x - x0) * SC).toFixed(2), gapMm: face != null ? Math.round((face - (L.x * SC + front)) * 1000) : null, nodDeg: +(nod * 180 / Math.PI).toFixed(2), knocks, settled: !mt._bump };
+      if (rec) tc.objects.remove(rec.id);
+      return res;
+    };
+    out.free = drive(null, null);
+    out.form = drive((g) => ({ type: 'form', a: [1 * M, -2 * M], b: [1 * M, 2 * M], n: [-1, 0], y0: g, y1: g + 0.3 * M }), 1 - 0.0125);
+    out.column = drive((g) => ({ type: 'column', sec: 'sq', a: 300, n: 10, course: 'block', tilt: [0, 0], x: 1.15 * M, z: 0.3 * M, y0: g, h: 2.5 * M, dep: 0, stage: 0, cage: true, fill: 0 }), 1.0);
+    out.bar = drive((g) => ({ type: 'bar', a: [1 * M, g + 0.5 * M, -2 * M], b: [1 * M, g + 0.5 * M, 2 * M], d: 0.012 * M }), 1 - 0.006);
+    // (a low cage: the lifted bucket over it, the body up to it — its front metre is the bucket)
+    out.cage = drive(() => RB.cageForRect({ id: 777, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st), 1 + 0.04 + 0.006 - 0.011, 0.95);   /* (its U-bars: the cage 40 mm in from the outline, Ø12 + 5 mm) */
+    out.buried = drive((g) => { const c = RB.cageForRect({ id: 778, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st); c.bars = c.bars.map((b) => [b[0], g - 0.3 * M, b[2], b[3], g - 0.3 * M, b[5], b[6]]); c.chairs = []; c.frogs = []; c.ubars = []; c.ties = []; return c; }, null);
+    { const c = tc.objects.add(RB.cageForRect({ id: 779, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st)); frames(1);
+      const b = c.bars[Math.floor(c.bars.length / 2)]; out.bucketIn = +(mt._inObst(new V((b[0] + b[3]) / 2, b[1] + 0.002 * M, (b[2] + b[5]) / 2)) * SC).toFixed(3); tc.objects.remove(c.id); }
+    mt.exit?.(); frames(2);
+    // the truck backing onto a board: its back end up to it
+    mt.enter('truck'); for (let i = 0; i < 200 && !(mt.driving && mt.drv === 'truck'); i++) await new Promise((r) => setTimeout(r, 50));
+    { const T = mt.truck; L.place(t, -12 * M, 6 * M, 0); T.place(t, 5 * M, 0, 0); frames(2); const g = t.heightAt(1 * M, 0), f = tc.objects.add({ type: 'form', a: [1 * M, -2 * M], b: [1 * M, 2 * M], n: [1, 0], y0: g, y1: g + 0.3 * M }); frames(1);
+      mt.joystick('l', 0, 1); frames(150); mt.joystick('l', 0, 0); frames(3);
+      out.truck = { gapMm: Math.round(((T.x * SC - 2.35) - (1 + 0.0125)) * 1000) }; tc.objects.remove(f.id); mt.exit?.(); frames(2); }
+    // the excavator: on its tracks onto a board; its house slewed round into a column — its tail stops at it
+    mt.enter('excavator'); for (let i = 0; i < 200 && !(mt.driving && mt.drv === 'excavator'); i++) await new Promise((r) => setTimeout(r, 50));
+    { const E = mt.exc, T = mt.truck; T.place(t, 12 * M, 8 * M, 0); E.place(t, -4 * M, -6 * M, 0); frames(2);
+      const x1 = E.track.x1 * SC, g = t.heightAt(1 * M, -6 * M), f = tc.objects.add({ type: 'form', a: [1 * M, -8 * M], b: [1 * M, -4 * M], n: [-1, 0], y0: g, y1: g + 0.3 * M }); frames(1);
+      mt.setExcMode('drive'); mt.joystick('l', 0, -1); frames(200); mt.joystick('l', 0, 0); frames(3);
+      out.tracks = { gapMm: Math.round(((1 - 0.0125) - (E.x * SC + x1)) * 1000), moved: +((E.x * SC) + 4).toFixed(2) }; tc.objects.remove(f.id); frames(1);
+      E.place(t, -4 * M, -6 * M, 0); mt.setExcMode('dig'); frames(2);
+      mt._tailHit(E, E.swing); const T2 = mt._tail; E.root.updateMatrixWorld(true);
+      const pb = E.house.localToWorld(T2.axX ? new V(T2.back, T2.y0, (T2.w0 + T2.w1) / 2) : new V((T2.w0 + T2.w1) / 2, T2.y0, T2.back)), rx = pb.x - E.x, rz = pb.z - E.z, back = Math.hypot(rx, rz) * SC;
+      // a column on the tail's way round (the house swung −60° from here), 0,2 m inside its reach
+      const D = -Math.PI / 3, k = (back - 0.2) / back, cx = E.x + (rx * Math.cos(D) + rz * Math.sin(D)) * k, cz = E.z + (-rx * Math.sin(D) + rz * Math.cos(D)) * k;
+      const c = tc.objects.add({ type: 'column', sec: 'sq', a: 300, n: 10, course: 'block', tilt: [0, 0], x: cx, z: cz, y0: t.heightAt(cx, cz), h: 3 * M, dep: 0, stage: 0, cage: true, fill: 0 }); frames(1);
+      const s0 = E.swing; mt.joystick('l', 1, 0); frames(240); mt.joystick('l', -0, 0); frames(5);
+      out.tail = { turned: +((E.swing - s0) * 180 / Math.PI).toFixed(1), clear: !mt._tailHit(E, E.swing), back: +back.toFixed(2) };
+      mt.joystick('l', -1, 0); frames(30); mt.joystick('l', 0, 0); frames(3); out.tail.back2 = +((E.swing - s0) * 180 / Math.PI).toFixed(1);
+      tc.objects.remove(c.id); }
+    return out;
+  });
+  const gap = (q) => q && q.gapMm >= 0 && q.gapMm <= 30;
+  check('a machine comes up to formwork, a column, a single Ø12 bar, a cage — 0–30 mm short, not through, not a stop in the air (the loader; free it drives on)', o.free.moved > 8 && gap(o.form) && gap(o.column) && gap(o.bar) && gap(o.cage), JSON.stringify({ free: o.free, form: o.form, column: o.column, bar: o.bar, cage: o.cage }));
+  check('hit on the way: the body nods 0,5–1,5° and settles in ≤ 0,4 s, one knock a touch', o.form.nodDeg >= 0.5 && o.form.nodDeg <= 1.6 && o.form.settled && o.form.knocks === 1 && o.column.knocks === 1, JSON.stringify({ form: o.form, column: o.column }));
+  check('the truck backing onto a board and the excavator on its tracks: up to it, 0–30 mm short', gap(o.truck) && gap(o.tracks), JSON.stringify({ truck: o.truck, tracks: o.tracks }));
+  check('the excavator slewed into a column: its tail stops at it (not through), turns back free', Math.abs(o.tail.turned) < 300 && Math.abs(o.tail.turned) > 5 && o.tail.clear && Math.sign(o.tail.back2 - o.tail.turned) === -Math.sign(o.tail.turned), JSON.stringify(o.tail));
+  check('a cage under the ground (concrete over it) is not in a machine\'s way; the bucket is held in a standing cage', o.buried.moved > 8 && o.bucketIn > 0, JSON.stringify({ buried: o.buried, bucketIn: o.bucketIn }));
+  check('machines and things: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2. Chromium: play ------------------------------------------------------------------------
 if (want("2")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
