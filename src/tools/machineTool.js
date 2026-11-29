@@ -1416,9 +1416,9 @@ export class MachineTool {
       if (!skim) { const lx = uz, lz = -ux, bin = t.cell, low = new Map();
         // (the bucket's underside swept over the step, not where it is at its end: it turns and moves a cell or more a frame — the cells
         // between two of its places stood as ridges, crumbled after (the realist, 357-2): its shell at the step's start, at its end and between)
-        // (as many places between as its points moved — one every 0,1 m, ≤ 8; a jump over 1,5 m is the machine put elsewhere)
+        // (as many places between as its points moved — 4 to 8, one every 5 cm; a jump over 1,5 m is the machine put elsewhere)
         const shNow = E.shellPoints(), shift = this._shellPrev && this._shellPrev.length === shNow.length ? Math.max(...shNow.map((q, k) => q.distanceTo(this._shellPrev[k]))) : Infinity;
-        const shPrev = shift < R(1.5) ? this._shellPrev : null, nS = shPrev ? Math.min(8, Math.max(1, Math.ceil(shift / R(0.1)))) : 0;
+        const shPrev = shift < R(1.5) ? this._shellPrev : null, nS = shPrev ? Math.min(8, Math.max(4, Math.ceil(shift / R(0.05)))) : 0;
         const swept = [p, ...shNow]; if (shPrev) for (let k = 0; k < shNow.length; k++) for (let j = 0; j < nS; j++) swept.push(shPrev[k].clone().lerp(shNow[k], j / nS));
         for (const c of swept) { if (!t.inside(c.x, c.z)) continue; const k = Math.round(((c.x - p.x) * lx + (c.z - p.z) * lz) / bin); low.set(k, Math.min(low.get(k) ?? Infinity, c.y)); }
         const ks = [...low.keys()].sort((a, b) => a - b);
@@ -1860,9 +1860,6 @@ export class MachineTool {
       let got = 0, x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1;
       for (const [i, y] of low) {
         const x = t.toWorldX(i % t.nx), z = t.toWorldZ((i / t.nx) | 0); if (!g.free(i, x, z) || t.comp[i] >= 0.9) continue;   // (a pressed base is not shoved)
-        // (dragged over the floor, its underside scrapes what of the native ground stands just over it — up to 40 mm: the teeth's
-        // furrows' ridges, a cut's crumbs — loose ahead with the rest; the floor smoothed, as a driver does drawing the bucket back — the realist)
-        { const nO = t.nat[i] - y; if (nO > 1e-7 && nO < R(0.04)) { const dN = t.orig[i] - t.nat[i] + nO / 2; t.nat[i] -= nO; t._push(i, nO, 0, dN); } }
         const over = Math.min(t.nat[i] + t.loose[i] - y, t.loose[i]); if (!(over > 1e-7)) continue;
         g.cut(i, over, acc); got += over; const ix = i % t.nx, iz = (i / t.nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz);
       }
