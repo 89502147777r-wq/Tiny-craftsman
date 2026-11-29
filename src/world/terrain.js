@@ -636,9 +636,13 @@ export class Terrain {
       if (this.stop[i] !== 2) continue;
       const y = this.stopY[i]; if (!(y > -1e30)) continue;
       const ex = Math.min(this.loose[i], this.nat[i] + this.loose[i] - (y + T)); if (!(ex > 1e-7)) continue;
-      const dx = this.stopDir[2 * i] / 127, dz = this.stopDir[2 * i + 1] / 127, dl = Math.hypot(dx, dz); if (dl < 0.1) continue;
+      const dx = this.stopDir[2 * i] / 127, dz = this.stopDir[2 * i + 1] / 127, dl = Math.hypot(dx, dz);
       let ix = i % n, iz = (i / n) | 0, j = -1;
-      for (let k = 1; k <= 60; k++) { const jx = Math.round(ix + dx / dl * k), jz = Math.round(iz + dz / dl * k); if (jx < 0 || jz < 0 || jx > this.rx || jz > this.rz) break; const c = jz * n + jx; if (!this.stop[c] && this.conc[c] <= 1e-6) { j = c; break; } }
+      const free = (jx, jz) => jx >= 0 && jz >= 0 && jx <= this.rx && jz <= this.rz && !this.stop[jz * n + jx] && this.conc[jz * n + jx] <= 1e-6;
+      if (dl >= 0.1) for (let k = 1; k <= 60; k++) { const jx = Math.round(ix + dx / dl * k), jz = Math.round(iz + dz / dl * k); if (free(jx, jz)) { j = jz * n + jx; break; } }
+      // (no way it went — it stood since it came: the nearest cell out of the footprint, ring by ring; what fell there from its lip
+      // stood a column metres high — 1 litre in a 31 mm cell is a metre: the owner's «сосульки»)
+      for (let r = 1; j < 0 && r <= 40; r++) for (let q = -r; q <= r && j < 0; q++) for (const [jx, jz] of [[ix + q, iz - r], [ix + q, iz + r], [ix - r, iz + q], [ix + r, iz + q]]) if (free(jx, jz)) { j = jz * n + jx; break; }
       if (j < 0) continue;
       this._move(i, j, ex);
       for (const c of [i, j]) { const cx = c % n, cz = (c / n) | 0; if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cz < z0) z0 = cz; if (cz > z1) z1 = cz; }

@@ -1575,7 +1575,7 @@ if (want('2sp')) {
   // 6–30 cm over both sides, left by the bucket's cut and in its footprint's gaps: they crumble now (terrain._despike), for every machine)
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const o = await page.evaluate(async () => {
-    const tc = window.__tc, V = tc.camera.position.constructor, mt = tc.machineTool, t = tc.terrain, M = 1 / 10.4651, o = {}, n = t.nx;
+    const tc = window.__tc, V = tc.camera.position.constructor, mt = tc.machineTool, t = tc.terrain, M = 1 / 10.4651, o = {}, n = t.nx, SC3 = 10.4651 ** 3;
     const frames = (k, f) => { for (let i = 0; i < k; i++) { tc.simulate(1 / 30); f?.(); } };
     const H = (i) => t.nat[i] + t.loose[i];
     const h0 = new Float32Array(t.nat.length); const base = () => { for (let i = 0; i < h0.length; i++) h0[i] = H(i); };
@@ -1630,11 +1630,23 @@ if (want('2sp')) {
     o.furrow = +(Math.max(...furH().map((v, q) => Math.abs(v - fur0[q]))) / M * 1000).toFixed(2);
     o.hand = { native: +((H(i) - Math.max(H(i - 1), H(i + 1))) / M).toFixed(3), loose: +((Math.min(H(j), H(j + 1)) - Math.max(H(j - 1), H(j + 2))) / M).toFixed(3), zone: +((H(zi) - Math.max(H(zi - 1), H(zi + 1))) / M).toFixed(3), three: o.three, hole: o.hole, furrowMm: o.furrow, kept: +((sumB() - Vb) / (Vb - V0 || 1)).toFixed(4) };
     t.zone[zi] = zOld;
+    // (the owner, 2026-11-29 — «сосульки» metres high in the pit: what fell off a full bucket's lip into its footprint stood there — kept out
+    // of slumping, 1 litre in a cell a metre. A bucket standing still in the ground (no way it went), soil falling there off its lip: none
+    // stays over the steel's underside, nothing stands up)
+    { const fx = 0.9, fz = -0.9, cx = Math.round(t.toCellX(fx)), cz = Math.round(t.toCellZ(fz)), cells = [], ys = new Map();
+      for (let dz = -6; dz <= 6; dz++) for (let dx = -15; dx <= 15; dx++) { const c = (cz + dz) * n + cx + dx; cells.push(c); ys.set(c, H(c)); }
+      base(); t.setStopCells('test', cells, 0, 0, ys); const P = tc.particles;
+      for (let k = 0; k < 60; k++) { P.emit(new V(t.toWorldX(cx + (k % 3)), H(cz * n + cx) + 0.4 * M, t.toWorldZ(cz)), new V(0, 0, 0), 0.03 / 1000 / (SC3), 0.01 * M, 0, 0, 0, true); tc.simulate(1 / 30); }
+      frames(40); let hi = 0, over = 0; for (const c of cells) { hi = Math.max(hi, H(c) - h0[c]); over = Math.max(over, H(c) - (ys.get(c) + 0.01 * M)); }
+      let tallest = 0; for (let dz = -20; dz <= 20; dz++) for (let dx = -30; dx <= 30; dx++) { const c = (cz + dz) * n + cx + dx; tallest = Math.max(tallest, H(c) - Math.max(H(c - 2), H(c + 2), H(c - 2 * n), H(c + 2 * n))); }
+      o.drip = { overSteelMm: +(over / M * 1000).toFixed(1), riseMm: +(hi / M * 1000).toFixed(1), tallestM: +(tallest / M).toFixed(3) };
+      t.setStopCells('test', null); }
     return o;
   });
   check('soil: no thin fins (1–2 cells) over 6 cm where an excavator digs and shoves — after each move none (while it moves ≤ 0,3 m), none of it lost (≤ 5 л); the bucket’s own cut leaves them so seldom the rule crumbles ≤ 4 % of what was dug of native ground while the bucket has room (now ~3 %: a strip at the teeth line, into the bucket) (a safety net — the realist) (the owner: «грунт кольями»)', o.dig.after[0] === 0 && o.push.after[0] === 0 && o.dig.during[1] <= 0.3 && o.lost <= 0.005 && o.digNet.dugM3 > 0.2 && o.digNet.roomPct <= 4, JSON.stringify(o));
   check('soil: what crumbles at the teeth is the wedge torn off before the edge — within ± 5 cm of the teeth along the way, no wider than the bucket + 2 cells, ≥ 90 % of it into the bucket (the realist, 357-2)', o.strip.cells > 0 && o.strip.along[0] >= -5 && o.strip.along[1] <= 5 && o.strip.acrossCm <= o.strip.halfBucketCm && o.leftInCut.leftL <= Math.max(1, 0.1 * o.leftInCut.crumbledL), JSON.stringify({ strip: o.strip, left: o.leftInCut }));
   check('soil: a fin of ground crumbles the next frame, whatever made it (native 15 cm, loose 20 cm → ≤ 5 cm over its sides; 3 cells thick 12 cm → ≤ 8 cm; a one-cell hole 10 cm → ≤ 5 cm), a rake’s furrows stay (≤ 2 mm), its soil kept beside it; a formwork\'s wall left as it is', o.hand.native <= 0.05 && o.hand.loose <= 0.05 && o.hand.three <= 0.08 && o.hand.hole <= 0.05 && o.hand.furrowMm <= 2 && o.hand.zone >= 0.14 && Math.abs(o.hand.kept) < 1e-3, JSON.stringify(o.hand));
+  check('soil: what falls off a bucket’s lip into its footprint, the bucket standing still in the ground, does not stand there (≤ 10 mm over the steel’s underside, nothing over 5 cm above its neighbours — the owner: «сосульки»)', o.drip && o.drip.overSteelMm <= 10 && o.drip.tallestM <= 0.05, JSON.stringify(o.drip));
   check('soil fins: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
