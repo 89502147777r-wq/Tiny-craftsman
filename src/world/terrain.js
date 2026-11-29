@@ -906,6 +906,27 @@ export class Terrain {
       T.mesh = m; T.ymin = this.floorY; T.ymax = TRAY.soil + 0.05;
       return T;
     });
+    // the sun's shadow drawn from a coarser copy of each piece (every other vertex both ways — a quarter of the triangles, the same
+    // vertex buffer: it moves with every dig): the full mesh into the shadow map was half of a frame's triangles while a machine works
+    // (shadows each frame), a 5 cm texel shows no finer step anyway. The copies are on layer 1 — seen by the shadow cameras only.
+    const n2 = this.nx, sIdx = [], sTiles = [];
+    for (const T of tiles) {
+      const start = sIdx.length;
+      for (let iz = T.z0; iz < T.z1; iz += 2) for (let ix = T.x0; ix < T.x1; ix += 2) {
+        const jx = Math.min(T.x1, ix + 2), jz = Math.min(T.z1, iz + 2), a = iz * n2 + ix, b = iz * n2 + jx, c = jz * n2 + ix, d = jz * n2 + jx;
+        sIdx.push(a, c, d, a, d, b);
+      }
+      sTiles.push([start, sIdx.length - start]);
+    }
+    const sIndex = new THREE.BufferAttribute(new Uint32Array(sIdx), 1), shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    this.tiles.forEach((T, k) => {
+      const sg = new THREE.BufferGeometry();
+      sg.setIndex(sIndex); sg.setAttribute('position', this.aPos); sg.setDrawRange(sTiles[k][0], sTiles[k][1]);
+      sg.boundingBox = T.mesh.geometry.boundingBox; sg.boundingSphere = T.mesh.geometry.boundingSphere;   // (the same bounds, kept by the piece)
+      const sm = new THREE.Mesh(sg, shadowMat); sm.castShadow = true; sm.receiveShadow = false; sm.name = 'terrain-shadow'; sm.matrixAutoUpdate = false; sm.layers.set(1);
+      T.mesh.castShadow = false; T.shadow = sm;
+      group.add(sm);
+    });
     this._fitTiles(this.tiles);
     // (the group stands for the one mesh it was: its material, its geometry's dispose)
     const tl = this.tiles;

@@ -126,6 +126,42 @@ for (const variant of ['full', 'light']) {
 }
 console.log('—', sec());
 
+// ---- 0p. Chromium: speed while a machine works (360) -----------------------------------------
+if (want("0p")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, t = tc.terrain, out = {};
+    // the ground's shadow from its coarse copies (a quarter of the triangles, the same vertices), only the shadow cameras see them
+    const tiles = t.tiles, sh = tiles.map((T) => T.shadow).filter(Boolean);
+    out.shadow = { tiles: tiles.length, copies: sh.length, fullCasts: tiles.filter((T) => T.mesh.castShadow).length, sameVerts: sh.every((m) => m.geometry.attributes.position === t.aPos),
+      layer1: sh.every((m) => m.layers.mask === 2 && m.castShadow), sunSees: tc.workshop.sun.shadow.camera.layers.isEnabled(1), mainSees: tc.camera.layers.isEnabled(1),
+      share: +(sh.reduce((a, m) => a + m.geometry.drawRange.count, 0) / tiles.reduce((a, T) => a + T.mesh.geometry.drawRange.count, 0)).toFixed(3) };
+    // the store's lists by type: right after a change, copies (a caller may sort them)
+    { const n0 = tc.objects.all('unit').length, r = tc.objects.add({ type: 'unit', kind: 'brick', free: true, p: [5, 0.1, 5], s: [0.02, 0.01, 0.01], q: [0, 0, 0, 1] }), n1 = tc.objects.all('unit').length;
+      const a = tc.objects.all('unit'); a.length = 0; const n2 = tc.objects.all('unit').length; tc.objects.remove(r.id); const n3 = tc.objects.all('unit').length;
+      out.store = { added: n1 - n0, copy: n2 === n1, removed: n1 - n3 }; }
+    // digging: how many times a step goes through the whole store (it went through every record for every point of the bucket)
+    tc.setTool('machine'); tc.machineTool.enter('excavator');
+    for (let i = 0; i < 400 && !tc.machineTool.exc?.loaded; i++) await new Promise((r) => setTimeout(r, 50));
+    const M = tc.machineTool, map = tc.objects.map, vals = map.values.bind(map); let scans = 0; map.values = () => { scans++; return vals(); };
+    const N = 120;
+    for (let i = 0; i < N; i++) { const u = i / 60; M.stick = { l: [Math.sin(u * 1.3) * 0.8, Math.cos(u * 0.9) * 0.8], r: [Math.sin(u * 0.7) * 0.9, Math.cos(u * 1.1) * 0.9] }; tc.simulate(1 / 60, 1 / 60); }
+    map.values = vals;
+    out.scansPerStep = +(scans / N).toFixed(2);
+    // a machine driven by hand: the frames and the shadows follow it while it moves (they were 10 a second behind it), not while it stands
+    out.drive = { held: M.driveActive() && tc.moving() };
+    M.stick = { l: [0, 0], r: [0, 0] }; tc.simulate(1.2, 1 / 60);
+    out.drive.idle = !M.driveActive() && !tc.moving();
+    return out;
+  });
+  check('shadows of the ground from coarse copies: a quarter of the triangles (≤ 0,27), the same vertices, seen only by the shadow cameras; the full pieces cast none', o.shadow.copies === o.shadow.tiles && o.shadow.fullCasts === 0 && o.shadow.sameVerts && o.shadow.layer1 && o.shadow.sunSees && !o.shadow.mainSees && o.shadow.share <= 0.27, JSON.stringify(o.shadow));
+  check('the store\'s lists by type: right after an add and a remove, a copy each time', o.store.added === 1 && o.store.removed === 1 && o.store.copy, JSON.stringify(o.store));
+  check('digging: the whole store gone through ≤ 3 times a step (it was for every point of the bucket)', o.scansPerStep <= 3, JSON.stringify({ scansPerStep: o.scansPerStep }));
+  check('a machine driven by hand: drawn and its shadows each frame while it moves, not while it stands', o.drive.held && o.drive.idle, JSON.stringify(o.drive));
+  check('speed: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2. Chromium: play ------------------------------------------------------------------------
 if (want("2")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

@@ -32,6 +32,7 @@ export function buildWorkshop(scene, renderer, tex) {
   sun.shadow.mapSize.set(4096, 4096);
   const sc = sun.shadow.camera;
   sc.left = -0.5; sc.right = 0.5; sc.top = 0.5; sc.bottom = -0.5; sc.near = 0.05; sc.far = 6;
+  sc.layers.enable(1);   // (layer 1: what only casts the shadow — the ground's coarse copy, terrain.js)
   sun.shadow.bias = -0.00025;
   sun.shadow.normalBias = 0.0007;
   group.add(sun, sun.target);
