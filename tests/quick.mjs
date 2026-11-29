@@ -1588,10 +1588,14 @@ if (want('2sp')) {
     tc.setTool('machine'); await mt.ensure(); mt.enter('excavator'); for (let i = 0; i < 200 && !mt.driving; i++) await new Promise((r) => setTimeout(r, 50));
     const E = mt.exc; E.place(t, 0, 0, 0); frames(5); base();
     const soil = () => { let v = 0; for (let i = 0; i < t.nat.length; i++) v += t.nat[i] + t.loose[i]; return v * t.cellArea + mt.digG.load * t.cellArea; };
-    const v0 = soil(); let worst = [0, 0], after = [0, 0];
-    const go = (k, l, r) => { mt.joystick('l', ...l); mt.joystick('r', ...r); frames(k, () => { const f = fins(0, 0); if (f[0] > worst[0]) worst = f; }); mt.joystick('l', 0, 0); mt.joystick('r', 0, 0); frames(3); const f = fins(0, 0); if (f[0] > after[0]) after = f; };
+    const v0 = soil(); let worst = [0, 0], after = [0, 0]; t.spikeMoved = 0; t.spikeNative = 0; const nat0 = t.nat.slice();
+    // (the native ground it crumbles while the bucket still has room — a full bucket going on through the ground plows it aside: that
+    // soil crumbles as it should, not a fin left by the cut)
+    let snPrev = 0, snRoom = 0;
+    const go = (k, l, r) => { mt.joystick('l', ...l); mt.joystick('r', ...r); frames(k, () => { const sn = t.spikeNative || 0; if (E.load < 0.9) snRoom += sn - snPrev; snPrev = sn; const f = fins(0, 0); if (f[0] > worst[0]) worst = f; }); mt.joystick('l', 0, 0); mt.joystick('r', 0, 0); frames(3); const f = fins(0, 0); if (f[0] > after[0]) after = f; };
     // a dig as a driver does it, twice; then shoving a heap with the bucket closed on the ground, slewing through it
     for (let k = 0; k < 2; k++) { go(60, [0, -1], [0, 0]); go(12, [0, 0], [-1, 0]); go(40, [0, 0], [0, 1]); go(40, [0, 1], [0, 0]); go(40, [0, 1], [-1, 0]); go(30, [0, 0], [-1, 0]); go(60, [0, 0], [0, -1]); go(50, [1, 0], [0, 0]); go(70, [0, 0], [1, 0]); go(50, [-1, 0], [0, 0]); }
+    { let dug = 0; for (let i = 0; i < nat0.length; i++) dug += Math.max(0, nat0[i] - t.nat[i]); o.digNet = { dugM3: +(dug * t.cellArea / (M * M * M)).toFixed(3), crumbledPct: +(100 * t.spikeMoved / Math.max(1e-12, dug)).toFixed(2), nativePct: +(100 * (t.spikeNative || 0) / Math.max(1e-12, dug)).toFixed(2), roomPct: +(100 * snRoom / Math.max(1e-12, dug)).toFixed(2) }; }
     o.dig = { during: worst, after }; worst = [0, 0]; after = [0, 0]; frames(60); const vDig = soil();
     t.deposit(0.3, 0.0, 2 / 1146, 0.8 * M, 0, 0); for (let i = 0; i < 20000 && t.active; i++) t.relax(1); base(); const v1 = soil();
     go(40, [0, 0], [0, 1]); go(80, [1, 0], [0, 0]); go(80, [-1, 0], [0, 0]); go(40, [0, 0], [0, -1]);
@@ -1616,7 +1620,7 @@ if (want('2sp')) {
     t.zone[zi] = zOld;
     return o;
   });
-  check('soil: no thin fins (1–2 cells) over 6 cm where an excavator digs and shoves — after each move none (while it moves ≤ 0,3 m), none of it lost (≤ 5 л) (the owner: «грунт кольями»)', o.dig.after[0] === 0 && o.push.after[0] === 0 && o.dig.during[1] <= 0.3 && o.lost <= 0.005, JSON.stringify(o));
+  check('soil: no thin fins (1–2 cells) over 6 cm where an excavator digs and shoves — after each move none (while it moves ≤ 0,3 m), none of it lost (≤ 5 л); the bucket’s own cut leaves them so seldom the rule crumbles ≤ 4 % of what was dug of native ground while the bucket has room (now ~3 %: a strip at the teeth line, into the bucket) (a safety net — the realist) (the owner: «грунт кольями»)', o.dig.after[0] === 0 && o.push.after[0] === 0 && o.dig.during[1] <= 0.3 && o.lost <= 0.005 && o.digNet.dugM3 > 0.2 && o.digNet.roomPct <= 4, JSON.stringify(o));
   check('soil: a fin of ground crumbles the next frame, whatever made it (native 15 cm, loose 20 cm → ≤ 5 cm over its sides; 3 cells thick 12 cm → ≤ 8 cm; a one-cell hole 10 cm → ≤ 5 cm), a rake’s furrows stay (≤ 2 mm), its soil kept beside it; a formwork\'s wall left as it is', o.hand.native <= 0.05 && o.hand.loose <= 0.05 && o.hand.three <= 0.08 && o.hand.hole <= 0.05 && o.hand.furrowMm <= 2 && o.hand.zone >= 0.14 && Math.abs(o.hand.kept) < 1e-3, JSON.stringify(o.hand));
   check('soil fins: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

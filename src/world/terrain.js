@@ -657,9 +657,10 @@ export class Terrain {
     const ok = (i) => conc[i] <= 1e-6 && this.top[i] <= 1e-6;
     const drop = (i, to, amt) => {
       if (!(amt > 1e-7)) return;
+      this.spikeMoved = (this.spikeMoved || 0) + amt;   // (for the tests: how much it has had to crumble — a safety net, not the cure)
       const mL = Math.min(loose[i], amt); if (mL > 0) this._move(i, to, mL);
       const mN = Math.min(amt - mL, nat[i] - this.floorY);
-      if (mN > 0) { const dN = this.orig[i] - nat[i] + mN / 2; nat[i] -= mN; this._push(to, mN, M_SOIL, dN); }
+      if (mN > 0) { const dN = this.orig[i] - nat[i] + mN / 2; nat[i] -= mN; this._push(to, mN, M_SOIL, dN); this.spikeNative = (this.spikeNative || 0) + mN; }
       for (const c of [i, to]) { const cx = c % n, cz = (c / n) | 0; if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cz < z0) z0 = cz; if (cz > z1) z1 = cz; }
     };
     for (let pass = 0; pass < 3; pass++) {
