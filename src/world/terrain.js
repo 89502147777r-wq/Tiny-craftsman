@@ -677,9 +677,10 @@ export class Terrain {
             drop(i, sideA, e * 0.6); drop(i, other, e * 0.4); any = true; continue;
           }
           // (a hole one cell wide deeper than SPIKE under both sides: its edges crumble into it — the same fin the other way: a black pit
-          // of a dot on the screen; a tooth's or a rake's furrow is shallower and stays)
+          // of a dot on the screen; a tooth's or a rake's furrow is shallower and stays; not under a bucket or a tyre standing there — the
+          // steel holds it)
           w = Math.min(H(lo), H(hi)) - H(i);
-          if (w > T) { const e = w - T * 0.5; drop(lo, i, e * (H(lo) >= H(hi) ? 0.55 : 0.45)); drop(hi, i, e * (H(lo) >= H(hi) ? 0.45 : 0.55)); any = true; continue; }
+          if (w > T && !stop[i]) { const e = w - T * 0.5; drop(lo, i, e * (H(lo) >= H(hi) ? 0.55 : 0.45)); drop(hi, i, e * (H(lo) >= H(hi) ? 0.45 : 0.55)); any = true; continue; }
           // (two cells thick: i and the next one along the axis)
           const lo2 = i - a, hi2 = i + 2 * a; if (hi2 < 0 || hi2 >= nat.length || !ok(hi) || !ok(hi2) || zone[hi2] !== zone[i]) continue;
           w = Math.min(H(i), H(hi)) - Math.max(H(lo2), H(hi2));
