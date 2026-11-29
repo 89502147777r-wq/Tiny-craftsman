@@ -66,6 +66,13 @@ export class MachineTool {
   get mode() { const m = this.app.settings.machineMode; return m === 'haul' || m === 'grade' ? m : 'area'; }
   busy() { return this.state !== 'idle' && this.state !== 'drive'; }
   get driving() { return this.state === 'drive'; }
+  // (driven by hand and moving — a stick held, or just let go, or still rolling: the frame and the shadows follow it each frame — they
+  // were 10 a second behind a driven machine: the owner, «тени идут рывками и с запозданием за техникой»)
+  driveActive() {
+    if (this.state !== 'drive') return false;
+    const s = this.stick || { l: [0, 0], r: [0, 0] };
+    return !!(s.l[0] || s.l[1] || s.r[0] || s.r[1]) || (this.idleT ?? 1) < 0.6 || Math.abs(this.v || 0) > R(0.03);
+  }
   recOf(kind) { return this.app.objects.all('vehicle').find((r) => r.kind === kind) || null; }
   get rec() { return this.recOf('loader'); }
   get cap() { return R(1) ** 3 * BUCKET / this.app.terrain.cellArea; }
@@ -894,7 +901,11 @@ export class MachineTool {
   // lone wall's, a gate's post), a pallet of blocks by a wall — 5 cm round it; −∞: nothing. In a grid
   // of 2 m cells, made again when the blocks or the walls change.
   _obstTop(x, z) {
-    const us = this.app.objects.all('unit'), ws = this.app.objects.all('wall'), C = R(2), t = this.app.terrain;
+    const C = R(2), t = this.app.terrain;
+    // (looked at again only when the store has changed — this is asked for every point of the bucket and the arm, many a step)
+    if (this._wver !== this.app.objects.ver || !this._wg) {
+    this._wver = this.app.objects.ver;
+    const us = this.app.objects.all('unit'), ws = this.app.objects.all('wall');
     const key = us.length + ':' + (us.at(-1)?.id ?? 0) + ':' + ws.length + ':' + (ws.at(-1)?.id ?? 0) + ':' + ws.map((w) => w.pallet?.join() ?? '').join('|');
     if (this._wk !== key) {
       this._wk = key; const grid = (this._wg = new Map());
@@ -907,7 +918,7 @@ export class MachineTool {
       for (const u of us) if (u.p && u.s && u.q && u.kind !== 'prop') add(boxOf(u));
       // (a pallet: 1200 × 800 mm, its stack of blocks ≈1,3 m high)
       for (const w of ws) if (w.pallet) { const [px, pz, py] = w.pallet, g = t.heightAt(px, pz); add({ x: px, z: pz, ux: Math.cos(py), uz: -Math.sin(py), hl: R(0.6), hw: R(0.4), bot: g, top: g + R(1.3) }); }
-
+    }
     }
     const l = [...(this._wg.get(Math.floor(x / C) * 65536 + Math.floor(z / C)) || []), ...this._propBoxes()];
     if (!l.length) return -Infinity;
@@ -919,6 +930,8 @@ export class MachineTool {
   // the site's things (the cabin, the pallets, the timber, the skip…) as boxes: the machines and the bucket stop at them (the owner,
   // 2026-11-16); each its footprint turned with it, as high as its model stands — a few, each cached by where it stands
   _propBoxes() {
+    // (once a step: asked for every point of the bucket)
+    if (this._pbT === this.app.clock && this._pb) return this._pb;
     const t = this.app.terrain, SP = this.app.siteProps, out = [], C = (this._pbc ||= new Map());
     for (const r of this.app.objects.all('siteprop')) {
       const P = PROPS[r.kind]; if (!P) continue;
@@ -932,6 +945,7 @@ export class MachineTool {
       }
       out.push(b);
     }
+    this._pbT = this.app.clock; this._pb = out;
     return out;
   }
   // how deep a point is inside something standing on the plot (masonry, a pallet, a site thing) — 0 if it is not
@@ -972,7 +986,7 @@ export class MachineTool {
     this._wallPass = null;
     const [lx, ly] = this.stick.l, [rx, ry] = this.stick.r, on = lx || ly || rx || ry;
     if (on) { this.idleT = 0; if (!app.journal.pending) app.journal.begin('drive', { machine: this.drv }, app.clock); }
-    else if (app.journal.pending?.type === 'drive' && (this.idleT += dt) > 0.4) this._commitDrive();
+    else { this.idleT = (this.idleT || 0) + dt; if (app.journal.pending?.type === 'drive' && this.idleT > 0.4) this._commitDrive(); }
     let moved = 0;
     if (this.drv === 'excavator') this._excStep(dt, lx, ly, rx, ry);
     else if (this.drv === 'truck') {

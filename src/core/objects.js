@@ -15,10 +15,17 @@ export class ObjectStore {
   }
 
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  _emit(id, rec) { this.ver = (this.ver || 0) + 1; for (const fn of this.listeners) fn(id, rec); }
+  _emit(id, rec) { this.ver = (this.ver || 0) + 1; this._byType = null; for (const fn of this.listeners) fn(id, rec); }
 
   get(id) { return this.map.get(id) || null; }
-  all(type) { const out = []; for (const r of this.map.values()) if (!type || r.type === type) out.push(r); return out; }
+  // (by type, kept till the store changes: the machines ask it for every point of a bucket — it went through every brick each time,
+  // 17 % of a digging step; a copy each call, callers may sort it)
+  all(type) {
+    if (!type) return [...this.map.values()];
+    let c = (this._byType ||= new Map()).get(type);
+    if (!c) { c = []; for (const r of this.map.values()) if (r.type === type) c.push(r); this._byType.set(type, c); }
+    return c.slice();
+  }
 
   add(rec) {
     rec = this.upgrade(clone(rec));
@@ -88,7 +95,7 @@ export class ObjectStore {
 
   load(data) {
     const ids = [...this.map.keys()];
-    this.map.clear();
+    this.map.clear(); this._byType = null;
     for (const id of ids) this._emit(id, null);
     this.nextId = data?.nextId || 1;
     for (const r0 of data?.items || []) { const r = this.upgrade(r0); this.map.set(r.id, r); this._emit(r.id, r); this.nextId = Math.max(this.nextId, r.id + 1); }
