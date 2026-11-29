@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE, TRAY, MAT, K, KT, CONCRETE } from '../config.js';
 import { edges, gradeY, contains } from '../world/outlines.js';
-import { cageForRect, cageForTrench, meshPanel, singleBar } from '../world/rebar.js';
+import { cageForRect, cageForTrench, meshPanel, singleBar, trimFloor } from '../world/rebar.js';
 import { loadPhysics, physicsReady } from '../world/physics.js';
 import { StripJob } from './stripJob.js';
 import { RebarJob } from './rebarJob.js';
@@ -260,10 +260,10 @@ export class BuildTool {
     app.ui.toast(`Каркас: ${rec.bars.length} стержней`);
     // a slab cage is laid bar by bar with physics, tied as it goes (≤ 2,5 s); a strip cage (stirrups, tied as a
     // whole) is placed as it is
-    // (a strip cage in the game: stirrup after stirrup along the trench, then its long bars let down into them, tied as it goes — ~1,2 s;
-    // in films as before, placed whole)
+    // (a strip cage in the game: its sections, tied on trestles, let down whole, the L- / U-bars into the laps, the spare stirrups slid
+    // over them, tied — ~1,5 s (RebarJob._strip2); in films as before, placed whole)
     if (o.kind === 'rect' || !app.filmMode) this.physics(() => new RebarJob(app, rec, 'rebar-cage', { outlineId: o.id }));
-    else app.journal.act('rebar-cage', { outlineId: o.id }, app.clock, () => app.objects.add(rec));
+    else app.journal.act('rebar-cage', { outlineId: o.id }, app.clock, () => { trimFloor(app, rec, o); app.objects.add(rec); });
   }
 
   // thin line showing what is being drawn

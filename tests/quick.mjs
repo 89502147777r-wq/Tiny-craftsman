@@ -220,7 +220,7 @@ if (want("2")) {
     { const job = tc.physJob?.pieces ? tc.physJob : null, n0 = tc.objects.all('cage').length; let s = 0, jump = 0, last = 0;
       for (; s < 200 && tc.physJob; s++) { tc.simulate(1 / 60, 1 / 60); const L = tc.rebarView.live; if (L) { jump = Math.max(jump, (L.rods.length - last) / Math.max(1, job?.rec.bars.length)); last = L.rods.length; } }
       const r = tc.objects.all('cage').at(-1), off = job && r ? Math.max(...r.bars.flatMap((b, k) => b.slice(0, 6).map((x, i) => Math.abs(x - job.rec.bars[k][i])))) * SC * 1000 : -1;
-      out.stripCage = { job: !!job, secs: +(s / 60).toFixed(2), added: tc.objects.all('cage').length - n0, tied: !!r?.tied, offMm: +off.toFixed(2), jump: +jump.toFixed(3), stirrups: job ? new Set(job.pieces.filter((p) => Math.abs(job.rec.bars[p.bar][4] - job.rec.bars[p.bar][1]) > job.rec.d).map((p) => p.at)).size : 0 }; }
+      out.stripCage = { job: !!job, secs: +(s / 60).toFixed(2), added: tc.objects.all('cage').length - n0, tied: !!r?.tied, offMm: +off.toFixed(2), jump: +jump.toFixed(3), stirrups: job ? (job.rec.bents || []).filter((b) => b.zr).length : 0, secShare: job ? +(Math.max(...[...new Set(job.rec.grp.bars)].map((k) => job.rec.grp.bars.filter((g) => g === k).length)) / job.rec.bars.length).toFixed(3) : 1 }; }
     // concrete: formwork round the pit holds it; the pumped volume is exact; undo exact
     {
       const o = tc.objects.all('outline').find((x) => x.kind === 'rect');
@@ -386,7 +386,7 @@ if (want("2")) {
   check('free brickwork: along the slab edge, continues the course (260 mm, level), next course 77 mm up, red with nothing under, on blockwork, undo; blocks on the free bricks, side by side', play.tiers?.laid === 4 && play.tiers.okAll && play.tiers.red && play.tiers.along && Math.abs(play.tiers.stepMm - 260) < 1 && play.tiers.level && Math.abs(play.tiers.upMm - 77) < 1 && Math.abs(play.tiers.onBlockMm - 12) < 2 && play.tiers.undo && Math.abs(play.tiers.blockOnBricks?.glueMm - 3) < 1 && play.tiers.blockOnBricks.noWall && play.tiers.blockOnBricks.besideLevel && Math.abs(play.tiers.blockOnBricks.stepMm - 603) < 2, JSON.stringify(play.tiers));
   check('walls: a block carried from the pallet (let go in the open → back), laid at its place with mortar, undo', play.walls.refused && play.walls.laid && play.walls.bed && play.walls.errMm < 2 && play.walls.back && play.walls.rows === 3, JSON.stringify(play.walls));
   check('shovel takes spilled fresh concrete and tips it into the form, volume exact, undo', play.shovelConc.loaded && play.shovelConc.took && play.shovelConc.vol < 1e-6 && play.shovelConc.undo, JSON.stringify(play.shovelConc));
-  check('strip cage: laid in the game in ≤ 1,5 s — stirrup after stirrup, then the long bars, tied as it goes; saved on the plan (≤ 0,5 mm), ≤ 8 % of its bars a frame', play.stripCage.job && play.stripCage.secs <= 1.5 && play.stripCage.added === 1 && play.stripCage.tied && play.stripCage.offMm <= 0.5 && play.stripCage.jump <= 0.08 && play.stripCage.stirrups >= 5, JSON.stringify(play.stripCage));
+  check('strip cage: laid in the game in ≤ 1,5 s — its sections whole, the laps, the spares slid, tied as it goes; saved on the plan (≤ 0,5 mm), no more than one section’s bars come into view a frame', play.stripCage.job && play.stripCage.secs <= 1.5 && play.stripCage.added === 1 && play.stripCage.tied && play.stripCage.offMm <= 0.5 && play.stripCage.jump <= play.stripCage.secShare + 1e-6 && play.stripCage.stirrups >= 5, JSON.stringify(play.stripCage));
   check('trench, formwork, cage and ties placed', play.objects.outlines === 2 && play.objects.forms >= 8 && play.objects.cages === 1 && play.objects.tied, JSON.stringify(play.objects));
   await page.reload({ timeout: 120000 });   // (a loaded container: the load event can take more than 30 s)
   await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 120000 });
@@ -2611,41 +2611,128 @@ if (want("2z")) {
       show(null); v._wirePass(new THREE.Vector3(0, 0.1, 0), true);
       out.lod.leftShapes = v._geo.size; out.lod.leftMeshes = kids(v.ties).length + kids(v.tieNear).length + kids(v.tieTails).length;
     }
-    // (the realist, 356: a strip cage as tied in a trench — U-stirrups, the long bars into their corners, the closing bars over them: no
-    // bar through another in any frame (≤ 0,5 mm); the long bars touching the legs ((d + ds) / 2 ± 0,5 mm); the chair's top under the
-    // stirrup's underside (± 0,5 mm); a stirrup's 4 bars one group whatever the width (0,3 / 0,6 / 1,5 m, an L with a 0,8 m leg); no
-    // stirrup nearer a corner than half + d + 25 mm; no chair there at the first frame, each let down)
-    { await (await import('/src/world/physics.js')).loadPhysics(); const J = await import('/src/tools/rebarJob.js'); const st = { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 50, slab: 250 };
-      const res = [], W = new THREE.Vector3(), Wb = new THREE.Vector3(), Wc = new THREE.Vector3(), Wd = new THREE.Vector3();
-      for (const [w, pts] of [[0.3, [[-2, 0], [2, 0]]], [0.6, [[-2, 0], [2, 0]]], [1.5, [[-2, 0], [2, 0]]], [0.4, [[-2, 0], [1, 0], [1, 0.8]]]]) {
-        const o = { id: 990, type: 'outline', kind: 'trench', pts: pts.map(([x, z]) => [x / SC, z / SC]), width: w / SC, depth: 0 }, c = RB.cageForTrench(o, tc.terrain, st);
-        const job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: null }); tc.physJob = job;
-        const ds = Math.min(...c.bars.map((b) => b[6])), isS = (b) => Math.abs(b[6] - ds) < 1e-9, up = (b) => Math.abs(b[4] - b[1]) > ds;
-        // groups by the job's times: a stirrup's bottom and legs one time, its top one later
-        const gOf = new Map(); job.pieces.forEach((pc) => { const b = c.bars[pc.bar]; if (!isS(b)) return; const k = [Math.round(((b[0] + b[3]) / 2) * SC * 1000 / 5), Math.round(((b[2] + b[5]) / 2) * SC * 1000 / 5)]; void k; });
-        const S = c.bars.map((b, i) => [b, i]).filter(([b]) => isS(b) && !up(b) && b[1] < Math.min(...c.bars.filter(isS).map((q) => q[1])) + 1e-6);
-        let badGroup = 0; for (const [b] of S) { const legs = job.pieces.filter((pc) => { const q = c.bars[pc.bar]; return isS(q) && up(q) && (Math.hypot(q[0] - b[0], q[2] - b[2]) < 1e-6 || Math.hypot(q[0] - b[3], q[2] - b[5]) < 1e-6); }), bp = job.pieces.find((pc) => c.bars[pc.bar] === b); if (legs.length !== 2 || legs.some((l) => Math.abs(l.at - bp.at) > 1e-9)) badGroup++; }
-        // contact of the long bars with the legs
-        const k = (c.d + ds) / 2; let contact = 0; const longs = c.bars.filter((b) => !isS(b)), legsAll = c.bars.filter((b) => isS(b) && up(b));
-        for (const L of longs) for (const g of legsAll) { const dd = segSeg(W.set(L[0], L[1], L[2]), Wb.set(L[3], L[4], L[5]), Wc.set(g[0], g[1], g[2]), Wd.set(g[3], g[4], g[5])); if (dd < k * 2) contact = Math.max(contact, Math.abs(dd - k)); }
-        // the chairs' tops under the stirrups' undersides
-        const yb = Math.min(...c.bars.filter(isS).map((q) => q[1])); const chair = Math.max(...c.chairs.map((ch) => Math.abs(ch[1] + ch[3] - (yb - ds / 2))));
-        // corners
-        let corner = Infinity; for (const v of o.pts.slice(1, -1)) for (const [b] of S) corner = Math.min(corner, Math.hypot((b[0] + b[3]) / 2 - v[0], (b[2] + b[5]) / 2 - v[1]));
-        // frames: no bar through another (other groups), chairs at the first frame
-        let through = 0, chairs0 = -1, worst = null;
-        const gid = (i) => { const b = c.bars[i]; if (!isS(b)) return 'L' + i; const x = up(b) ? b[0] : (b[0] + b[3]) / 2, z = up(b) ? b[2] : (b[2] + b[5]) / 2; let best = null, bd = Infinity; for (const [q] of S) { const dd = Math.min(Math.hypot((q[0] + q[3]) / 2 - x, (q[2] + q[5]) / 2 - z), Math.hypot(q[0] - x, q[2] - z), Math.hypot(q[3] - x, q[5] - z)); if (dd < bd) { bd = dd; best = q; } } return 'S' + c.bars.indexOf(best); };
-        for (let f = 0; f < 240 && tc.physJob; f++) {
-          tc.simulate(1 / 60, 1 / 60); const L = tc.rebarView.live; if (!L) continue; if (chairs0 < 0) chairs0 = L.chairs.length;
-          const vis = job.pieces.filter((pc) => job.t >= pc.at).map((pc) => [job._world(pc)[0], gid(pc.bar)]).filter(([r]) => r);
-          for (let a = 0; a < vis.length; a++) for (let b = a + 1; b < vis.length; b++) { const [r1, g1] = vis[a], [r2, g2] = vis[b]; if (g1 === g2) continue;
-            // (two long bars of a bent corner meet end to end: one bar going round, not one through the other)
-            if (g1[0] === 'L' && g2[0] === 'L' && [[0, 0], [0, 3], [3, 0], [3, 3]].some(([u, w]) => Math.hypot(r1[u] - r2[w], r1[u + 1] - r2[w + 1], r1[u + 2] - r2[w + 2]) < MMm(1))) continue;
-            const dd = segSeg(W.set(r1[0], r1[1], r1[2]), Wb.set(r1[3], r1[4], r1[5]), Wc.set(r2[0], r2[1], r2[2]), Wd.set(r2[3], r2[4], r2[5])); const ov = (r1[6] + r2[6]) / 2 - dd; if (ov > through) { through = ov; worst = [g1, g2, r1.slice(0, 6).map((x) => Math.round(mm(x))), r2.slice(0, 6).map((x) => Math.round(mm(x)))]; } }
+    // (the realist, 359: a strip cage as tied on site — sections of closed bent stirrups let down whole, laps 50 d side by side, L-bars at
+    // the corners, U-bars at the ends, spares slid over the laps, wheels on the legs; every point of his list a number)
+    { await (await import('/src/world/physics.js')).loadPhysics(); const J = await import('/src/tools/rebarJob.js'); const st = { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 900 };   /* (a strip ~0,45 m high on the flat ground) */
+      const P3 = (a) => new THREE.Vector3(a[0], a[1], a[2]), res = [], W1 = new THREE.Vector3(), W2 = new THREE.Vector3(), W3 = new THREE.Vector3(), W4 = new THREE.Vector3();
+      const segPt = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(1e-18, ab.dot(ab)))); return a.clone().addScaledVector(ab, t).distanceTo(p); };
+      for (const [name, w, pts] of [['straight 14 m', 0.4, [[-7, 0], [7, 0]]], ['L', 0.4, [[-3, 0], [2, 0], [2, 3]]], ['closed 6 × 4', 0.6, [[-3, -2], [3, -2], [3, 2], [-3, 2], [-3, -2]]], ['narrow 4 m', 0.3, [[-2, 0], [2, 0]]], ['wide 4 m', 1.5, [[-2, 0], [2, 0]]]]) {
+        const o = tc.objects.add({ type: 'outline', kind: 'trench', pts: pts.map(([x, z]) => [x / SC, z / SC]), width: w / SC, depth: 0 }), c = RB.cageForTrench(o, tc.terrain, st);
+        const d = c.d, ds = MMm(8), cover = MMm(40), q = { name, w };
+        const stirs = c.bents.filter((b) => b.zr), Ls = c.bents.filter((b) => b.kind === 'L'), Us = c.bents.filter((b) => b.kind === 'U');
+        // the long pieces as segments: the straight bars and the L- / U-bars' legs (their polylines between bends)
+        const longSeg = [...c.bars.map((b, i) => ({ a: P3(b), b: P3(b.slice(3)), d: b[6], id: 'b' + i })), ...[...Ls, ...Us].flatMap((b, j) => { const L = b.pts.map(([u, v]) => P3([b.o[0] + b.X[0] * u + b.Y[0] * v, b.o[1] + b.X[1] * u + b.Y[1] * v, b.o[2] + b.X[2] * u + b.Y[2] * v])); return L.slice(1).map((p, i) => ({ a: L[i], b: p, d, id: 'k' + j })); })];
+        // 1. each stirrup round its bars: none into it (≤ 0,3 mm), at each of its 4 corners the nearest bar in the bend (gap ≤ 0,5 mm)
+        let pen = 0, gapMax = 0, tail = [Infinity, 0], tailOut = 0;
+        const lines = stirs.map((b) => RB.bentLine(b).map(P3));
+        stirs.forEach((b, i) => {
+          const bf = b, L = RB.bentLine(bf).map(P3), o3 = P3(bf.o), X = P3(b.X), Y = P3(b.Y), Z = X.clone().cross(Y);
+          const W = b.pts[2][0] > b.pts[4][0] ? b.pts[2][0] : b.pts[4][0], H = b.pts[2][1];
+          const corners = [[0, 0], [W, 0], [0, H], [W, H]].map(() => Infinity), at = [[0, 0], [W, 0], [0, H], [W, H]];
+          for (const s of longSeg) {
+            // (where the bar's axis crosses the stirrup's plane)
+            const da = s.a.clone().sub(o3).dot(Z), db = s.b.clone().sub(o3).dot(Z); if (da * db > 0 && Math.min(Math.abs(da), Math.abs(db)) > MMm(1)) continue;
+            const x = s.a.clone().lerp(s.b, Math.abs(da - db) < 1e-12 ? 0 : da / (da - db)), u = x.clone().sub(o3).dot(X), v = x.clone().sub(o3).dot(Y);
+            if (u < -MMm(30) || u > W + MMm(30) || v < -MMm(30) || v > H + MMm(30)) continue;
+            let dm = Infinity; for (let k = 0; k < L.length - 1; k++) dm = Math.min(dm, segSeg(s.a, s.b, L[k], L[k + 1]));
+            pen = Math.max(pen, (s.d + ds) / 2 - dm);
+            at.forEach(([cu, cv], k) => { if (Math.hypot(u - cu, v - cv) < MMm(25)) corners[k] = Math.min(corners[k], dm - (s.d + ds) / 2); });
+          }
+          for (const g of corners) if (Number.isFinite(g)) gapMax = Math.max(gapMax, g); else gapMax = Math.max(gapMax, 99);
+          // 2. the hook's tail: 80 ± 2 mm straight, its end in the core (≥ the cover off every face)
+          for (const [p, p2] of [[L[0], L[1]], [L.at(-1), L.at(-2)]]) {
+            tail = [Math.min(tail[0], mm(p.distanceTo(p2))), Math.max(tail[1], mm(p.distanceTo(p2)))];
+            const u = p.clone().sub(o3).dot(X), v = p.clone().sub(o3).dot(Y), out1 = mm(Math.max(-u - ds / 2, u - W - ds / 2, -v - ds / 2, v - H - ds / 2));
+            if (out1 > tailOut) { tailOut = out1; q.tailAt = [mm(u), mm(v), mm(W), mm(H)].map((x) => +x.toFixed(1)); }
+          }
+        });
+        q.penMm = +mm(pen).toFixed(2); q.cornerGapMm = +mm(gapMax).toFixed(2); q.tailMm = tail.map((x) => +x.toFixed(1)); q.tailOutMm = +tailOut.toFixed(2);
+        // 3. the hooked corner alternating along each run; ≤ 2 stirrup shapes
+        const runs = new Map(); for (const b of stirs) { const k = b.X.map((x) => x.toFixed(3)).join(','); if (!runs.has(k)) runs.set(k, []); runs.get(k).push(b); }
+        const fin = (b) => P3(b.o), left = (b) => b.pts[0][0] < Math.max(b.pts[3][0], b.pts[4][0]) / 2;
+        let pairs = 0, same = 0; for (const list of runs.values()) { const D = new THREE.Vector3(...list[0].X).cross(new THREE.Vector3(0, 1, 0)); list.sort((a, b) => fin(a).dot(D) - fin(b).dot(D)); for (let i = 1; i < list.length; i++) { pairs++; if (left(list[i]) === left(list[i - 1])) same++; } }
+        q.altSame = same; q.altPairs = pairs; q.shapes = new Set(stirs.map((b) => RB.bentKey(b))).size;
+        // 5. laps: two pieces side by side (parallel, d apart ± 0,5 mm, one level) — their overlap; 9. nothing through anything else
+        const laps = []; let through = 0, worst = null;
+        for (let i = 0; i < longSeg.length; i++) for (let j = i + 1; j < longSeg.length; j++) {
+          const A = longSeg[i], B = longSeg[j]; if (A.id === B.id) continue;
+          if ([A.a, A.b].some((p) => [B.a, B.b].some((r) => p.distanceTo(r) < MMm(1)))) continue;   // (a cranked bar's pieces, end to end)
+          const dA = A.b.clone().sub(A.a), dB = B.b.clone().sub(B.a), lA = dA.length(), lB = dB.length(); dA.normalize(); dB.normalize();
+          const dd = segSeg(A.a, A.b, B.a, B.b), ov = (A.d + B.d) / 2 - dd;
+          if (ov > through) { through = ov; worst = [A.id, B.id]; }
+          if (Math.abs(dA.dot(dB)) > 0.9999 && Math.abs(A.a.y - B.a.y) < MMm(0.5) && Math.abs(dd - d) < MMm(0.6)) {
+            const s0 = Math.max(0, Math.min(lA, B.a.clone().sub(A.a).dot(dA))), s1 = Math.max(0, Math.min(lA, B.b.clone().sub(A.a).dot(dA)));
+            const ovl = Math.abs(s1 - s0); if (ovl > MMm(50)) laps.push({ len: mm(ovl), gap: mm(dd - d), y: A.a.y, mid: A.a.clone().addScaledVector(dA, (s0 + s1) / 2), lam: A.id[0] + B.id[0] });
+          }
         }
-        res.push({ w, n: S.length, badGroup, contactMm: +mm(contact).toFixed(2), chairMm: +mm(chair).toFixed(2), cornerMm: Number.isFinite(corner) ? Math.round(mm(corner)) : null, needCornerMm: Math.round(mm(w / SC / 2 - 0.05 / SC + c.d + 0.025 / SC)), throughMm: +mm(through).toFixed(2), worst: through > MMm(0.5) ? worst : undefined, chairs0, secs: +job.end.toFixed(2), done: !tc.physJob });
-        const r = tc.objects.all('cage').at(-1); if (r && r.outlineId == null) tc.objects.remove(r.id);
+        q.throughMm = +mm(through).toFixed(2); q.worst = through > MMm(0.3) ? worst : undefined;
+        q.lapMin = Math.round(Math.min(...laps.map((l) => l.len))); q.lapGap = +Math.max(...laps.map((l) => Math.abs(l.gap))).toFixed(2); q.laps = laps.length;
+        // 6. the section laps' stagger: the top lap's centre ≥ 780 mm off the bottom one's
+        const yMid = (Math.min(...c.bars.map((b) => b[1])) + Math.max(...c.bars.map((b) => b[1]))) / 2, bb = laps.filter((l) => l.lam === 'bb');
+        let stag = Infinity; for (const a of bb.filter((l) => l.y < yMid)) for (const b of bb.filter((l) => l.y > yMid)) stag = Math.min(stag, mm(Math.hypot(a.mid.x - b.mid.x, a.mid.z - b.mid.z)));
+        q.staggerMm = Number.isFinite(stag) ? Math.round(stag) : null; q.secLaps = bb.length;
+        // 7. no section longer than 6,0 m (its bars' extent along the run)
+        const G = c.grp; let secMax = 0; for (let k = 0; k <= Math.max(...G.bars); k++) { const bs = c.bars.filter((_, i) => G.bars[i] === k); const xs = bs.flatMap((b) => [b[0], b[3]]), zs = bs.flatMap((b) => [b[2], b[5]]); secMax = Math.max(secMax, mm(Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) - (w / SC - 2 * cover))); }
+        q.secMaxMm = Math.round(secMax);
+        // 8. four L-bars a corner; 10. a free end: the bars 40 ± 2 mm off its face, two U-bars
+        const corners = o.pts.length - 2 + (name.startsWith('closed') ? 1 : 0); q.Ls = Ls.length; q.needLs = 4 * corners; q.Us = Us.length; q.needUs = name.startsWith('closed') ? 0 : 4;
+        if (!name.startsWith('closed')) { const e0 = o.pts[0]; let endC = Infinity; for (const b of c.bars) for (const p of [[b[0], b[2]], [b[3], b[5]]]) { const dir = [o.pts[1][0] - e0[0], o.pts[1][1] - e0[1]], l = Math.hypot(...dir); const along = ((p[0] - e0[0]) * dir[0] + (p[1] - e0[1]) * dir[1]) / l; if (along < MMm(500)) endC = Math.min(endC, mm(along)); } q.endMm = +endC.toFixed(1); }
+        // 11. wheels: the rim at the trench's wall (0…2 mm), the hub on the leg's axis (± 0,5 mm), 3,0–3,6 legs a metre a side with one; chairs ~3,3 a metre
+        const halfW = w / SC / 2; let rim = [Infinity, -Infinity], hub = 0;
+        const finLines = stirs.map((b) => RB.bentLine(b).map(P3));
+        const runLen = (() => { let L = 0; for (let i = 1; i < o.pts.length; i++) L += Math.hypot(o.pts[i][0] - o.pts[i - 1][0], o.pts[i][1] - o.pts[i - 1][1]); return mm(L) / 1000; })();
+        for (const s of c.stars) {
+          let off = Infinity; for (let i = 1; i < o.pts.length; i++) off = Math.min(off, segPt(new THREE.Vector3(s[0], 0, s[2]), new THREE.Vector3(o.pts[i - 1][0], 0, o.pts[i - 1][1]), new THREE.Vector3(o.pts[i][0], 0, o.pts[i][1])));
+          const g = mm(halfW - off - s[4]); rim = [Math.min(rim[0], g), Math.max(rim[1], g)];
+          // (its slot inward: the slot's axis against the wall's outward normal ≥ 90°)
+          { let bp = null, bd = Infinity; for (let i = 1; i < o.pts.length; i++) { const A = new THREE.Vector3(o.pts[i - 1][0], 0, o.pts[i - 1][1]), B = new THREE.Vector3(o.pts[i][0], 0, o.pts[i][1]), P = new THREE.Vector3(s[0], 0, s[2]), ab = B.clone().sub(A), t = Math.max(0, Math.min(1, P.clone().sub(A).dot(ab) / ab.dot(ab))), Q = A.clone().addScaledVector(ab, t); if (Q.distanceTo(P) < bd) { bd = Q.distanceTo(P); bp = Q; } }
+            const outw = new THREE.Vector3(s[0], 0, s[2]).sub(bp).normalize(), sd = new THREE.Vector3(Math.cos(s[3]), 0, -Math.sin(s[3])); q.slotOut = Math.max(q.slotOut ?? -1, +sd.dot(outw).toFixed(3)); }
+          let dm = Infinity; for (const L of finLines) { if (L[0].distanceTo(new THREE.Vector3(s[0], s[1], s[2])) > MMm(2000)) continue; for (let k = 0; k < L.length - 1; k++) dm = Math.min(dm, segPt(new THREE.Vector3(s[0], s[1], s[2]), L[k], L[k + 1])); }
+          hub = Math.max(hub, mm(dm));
+        }
+        // (wheels side by side not into each other: their tips ≥ 2 mm apart where their rims overlap in height; the steel's underside over the
+        // ground = the chairs' height: 40 ± 5 mm)
+        let wg = Infinity; for (let i = 0; i < c.stars.length; i++) for (let j = i + 1; j < c.stars.length; j++) { const A = c.stars[i], B = c.stars[j]; if (Math.abs(A[1] - B[1]) >= MMm(7)) continue; wg = Math.min(wg, mm(Math.hypot(A[0] - B[0], A[2] - B[2]) - A[4] - B[4])); }
+        q.wheelGapMm = Number.isFinite(wg) ? +wg.toFixed(1) : null; q.chairMm = [Math.min(...c.chairs.map((ch) => mm(ch[3]))), Math.max(...c.chairs.map((ch) => mm(ch[3])))].map((x) => +x.toFixed(1));
+        const perLeg = c.stars.length / (stirs.length * 2);
+        q.rimMm = rim.map((x) => +x.toFixed(2)); q.hubMm = +hub.toFixed(2); q.wheelLegsPerM = +((c.stars.length / perLeg) / 2 / runLen).toFixed(2); q.chairsPerM = +(c.chairs.length / (stirs.filter((b) => !b.sl).length * c.step * SC)).toFixed(2);   /* (a metre of the sections' own stirrups) */
+        // 12. ties: 3 on each lap, 4 on each stirrup
+        const loops = c.ties.filter((t) => t[4] === 'loop').length, rings = c.ties.length - loops;
+        q.lapTies = loops; q.needLapTies = 3 * laps.length; q.rings = rings; q.needRings = 4 * stirs.length;
+        // 13. laid by the job: no two pieces into each other in any frame (≤ 0,3 mm), each comes over ≥ 3 frames, ≤ 1,5 s, saved as planned
+        const job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: o.id }); tc.physJob = job;
+        let fpen = 0, f = 0, fworst = null;
+        for (; f < 200 && tc.physJob; f++) {
+          tc.simulate(1 / 60, 1 / 60); const Lv = tc.rebarView.live; if (!Lv || f % 2) continue;
+          const segs = Lv.rods.map((b, i) => ({ a: P3(b), b: P3(b.slice(3)), d: b[6], tag: 'rod' + i + '/' + mm(b[1] - c.bars[i][1]).toFixed(1) }));
+          for (const [b, off] of Lv.bents) { if (b.zr) continue; const L = b.pts.map(([u, v]) => P3([b.o[0] + b.X[0] * u + b.Y[0] * v + off[0], b.o[1] + b.X[1] * u + b.Y[1] * v + off[1], b.o[2] + b.X[2] * u + b.Y[2] * v + off[2]])); for (let i = 1; i < L.length; i++) segs.push({ a: L[i - 1], b: L[i], d, tag: b.kind + b.g }); }
+          for (const [b, off] of Lv.bents) {
+            if (!b.zr) continue;
+            const L = RB.bentLine({ ...b, o: [b.o[0] + off[0], b.o[1] + off[1], b.o[2] + off[2]] }).map(P3), o3 = L[0];
+            for (const s of segs) { if (segPt(o3, s.a, s.b) > MMm(600)) continue; for (let k = 0; k < L.length - 1; k++) { const dd = segSeg(s.a, s.b, L[k], L[k + 1]), ov = (s.d + ds) / 2 - dd; if (ov > fpen) { fpen = ov; fworst = [f, mm(off[1]).toFixed(1), 'g' + b.g + (b.sl ? 'sp' : ''), s.tag, k, L.length]; } } }
+          }
+        }
+        const r = tc.objects.all('cage').at(-1);
+        let saved = -1; if (r) { saved = 0; r.bars.forEach((b, k) => b.slice(0, 6).forEach((x, i) => { saved = Math.max(saved, Math.abs(mm(x - c.bars[k][i]))); })); r.bents.forEach((b, k) => b.o.forEach((x, i) => { saved = Math.max(saved, Math.abs(mm(x - c.bents[k].o[i]))); })); }
+        q.framePenMm = +mm(fpen).toFixed(2); q.fworst = fpen > MMm(0.3) ? fworst : undefined; q.secs = +(f / 60).toFixed(2); q.done = !tc.physJob; q.savedMm = +saved.toFixed(3);
+        q.minFrames = Math.min(job.fall2, job.lapFall, J.STRIP_T.slide) * 60;
+        // (the trench's floor trimmed before it: each chair on the ground under it (± 1 mm), the steel's underside 40 ± 5 mm over it)
+        q.chairGroundMm = +Math.max(...c.chairs.map((ch) => Math.abs(mm(tc.terrain.heightAt(ch[0], ch[2]) - ch[1])))).toFixed(2);
+        if (r) tc.undo();
+        tc.objects.remove(o.id);
+        res.push(q);
       }
+      // 15. the wheel itself: thin plastic, pointed teeth, a side slot as wide as the bar (the realist, 359)
+      { const g = RB.makeStarGeometry(), P = g.attributes.position, W = RB.WHEEL; let rMax = 0, inSlot = 0;
+        for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), r = Math.hypot(x, y); rMax = Math.max(rMax, r); if (x > (W.hub + 0.5) / W.R && Math.abs(y) < (W.slot / 2 - 0.3) / W.R) inSlot++; }
+        out.wheel = { tipMm: +(rMax * W.R).toFixed(2), inSlot, flatMm: +Math.max(0, 2 * Math.PI * W.R / W.teeth - W.base).toFixed(2), spokeOfD: +(W.spoke / (2 * W.R)).toFixed(3), rimOfD: +(W.rim / (2 * W.R)).toFixed(3), tooth: W.tooth, slot: W.slot }; }
+      // 14. an old strip cage (four straight bars a stirrup) read as today's: bent stirrups, the long bars in their bends
+      { const d = MMm(12), ds = MMm(8), k = (d + ds) / 2, hw = MMm(160), yb = MMm(100), yt = MMm(500), bars = [];
+        for (const sg of [1, -1]) for (const y of [yb + k, yt - k]) bars.push([-2 / SC, y, sg * (hw - k), 2 / SC, y, sg * (hw - k), d]);
+        for (let i = 0; i < 13; i++) { const x = -1.8 + 0.3 * i, p1 = [x / SC, hw], p2 = [x / SC, -hw]; bars.push([p1[0], yb, p1[1], p2[0], yb, p2[1], ds], [p1[0], yt, p1[1], p2[0], yt, p2[1], ds], [p1[0], yb, p1[1], p1[0], yt, p1[1], ds], [p2[0], yb, p2[1], p2[0], yt, p2[1], ds]); }
+        const U = (await import('/src/core/upgrade.js')).upgrade({ id: 1, type: 'cage', outlineId: 5, bars, chairs: [[0, 0, 0, MMm(96)]], frogs: [], ties: [], tied: true, d });
+        let pen = 0, gap = 0; for (const b of U.bents || []) { const L = RB.bentLine(b).map(P3); for (const lb of U.bars) { let dm = Infinity; for (let i = 0; i < L.length - 1; i++) dm = Math.min(dm, segSeg(P3(lb), P3(lb.slice(3)), L[i], L[i + 1])); pen = Math.max(pen, (d + ds) / 2 - dm); gap = Math.max(gap, dm - (d + ds) / 2); } }
+        out.stripOld = { v: U.v, bents: U.bents?.length, bars: U.bars.length, penMm: +mm(pen).toFixed(2), gapMm: +mm(gap).toFixed(2) }; }
       out.strip = res; }
     // the top mat laid bar by bar by the job (its bars where the record has them)
     { await (await import('/src/world/physics.js')).loadPhysics(); const J = await import('/src/tools/rebarJob.js');
@@ -2713,7 +2800,16 @@ if (want("2z")) {
   check('thin slab (mats < 50 mm apart): no bent frogs', T.nf === 0, JSON.stringify({ nf: T.nf }));
   check('bars of two sizes (Ø16 beside a Ø12 foot): the foot loop round both, into neither by > 0,5 mm', X.loops === 2 * X.nf && X.nf > 0 && X.wireIn <= 0.5, JSON.stringify({ loops: X.loops, nf: X.nf, wireIn: X.wireIn }));
   check('tie wire by the camera (slab 10 × 10): from 1 m ≤ 250 000 triangles and ≤ 900 tails; from 6 m none; the plain loop ≤ 80 triangles; the shapes let go with the cage', o.lod.near1m <= 250000 && o.lod.tails1m <= 900 && o.lod.far6m === 0 && o.lod.ringTri <= 80 && o.lod.leftShapes === 0 && o.lod.leftMeshes === 0, JSON.stringify(o.lod));
-  check('strip cage as tied in a trench: U-stirrups, the long bars in their corners touching the legs (± 0,5 mm), the closing bars over them; no bar through another in any frame (≤ 0,5 mm); each stirrup one group at any width (0,3 / 0,6 / 1,5 m, an L); the chairs under the stirrups (± 0,5 mm), none at the first frame; no stirrup into a corner; ≤ 1,4 s', o.strip.every((q) => q.done && q.n >= 5 && q.badGroup === 0 && q.contactMm <= 0.5 && q.throughMm <= 0.5 && q.chairMm <= 0.5 && q.chairs0 === 0 && q.secs <= 1.4 && (q.cornerMm == null || q.cornerMm >= q.needCornerMm - 1)), JSON.stringify(o.strip));
+  { const S = o.strip, all = (f) => S.every(f), J = (keys) => JSON.stringify(S.map((q) => Object.fromEntries([['name', q.name], ...keys.map((k) => [k, q[k]])])));
+    check('strip cage (359): each stirrup one closed bent bar round its bars — none into it (≤ 0,3 mm), the bar in each bend (gap ≤ 0,5 mm)', all((q) => q.penMm <= 0.3 && q.cornerGapMm <= 0.5), J(['penMm', 'cornerGapMm']));
+    check('strip cage: the hooks 135°, tails 80 ± 2 mm into the core; the hooked corner alternating (100 % of pairs); ≤ 2 stirrup shapes', all((q) => q.tailMm[0] >= 78 && q.tailMm[1] <= 82 && q.tailOutMm <= 0 && q.altSame === 0 && q.altPairs > 0 && q.shapes <= 2), J(['tailMm', 'tailOutMm', 'tailAt', 'altSame', 'altPairs', 'shapes']));
+    check('strip cage: laps 600 ± 5 mm side by side (gap ≤ 0,5 mm); the top section laps ≥ 780 mm off the bottom ones; no section over 6,0 m', all((q) => q.lapMin >= 595 && q.lapGap <= 0.5 && (q.staggerMm == null || q.staggerMm >= 780) && q.secMaxMm <= 6000) && S[0].secLaps >= 4, J(['lapMin', 'lapGap', 'laps', 'staggerMm', 'secLaps', 'secMaxMm']));
+    check('strip cage: 4 L-bars a corner, 2 U-bars at a free end; the bars 40 ± 2 mm off the end face; nothing through anything (≤ 0,3 mm)', all((q) => q.Ls === q.needLs && q.Us === q.needUs && (q.endMm == null || Math.abs(q.endMm - 40) <= 2) && q.throughMm <= 0.3), J(['Ls', 'needLs', 'Us', 'needUs', 'endMm', 'throughMm', 'worst']));
+    check('strip cage: wheels on the legs — rim at the wall (0…2 mm), hub on the leg (≤ 0,5 mm), 2,9–3,6 legs a metre a side, none into another (≥ 2 mm); chairs 2,8–3,8 a metre, the steel 40 ± 5 mm over the ground', all((q) => q.rimMm[0] >= 0 && q.rimMm[1] <= 2 && q.hubMm <= 0.5 && q.wheelLegsPerM >= 2.9 && q.wheelLegsPerM <= 3.6 && q.chairsPerM >= 2.8 && q.chairsPerM <= 3.8 && (q.wheelGapMm == null || q.wheelGapMm >= 2) && Math.abs(q.chairMm[0] - 40) <= 5 && Math.abs(q.chairMm[1] - 40) <= 5 && q.chairGroundMm <= 1), J(['rimMm', 'hubMm', 'wheelLegsPerM', 'chairsPerM', 'slotOut', 'wheelGapMm', 'chairMm', 'chairGroundMm']));
+    check('strip cage: the wheel a thin «star» — a saw of teeth, no flats between, tips at c + ds/2 (44 ± 0,5 mm), teeth 4–5 mm, spoke ≤ 0,05 Ø, rim ≤ 0,035 Ø; a side slot 8 mm, empty, facing into the cage (≥ 90° off the wall)', Math.abs(o.wheel.tipMm - 44) <= 0.5 && o.wheel.inSlot === 0 && o.wheel.flatMm === 0 && o.wheel.tooth >= 4 && o.wheel.tooth <= 5 && o.wheel.spokeOfD <= 0.05 && o.wheel.rimOfD <= 0.035 && Math.abs(o.wheel.slot - 8) <= 0.5 && all((q) => q.slotOut <= 0), JSON.stringify({ ...o.wheel, slotOut: S.map((q) => q.slotOut) }));
+    check('strip cage: tied — 3 ties on every lap, 4 on every stirrup', all((q) => q.lapTies === q.needLapTies && q.rings === q.needRings), J(['lapTies', 'needLapTies', 'rings', 'needRings']));
+    check('strip cage laid: sections whole, then the L- / U-bars, the spares slid — nothing into anything in any frame (≤ 0,3 mm), each piece over ≥ 3 frames, ≤ 1,5 s, saved as planned (≤ 0,05 mm)', all((q) => q.done && q.framePenMm <= 0.3 && q.minFrames >= 3 && q.secs <= 1.5 && q.savedMm >= 0 && q.savedMm <= 0.05), J(['done', 'framePenMm', 'fworst', 'minFrames', 'secs', 'savedMm']));
+    check('an old strip cage (straight stirrups) read as bent ones, its long bars in their bends (≤ 0,3 into, ≤ 0,5 off)', o.stripOld.v === 2 && o.stripOld.bents === 13 && o.stripOld.bars === 4 && o.stripOld.penMm <= 0.3 && o.stripOld.gapMm <= 0.5, JSON.stringify(o.stripOld)); }
   check('the top mat laid bar by bar  onto the frogs, where the record has it (± 1 mm)', o.job.done && o.job.topPieces === o.job.topBars && o.job.topOffMm <= 1, JSON.stringify(o.job));
   check('the quick cage comes moving: bottom bars dropped ≥ 60 mm, the top ones lowered meeting the frogs at > 0,5 m/s, ≤ 20 in the air; the ties a front (≤ 6 % of all a frame, never fewer); the U-bars there before it is saved; the clink ≤ 9 a second, no silence over 0,25 s; a step ≤ 300 ms here (the ties worked out once: was 4 s)', o.moves.dropMm >= 60 && o.moves.touch > 0.5 && o.moves.air <= 20 && o.moves.jump <= 0.06 && o.moves.down === 0 && o.moves.uLive === o.moves.uRec && o.moves.uRec > 0 && o.moves.perS <= 9 && o.moves.silence <= 0.25 && o.moves.p95ms <= 300, JSON.stringify(o.moves));
   check('the quick cage goes as one wave from the corner by the camera: of the first 10 % of each mat\'s ties, of the frogs and of the U-bars ≥ 80 % in its near quarter; the bottom bars saved where the plan has them (≤ 1 mm)', o.wave.botTies >= 0.8 && o.wave.topTies >= 0.8 && o.wave.frogs >= 0.8 && o.wave.ubars >= 0.8 && o.wave.botOffMm <= 1, JSON.stringify(o.wave));
