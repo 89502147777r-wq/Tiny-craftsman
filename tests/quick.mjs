@@ -2029,6 +2029,12 @@ if (want("2j")) {
   asked.delete('engine');
   for (const n of asked) if (!names.has(n)) missing.add(n);
   const files = Object.values(lib.SOUNDS).flatMap((S) => S.f), absent = files.filter((f) => !fs.existsSync(`assets/sounds/${f}.mp3`));
+  // (the owner, 363: «звука дизеля в экскаваторе почти не слышно» — its recording was nearly all under 300 Hz, what a phone's speaker
+  // does not play: the machines' engines heard there — above 300 Hz — within 3 dB of one another, none under −30 dB)
+  const { spawnSync } = await import('node:child_process'), hp = (f) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-i', `assets/sounds/${f}.mp3`, '-af', 'highpass=f=300,highpass=f=300,volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }); const m = String(r.stderr || '').match(/mean_volume: (-?[0-9.]+)/); return m ? +m[1] : NaN; };
+  const engHp = Object.fromEntries(['loader', 'truck', 'excavator'].map((k) => [k, lib.SOUNDS[k].f.map(hp)]));
+  { const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length, all = Object.values(engHp).flat();
+    check('the machines\' engines heard on a phone: above 300 Hz none under −30 dB, the excavator not more than 3 dB under the loader (it was 5–12 dB under)', all.every((v) => v > -30) && avg(engHp.excavator) >= avg(engHp.loader) - 3, JSON.stringify(engHp)); }
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const o = await page.evaluate(async () => {
     const s = window.__tc.sfx; s.unlock(); const L = (await import('/src/audio/sounds.js')).SOUNDS;
