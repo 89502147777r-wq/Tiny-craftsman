@@ -1605,13 +1605,19 @@ if (want('2sp')) {
     let V0 = 0; const box = []; for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 90; dx++) box.push((iz + dz) * n + ix + dx); const sumB = () => box.reduce((a, q) => a + H(q), 0);
     V0 = sumB(); t.nat[i] += 0.15 * M; t.loose[j] += 0.2 * M; t.loose[j + 1] += 0.2 * M; t.setLooseSoil(j, t.loose[j]); t.setLooseSoil(j + 1, t.loose[j + 1]);
     const zi = k2; t.nat[zi] += 0.15 * M; const zOld = t.zone[zi]; t.zone[zi] = 7;   // (a formwork's zone: not this rule's)
-    const Vb = sumB(); t._touch(ix - 2, iz - 2, ix + 84, iz + 2); frames(2);
-    o.hand = { native: +((H(i) - Math.max(H(i - 1), H(i + 1))) / M).toFixed(3), loose: +((Math.min(H(j), H(j + 1)) - Math.max(H(j - 1), H(j + 2))) / M).toFixed(3), zone: +((H(zi) - Math.max(H(zi - 1), H(zi + 1))) / M).toFixed(3), kept: +((sumB() - Vb) / (Vb - V0 || 1)).toFixed(4) };
+    // (and a fin 3 cells thick 12 cm, a hole one cell 10 cm deep — both go; a rake's furrows 15 mm deep every other cell stay as they are)
+    const f3 = i + 55; for (let q = 0; q < 3; q++) t.nat[f3 + q] += 0.12 * M; const hole = i + 65; t.nat[hole] -= 0.1 * M;
+    const fur = (iz + 3) * n + ix + 10; for (let q = 0; q < 30; q += 2) t.nat[fur + q] -= 0.015 * M; const furH = () => Array.from({ length: 30 }, (_, q) => H(fur + q));
+    const fur0 = furH();
+    const Vb = sumB(); t._touch(ix - 2, iz - 2, ix + 84, iz + 4); frames(2);
+    o.three = +((Math.min(H(f3), H(f3 + 1), H(f3 + 2)) - Math.max(H(f3 - 1), H(f3 + 3))) / M).toFixed(3); o.hole = +((Math.min(H(hole - 1), H(hole + 1)) - H(hole)) / M).toFixed(3);
+    o.furrow = +(Math.max(...furH().map((v, q) => Math.abs(v - fur0[q]))) / M * 1000).toFixed(2);
+    o.hand = { native: +((H(i) - Math.max(H(i - 1), H(i + 1))) / M).toFixed(3), loose: +((Math.min(H(j), H(j + 1)) - Math.max(H(j - 1), H(j + 2))) / M).toFixed(3), zone: +((H(zi) - Math.max(H(zi - 1), H(zi + 1))) / M).toFixed(3), three: o.three, hole: o.hole, furrowMm: o.furrow, kept: +((sumB() - Vb) / (Vb - V0 || 1)).toFixed(4) };
     t.zone[zi] = zOld;
     return o;
   });
   check('soil: no thin fins (1–2 cells) over 6 cm where an excavator digs and shoves — after each move none (while it moves ≤ 0,3 m), none of it lost (≤ 5 л) (the owner: «грунт кольями»)', o.dig.after[0] === 0 && o.push.after[0] === 0 && o.dig.during[1] <= 0.3 && o.lost <= 0.005, JSON.stringify(o));
-  check('soil: a fin of ground crumbles the next frame, whatever made it (native 15 cm, loose 20 cm → ≤ 5 cm over its sides), its soil kept beside it; a formwork\'s wall left as it is', o.hand.native <= 0.05 && o.hand.loose <= 0.05 && o.hand.zone >= 0.14 && Math.abs(o.hand.kept) < 1e-3, JSON.stringify(o.hand));
+  check('soil: a fin of ground crumbles the next frame, whatever made it (native 15 cm, loose 20 cm → ≤ 5 cm over its sides; 3 cells thick 12 cm → ≤ 8 cm; a one-cell hole 10 cm → ≤ 5 cm), a rake’s furrows stay (≤ 2 mm), its soil kept beside it; a formwork\'s wall left as it is', o.hand.native <= 0.05 && o.hand.loose <= 0.05 && o.hand.three <= 0.08 && o.hand.hole <= 0.05 && o.hand.furrowMm <= 2 && o.hand.zone >= 0.14 && Math.abs(o.hand.kept) < 1e-3, JSON.stringify(o.hand));
   check('soil fins: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }

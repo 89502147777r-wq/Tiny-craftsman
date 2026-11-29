@@ -373,9 +373,10 @@ function step(dt, time, render = true) {
   const budget = app.settings.quality === 'low' ? 2.5 : 4;
   const t0 = performance.now();
   // (a film drawn frame by frame: by count, not by the clock — the same every run)
-  terrain.despike();   // (thin fins of ground left by a bucket, a blade, a spade crumble — once a frame over what changed)
   for (let i = 0; i < 80 && terrain.active && (app.filmOffline || performance.now() - t0 < budget); i++) terrain.relax(1);
   app.machineTool.afterRelax?.();   // (what slumped back into a pushing bucket goes out ahead again)
+  terrain.despike();   // (thin fins of ground left by a bucket, a blade, a spade crumble — once a frame over what changed, after every edit
+  // of the frame and before the ground's mesh is drawn: no fin seen even one frame — the realist)
   // fresh concrete creeps: a few passes per frame
   terrain.clock = app.clock;
   // (only while a concrete action is open: what it does to the concrete belongs to its journal entry)

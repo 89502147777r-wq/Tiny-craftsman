@@ -6,7 +6,7 @@ export const LAYERS = 3;
 const REPOSE = MATERIALS.map((m) => m.repose);
 const REPOSE_MIN = Math.min(...REPOSE);
 // (a fin of ground 1–2 cells thick standing more than this over both its sides crumbles: 5 cm)
-const SPIKE = 0.05 / MODEL_SCALE;
+const SPIKE = 0.05 / MODEL_SCALE, SPIKE3 = 0.08 / MODEL_SCALE;   // (three cells thick: over 8 cm)
 import { makeNoise2 } from '../core/rand.js';
 
 // Soil heightfield inside the tray:
@@ -651,7 +651,7 @@ export class Terrain {
   // blade). Over SPIKE above the higher side it falls: its loose first, then its native ground as loose soil, onto its lower side (never
   // into a bucket's footprint while there is another) — then it slumps as loose does. Done once a frame over what was touched.
   _despike(b) {
-    const { nx: n, nat, loose, conc, zone, rx, rz, stop } = this, T = SPIKE, H = (i) => nat[i] + loose[i];
+    const { nx: n, nat, loose, conc, zone, rx, rz, stop } = this, T = SPIKE, T3 = SPIKE3, H = (i) => nat[i] + loose[i];
     const AX = [[1, 0], [0, 1], [1, 1], [1, -1]];
     let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1;
     const ok = (i) => conc[i] <= 1e-6 && this.top[i] <= 1e-6;
@@ -664,7 +664,7 @@ export class Terrain {
     };
     for (let pass = 0; pass < 3; pass++) {
       let any = false;
-      for (let iz = Math.max(2, b.z0); iz <= Math.min(rz - 2, b.z1); iz++) for (let ix = Math.max(2, b.x0); ix <= Math.min(rx - 2, b.x1); ix++) {
+      for (let iz = Math.max(3, b.z0); iz <= Math.min(rz - 3, b.z1); iz++) for (let ix = Math.max(3, b.x0); ix <= Math.min(rx - 3, b.x1); ix++) {
         const i = iz * n + ix; if (!ok(i)) continue;
         for (const [ax, az] of AX) {
           const a = az * n + ax, lo = i - a, hi = i + a;
@@ -676,12 +676,23 @@ export class Terrain {
             const e = H(i) - (Math.max(H(lo), H(hi)) + T * 0.5);
             drop(i, sideA, e * 0.6); drop(i, other, e * 0.4); any = true; continue;
           }
+          // (a hole one cell wide deeper than SPIKE under both sides: its edges crumble into it — the same fin the other way: a black pit
+          // of a dot on the screen; a tooth's or a rake's furrow is shallower and stays)
+          w = Math.min(H(lo), H(hi)) - H(i);
+          if (w > T) { const e = w - T * 0.5; drop(lo, i, e * (H(lo) >= H(hi) ? 0.55 : 0.45)); drop(hi, i, e * (H(lo) >= H(hi) ? 0.45 : 0.55)); any = true; continue; }
           // (two cells thick: i and the next one along the axis)
           const lo2 = i - a, hi2 = i + 2 * a; if (hi2 < 0 || hi2 >= nat.length || !ok(hi) || !ok(hi2) || zone[hi2] !== zone[i]) continue;
           w = Math.min(H(i), H(hi)) - Math.max(H(lo2), H(hi2));
           if (w > T) {
             const base = Math.max(H(lo2), H(hi2)) + T * 0.5;
-            drop(i, lo2, H(i) - base); drop(hi, hi2, H(hi) - base); any = true;
+            drop(i, lo2, H(i) - base); drop(hi, hi2, H(hi) - base); any = true; continue;
+          }
+          // (three cells thick — 9 cm: over 8 cm it is a blade too)
+          const m3 = i + a, hi3 = i + 3 * a; if (hi3 < 0 || hi3 >= nat.length || !ok(hi3) || !ok(i + 2 * a) || zone[hi3] !== zone[i]) continue;
+          w = Math.min(H(i), H(m3), H(i + 2 * a)) - Math.max(H(lo2), H(hi3));
+          if (w > T3) {
+            const base = Math.max(H(lo2), H(hi3)) + T3 * 0.5;
+            drop(i, lo2, H(i) - base); drop(i + 2 * a, hi3, H(i + 2 * a) - base); drop(m3, i, (H(m3) - base) * 0.5); drop(m3, i + 2 * a, Math.max(0, H(m3) - base)); any = true;
           }
         }
       }
