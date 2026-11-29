@@ -16,6 +16,8 @@ import { LANG } from '../i18n/i18n.js';
 import { Grader } from './grade.js';
 import { houseOutside } from './pitchedTool.js';
 import { boxOf } from './freeBrick.js';
+import { rodsOf } from '../world/rebar.js';
+import { pegXZ, gOf, postTop } from '../world/fence2.js';
 import { makeLoadMaterial } from '../world/terrainMaterial.js';
 import { Puffs } from '../world/smoke.js';
 import { Streams } from '../world/stream.js';
@@ -920,12 +922,71 @@ export class MachineTool {
       for (const w of ws) if (w.pallet) { const [px, pz, py] = w.pallet, g = t.heightAt(px, pz); add({ x: px, z: pz, ux: Math.cos(py), uz: -Math.sin(py), hl: R(0.6), hw: R(0.4), bot: g, top: g + R(1.3) }); }
     }
     }
-    const l = [...(this._wg.get(Math.floor(x / C) * 65536 + Math.floor(z / C)) || []), ...this._propBoxes()];
+    const ck = Math.floor(x / C) * 65536 + Math.floor(z / C), xg = this._xBoxes().get(ck);
+    const l = [...(this._wg.get(ck) || []), ...(xg || []), ...this._propBoxes()];
     if (!l.length) return -Infinity;
     const m = R(0.05), g = t.heightAt(x, z);
     let top = -Infinity;
-    for (const b of l) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m && b.bot < g + R(2.5) && b.top > top) top = b.top; }
+    // (formwork, rebar, columns… — only what stands over the ground there: a cage under the concrete poured over it is not in the way)
+    for (const b of l) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m && b.bot < g + R(2.5) && b.top > top && (!b.over || b.top > g + R(0.02))) top = b.top; }
     return top;
+  }
+  // the rest that stands on the plot and a machine must not go through (the owner, 362: «техника не видит ни опалубку, ни арматуру,
+  // ничего — проезжает сквозь»): formwork boards, rebar (cages, bars, meshes), columns and piles, lift shafts, fence posts and rails —
+  // boxes in the same 2 m grid, made again when one of them changes. A bar is at least 0,2 m wide here: a machine's outline is
+  // looked at every 0,2 m, a 12 mm bar would slip between two points (and a slab cage of bars every 0,2 m is one solid block)
+  _xBoxes() {
+    const O = this.app.objects;
+    if (this._xver === O.ver && this._xg) return this._xg;
+    this._xver = O.ver;
+    const recs = ['form', 'cage', 'bar', 'mesh', 'column', 'lift', 'fence'].flatMap((k) => O.all(k));
+    if (this._xg && this._xr && recs.length === this._xr.length && recs.every((r, i) => r === this._xr[i])) return this._xg;
+    this._xr = recs;
+    const C = R(2), grid = (this._xg = new Map()), t = this.app.terrain;
+    const add = (b) => {
+      b.over = true;
+      const r = Math.hypot(b.hl, b.hw) + R(0.05);
+      for (let i = Math.floor((b.x - r) / C); i <= Math.floor((b.x + r) / C); i++) for (let j = Math.floor((b.z - r) / C); j <= Math.floor((b.z + r) / C); j++) {
+        const k = i * 65536 + j; let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(b);
+      }
+    };
+    // a stretch from (ax, az) to (bx, bz), hw either side of it, from bot to top
+    const run = (ax, az, bx, bz, hw, bot, top) => {
+      const L = Math.hypot(bx - ax, bz - az), ux = L > 1e-9 ? (bx - ax) / L : 1, uz = L > 1e-9 ? (bz - az) / L : 0;
+      add({ x: (ax + bx) / 2, z: (az + bz) / 2, ux, uz, hl: L / 2 + hw, hw, bot, top });
+    };
+    const thin = R(0.1);
+    for (const r of recs) {
+      if (r.type === 'form') {
+        if (!r.a || !r.b) continue;
+        run(r.a[0], r.a[1], r.b[0], r.b[1], R(0.05), r.y0 - R(0.05), r.y1);
+      } else if (r.type === 'cage' || r.type === 'bar' || r.type === 'mesh') {
+        let rods; try { rods = rodsOf(r); } catch { rods = []; }
+        for (const q of rods) { const w = Math.max(q[6] / 2, thin); run(q[0], q[2], q[3], q[5], w, Math.min(q[1], q[4]) - q[6] / 2, Math.max(q[1], q[4]) + q[6] / 2); }
+      } else if (r.type === 'column') {
+        const a = R((r.a || 300) / 1000) / 2 + R(0.05);
+        add({ x: r.x, z: r.z, ux: 1, uz: 0, hl: a, hw: a, bot: r.y0 - (r.dep || 0), top: r.y0 + (r.h || R(3)) });
+      } else if (r.type === 'lift') {
+        const ux = r.u?.[0] ?? 1, uz = r.u?.[1] ?? 0;
+        add({ x: r.x, z: r.z, ux, uz, hl: R((r.w || 1600) / 2000), hw: R((r.d || 1700) / 2000), bot: r.y0, top: r.top });
+      } else if (r.type === 'fence' && r.v === 2) {
+        for (const q of r.pegs || []) {
+          if (!q.post) continue;
+          const [x, z] = pegXZ(r, q.s), a = R((q.post.a || 60) / 2000) + R(0.03);
+          add({ x, z, ux: 1, uz: 0, hl: a, hw: a, bot: gOf(r, q) - R(0.1), top: postTop(r, q) });
+        }
+        // (its rails: the fence's line between the posts they span, every 0,5 m — the line may turn)
+        for (const q of r.rails || []) {
+          const n = Math.max(1, Math.ceil((q.b - q.a) / 500));
+          for (let k = 0; k < n; k++) {
+            const [ax, az] = pegXZ(r, q.a + (q.b - q.a) * k / n), [bx, bz] = pegXZ(r, q.a + (q.b - q.a) * (k + 1) / n), g = gOf(r, null);
+            run(ax, az, bx, bz, R(0.05), g, (q.y != null ? g + R(q.y / 1000) : g + R(1.8)) + R(0.05));
+          }
+        }
+      }
+    }
+    void t;
+    return grid;
   }
   // the site's things (the cabin, the pallets, the timber, the skip…) as boxes: the machines and the bucket stop at them (the owner,
   // 2026-11-16); each its footprint turned with it, as high as its model stands — a few, each cached by where it stands
@@ -976,7 +1037,8 @@ export class MachineTool {
   _tallOf(kind) { let h = R(kind === 'truck' ? 3.3 : 3.0); for (const b of this._machBoxes()) if (b.who === kind) h = Math.max(h, b.top - b.g); return h; }
   _inObst(q) {
     this._obstTop(q.x, q.z);   // (the grid fresh)
-    const l = [...(this._wg?.get(Math.floor(q.x / R(2)) * 65536 + Math.floor(q.z / R(2))) || []), ...this._propBoxes(), ...this._machBoxes()]; if (!l.length) return 0;
+    const ck = Math.floor(q.x / R(2)) * 65536 + Math.floor(q.z / R(2));
+    const l = [...(this._wg?.get(ck) || []), ...(this._xBoxes().get(ck) || []), ...this._propBoxes(), ...this._machBoxes()]; if (!l.length) return 0;
     let w = 0;
     for (const b of l) { const dx = q.x - b.x, dz = q.z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl && Math.abs(-dx * b.uz + dz * b.ux) < b.hw && q.y < b.top && q.y > b.bot) w = Math.max(w, Math.min(b.top - q.y, R(0.3))); }
     return w;

@@ -207,6 +207,41 @@ if (want("2mk")) {
   await browser.close();
 }
 
+// ---- 2mc. Chromium: a machine stops at formwork, rebar, a column (362) ---------------------------
+if (want("2mc")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, SC = (await import('/src/config.js')).MODEL_SCALE, M = 1 / SC, t = tc.terrain, mt = tc.machineTool, RB = await import('/src/world/rebar.js'), out = {};
+    tc.setTool('machine'); mt.enter('loader');
+    for (let i = 0; i < 400 && !mt.loader?.loaded; i++) await new Promise((r) => setTimeout(r, 50));
+    const L = mt.loader, frames = (n) => { for (let i = 0; i < n; i++) tc.simulate(1 / 30, 1 / 30); };
+    for (const r of tc.objects.all().filter((q) => ['form', 'cage', 'column', 'siteprop', 'unit', 'wall'].includes(q.type))) tc.objects.remove(r.id);
+    // drive the loader 10 m towards a thing standing 5 m ahead of its middle: how far it got
+    const drive = (make) => {
+      L.place(t, -4 * M, 0, 0); frames(2);
+      const g = t.heightAt(1 * M, 0), rec = make ? tc.objects.add(make(g)) : null; frames(1);
+      const x0 = L.x; mt.joystick('l', 0, -1); frames(150); mt.joystick('l', 0, 0); frames(3);
+      const res = { moved: +((L.x - x0) * SC).toFixed(2), front: +((L.x * SC) + 2.0).toFixed(2) };
+      if (rec) tc.objects.remove(rec.id);
+      return res;
+    };
+    out.free = drive(null);
+    out.form = drive((g) => ({ type: 'form', a: [1 * M, -2 * M], b: [1 * M, 2 * M], n: [-1, 0], y0: g, y1: g + 0.3 * M }));
+    out.cage = drive((g) => RB.cageForRect({ id: 777, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 250 }));
+    out.column = drive((g) => ({ type: 'column', sec: 'sq', a: 300, n: 10, course: 'block', tilt: [0, 0], x: 1.2 * M, z: 0.3 * M, y0: g, h: 2.5 * M, dep: 0, stage: 0, cage: true, fill: 0 }));
+    // a cage under the ground there (as under the concrete poured over it): not in the way
+    out.buried = drive((g) => { const c = RB.cageForRect({ id: 778, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 250 }); c.bars = c.bars.map((b) => [b[0], g - 0.3 * M, b[2], b[3], g - 0.3 * M, b[5], b[6]]); c.chairs = []; c.frogs = []; c.ubars = []; c.ties = []; return c; });
+    // the bucket in a cage: held
+    { const c = tc.objects.add(RB.cageForRect({ id: 779, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 250 })); frames(1);
+      const y = Math.max(...c.bars.map((b) => b[1])); out.bucketIn = +(mt._inObst(new (tc.camera.position.constructor)(2 * M, y - 0.01 * M, 0.1 * M)) * SC).toFixed(3); tc.objects.remove(c.id); }
+    return out;
+  });
+  check('a machine stops at formwork, a cage, a column — its front short of them (≤ 1,0 m: their side at 1 m; a low cage — its lifted bucket over it, the body stops at it: ≤ 2,1), not through; free it drives on', o.free.front > 4 && o.form.front <= 1.0 && o.form.moved > 1 && o.cage.front <= 2.1 && o.column.front <= 1.1, JSON.stringify(o));
+  check('a cage under the ground (concrete over it) is not in a machine\'s way; the bucket is held in a standing cage', o.buried.front > 4 && o.bucketIn > 0, JSON.stringify({ buried: o.buried, bucketIn: o.bucketIn }));
+  check('machines and things: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2. Chromium: play ------------------------------------------------------------------------
 if (want("2")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
