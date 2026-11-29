@@ -443,7 +443,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/` — rebar | Dropping rebar | SamsterBirdies | CC0 | https://freesound.org/people/SamsterBirdies/sounds/581593/ |
 | `assets/sounds/` — door | FX SaSc Squeak 01 High Old Wood Door Wooden Close.wav | Profispiesser | CC0 | https://freesound.org/people/Profispiesser/sounds/583239/ |
 | `assets/sounds/` — plank | Planks Dropped.wav | EugeneEverett | CC0 | https://freesound.org/people/EugeneEverett/sounds/596484/ |
-| `assets/sounds/` — excavator | Excavator 3.wav | eZZin | CC0 | https://freesound.org/people/eZZin/sounds/606940/ |
+| `assets/sounds/` — excavator (с 363 поднята середина 450 / 1400 Гц, срезан саб-бас — слышно на динамике телефона) | Excavator 3.wav | eZZin | CC0 | https://freesound.org/people/eZZin/sounds/606940/ |
 | `assets/sounds/` — excavator | Excavator.wav | eZZin | CC0 | https://freesound.org/people/eZZin/sounds/606942/ |
 | `assets/sounds/` — fire | Fire_Burning_01.flac | wwstudioswastaken | CC0 | https://freesound.org/people/wwstudioswastaken/sounds/613591/ |
 | `assets/sounds/` — glass | 2022-01-14-rec-inside-knock-glass-door.flac | arseniiv | CC0 | https://freesound.org/people/arseniiv/sounds/614846/ |
