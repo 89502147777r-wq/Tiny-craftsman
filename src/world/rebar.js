@@ -585,7 +585,8 @@ export function cageForTrench(o, terrain, st) {
           for (const sg of [1, -1]) for (const y of [yLo, yHi]) ring(P(S, t, sg * a), y, secBase + k);
           // chairs under every other stirrup (two), wheels on the legs of each — at the leg's own place (its ends lie side by side)
           if (q % 2 === 0) for (const f of [0.6, -0.6]) {
-            const pp = P(S, t, f * hw), g = terrain.inside(pp[0], pp[1]) ? terrain.heightAt(pp[0], pp[1]) : floor;
+            // (on the floor as it is trimmed before the cage goes in — trimFloor: the cover the same all along)
+          const pp = P(S, t, f * hw), g = floorCell(terrain, pp[0], pp[1]) ? floor : terrain.inside(pp[0], pp[1]) ? terrain.heightAt(pp[0], pp[1]) : floor;
             chairs.push([pp[0], g, pp[1], chairH(yb - ds / 2 - g)]); grp.chairs.push(secBase + k);
           }
         }
@@ -648,7 +649,29 @@ export function cageForTrench(o, terrain, st) {
       }
     }
   }
-  return { type: 'cage', v: 2, outlineId: o.id, bars, chairs, frogs: [], ties, bents, stars, grp, tied: true, d, step };
+  // wheels of stirrups close together (a section's last and a slid spare, two runs at a corner) not into each other: the second one
+  // 15 mm up or down, else none there — its neighbour keeps the cover (the realist, 359)
+  const Rw = cover + ds / 2, need = 2 * Rw + MM(4), hW = MM(WHEEL.rimH) + MM(2), keep = [], keepG = [];
+  stars.forEach((st, i) => {
+    const near = keep.filter((q) => Math.hypot(q[0] - st[0], q[2] - st[2]) < need);
+    for (const dy of [0, MM(15), -MM(15)]) {
+      const y = st[1] + dy;
+      if (y < yb + Rw * 0.2 || y > yt - Rw * 0.2) continue;
+      if (near.every((q) => Math.abs(q[1] - y) >= hW)) { keep.push([st[0], y, ...st.slice(2)]); keepG.push(grp.stars[i]); return; }
+    }
+  });
+  stars.length = 0; stars.push(...keep); grp.stars = keepG;
+  return { type: 'cage', v: 2, outlineId: o.id, bars, chairs, frogs: [], ties, bents, stars, grp, tied: true, d, step, floor };
+}
+
+// The trench's floor trimmed level before a strip cage goes in (as on site, by shovel: the highs cut into the lows) to the level its chairs
+// stand on — not where there is concrete. In the open journal entry: undone with the cage.
+// Only the native ground: a bed of sand or gravel laid there, and concrete, stay as they are (floorCell).
+export const floorCell = (t, x, z) => { if (!t.inside(x, z)) return false; const i = t.index(x, z); return !(t.conc[i] > 1e-6) && !(t.loose[i] > MM(1)); };
+export function trimFloor(app, rec, o) {
+  if (!o || rec?.type !== 'cage' || rec.v !== 2 || rec.floor == null || o.kind !== 'trench') return false;
+  const t = app.terrain, bb = bbox(o);
+  return t.levelTo((x, z) => contains(o, x, z) && floorCell(t, x, z), rec.floor, [bb.x0, bb.z0, bb.x1, bb.z1]);
 }
 
 // A strip cage of before 359 (stirrups of four straight bars: bottom, top, two legs) read as today's: each stirrup one bent closed bar
@@ -1185,15 +1208,15 @@ export function frogPose(cage, f) {
 }
 
 // The wheel spacer («звёздочка 40/8», the realist 359): unit = the teeth's tips' radius (c + ds / 2), in the XY plane, the bar along Z through
-// its hub; thin plastic — 18 pointed teeth (4,5 mm, base 7), a rim 2,5 mm thick and 7 mm deep, 7 spokes 3,5 × 5,5, a hub Ø 19 × 11; a
+// its hub; thin plastic — 18 pointed teeth (4,5 mm, base = their pitch: a saw, no flats), a rim 2,5 mm thick and 7 mm deep, 7 spokes 3,5 × 5,5, a hub Ø 19 × 11; a
 // radial slot as wide as the bar from the rim to the hole, along +x, with two lips by the hub — clipped on from the side (it is on a
 // closed stirrup). Sizes in the wheel's units at Ø 88.
-export const WHEEL = { R: 44, tooth: 4.5, base: 7, rim: 2.5, rimH: 7, spoke: 3.5, spokeH: 5.5, hub: 9.5, hubH: 11, hole: 4, slot: 8, lip: 2, teeth: 18, spokes: 7 };
+export const WHEEL = { R: 44, tooth: 4.5, base: 2 * Math.PI * 44 / 18, rim: 2.5, rimH: 7, spoke: 3.5, spokeH: 5.5, hub: 9.5, hubH: 11, hole: 4, slot: 8, lip: 2, teeth: 18, spokes: 7 };
 export function makeStarGeometry() {
   const W = WHEEL, k = 1 / W.R, rT = 1, rB = 1 - W.tooth * k, rI = rB - W.rim * k, hs = W.slot / 2 * k, parts = [];
   const ext = (sh, h) => { const g = new THREE.ExtrudeGeometry(sh, { depth: h * k, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -h * k / 2); g.deleteAttribute('uv'); return g.toNonIndexed(); };
   // the rim with its teeth, open at the slot
-  const aO = Math.asin(hs / rB), aI = Math.asin(hs / rI), per = 2 * Math.PI / W.teeth, hb = (W.base / 2 * k) / rB, rim = new THREE.Shape();
+  const aO = Math.asin(hs / rB), aI = Math.asin(hs / rI), per = 2 * Math.PI / W.teeth, hb = Math.min(per / 2, (W.base / 2 * k) / rT), rim = new THREE.Shape();
   rim.moveTo(rB * Math.cos(aO), rB * Math.sin(aO));
   for (let i = 0; i < W.teeth; i++) {
     const c = (i + 0.5) * per;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { Episode } from '../world/physics.js';
-import { rodsOf, meshLocal, meshCentre, frogPose } from '../world/rebar.js';
+import { rodsOf, meshLocal, meshCentre, frogPose, trimFloor } from '../world/rebar.js';
 
 // Laying reinforcement with real physics (steel, 7850 kg/m³), one journal entry:
 //   bar   – one bar is let go a hand's height above where it should lie and comes to
@@ -34,6 +34,8 @@ export class RebarJob {
     this.rec = rec;
     const t = app.terrain;
     this.pending = app.journal.begin(type, meta, app.clock);
+    // (a strip cage: its trench's floor trimmed level first — the chairs all one height, the cover the same all along)
+    trimFloor(app, rec, meta?.outlineId != null ? app.objects.get(meta.outlineId) : null);
     // the area: the new piece and a margin
     const mine = rodsOf(rec);
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;

@@ -2617,7 +2617,7 @@ if (want("2z")) {
       const P3 = (a) => new THREE.Vector3(a[0], a[1], a[2]), res = [], W1 = new THREE.Vector3(), W2 = new THREE.Vector3(), W3 = new THREE.Vector3(), W4 = new THREE.Vector3();
       const segPt = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(1e-18, ab.dot(ab)))); return a.clone().addScaledVector(ab, t).distanceTo(p); };
       for (const [name, w, pts] of [['straight 14 m', 0.4, [[-7, 0], [7, 0]]], ['L', 0.4, [[-3, 0], [2, 0], [2, 3]]], ['closed 6 × 4', 0.6, [[-3, -2], [3, -2], [3, 2], [-3, 2], [-3, -2]]], ['narrow 4 m', 0.3, [[-2, 0], [2, 0]]], ['wide 4 m', 1.5, [[-2, 0], [2, 0]]]]) {
-        const o = { id: 990, type: 'outline', kind: 'trench', pts: pts.map(([x, z]) => [x / SC, z / SC]), width: w / SC, depth: 0 }, c = RB.cageForTrench(o, tc.terrain, st);
+        const o = tc.objects.add({ type: 'outline', kind: 'trench', pts: pts.map(([x, z]) => [x / SC, z / SC]), width: w / SC, depth: 0 }), c = RB.cageForTrench(o, tc.terrain, st);
         const d = c.d, ds = MMm(8), cover = MMm(40), q = { name, w };
         const stirs = c.bents.filter((b) => b.zr), Ls = c.bents.filter((b) => b.kind === 'L'), Us = c.bents.filter((b) => b.kind === 'U');
         // the long pieces as segments: the straight bars and the L- / U-bars' legs (their polylines between bends)
@@ -2690,13 +2690,17 @@ if (want("2z")) {
           let dm = Infinity; for (const L of finLines) { if (L[0].distanceTo(new THREE.Vector3(s[0], s[1], s[2])) > MMm(2000)) continue; for (let k = 0; k < L.length - 1; k++) dm = Math.min(dm, segPt(new THREE.Vector3(s[0], s[1], s[2]), L[k], L[k + 1])); }
           hub = Math.max(hub, mm(dm));
         }
+        // (wheels side by side not into each other: their tips ≥ 2 mm apart where their rims overlap in height; the steel's underside over the
+        // ground = the chairs' height: 40 ± 5 mm)
+        let wg = Infinity; for (let i = 0; i < c.stars.length; i++) for (let j = i + 1; j < c.stars.length; j++) { const A = c.stars[i], B = c.stars[j]; if (Math.abs(A[1] - B[1]) >= MMm(7)) continue; wg = Math.min(wg, mm(Math.hypot(A[0] - B[0], A[2] - B[2]) - A[4] - B[4])); }
+        q.wheelGapMm = Number.isFinite(wg) ? +wg.toFixed(1) : null; q.chairMm = [Math.min(...c.chairs.map((ch) => mm(ch[3]))), Math.max(...c.chairs.map((ch) => mm(ch[3])))].map((x) => +x.toFixed(1));
         const perLeg = c.stars.length / (stirs.length * 2);
         q.rimMm = rim.map((x) => +x.toFixed(2)); q.hubMm = +hub.toFixed(2); q.wheelLegsPerM = +((c.stars.length / perLeg) / 2 / runLen).toFixed(2); q.chairsPerM = +(c.chairs.length / (stirs.filter((b) => !b.sl).length * c.step * SC)).toFixed(2);   /* (a metre of the sections' own stirrups) */
         // 12. ties: 3 on each lap, 4 on each stirrup
         const loops = c.ties.filter((t) => t[4] === 'loop').length, rings = c.ties.length - loops;
         q.lapTies = loops; q.needLapTies = 3 * laps.length; q.rings = rings; q.needRings = 4 * stirs.length;
         // 13. laid by the job: no two pieces into each other in any frame (≤ 0,3 mm), each comes over ≥ 3 frames, ≤ 1,5 s, saved as planned
-        const job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: null }); tc.physJob = job;
+        const job = new J.RebarJob(tc, c, 'rebar-cage', { outlineId: o.id }); tc.physJob = job;
         let fpen = 0, f = 0, fworst = null;
         for (; f < 200 && tc.physJob; f++) {
           tc.simulate(1 / 60, 1 / 60); const Lv = tc.rebarView.live; if (!Lv || f % 2) continue;
@@ -2712,13 +2716,16 @@ if (want("2z")) {
         let saved = -1; if (r) { saved = 0; r.bars.forEach((b, k) => b.slice(0, 6).forEach((x, i) => { saved = Math.max(saved, Math.abs(mm(x - c.bars[k][i]))); })); r.bents.forEach((b, k) => b.o.forEach((x, i) => { saved = Math.max(saved, Math.abs(mm(x - c.bents[k].o[i]))); })); }
         q.framePenMm = +mm(fpen).toFixed(2); q.fworst = fpen > MMm(0.3) ? fworst : undefined; q.secs = +(f / 60).toFixed(2); q.done = !tc.physJob; q.savedMm = +saved.toFixed(3);
         q.minFrames = Math.min(job.fall2, job.lapFall, J.STRIP_T.slide) * 60;
-        if (r && r.outlineId == null) tc.objects.remove(r.id);
+        // (the trench's floor trimmed before it: each chair on the ground under it (± 1 mm), the steel's underside 40 ± 5 mm over it)
+        q.chairGroundMm = +Math.max(...c.chairs.map((ch) => Math.abs(mm(tc.terrain.heightAt(ch[0], ch[2]) - ch[1])))).toFixed(2);
+        if (r) tc.undo();
+        tc.objects.remove(o.id);
         res.push(q);
       }
       // 15. the wheel itself: thin plastic, pointed teeth, a side slot as wide as the bar (the realist, 359)
       { const g = RB.makeStarGeometry(), P = g.attributes.position, W = RB.WHEEL; let rMax = 0, inSlot = 0;
         for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), r = Math.hypot(x, y); rMax = Math.max(rMax, r); if (x > (W.hub + 0.5) / W.R && Math.abs(y) < (W.slot / 2 - 0.3) / W.R) inSlot++; }
-        out.wheel = { tipMm: +(rMax * W.R).toFixed(2), inSlot, spokeOfD: +(W.spoke / (2 * W.R)).toFixed(3), rimOfD: +(W.rim / (2 * W.R)).toFixed(3), tooth: W.tooth, slot: W.slot }; }
+        out.wheel = { tipMm: +(rMax * W.R).toFixed(2), inSlot, flatMm: +Math.max(0, 2 * Math.PI * W.R / W.teeth - W.base).toFixed(2), spokeOfD: +(W.spoke / (2 * W.R)).toFixed(3), rimOfD: +(W.rim / (2 * W.R)).toFixed(3), tooth: W.tooth, slot: W.slot }; }
       // 14. an old strip cage (four straight bars a stirrup) read as today's: bent stirrups, the long bars in their bends
       { const d = MMm(12), ds = MMm(8), k = (d + ds) / 2, hw = MMm(160), yb = MMm(100), yt = MMm(500), bars = [];
         for (const sg of [1, -1]) for (const y of [yb + k, yt - k]) bars.push([-2 / SC, y, sg * (hw - k), 2 / SC, y, sg * (hw - k), d]);
@@ -2798,8 +2805,8 @@ if (want("2z")) {
     check('strip cage: the hooks 135°, tails 80 ± 2 mm into the core; the hooked corner alternating (100 % of pairs); ≤ 2 stirrup shapes', all((q) => q.tailMm[0] >= 78 && q.tailMm[1] <= 82 && q.tailOutMm <= 0 && q.altSame === 0 && q.altPairs > 0 && q.shapes <= 2), J(['tailMm', 'tailOutMm', 'tailAt', 'altSame', 'altPairs', 'shapes']));
     check('strip cage: laps 600 ± 5 mm side by side (gap ≤ 0,5 mm); the top section laps ≥ 780 mm off the bottom ones; no section over 6,0 m', all((q) => q.lapMin >= 595 && q.lapGap <= 0.5 && (q.staggerMm == null || q.staggerMm >= 780) && q.secMaxMm <= 6000) && S[0].secLaps >= 4, J(['lapMin', 'lapGap', 'laps', 'staggerMm', 'secLaps', 'secMaxMm']));
     check('strip cage: 4 L-bars a corner, 2 U-bars at a free end; the bars 40 ± 2 mm off the end face; nothing through anything (≤ 0,3 mm)', all((q) => q.Ls === q.needLs && q.Us === q.needUs && (q.endMm == null || Math.abs(q.endMm - 40) <= 2) && q.throughMm <= 0.3), J(['Ls', 'needLs', 'Us', 'needUs', 'endMm', 'throughMm', 'worst']));
-    check('strip cage: wheels on the legs — rim at the wall (0…2 mm), hub on the leg (≤ 0,5 mm), 3,0–3,6 legs a metre a side; chairs 2,8–3,8 a metre', all((q) => q.rimMm[0] >= 0 && q.rimMm[1] <= 2 && q.hubMm <= 0.5 && q.wheelLegsPerM >= 3 && q.wheelLegsPerM <= 3.6 && q.chairsPerM >= 2.8 && q.chairsPerM <= 3.8), J(['rimMm', 'hubMm', 'wheelLegsPerM', 'chairsPerM', 'slotOut']));
-    check('strip cage: the wheel a thin «star» — tips at c + ds/2 (44 ± 0,5 mm), teeth 4–5 mm, spoke ≤ 0,05 Ø, rim ≤ 0,035 Ø; a side slot 8 mm, empty, facing into the cage (≥ 90° off the wall)', Math.abs(o.wheel.tipMm - 44) <= 0.5 && o.wheel.inSlot === 0 && o.wheel.tooth >= 4 && o.wheel.tooth <= 5 && o.wheel.spokeOfD <= 0.05 && o.wheel.rimOfD <= 0.035 && Math.abs(o.wheel.slot - 8) <= 0.5 && all((q) => q.slotOut <= 0), JSON.stringify({ ...o.wheel, slotOut: S.map((q) => q.slotOut) }));
+    check('strip cage: wheels on the legs — rim at the wall (0…2 mm), hub on the leg (≤ 0,5 mm), 2,9–3,6 legs a metre a side, none into another (≥ 2 mm); chairs 2,8–3,8 a metre, the steel 40 ± 5 mm over the ground', all((q) => q.rimMm[0] >= 0 && q.rimMm[1] <= 2 && q.hubMm <= 0.5 && q.wheelLegsPerM >= 2.9 && q.wheelLegsPerM <= 3.6 && q.chairsPerM >= 2.8 && q.chairsPerM <= 3.8 && (q.wheelGapMm == null || q.wheelGapMm >= 2) && Math.abs(q.chairMm[0] - 40) <= 5 && Math.abs(q.chairMm[1] - 40) <= 5 && q.chairGroundMm <= 1), J(['rimMm', 'hubMm', 'wheelLegsPerM', 'chairsPerM', 'slotOut', 'wheelGapMm', 'chairMm', 'chairGroundMm']));
+    check('strip cage: the wheel a thin «star» — a saw of teeth, no flats between, tips at c + ds/2 (44 ± 0,5 mm), teeth 4–5 mm, spoke ≤ 0,05 Ø, rim ≤ 0,035 Ø; a side slot 8 mm, empty, facing into the cage (≥ 90° off the wall)', Math.abs(o.wheel.tipMm - 44) <= 0.5 && o.wheel.inSlot === 0 && o.wheel.flatMm === 0 && o.wheel.tooth >= 4 && o.wheel.tooth <= 5 && o.wheel.spokeOfD <= 0.05 && o.wheel.rimOfD <= 0.035 && Math.abs(o.wheel.slot - 8) <= 0.5 && all((q) => q.slotOut <= 0), JSON.stringify({ ...o.wheel, slotOut: S.map((q) => q.slotOut) }));
     check('strip cage: tied — 3 ties on every lap, 4 on every stirrup', all((q) => q.lapTies === q.needLapTies && q.rings === q.needRings), J(['lapTies', 'needLapTies', 'rings', 'needRings']));
     check('strip cage laid: sections whole, then the L- / U-bars, the spares slid — nothing into anything in any frame (≤ 0,3 mm), each piece over ≥ 3 frames, ≤ 1,5 s, saved as planned (≤ 0,05 mm)', all((q) => q.done && q.framePenMm <= 0.3 && q.minFrames >= 3 && q.secs <= 1.5 && q.savedMm >= 0 && q.savedMm <= 0.05), J(['done', 'framePenMm', 'fworst', 'minFrames', 'secs', 'savedMm']));
     check('an old strip cage (straight stirrups) read as bent ones, its long bars in their bends (≤ 0,3 into, ≤ 0,5 off)', o.stripOld.v === 2 && o.stripOld.bents === 13 && o.stripOld.bars === 4 && o.stripOld.penMm <= 0.3 && o.stripOld.gapMm <= 0.5, JSON.stringify(o.stripOld)); }
