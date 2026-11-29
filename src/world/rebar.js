@@ -255,7 +255,7 @@ export class RebarView {
           // [x, y, z, yaw of the bar, radius]: the wheel stands across the bar
           if (ns >= this.max.stars || ks++ >= nS) break;
           // (st[5]: flat — on an upright leg, the wheel level, its rim to the trench's wall)
-          p.set(st[0], st[1], st[2]); q.setFromEuler(st[5] ? e.set(Math.PI / 2, 0, 0) : e.set(0, st[3] + Math.PI / 2, 0)); s.set(st[4], st[4], st[4]);
+          p.set(st[0], st[1], st[2]); if (st[5]) q.setFromEuler(e.set(0, st[3], 0)).multiply(_qFlat); else q.setFromEuler(e.set(0, st[3] + Math.PI / 2, 0)); s.set(st[4], st[4], st[4]);
           this.stars.setMatrixAt(ns, m.compose(p, q, s));
           o.stars[ns++] = r.id;
         }
@@ -282,7 +282,7 @@ export class RebarView {
       for (const [b, off] of L.bents || []) bl.push([b, null, off]);
       for (const st of L.stars || []) {
         if (ns >= this.max.stars) break;
-        p.set(st[0], st[1], st[2]); q.setFromEuler(st[5] ? e.set(Math.PI / 2, 0, 0) : e.set(0, st[3] + Math.PI / 2, 0)); s.set(st[4], st[4], st[4]);
+        p.set(st[0], st[1], st[2]); if (st[5]) q.setFromEuler(e.set(0, st[3], 0)).multiply(_qFlat); else q.setFromEuler(e.set(0, st[3] + Math.PI / 2, 0)); s.set(st[4], st[4], st[4]);
         this.stars.setMatrixAt(ns, m.compose(p, q, s)); o.stars[ns++] = null;
       }
       if (this.live.ties?.length) tiesFor(this.live.frogCage, this.live.ties, Infinity, f0, null);
@@ -383,7 +383,7 @@ export class RebarView {
   }
 }
 
-const _up = new THREE.Vector3(0, 1, 0);
+const _up = new THREE.Vector3(0, 1, 0), _qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
 
 // The bars of a record as [ax,ay,az, bx,by,bz, d] in the plot (a mesh that physics
 // dropped carries its pose: p / q of its centre).
@@ -613,7 +613,9 @@ export function cageForTrench(o, terrain, st) {
           const f = Math.max(0, Math.min(1, ((pp[0] - A[0]) * ab[0] + (pp[1] - A[1]) * ab[1] + (pp[2] - A[2]) * ab[2]) / L2)), Q = [A[0] + ab[0] * f, A[1] + ab[1] * f, A[2] + ab[2] * f];
           const dd = Math.hypot(Q[0] - pp[0], Q[1] - pp[1], Q[2] - pp[2]); if (dd < bd) { bd = dd; best = Q; }
         }
-        stars.push([best[0] + off[0], best[1], best[2] + off[2], 0, cover + ds / 2, 1]); grp.stars.push(b.sl ? -5 : b.g);
+        // (its slot inward, the teeth to the wall: yaw turns the slot's +x to the inward side)
+        const ix = u ? -b.X[0] : b.X[0], iz = u ? -b.X[2] : b.X[2];
+        stars.push([best[0] + off[0], best[1], best[2] + off[2], +Math.atan2(-iz, ix).toFixed(5), cover + ds / 2, 1]); grp.stars.push(b.sl ? -5 : b.g);
       }
     });
     S.t0 = t0; S.t1 = t1;
@@ -1182,26 +1184,42 @@ export function frogPose(cage, f) {
   return P;
 }
 
-function makeStarGeometry() {
-  // wheel spacer («звёздочка»), unit outer radius, in the XY plane (the bar runs along Z through its hub): 18 teeth, a rim ~3 mm at the
-  // cover's size (0,07), 7 spokes, a hub ~10 mm round the bar's hole (the realist, 359); 8 % thick
-  const sh = new THREE.Shape(), teeth = 18;
-  for (let i = 0; i < teeth * 2; i++) {
-    const a = i / (teeth * 2) * Math.PI * 2, r = i % 2 ? 0.93 : 1.0;
-    if (i === 0) sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); else sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+// The wheel spacer («звёздочка 40/8», the realist 359): unit = the teeth's tips' radius (c + ds / 2), in the XY plane, the bar along Z through
+// its hub; thin plastic — 18 pointed teeth (4,5 mm, base 7), a rim 2,5 mm thick and 7 mm deep, 7 spokes 3,5 × 5,5, a hub Ø 19 × 11; a
+// radial slot as wide as the bar from the rim to the hole, along +x, with two lips by the hub — clipped on from the side (it is on a
+// closed stirrup). Sizes in the wheel's units at Ø 88.
+export const WHEEL = { R: 44, tooth: 4.5, base: 7, rim: 2.5, rimH: 7, spoke: 3.5, spokeH: 5.5, hub: 9.5, hubH: 11, hole: 4, slot: 8, lip: 2, teeth: 18, spokes: 7 };
+export function makeStarGeometry() {
+  const W = WHEEL, k = 1 / W.R, rT = 1, rB = 1 - W.tooth * k, rI = rB - W.rim * k, hs = W.slot / 2 * k, parts = [];
+  const ext = (sh, h) => { const g = new THREE.ExtrudeGeometry(sh, { depth: h * k, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -h * k / 2); g.deleteAttribute('uv'); return g.toNonIndexed(); };
+  // the rim with its teeth, open at the slot
+  const aO = Math.asin(hs / rB), aI = Math.asin(hs / rI), per = 2 * Math.PI / W.teeth, hb = (W.base / 2 * k) / rB, rim = new THREE.Shape();
+  rim.moveTo(rB * Math.cos(aO), rB * Math.sin(aO));
+  for (let i = 0; i < W.teeth; i++) {
+    const c = (i + 0.5) * per;
+    if (c - hb <= aO || c + hb >= 2 * Math.PI - aO) continue;
+    rim.lineTo(rB * Math.cos(c - hb), rB * Math.sin(c - hb)); rim.lineTo(rT * Math.cos(c), rT * Math.sin(c)); rim.lineTo(rB * Math.cos(c + hb), rB * Math.sin(c + hb));
   }
-  sh.closePath();
-  // windows between the spokes, and the hole for the bar
-  const win = 7;
-  for (let i = 0; i < win; i++) {
-    const a0 = (i + 0.1) / win * Math.PI * 2, a1 = (i + 0.9) / win * Math.PI * 2, h = new THREE.Path();
-    h.absarc(0, 0, 0.86, a0, a1, false);
-    h.absarc(0, 0, 0.33, a1, a0, true);
-    h.closePath();
-    sh.holes.push(h);
+  rim.lineTo(rB * Math.cos(-aO), rB * Math.sin(-aO));
+  rim.lineTo(rI * Math.cos(-aI), rI * Math.sin(-aI));
+  rim.absarc(0, 0, rI, 2 * Math.PI - aI, aI, true);
+  rim.closePath();
+  parts.push(ext(rim, W.rimH));
+  // the spokes, the slot between two of them
+  const rH = W.hub * k;
+  for (let i = 0; i < W.spokes; i++) {
+    const a = (i + 0.5) * 2 * Math.PI / W.spokes, len = rI - rH + 0.02, g = new THREE.BoxGeometry(len, W.spoke * k, W.spokeH * k);
+    g.translate(rH - 0.01 + len / 2, 0, 0); g.rotateZ(a); g.deleteAttribute('uv'); parts.push(g.toNonIndexed());
   }
-  const hole = new THREE.Path(); hole.absarc(0, 0, 0.1, 0, Math.PI * 2, true); sh.holes.push(hole);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false, curveSegments: 6 });
-  g.translate(0, 0, -0.04);
-  return g;
+  // the hub, open at the slot to the hole, its two lips by the mouth
+  const rh = W.hole * k, xo = Math.sqrt(rH * rH - hs * hs), lip = W.lip * k, hub = new THREE.Shape();
+  hub.moveTo(xo, hs);
+  hub.absarc(0, 0, rH, Math.atan2(hs, xo), 2 * Math.PI - Math.atan2(hs, xo), false);
+  hub.lineTo(xo - 0.01, -hs + lip); hub.lineTo(xo - 0.06, -hs);
+  hub.lineTo(0, -hs);
+  hub.absarc(0, 0, rh, -Math.PI / 2, -3 * Math.PI / 2, true);
+  hub.lineTo(xo - 0.06, hs); hub.lineTo(xo - 0.01, hs - lip);
+  hub.closePath();
+  parts.push(ext(hub, W.hubH));
+  return mergeGeometries(parts);
 }

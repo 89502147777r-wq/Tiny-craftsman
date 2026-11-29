@@ -2684,6 +2684,9 @@ if (want("2z")) {
         for (const s of c.stars) {
           let off = Infinity; for (let i = 1; i < o.pts.length; i++) off = Math.min(off, segPt(new THREE.Vector3(s[0], 0, s[2]), new THREE.Vector3(o.pts[i - 1][0], 0, o.pts[i - 1][1]), new THREE.Vector3(o.pts[i][0], 0, o.pts[i][1])));
           const g = mm(halfW - off - s[4]); rim = [Math.min(rim[0], g), Math.max(rim[1], g)];
+          // (its slot inward: the slot's axis against the wall's outward normal ≥ 90°)
+          { let bp = null, bd = Infinity; for (let i = 1; i < o.pts.length; i++) { const A = new THREE.Vector3(o.pts[i - 1][0], 0, o.pts[i - 1][1]), B = new THREE.Vector3(o.pts[i][0], 0, o.pts[i][1]), P = new THREE.Vector3(s[0], 0, s[2]), ab = B.clone().sub(A), t = Math.max(0, Math.min(1, P.clone().sub(A).dot(ab) / ab.dot(ab))), Q = A.clone().addScaledVector(ab, t); if (Q.distanceTo(P) < bd) { bd = Q.distanceTo(P); bp = Q; } }
+            const outw = new THREE.Vector3(s[0], 0, s[2]).sub(bp).normalize(), sd = new THREE.Vector3(Math.cos(s[3]), 0, -Math.sin(s[3])); q.slotOut = Math.max(q.slotOut ?? -1, +sd.dot(outw).toFixed(3)); }
           let dm = Infinity; for (const L of finLines) { if (L[0].distanceTo(new THREE.Vector3(s[0], s[1], s[2])) > MMm(2000)) continue; for (let k = 0; k < L.length - 1; k++) dm = Math.min(dm, segPt(new THREE.Vector3(s[0], s[1], s[2]), L[k], L[k + 1])); }
           hub = Math.max(hub, mm(dm));
         }
@@ -2712,6 +2715,10 @@ if (want("2z")) {
         if (r && r.outlineId == null) tc.objects.remove(r.id);
         res.push(q);
       }
+      // 15. the wheel itself: thin plastic, pointed teeth, a side slot as wide as the bar (the realist, 359)
+      { const g = RB.makeStarGeometry(), P = g.attributes.position, W = RB.WHEEL; let rMax = 0, inSlot = 0;
+        for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), r = Math.hypot(x, y); rMax = Math.max(rMax, r); if (x > (W.hub + 0.5) / W.R && Math.abs(y) < (W.slot / 2 - 0.3) / W.R) inSlot++; }
+        out.wheel = { tipMm: +(rMax * W.R).toFixed(2), inSlot, spokeOfD: +(W.spoke / (2 * W.R)).toFixed(3), rimOfD: +(W.rim / (2 * W.R)).toFixed(3), tooth: W.tooth, slot: W.slot }; }
       // 14. an old strip cage (four straight bars a stirrup) read as today's: bent stirrups, the long bars in their bends
       { const d = MMm(12), ds = MMm(8), k = (d + ds) / 2, hw = MMm(160), yb = MMm(100), yt = MMm(500), bars = [];
         for (const sg of [1, -1]) for (const y of [yb + k, yt - k]) bars.push([-2 / SC, y, sg * (hw - k), 2 / SC, y, sg * (hw - k), d]);
@@ -2791,7 +2798,8 @@ if (want("2z")) {
     check('strip cage: the hooks 135°, tails 80 ± 2 mm into the core; the hooked corner alternating (100 % of pairs); ≤ 2 stirrup shapes', all((q) => q.tailMm[0] >= 78 && q.tailMm[1] <= 82 && q.tailOutMm <= 0 && q.altSame === 0 && q.altPairs > 0 && q.shapes <= 2), J(['tailMm', 'tailOutMm', 'tailAt', 'altSame', 'altPairs', 'shapes']));
     check('strip cage: laps 600 ± 5 mm side by side (gap ≤ 0,5 mm); the top section laps ≥ 780 mm off the bottom ones; no section over 6,0 m', all((q) => q.lapMin >= 595 && q.lapGap <= 0.5 && (q.staggerMm == null || q.staggerMm >= 780) && q.secMaxMm <= 6000) && S[0].secLaps >= 4, J(['lapMin', 'lapGap', 'laps', 'staggerMm', 'secLaps', 'secMaxMm']));
     check('strip cage: 4 L-bars a corner, 2 U-bars at a free end; the bars 40 ± 2 mm off the end face; nothing through anything (≤ 0,3 mm)', all((q) => q.Ls === q.needLs && q.Us === q.needUs && (q.endMm == null || Math.abs(q.endMm - 40) <= 2) && q.throughMm <= 0.3), J(['Ls', 'needLs', 'Us', 'needUs', 'endMm', 'throughMm', 'worst']));
-    check('strip cage: wheels on the legs — rim at the wall (0…2 mm), hub on the leg (≤ 0,5 mm), 3,0–3,6 legs a metre a side; chairs 2,8–3,8 a metre', all((q) => q.rimMm[0] >= 0 && q.rimMm[1] <= 2 && q.hubMm <= 0.5 && q.wheelLegsPerM >= 3 && q.wheelLegsPerM <= 3.6 && q.chairsPerM >= 2.8 && q.chairsPerM <= 3.8), J(['rimMm', 'hubMm', 'wheelLegsPerM', 'chairsPerM']));
+    check('strip cage: wheels on the legs — rim at the wall (0…2 mm), hub on the leg (≤ 0,5 mm), 3,0–3,6 legs a metre a side; chairs 2,8–3,8 a metre', all((q) => q.rimMm[0] >= 0 && q.rimMm[1] <= 2 && q.hubMm <= 0.5 && q.wheelLegsPerM >= 3 && q.wheelLegsPerM <= 3.6 && q.chairsPerM >= 2.8 && q.chairsPerM <= 3.8), J(['rimMm', 'hubMm', 'wheelLegsPerM', 'chairsPerM', 'slotOut']));
+    check('strip cage: the wheel a thin «star» — tips at c + ds/2 (44 ± 0,5 mm), teeth 4–5 mm, spoke ≤ 0,05 Ø, rim ≤ 0,035 Ø; a side slot 8 mm, empty, facing into the cage (≥ 90° off the wall)', Math.abs(o.wheel.tipMm - 44) <= 0.5 && o.wheel.inSlot === 0 && o.wheel.tooth >= 4 && o.wheel.tooth <= 5 && o.wheel.spokeOfD <= 0.05 && o.wheel.rimOfD <= 0.035 && Math.abs(o.wheel.slot - 8) <= 0.5 && all((q) => q.slotOut <= 0), JSON.stringify({ ...o.wheel, slotOut: S.map((q) => q.slotOut) }));
     check('strip cage: tied — 3 ties on every lap, 4 on every stirrup', all((q) => q.lapTies === q.needLapTies && q.rings === q.needRings), J(['lapTies', 'needLapTies', 'rings', 'needRings']));
     check('strip cage laid: sections whole, then the L- / U-bars, the spares slid — nothing into anything in any frame (≤ 0,3 mm), each piece over ≥ 3 frames, ≤ 1,5 s, saved as planned (≤ 0,05 mm)', all((q) => q.done && q.framePenMm <= 0.3 && q.minFrames >= 3 && q.secs <= 1.5 && q.savedMm >= 0 && q.savedMm <= 0.05), J(['done', 'framePenMm', 'fworst', 'minFrames', 'secs', 'savedMm']));
     check('an old strip cage (straight stirrups) read as bent ones, its long bars in their bends (≤ 0,3 into, ≤ 0,5 off)', o.stripOld.v === 2 && o.stripOld.bents === 13 && o.stripOld.bars === 4 && o.stripOld.penMm <= 0.3 && o.stripOld.gapMm <= 0.5, JSON.stringify(o.stripOld)); }
