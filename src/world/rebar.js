@@ -390,10 +390,12 @@ const _up = new THREE.Vector3(0, 1, 0), _qFlat = new THREE.Quaternion().setFromE
 export function rodsOf(r) {
   if (r.type === 'bar') return [[...r.a, ...r.b, r.d]];
   if (r.type === 'cage') {
-    if (!r.bents?.length) return r.bars;
+    if (!r.bents?.length && !r.ubars?.length) return r.bars;
     const out = r.bars.slice();
+    // (a slab's U-bars at its free edges: their two legs and their upright)
+    for (const [x, y, z, ix, iz, H, d, leg] of r.ubars || []) out.push([x, y, z, x + ix * leg, y, z + iz * leg, d], [x, y, z, x, y + H, z, d], [x, y + H, z, x + ix * leg, y + H, z + iz * leg, d]);
     // (a bent piece by its straight legs — its polyline, not every ring of its arcs: supports for the work after it)
-    for (const b of r.bents) { const L = b.pts.map(([u, v]) => [b.o[0] + b.X[0] * u + b.Y[0] * v, b.o[1] + b.X[1] * u + b.Y[1] * v, b.o[2] + b.X[2] * u + b.Y[2] * v]); for (let i = 0; i < L.length - 1; i++) out.push([...L[i], ...L[i + 1], b.d]); }
+    for (const b of r.bents || []) { const L = b.pts.map(([u, v]) => [b.o[0] + b.X[0] * u + b.Y[0] * v, b.o[1] + b.X[1] * u + b.Y[1] * v, b.o[2] + b.X[2] * u + b.Y[2] * v]); for (let i = 0; i < L.length - 1; i++) out.push([...L[i], ...L[i + 1], b.d]); }
     return out;
   }
   if (r.type !== 'mesh') return [];
