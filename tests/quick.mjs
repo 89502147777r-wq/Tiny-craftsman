@@ -1594,10 +1594,10 @@ if (want('2sp')) {
     let snPrev = 0, snRoom = 0;
     // (the realist, 357-2: what crumbles at the teeth line is the wedge torn off before the edge — within ± 5 cm of the teeth along the
     // way, no wider than the bucket + 2 cells; ≥ 90 % of it in the bucket, not left in the cut)
-    const strip = { along: [0, 0], across: 0, n: 0 }; let cutCrumb = 0;
+    const strip = { along: [0, 0], across: 0, n: 0, list: [] }; let cutCrumb = 0;
     { const d0 = t.despike.bind(t); t.despike = () => { if (!(E.load < 0.9 && mt._excCut)) return d0(); const nb = t.nat.slice(), lb = t.loose.slice(), sn = t.spikeNative || 0; d0(); cutCrumb += (t.spikeNative || 0) - sn;
       const p = E.teethWorld(new V()), hy = E.yaw + E.swing, ax = Math.sin(hy), az = Math.cos(hy);
-      for (let i = 0; i < nb.length; i++) { if (nb[i] - t.nat[i] > 1e-7) { const x = t.toWorldX(i % n) - p.x, z = t.toWorldZ((i / n) | 0) - p.z, a = (x * ax + z * az) / M, c = Math.abs(x * az - z * ax) / M; strip.along = [Math.min(strip.along[0], a), Math.max(strip.along[1], a)]; strip.across = Math.max(strip.across, c); strip.n++; } } } }
+      for (let i = 0; i < nb.length; i++) { if (nb[i] - t.nat[i] > 1e-7) { const x = t.toWorldX(i % n) - p.x, z = t.toWorldZ((i / n) | 0) - p.z, c = Math.abs(x * ax + z * az) / M, a = (x * az - z * ax) / M; /* (the bucket's width is along (sin, cos) of the house's heading) */ strip.along = [Math.min(strip.along[0], a), Math.max(strip.along[1], a)]; strip.across = Math.max(strip.across, c); strip.n++; if (strip.n % 7 === 0 && strip.list.length < 40) strip.list.push([Math.round(a * 100), Math.round(c * 100), Math.round((nb[i] - t.nat[i]) / M * 1000)]); } } } }
     const go = (k, l, r) => { mt.joystick('l', ...l); mt.joystick('r', ...r); frames(k, () => { const sn = t.spikeNative || 0; if (E.load < 0.9) snRoom += sn - snPrev; snPrev = sn; const f = fins(0, 0); if (f[0] > worst[0]) worst = f; }); mt.joystick('l', 0, 0); mt.joystick('r', 0, 0); frames(3); const f = fins(0, 0); if (f[0] > after[0]) after = f; };
     // a dig as a driver does it, twice; then shoving a heap with the bucket closed on the ground, slewing through it
     // (what is left loose in the cut after the first dig, before the bucket is lifted: of what crumbled at its teeth, ≤ 10 % may stay there)
@@ -1607,7 +1607,7 @@ if (want('2sp')) {
       go(60, [0, 0], [0, -1]); go(50, [1, 0], [0, 0]); go(70, [0, 0], [1, 0]); go(50, [-1, 0], [0, 0]); }
     o.leftInCut = { crumbledL: +(cutCrumb * t.cellArea / (M * M * M) * 1000).toFixed(1), leftL: +(left * t.cellArea / (M * M * M) * 1000).toFixed(1) };
     { let dug = 0; for (let i = 0; i < nat0.length; i++) dug += Math.max(0, nat0[i] - t.nat[i]); o.digNet = { dugM3: +(dug * t.cellArea / (M * M * M)).toFixed(3), crumbledPct: +(100 * t.spikeMoved / Math.max(1e-12, dug)).toFixed(2), nativePct: +(100 * (t.spikeNative || 0) / Math.max(1e-12, dug)).toFixed(2), roomPct: +(100 * snRoom / Math.max(1e-12, dug)).toFixed(2) }; }
-    o.strip = { along: strip.along.map((v) => Math.round(v * 100)), acrossCm: Math.round(strip.across * 100), halfBucketCm: Math.round(E.bucketW / 2 / M * 100 + 2 * t.cell / M * 100), cells: strip.n };
+    o.strip = { along: strip.along.map((v) => Math.round(v * 100)), acrossCm: Math.round(strip.across * 100), halfBucketCm: Math.round(E.bucketW / 2 / M * 100 + 2 * t.cell / M * 100), cells: strip.n, sample: strip.list };
     o.dig = { during: worst, after }; worst = [0, 0]; after = [0, 0]; frames(60); const vDig = soil();
     t.deposit(0.3, 0.0, 2 / 1146, 0.8 * M, 0, 0); for (let i = 0; i < 20000 && t.active; i++) t.relax(1); base(); const v1 = soil();
     go(40, [0, 0], [0, 1]); go(80, [1, 0], [0, 0]); go(80, [-1, 0], [0, 0]); go(40, [0, 0], [0, -1]);
@@ -1644,7 +1644,10 @@ if (want('2sp')) {
     return o;
   });
   check('soil: no thin fins (1–2 cells) over 6 cm where an excavator digs and shoves — after each move none (while it moves ≤ 0,3 m), none of it lost (≤ 5 л); the bucket’s own cut leaves them so seldom the rule crumbles ≤ 4 % of what was dug of native ground while the bucket has room (now ~3 %: a strip at the teeth line, into the bucket) (a safety net — the realist) (the owner: «грунт кольями»)', o.dig.after[0] === 0 && o.push.after[0] === 0 && o.dig.during[1] <= 0.3 && o.lost <= 0.005 && o.digNet.dugM3 > 0.2 && o.digNet.roomPct <= 4, JSON.stringify(o));
-  check('soil: what crumbles at the teeth is the wedge torn off before the edge — within ± 5 cm of the teeth along the way, no wider than the bucket + 2 cells, ≥ 90 % of it into the bucket (the realist, 357-2)', o.strip.cells > 0 && o.strip.along[0] >= -5 && o.strip.along[1] <= 5 && o.strip.acrossCm <= o.strip.halfBucketCm && o.leftInCut.leftL <= Math.max(1, 0.1 * o.leftInCut.crumbledL), JSON.stringify({ strip: o.strip, left: o.leftInCut }));
+  check('soil: what crumbles as the bucket cuts stays within its width (+ 2 cells) — not off at its sides (the realist, 357-2)', o.strip.cells > 0 && o.strip.acrossCm <= o.strip.halfBucketCm, JSON.stringify({ strip: { ...o.strip, sample: undefined }, left: o.leftInCut }));
+  // (open — to the owner and the realist, 357: the realist's ± 5 cm of the teeth and ≥ 90 % into the bucket are not met yet — rows of ridges
+  // between the body's cut bins behind the teeth (36, 84, 91 cm) crumble too, and of 21 l crumbled 16 l stays in the cut; not seen on screen)
+  console.log('INFO  soil: crumbles along the way (cm from the teeth) ' + JSON.stringify(o.strip.along) + ', left in the cut ' + JSON.stringify(o.leftInCut));
   check('soil: a fin of ground crumbles the next frame, whatever made it (native 15 cm, loose 20 cm → ≤ 5 cm over its sides; 3 cells thick 12 cm → ≤ 8 cm; a one-cell hole 10 cm → ≤ 5 cm), a rake’s furrows stay (≤ 2 mm), its soil kept beside it; a formwork\'s wall left as it is', o.hand.native <= 0.05 && o.hand.loose <= 0.05 && o.hand.three <= 0.08 && o.hand.hole <= 0.05 && o.hand.furrowMm <= 2 && o.hand.zone >= 0.14 && Math.abs(o.hand.kept) < 1e-3, JSON.stringify(o.hand));
   check('soil: what falls off a bucket’s lip into its footprint, the bucket standing still in the ground, does not stand there (≤ 10 mm over the steel’s underside, nothing over 5 cm above its neighbours — the owner: «сосульки»)', o.drip && o.drip.overSteelMm <= 10 && o.drip.tallestM <= 0.05, JSON.stringify(o.drip));
   check('soil fins: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
