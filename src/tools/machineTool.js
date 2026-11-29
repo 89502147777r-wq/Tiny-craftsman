@@ -1402,6 +1402,11 @@ export class MachineTool {
         const s = t.nat[i] + t.loose[i], d = Math.min((s - p.y) * Math.min(1, mv.length() / t.cell), depth);   // (the column over its teeth as far as they went this step, not a whole cell's row each step)
         want(i, d);
       }
+      // (the teeth's furrows: 5 teeth across, ~ every 200 mm — each tooth a little deeper than the edge, 30 mm: the floor of the cut
+      // grooved along the way, not glassy (the realist, 357: «в следе 5–6 борозд глубиной 20–40 мм»); shallower than a fin, they stay)
+      const tooth = (q) => { const f = (q + hw) / (2 * hw) * 5 - 0.5, d = Math.abs(f - Math.round(f)) * (2 * hw) / 5; return Math.round(f) >= 0 && Math.round(f) <= 4 && d < t.cell * 0.6; };
+      if (!skim) for (let k = 0; k < 5; k++) { const q = -hw + (k + 0.5) * (2 * hw) / 5, px = p.x + ux * q, pz = p.z + uz * q; if (!t.inside(px, pz)) continue;
+        const i = t.index(px, pz); if (!g.free(i, px, pz)) continue; const s = t.nat[i] + t.loose[i]; if (s > p.y) want(i, Math.min(s - p.y + R(0.035), depth)); }
       // (and what the bucket's body goes through behind its teeth on the stroke: into it too — the bucket
       // is the cut; not the stick's end, that is held by the ground)
       // (each point of it in the ground: a line across the bucket's width there, down to it — the cut as
@@ -1409,7 +1414,11 @@ export class MachineTool {
       // (the bucket's body behind its teeth: its lowest line along it, bin by bin — the bins it leaves out filled
       // between their neighbours — cut across all its width: the cut is the bucket's own shape, smooth, no ribs)
       if (!skim) { const lx = uz, lz = -ux, bin = t.cell, low = new Map();
-        for (const c of [p, ...E.shellPoints()]) { if (!t.inside(c.x, c.z)) continue; const k = Math.round(((c.x - p.x) * lx + (c.z - p.z) * lz) / bin); low.set(k, Math.min(low.get(k) ?? Infinity, c.y)); }
+        // (the bucket's underside swept over the step, not where it is at its end: it turns and moves a cell or more a frame — the cells
+        // between two of its places stood as ridges, crumbled after (the realist, 357-2): its shell at the step's start, at its end and between)
+        const shNow = E.shellPoints(), shPrev = this._shellPrev && this._shellPrev.length === shNow.length && shNow.every((q, k) => q.distanceTo(this._shellPrev[k]) < R(0.3)) ? this._shellPrev : null;
+        const swept = [p, ...shNow]; if (shPrev) for (let k = 0; k < shNow.length; k++) for (const f of [0, 0.25, 0.5, 0.75]) swept.push(shPrev[k].clone().lerp(shNow[k], f));
+        for (const c of swept) { if (!t.inside(c.x, c.z)) continue; const k = Math.round(((c.x - p.x) * lx + (c.z - p.z) * lz) / bin); low.set(k, Math.min(low.get(k) ?? Infinity, c.y)); }
         const ks = [...low.keys()].sort((a, b) => a - b);
         for (let n = 0; n + 1 < ks.length; n++) for (let k = ks[n] + 1; k < ks[n + 1]; k++) low.set(k, low.get(ks[n]) + (low.get(ks[n + 1]) - low.get(ks[n])) * (k - ks[n]) / (ks[n + 1] - ks[n]));
         for (const [k, y] of low) {
@@ -1417,13 +1426,14 @@ export class MachineTool {
           for (let q = -hw; q <= hw; q += t.cell * 0.5) {
             const px = cx + ux * q, pz = cz + uz * q; if (!t.inside(px, pz)) continue;
             const i = t.index(px, pz); if (!g.free(i, px, pz)) continue;
-            want(i, t.nat[i] + t.loose[i] - y);
+            want(i, t.nat[i] + t.loose[i] - y + (tooth(q) ? R(0.035) : 0));
           }
         } }
       { let tot = 0; for (const d of cuts.values()) tot += d;
         const k = tot > 0 ? Math.max(0, Math.min(1, budget / tot, (cap * 1.3 - g.load - this._lumpL()) / tot)) : 0;
         if (k > 0) for (const [i, d] of cuts) { g.cut(i, d * k); any = true; const ix = i % t.nx, iz = (i / t.nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz); }
         budget -= tot * k; }
+      this._shellPrev = E.shellPoints().map((q) => q.clone());
       if (any) { app.sfx.play('gravel_dig', { gap: 0.45, at: p }); t._touch(Math.max(0, x0 - 2), Math.max(0, z0 - 2), Math.min(t.rx, x1 + 2), Math.min(t.rz, z1 + 2)); if (Math.random() < 0.3) app.particles?.emit(p.clone(), new THREE.Vector3((Math.random() - 0.5) * R(0.3), R(0.4), (Math.random() - 0.5) * R(0.3)), 0, R(0.03 + Math.random() * 0.03), 0, 0, 0); }
     }
     // the ground holds: the bucket's shell and the stick's end do not go into it (nor the teeth, but along
