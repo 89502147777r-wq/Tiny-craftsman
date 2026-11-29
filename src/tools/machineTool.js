@@ -1406,7 +1406,7 @@ export class MachineTool {
       // grooved along the way, not glassy (the realist, 357: «в следе 5–6 борозд глубиной 20–40 мм»); shallower than a fin, they stay)
       const tooth = (q) => { const f = (q + hw) / (2 * hw) * 5 - 0.5, d = Math.abs(f - Math.round(f)) * (2 * hw) / 5; return Math.round(f) >= 0 && Math.round(f) <= 4 && d < t.cell * 0.6; };
       if (!skim) for (let k = 0; k < 5; k++) { const q = -hw + (k + 0.5) * (2 * hw) / 5, px = p.x + ux * q, pz = p.z + uz * q; if (!t.inside(px, pz)) continue;
-        const i = t.index(px, pz); if (!g.free(i, px, pz)) continue; const s = t.nat[i] + t.loose[i]; if (s > p.y) want(i, Math.min(s - p.y + R(0.035), depth)); }
+        const i = t.index(px, pz); if (!g.free(i, px, pz)) continue; const s = t.nat[i] + t.loose[i]; if (s > p.y && t.nat[i] > p.y) want(i, Math.min(s - p.y + R(0.035), depth)); }
       // (and what the bucket's body goes through behind its teeth on the stroke: into it too — the bucket
       // is the cut; not the stick's end, that is held by the ground)
       // (each point of it in the ground: a line across the bucket's width there, down to it — the cut as
@@ -1416,8 +1416,10 @@ export class MachineTool {
       if (!skim) { const lx = uz, lz = -ux, bin = t.cell, low = new Map();
         // (the bucket's underside swept over the step, not where it is at its end: it turns and moves a cell or more a frame — the cells
         // between two of its places stood as ridges, crumbled after (the realist, 357-2): its shell at the step's start, at its end and between)
-        const shNow = E.shellPoints(), shPrev = this._shellPrev && this._shellPrev.length === shNow.length && shNow.every((q, k) => q.distanceTo(this._shellPrev[k]) < R(0.3)) ? this._shellPrev : null;
-        const swept = [p, ...shNow]; if (shPrev) for (let k = 0; k < shNow.length; k++) for (const f of [0, 0.25, 0.5, 0.75]) swept.push(shPrev[k].clone().lerp(shNow[k], f));
+        // (as many places between as its points moved — one every 0,1 m, ≤ 8; a jump over 1,5 m is the machine put elsewhere)
+        const shNow = E.shellPoints(), shift = this._shellPrev && this._shellPrev.length === shNow.length ? Math.max(...shNow.map((q, k) => q.distanceTo(this._shellPrev[k]))) : Infinity;
+        const shPrev = shift < R(1.5) ? this._shellPrev : null, nS = shPrev ? Math.min(8, Math.max(1, Math.ceil(shift / R(0.1)))) : 0;
+        const swept = [p, ...shNow]; if (shPrev) for (let k = 0; k < shNow.length; k++) for (let j = 0; j < nS; j++) swept.push(shPrev[k].clone().lerp(shNow[k], j / nS));
         for (const c of swept) { if (!t.inside(c.x, c.z)) continue; const k = Math.round(((c.x - p.x) * lx + (c.z - p.z) * lz) / bin); low.set(k, Math.min(low.get(k) ?? Infinity, c.y)); }
         const ks = [...low.keys()].sort((a, b) => a - b);
         for (let n = 0; n + 1 < ks.length; n++) for (let k = ks[n] + 1; k < ks[n + 1]; k++) low.set(k, low.get(ks[n]) + (low.get(ks[n + 1]) - low.get(ks[n])) * (k - ks[n]) / (ks[n + 1] - ks[n]));
@@ -1426,7 +1428,7 @@ export class MachineTool {
           for (let q = -hw; q <= hw; q += t.cell * 0.5) {
             const px = cx + ux * q, pz = cz + uz * q; if (!t.inside(px, pz)) continue;
             const i = t.index(px, pz); if (!g.free(i, px, pz)) continue;
-            want(i, t.nat[i] + t.loose[i] - y + (tooth(q) ? R(0.035) : 0));
+            want(i, t.nat[i] + t.loose[i] - y + (tooth(q) && t.nat[i] > y ? R(0.035) : 0));   // (furrows only in the native ground: in loose soil they run in)
           }
         } }
       { let tot = 0; for (const d of cuts.values()) tot += d;
@@ -1858,6 +1860,9 @@ export class MachineTool {
       let got = 0, x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1;
       for (const [i, y] of low) {
         const x = t.toWorldX(i % t.nx), z = t.toWorldZ((i / t.nx) | 0); if (!g.free(i, x, z) || t.comp[i] >= 0.9) continue;   // (a pressed base is not shoved)
+        // (dragged over the floor, its underside scrapes what of the native ground stands just over it — up to 40 mm: the teeth's
+        // furrows' ridges, a cut's crumbs — loose ahead with the rest; the floor smoothed, as a driver does drawing the bucket back — the realist)
+        { const nO = t.nat[i] - y; if (nO > 1e-7 && nO < R(0.04)) { const dN = t.orig[i] - t.nat[i] + nO / 2; t.nat[i] -= nO; t._push(i, nO, 0, dN); } }
         const over = Math.min(t.nat[i] + t.loose[i] - y, t.loose[i]); if (!(over > 1e-7)) continue;
         g.cut(i, over, acc); got += over; const ix = i % t.nx, iz = (i / t.nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz);
       }

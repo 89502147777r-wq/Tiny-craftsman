@@ -1611,6 +1611,10 @@ if (want('2sp')) {
       { const med = prof.slice().sort((a, b) => a - b)[Math.floor(prof.length * 0.6)]; let inG = false; for (const v of prof) { const g = mm(med - v) >= 12; if (g && !inG) grooves++; inG = g; } }
       const sorted = prof.slice().sort((a, b) => a - b), top = sorted.slice(Math.floor(sorted.length * 0.5)); flat = mm(top[top.length - 1] - top[0]);
       o.furrows = { prof: prof.map((v) => Math.round(mm(v - sorted[0]))).join(' '), loose: Array.from({ length: 9 }, (_, j) => { const q = -hw * 0.9 + j * hw * 0.225, i = t.index(mx + ux * q, mz + uz * q); return Math.round(mm(t.loose[i])); }).join(' '), grooves, flatMm: +flat.toFixed(1), deepMm: +mm(sorted[sorted.length - 1] - sorted[0]).toFixed(1), moved: +((Math.hypot(pB.x - pA.x, pB.z - pA.z)) / M).toFixed(2) }; }
+      // (drawn back over them — the stick out, the bucket's underside on the floor, its back first: the furrows smoothed ≤ 5 mm)
+      { const prof2 = () => { const r = []; for (let q = -hw * 0.98; q <= hw * 0.98; q += t.cell) r.push(t.heightAt(mx + ux * q, mz + uz * q)); return r; };
+        go(45, [0, -1], [0, 0.15]); const p2 = prof2(), srt = p2.slice().sort((a, b) => a - b);
+        o.furrows.afterDragMm = +mm(srt[Math.floor(srt.length * 0.9)] - srt[Math.floor(srt.length * 0.1)]).toFixed(1); }
     } go(40, [0, 1], [-1, 0]); go(30, [0, 0], [-1, 0]);
       if (k === 0) { let v = 0; for (let i = 0; i < lz.length; i++) if (nz[i] - t.nat[i] > 1e-6) v += Math.max(0, t.loose[i] - lz[i]); left = v; }
       go(60, [0, 0], [0, -1]); go(50, [1, 0], [0, 0]); go(70, [0, 0], [1, 0]); go(50, [-1, 0], [0, 0]); }
@@ -1621,6 +1625,10 @@ if (want('2sp')) {
     t.deposit(0.3, 0.0, 2 / 1146, 0.8 * M, 0, 0); for (let i = 0; i < 20000 && t.active; i++) t.relax(1); base(); const v1 = soil();
     go(40, [0, 0], [0, 1]); go(80, [1, 0], [0, 0]); go(80, [-1, 0], [0, 0]); go(40, [0, 0], [0, -1]);
     o.push = { during: worst, after };
+    // (a fast slew with the bucket in the ground — 1,5 rad/s: its trace has no ridges over 40 mm after — the places between swept)
+    { base(); go(30, [0, 0], [0, 1]); const sw0 = E.swing; mt.joystick('l', 1, 0); let sp = 0; for (let k = 0; k < 20; k++) { const a = E.swing; tc.simulate(1 / 30); sp = Math.max(sp, Math.abs(E.swing - a) * 30); } mt.joystick('l', 0, 0); frames(5);
+      let rid = 0; { const n2 = t.nx; for (let iz = 3; iz < t.rz - 3; iz++) for (let ix = 3; ix < t.rx - 3; ix++) { const i = iz * n2 + ix; if (Math.abs(H(i) - h0[i]) < 0.02 * M) continue; for (const a of [1, n2, n2 + 1, n2 - 1]) rid = Math.max(rid, H(i) - Math.max(H(i - a), H(i + a))); } }
+      o.slew = { radS: +sp.toFixed(2), turned: +(E.swing - sw0).toFixed(2), ridgeMm: +(rid / M * 1000).toFixed(0) }; }
     // (the soil kept: what crumbles goes beside, none lost — besides the deposited heap)
     frames(60); o.lost = +(Math.max(Math.abs(vDig - v0), Math.abs(soil() - v1)) / (M * M * M)).toFixed(4);   // (m³: the dig, then the shove)
     // a fin made by hand — native 1 cell thick and 15 cm over both sides, loose 2 cells thick 20 cm: touched, it is gone the next frame,
@@ -1653,7 +1661,8 @@ if (want('2sp')) {
     return o;
   });
   check('soil: no thin fins (1–2 cells) over 6 cm where an excavator digs and shoves — after each move none (while it moves ≤ 0,3 m), none of it lost (≤ 5 л); the bucket’s own cut leaves them so seldom the rule crumbles ≤ 2 % of what was dug of native ground while the bucket has room (358: the cut swept over the step — 3 % → 0,9 %) (a safety net — the realist) (the owner: «грунт кольями»)', o.dig.after[0] === 0 && o.push.after[0] === 0 && o.dig.during[1] <= 0.3 && o.lost <= 0.005 && o.digNet.dugM3 > 0.2 && o.digNet.roomPct <= 2, JSON.stringify(o));
-  check('soil: the teeth leave furrows on the cut’s floor — 4–6 grooves 12–45 mm across the bucket where they went, flat between them (≤ 10 mm; the realist, 357)', o.furrows.grooves >= 4 && o.furrows.grooves <= 6 && o.furrows.deepMm <= 45 && o.furrows.flatMm <= 10, JSON.stringify(o.furrows));
+  check('soil: the teeth leave furrows on the cut’s floor — 4–6 grooves 12–45 mm across the bucket where they went, flat between them (≤ 10 mm); drawn back over with the bucket’s underside — smoothed ≤ 5 mm (the realist, 357/358)', o.furrows.grooves >= 4 && o.furrows.grooves <= 6 && o.furrows.deepMm <= 45 && o.furrows.flatMm <= 10 && o.furrows.afterDragMm <= 5, JSON.stringify(o.furrows));
+  check('soil: a fast slew with the bucket in the ground leaves no ridge over 40 mm in its trace (the places between swept — the realist, 358)', o.slew.turned > 0.3 && o.slew.ridgeMm <= 40, JSON.stringify(o.slew));
   check('soil: what crumbles as the bucket cuts stays within its width (+ 2 cells) — not off at its sides (the realist, 357-2)', o.strip.cells > 0 && o.strip.acrossCm <= o.strip.halfBucketCm, JSON.stringify({ strip: { ...o.strip, sample: undefined }, left: o.leftInCut }));
   // (open — to the owner and the realist, 357: the realist's ± 5 cm of the teeth and ≥ 90 % into the bucket are not met yet — rows of ridges
   // between the body's cut bins behind the teeth (36, 84, 91 cm) crumble too, and of 21 l crumbled 16 l stays in the cut; not seen on screen)
