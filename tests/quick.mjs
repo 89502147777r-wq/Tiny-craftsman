@@ -1102,7 +1102,7 @@ if (want("2h")) {
 // ---- 2i. Machines («Техника»): the loader in an area into the truck; the excavator digs and tips; the truck out to the tip ----
 if (want("2i")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const o = await page.evaluate(async () => {
+  const o = await page.evaluate(async () => { globalThis.__noDespike = true;
     const tc = window.__tc, V = tc.camera.position.constructor, mt = tc.machineTool, t = tc.terrain, o = {}, M = 1 / 10.4651;
     const G = (x, z) => new V(x, t.heightAt(x, z), z), frames = (n) => { for (let i = 0; i < n; i++) tc.simulate(1 / 30); };
     tc.setTool('machine'); tc.ui.navPath = ['machines']; tc.ui.refresh();

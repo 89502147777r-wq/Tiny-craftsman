@@ -624,7 +624,7 @@ export class Terrain {
   }
 
   // what changed since the last call (edits, slumping): its thin fins crumble — once a frame (main.js)
-  despike() { if (this.clearFoot) this._clearFoot(); if (this._spikeBox) { const b = this._spikeBox; this._spikeBox = null; this._despike(b); this._spikeBox = null; } }
+  despike() { if (this.clearFoot) this._clearFoot(); if (this._spikeBox && !globalThis.__noDespike) { const b = this._spikeBox; this._spikeBox = null; this._despike(b); this._spikeBox = null; } }
 
   // a bucket's footprint (stops of kind 2 with the steel's underside known): what is loose there over the underside + 10 mm is in the
   // bucket's place — it goes out past its wall the way it last went (the realist: «всё, что в следе выше низа ковша, уходит за стенку»)
