@@ -1,5 +1,5 @@
 import { MODEL_SCALE, K, KT } from '../config.js';
-import { moveHandle, sizeText } from '../world/outlines.js';
+import { moveHandle, sizeText, isClosed } from '../world/outlines.js';
 import { PITS } from '../world/villa.js';
 
 const MM = (v) => v / 1000 / MODEL_SCALE;
@@ -58,15 +58,49 @@ export class MarkTool {
       return true;
     }
     if (this.mode === 'trench') {
-      const pt = [snap(p.x), snap(p.z)];
+      // (the owner, 361: «как сделать, чтобы разметка соединилась»: a tap by the trench's own start closes it round; started at an end
+      // of another trench — that one goes on; a tap at the end of another — the two are one; by any corner of one — on that corner)
+      let pt = [snap(p.x), snap(p.z)];
+      const R = this.reach();
       if (!this.trench) {
+        const end = this._endNear(pt, R);
+        if (end && !this._built(end.o.id)) {
+          app.journal.begin('outline-edit', { id: end.o.id }, app.clock);
+          const pts = (end.first ? end.o.pts.slice().reverse() : end.o.pts.slice()).map((q) => q.slice());
+          pts.push(pts.at(-1).slice());
+          app.objects.update(end.o.id, { pts });
+          this.trench = { id: end.o.id };
+          this.select(end.o.id);
+          app.ui.toast?.('Продолжаю траншею — ведите дальше');
+          return true;
+        }
+        const v = this._cornerNear(pt, R); if (v) pt = v;
         app.journal.begin('outline-add', { kind: 'trench' }, app.clock);
         const rec = app.objects.add({ type: 'outline', kind: 'trench', pts: [pt, [pt[0] + 0.001, pt[1]]], width: MM(app.settings.trenchWidth), depth: Math.round(app.settings.trenchDepth / MODEL_SCALE) });
         this.trench = { id: rec.id };
         this.select(rec.id);
       } else {
-        const o = app.objects.get(this.trench.id);
-        app.objects.update(o.id, { pts: [...o.pts, this._orth(o.pts, pt)] });
+        const o = app.objects.get(this.trench.id), last = o.pts.at(-1);
+        // back at its own start: closed round
+        if (o.pts.length >= 3 && Math.hypot(pt[0] - o.pts[0][0], pt[1] - o.pts[0][1]) < R) {
+          app.objects.update(o.id, { pts: [...o.pts, o.pts[0].slice()] });
+          this.finishTrench(true);
+          app.ui.toast?.('Контур замкнут');
+          return true;
+        }
+        // at an end of another trench (nothing built on it): the two one trench
+        const end = this._endNear(pt, R, o.id);
+        if (end && !this._built(end.o.id)) {
+          const other = (end.first ? end.o.pts : end.o.pts.slice().reverse()).map((q) => q.slice());
+          const next = [...o.pts, ...(Math.hypot(other[0][0] - last[0], other[0][1] - last[1]) < 1e-6 ? other.slice(1) : other)];
+          app.objects.remove(end.o.id);
+          app.objects.update(o.id, { pts: next });
+          this.finishTrench(true);
+          app.ui.toast?.('Траншеи соединены');
+          return true;
+        }
+        const v = this._cornerNear(pt, R, o.id) || (end ? (end.first ? end.o.pts[0] : end.o.pts.at(-1)).slice() : null);
+        app.objects.update(o.id, { pts: [...o.pts, v || this._orth(o.pts, pt)] });
       }
       return true;
     }
@@ -108,13 +142,36 @@ export class MarkTool {
 
   interrupt() { if (this.drag || this.creating) this.up(); }
 
-  finishTrench() {
+  // an end (first or last point) of an open trench within r of pt, not `skip`'s
+  _endNear(pt, r, skip) {
+    let best = null, bd = r;
+    for (const o of this.app.objects.all('outline')) {
+      if (o.kind !== 'trench' || o.id === skip || isClosed(o) || !o.pts?.length) continue;
+      for (const [q, first] of [[o.pts[0], true], [o.pts.at(-1), false]]) { const d = Math.hypot(q[0] - pt[0], q[1] - pt[1]); if (d < bd) { bd = d; best = { o, first }; } }
+    }
+    return best;
+  }
+  // a corner of any other trench within r: the point on it
+  _cornerNear(pt, r, skip) {
+    let best = null, bd = r;
+    for (const o of this.app.objects.all('outline')) {
+      if (o.kind !== 'trench' || o.id === skip) continue;
+      for (const q of o.pts || []) { const d = Math.hypot(q[0] - pt[0], q[1] - pt[1]); if (d < bd) { bd = d; best = q.slice(); } }
+    }
+    return best;
+  }
+  // something done on it already (formwork, a cage…): then it is not changed by joining
+  _built(id) { return this.app.objects.all().some((r) => r.outlineId === id); }
+
+  finishTrench(keepLast = false) {
     const { app } = this;
     const t = this.trench;
     this.trench = null;
     if (!t) return;
     const o = app.objects.get(t.id);
+    // (the point the finger was dragging at the end is a corner only if it went somewhere — keepLast: the tap that closed or joined it)
     const pts = (o?.pts || []).filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.004 * K);
+    void keepLast;
     if (pts.length >= 2) { app.objects.update(t.id, { pts }); app.journal.commit(app.clock); }
     else { app.journal.cancel(); this.select(null); }
     app.ui.refresh();

@@ -37,9 +37,12 @@ export function distToPolyline(pts, x, z) {
 }
 
 // Offset an open polyline sideways (+ = left of travel) with mitred joints.
+// a trench drawn round back to its start (its last point on its first): a ring — its ends join as a corner (361)
+export const isClosed = (o) => o?.kind === 'trench' && o.pts?.length > 3 && Math.hypot(o.pts[0][0] - o.pts.at(-1)[0], o.pts[0][1] - o.pts.at(-1)[1]) < 1e-6;
 export function offsetPolyline(pts, d) {
   const out = [];
   const n = pts.length;
+  const ring = n > 3 && Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) < 1e-6;
   const segN = [];
   for (let i = 0; i < n - 1; i++) {
     const dx = pts[i + 1][0] - pts[i][0], dz = pts[i + 1][1] - pts[i][1];
@@ -48,10 +51,10 @@ export function offsetPolyline(pts, d) {
   }
   for (let i = 0; i < n; i++) {
     let nx, nz, k = 1;
-    if (i === 0) [nx, nz] = segN[0];
-    else if (i === n - 1) [nx, nz] = segN[n - 2];
+    if (i === 0 && !ring) [nx, nz] = segN[0];
+    else if (i === n - 1 && !ring) [nx, nz] = segN[n - 2];
     else {
-      const a = segN[i - 1], b = segN[i];
+      const a = segN[i === 0 ? n - 2 : i - 1], b = segN[i === n - 1 ? 0 : i];
       nx = a[0] + b[0]; nz = a[1] + b[1];
       const l = Math.hypot(nx, nz) || 1e-9;
       nx /= l; nz /= l;
@@ -71,14 +74,23 @@ export function polygon(o, off = 0) {
   const h = o.width / 2 + off;
   const left = offsetPolyline(o.pts, h), right = offsetPolyline(o.pts, -h);
   // extend the ends by `off` so stakes sit beyond the trench ends
-  if (off > 0) {
+  if (off > 0 && !isClosed(o)) {
     const ext = (p, q) => { const dx = p[0] - q[0], dz = p[1] - q[1], l = Math.hypot(dx, dz) || 1; return [p[0] + dx / l * off, p[1] + dz / l * off]; };
     const n = o.pts.length;
     left[0] = ext(left[0], left[1]); right[0] = ext(right[0], right[1]);
     left[n - 1] = ext(left[n - 1], left[n - 2]); right[n - 1] = ext(right[n - 1], right[n - 2]);
   }
-  const loop = [...right, ...left.reverse()];
-  return signedArea(loop) < 0 ? loop.reverse() : loop;
+  const loop = [...right, ...left.reverse()], out = signedArea(loop) < 0 ? loop.reverse() : loop;
+  // (a ring: one loop round its outside and back round its inside — the two cuts across it where they meet are no edge of it: no
+  // string, no board there)
+  if (isClosed(o)) out.slit = slits(out);
+  return out;
+}
+// the loop's segments that run back over another one (a ring's cut across)
+function slits(loop) {
+  const n = loop.length, same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6, out = new Set();
+  for (let i = 0; i < n; i++) { const a = loop[i], b = loop[(i + 1) % n]; for (let j = 0; j < n; j++) if (j !== i && same(loop[j], b) && same(loop[(j + 1) % n], a)) { out.add(i); out.add(j); } }
+  return out;
 }
 
 function signedArea(loop) {
@@ -92,6 +104,7 @@ export function edges(o) {
   const loop = polygon(o, 0);
   const out = [];
   for (let i = 0; i < loop.length; i++) {
+    if (loop.slit?.has(i)) continue;
     const a = loop[i], b = loop[(i + 1) % loop.length];
     const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
     if (l < 1e-4) continue;
@@ -125,8 +138,10 @@ export function moveHandle(o, i, x, z, min = 0.02) {
     if (i === 0 || i === 1) r.z0 = Math.min(z, r.z1 - min); else r.z1 = Math.max(z, r.z0 + min);
     return r;
   }
-  const pts = o.pts.map((p) => [p[0], p[1]]);
+  const pts = o.pts.map((p) => [p[0], p[1]]), ring = isClosed(o);
   pts[i] = [x, z];
+  // (a ring's first and last point are one corner: they go together)
+  if (ring && (i === 0 || i === pts.length - 1)) { pts[0] = [x, z]; pts[pts.length - 1] = [x, z]; }
   return { pts };
 }
 
@@ -223,6 +238,7 @@ export class OutlineView {
       // is set further out along the line, so the work on that marking does not knock it over: the owner's screenshot)
       const ea = E && this._clear(it, ax, az, -ux, -uz, E), eb = E && this._clear(it, bx, bz, ux, uz, E);
       const a = top(ax - ux * ea, az - uz * ea, 2 * i), b = top(bx + ux * eb, bz + uz * eb, 2 * i + 1), l = it.lines[i];
+      l.visible = !it.loop.slit?.has(i);
       const d = b.clone().sub(a);
       l.position.copy(a).add(b).multiplyScalar(0.5);
       l.scale.set(1, Math.max(1e-4, d.length()), 1);
@@ -291,9 +307,11 @@ export class OutlineView {
     ctx.lineWidth = Math.max(1.6, 0.0011 * K * sx);
     ctx.lineJoin = 'miter';
     for (const o of os) {
+      // (a ring: no chalk across it where its loop is cut)
+      const L = polygon(o, 0), n = L.length;
       ctx.beginPath();
-      polygon(o, 0).forEach((p, i) => { const [x, y] = P(p); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-      ctx.closePath();
+      L.forEach((p, i) => { const [x, y] = P(p); if (i && !L.slit?.has(i - 1)) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      if (!L.slit?.has(n - 1)) { const [x, y] = P(L[0]); ctx.lineTo(x, y); }
       ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';

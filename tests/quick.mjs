@@ -162,6 +162,51 @@ if (want("0p")) {
   await browser.close();
 }
 
+// ---- 2mk. Chromium: setting-out — a trench closed round, joined, continued (361) -----------------
+if (want("2mk")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, V = tc.camera.position.constructor, M = tc.markTool, OL = await import('/src/world/outlines.js'), out = {};
+    tc.setTool('mark'); M.setMode('trench');
+    const R = M.reach(), tr = () => tc.objects.all('outline').filter((q) => q.kind === 'trench'), at = (x, z) => new V(x, 0.1, z);
+    const tap = (x, z) => { M.down(at(x, z)); M.up(); };
+    // 1. round: drag the first side, tap the corners, tap by its start (a little off)
+    M.down(at(-0.6, 0.3)); M.move(at(-0.3, 0.3)); M.up(); tap(-0.3, 0.55); tap(-0.6, 0.55); tap(-0.6 + R * 0.4, 0.3 + R * 0.3);
+    { const r = tr().at(-1), L = OL.polygon(r, 0); tc.outlineView.update?.(); const it = tc.outlineView.items?.get(r.id); out.ring = { strings: it ? it.lines.filter((l) => l.visible).length : -1, loopN: L.length, closed: OL.isClosed(r), pts: r.pts.length, open: !!M.trench, slits: L.slit?.size ?? 0, edges: OL.edges(r).length, inside: OL.contains(r, -0.45, 0.3), hole: OL.contains(r, -0.45, 0.42) };
+      // its formwork: boards along the 8 edges, none across the ring where its loop is cut; its cage closed (L-bars at all 4 corners, no U-bars)
+      const RB = await import('/src/world/rebar.js'), c = RB.cageForTrench(r, tc.terrain, tc.settings); out.ring.Ls = c.bents.filter((b) => b.kind === 'L').length; out.ring.Us = c.bents.filter((b) => b.kind === 'U').length;
+      await (await import('/src/world/physics.js')).loadPhysics();
+      const toasts = [], t0 = tc.ui.toast.bind(tc.ui); tc.ui.toast = (m, ...a) => { toasts.push(String(m)); return t0(m, ...a); };
+      tc.setTool('form'); tc.formTool.setMode('outline'); tc.formTool.formAround(r);   /* (the ring itself — other markings of the start project lie under these points) */
+      for (let i = 0; i < 900 && (tc.physJob || tc.formTool.busy || i < 60); i++) tc.simulate(1 / 30);
+      const fs = tc.objects.all('form').filter((f) => f.outlineId === r.id);
+      out.ring.forms = fs.length; tc.ui.toast = t0; out.ring.toasts = toasts.slice(-3);
+      tc.setTool('mark'); M.setMode('trench'); }
+    // 2. going on from an end: a new trench started at an end of an open one is that one, longer
+    M.down(at(0.1, 0.3)); M.move(at(0.3, 0.3)); M.up(); M.finishTrench();
+    const n0 = tr().length, id0 = tr().at(-1).id;
+    M.down(at(0.3 + R * 0.3, 0.3)); M.move(at(0.3, 0.5)); M.up(); M.finishTrench();
+    { const r = tc.objects.get(id0); out.cont = { same: tr().length === n0, pts: r?.pts.length, end: r ? [r.pts.at(-1)[0], r.pts.at(-1)[1]].map((x) => +x.toFixed(3)) : null }; }
+    // 3. joined: a trench drawn up to the end of another one (by a tap) — one trench, the other gone; undo brings both back
+    M.down(at(0.1, 0.7)); M.move(at(0.3, 0.7)); M.up(); M.finishTrench();
+    const n1 = tr().length, other = tr().at(-1).id;
+    M.down(at(0.1, 0.55)); M.move(at(0.0, 0.55)); M.up(); tap(0.0, 0.7); tap(0.1 + R * 0.3, 0.7 - R * 0.2);
+    { const ids = tr().map((q) => q.id), r = tr().at(-1); out.join = { fewer: n1 + 1 - tr().length, gone: !ids.includes(other), open: !!M.trench, pts: r.pts.length, last: r.pts.at(-1).map((x) => +x.toFixed(3)) };
+      tc.undo(); out.join.undo = tr().length === n1 && tr().some((q) => q.id === other); tc.redo(); }
+    // 4. by a corner of another: the new one starts on it exactly
+    M.down(at(0.3 + R * 0.2, 0.3 - R * 0.2)); M.up(); M.finishTrench();
+    { const r = tc.objects.get(id0), c = r.pts[1]; M.down(at(c[0] + R * 0.3, c[1] - R * 0.3)); M.move(at(c[0] + 0.2, c[1])); M.up(); M.finishTrench();
+      const q = tr().at(-1); out.corner = { on: q.id !== id0 && Math.hypot(q.pts[0][0] - c[0], q.pts[0][1] - c[1]) < 1e-9 }; }
+    return out;
+  });
+  check('setting-out: a tap by the trench\'s start closes it round — one ring (its cut across not an edge: 8 edges), the trench finished', o.ring.closed && o.ring.pts === 5 && !o.ring.open && o.ring.slits === 2 && o.ring.edges === 8 && o.ring.inside && !o.ring.hole && o.ring.Ls === 16 && o.ring.Us === 0 && o.ring.forms === 8 && o.ring.strings === o.ring.loopN - 2, JSON.stringify(o.ring));
+  check('setting-out: a trench started at an end of another goes on with it (one trench, longer)', o.cont.same && o.cont.pts === 3 && Math.abs(o.cont.end[1] - 0.5) < 0.002, JSON.stringify(o.cont));
+  check('setting-out: drawn up to another trench\'s end — the two are one, the other gone; undo brings it back', o.join.fewer === 1 && o.join.gone && !o.join.open && o.join.pts === 5 && Math.abs(o.join.last[0] - 0.3) < 1e-3 && o.join.undo, JSON.stringify(o.join));
+  check('setting-out: a trench started by a corner of another starts on it', o.corner.on, JSON.stringify(o.corner));
+  check('setting-out: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2. Chromium: play ------------------------------------------------------------------------
 if (want("2")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
