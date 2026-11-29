@@ -22,6 +22,10 @@ export const CAGE_T = { start: 0.1, mat: 0.38, gap: 0.1, frogs: 0.25, top: 0.27,
   strip: { u: 0.3, long: 0.15, close: 0.2, closeDrop: 0.035, front: 0.12 }, chairLead: 0.1, chairDrop: 0.04, chairFall: 0.09,
   front: [0.35, 0.25], frogDrop: 0.045, frogFall: 0.07, ubars: 0.2, ubarSlide: 0.08, ubarIn: 0.06, bounce: 0.04 };
 const KIN_FILM = 0.35;
+// a strip cage (the realist, 359): chairs 0,1 s before their section; the sections over 0,3 s, each let down 100 mm whole, its far end 0,03 s
+// after its near one; a pause; the L- / U-bars 70 mm in 0,25 s (bottom, then top); the spares slid along in ≤ 0,15 s (one after another
+// ≤ 0,03 s apart, all within 0,15 s); the laps' ties as a front over 0,15 s — ~1,4 s
+export const STRIP_T = { lead: 0.1, sec: 0.3, drop: 0.1, tilt: 0.03, pause: 0.08, lapDrop: 0.07, lap: 0.25, slide: 0.15, slideAll: 0.15, front: 0.15 };
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _A = new THREE.Vector3(), _B = new THREE.Vector3();
 
 export class RebarJob {
@@ -113,6 +117,7 @@ export class RebarJob {
     const cx = (r.bars.reduce((a, b) => a + b[0] + b[3], 0)) / (2 * r.bars.length), cz = (r.bars.reduce((a, b) => a + b[2] + b[5], 0)) / (2 * r.bars.length);
     const cam = this.app.camera?.position, sx = cam && cam.x < cx ? 1 : -1, sz = cam && cam.z < cz ? 1 : -1;
     this.from = { cx, cz, sx, sz };
+    if (r.v === 2 && r.bents?.length) { this._strip2(r); return; }
     const near = (list, along) => (Q ? list.slice().sort((a, b) => (along ? sz * ((a[2] + a[5]) - (b[2] + b[5])) : sx * ((a[0] + a[3]) - (b[0] + b[3])))) : list);
     let at = Q ? C.start : 0.15;
     const single = (b, kin, step) => {
@@ -248,6 +253,94 @@ export class RebarJob {
     tops.forEach((g, k) => put(g.top, at + S.close * k / Math.max(1, tops.length), S.closeDrop)); this.bursts.push([at + 0.08, at + S.close + 0.08, 0.4]);
   }
 
+  // A strip cage as tied on site (the realist, 359): its sections, tied on trestles, let down whole one after another from the end by the
+  // camera (100 mm, by gravity, the near end first — held by hand), each just after its chairs; the L- and U-bars into the runs without
+  // stirrups, bottom ones then top; the spare stirrups slid along over the laps (eased out); the laps' and spares' ties as a front.
+  // Nothing in physics: every piece where the plan has it, offset while it comes. ~1,4 s in the game, films ×2,5.
+  _strip2(r) {
+    const C = STRIP_T, sc = this.quick ? 1 : 2.5, { cx, cz, sx, sz } = this.from, key = (x, z) => sx * (x - cx) + sz * (z - cz);
+    const G = r.grp || {}, nSec = 1 + Math.max(-1, ...(G.bars || []));
+    const cBar = (b) => [(b[0] + b[3]) / 2, (b[2] + b[5]) / 2], cBent = (b) => [b.o[0], b.o[2]];
+    // the sections by their nearest end: from the camera's end
+    const kOf = Array.from({ length: nSec }, () => [Infinity, -Infinity]);
+    const grow = (k, x, z) => { if (k < 0 || k >= nSec) return; const v = key(x, z); kOf[k][0] = Math.min(kOf[k][0], v); kOf[k][1] = Math.max(kOf[k][1], v); };
+    r.bars.forEach((b, i) => { grow(G.bars[i], b[0], b[2]); grow(G.bars[i], b[3], b[5]); });
+    const ord = kOf.map((q, k) => [q[0], k]).sort((a, b) => a[0] - b[0]), rank = new Array(nSec);
+    ord.forEach(([, k], i) => { rank[k] = i; });
+    const t0 = 0.02 + C.lead * sc, fall = Math.sqrt(2 * C.drop / 9.81) * sc;
+    this.secT = Array.from({ length: nSec }, (_, k) => t0 + C.sec * sc * rank[k] / Math.max(1, nSec));
+    // (a section is one rigid thing, held by hand: its far end 0,03 s behind its near one — each point's height between the two ends'
+    // by where it is along it, ≤ 1°; startOf — when the point first moves)
+    // (along the section's own run — not the camera's diagonal: a stirrup's two legs at one height)
+    const ax = Array.from({ length: nSec }, () => null);
+    r.bars.forEach((b, i) => { const k = G.bars[i], L = Math.hypot(b[3] - b[0], b[5] - b[2]); if (k >= 0 && (!ax[k] || L > ax[k].L)) ax[k] = { L, D: [(b[3] - b[0]) / L, (b[5] - b[2]) / L] }; });
+    r.bars.forEach((b, i) => { const A = ax[G.bars[i]]; if (!A) return; for (const [x, z] of [[b[0], b[2]], [b[3], b[5]]]) { const p = x * A.D[0] + z * A.D[1]; if (A.lo == null || p < A.lo) { A.lo = p; A.loK = key(x, z); } if (A.hi == null || p > A.hi) { A.hi = p; A.hiK = key(x, z); } } });
+    this.fOf = (k, x, z) => { const A = ax[k]; if (!A || !(A.hi > A.lo)) return 0; const f = (x * A.D[0] + z * A.D[1] - A.lo) / (A.hi - A.lo); return Math.max(0, Math.min(1, A.loK <= A.hiK ? f : 1 - f)); };
+    const startOf = (k) => this.secT[k];
+    const tS = t0 + C.sec * sc + fall + C.tilt * sc + C.pause * sc, lapFall = Math.sqrt(2 * C.lapDrop / 9.81) * sc;
+    // the L- and U-bars (bents -1 / -2) and nothing else lapping — the bottom ones, then the top ones, each from the camera's end
+    const lapList = (g) => r.bents.map((b, i) => [b, i]).filter(([b]) => b.g === g).sort((a, b) => key(...cBent(a[0])) - key(...cBent(b[0])));
+    this.bentT = r.bents.map((b) => (b.g >= 0 ? startOf(b.g) : 0));
+    for (const [g, w0] of [[-1, 0], [-2, C.lap * sc / 2]]) { const L = lapList(g); L.forEach(([, i], j) => { this.bentT[i] = tS + w0 + (C.lap * sc / 2 - lapFall) * j / Math.max(1, L.length); }); }
+    // the spares slid along once the L- and U-bars lie: one after another from the camera's end
+    const tSp = tS + C.lap * sc, sp = r.bents.map((b, i) => [b, i]).filter(([b]) => b.sl).sort((a, b) => key(...cBent(a[0])) - key(...cBent(b[0])));
+    const spStep = Math.min(0.03, C.slideAll / Math.max(1, sp.length)) * sc;
+    this.slideT = new Array(r.bents.length).fill(0);
+    sp.forEach(([, i], j) => { this.slideT[i] = tSp + spStep * j; });
+    const tT = tSp + spStep * sp.length + C.slide * sc + 0.03 * sc;
+    void cBar;
+    this.chairT = r.chairs.map((c, i) => startOf(G.chairs[i]) - C.lead * sc);
+    // (a spare's wheels clipped on once it is slid)
+    this.starT = (r.stars || []).map((st, i) => (G.stars[i] >= 0 ? startOf(G.stars[i]) : tT - 0.03 * sc));
+    // the ties: a section's with it, landed; the laps' and the spares' as a front across the cage from the camera's end
+    const all = r.ties.map((t) => key(t[0], t[2])), lo = Math.min(...all), hi = Math.max(...all);
+    this.tieAt2 = r.ties.map((t, i) => { const g = G.ties[i]; return g >= 0 ? startOf(g) + C.tilt * sc + fall : tT + C.front * sc * (hi > lo ? (all[i] - lo) / (hi - lo) : 0); });
+    this.fall2 = fall; this.lapFall = lapFall; this.sc = sc; this.tilt2 = C.tilt * sc;
+    this.bursts = [[t0 + fall * 0.8, t0 + C.sec * sc + fall, 0.5], [tS + lapFall, tSp + lapFall, 0.45], [tSp + C.slide * sc * 0.6, tT, 0.3]];
+    this.uEnd = tT + C.front * sc + 0.02;
+    this.s2 = true; this.frogs = []; this.chairs = r.chairs;
+  }
+
+  // (where a piece let down is now: `h` above its place, by gravity, a 1 mm bounce)
+  _down(ts, h, kt) {
+    const tt = this.t - ts;
+    if (tt < 0) return null;
+    const u = Math.min(1, tt / kt), tb = tt - kt;
+    return u < 1 ? h * (1 - u * u) : tb < CAGE_T.bounce ? M(0.001) * Math.sin(Math.PI * tb / CAGE_T.bounce) : 0;
+  }
+
+  _show2() {
+    const r = this.rec, C = STRIP_T, v = this.app.rebarView, sc = this.sc, drop = M(C.drop), lapDrop = M(C.lapDrop);
+    const G = r.grp || {}, rods = [];
+    // (a point of section k at (x, z): its height between its near end's and its far end's — the section rigid, tilted ≤ 1°)
+    const secDy = (k, x, z) => {
+      const t0 = this.secT[k], n = this._down(t0, drop, this.fall2);
+      if (n == null) return null;
+      const f = this._down(t0 + this.tilt2, drop, this.fall2) ?? drop;
+      return n + (f - n) * this.fOf(k, x, z);
+    };
+    r.bars.forEach((b, i) => { const k = G.bars[i], ya = secDy(k, b[0], b[2]); if (ya == null) return; const yb = secDy(k, b[3], b[5]); rods.push([b[0], b[1] + ya, b[2], b[3], b[4] + yb, b[5], b[6]]); });
+    const bents = [];
+    r.bents.forEach((b, i) => {
+      let ox = 0, oz = 0;
+      if (b.sl) { const u = Math.max(0, Math.min(1, (this.t - this.slideT[i]) / (C.slide * sc))), k = 1 - (1 - u) * (1 - u); ox = -b.sl[0] * (1 - k); oz = -b.sl[1] * (1 - k); }
+      // (a spare comes down with its section where it hangs: its height there)
+      const lap = b.g < 0, dy = lap ? this._down(this.bentT[i], lapDrop, this.lapFall) : secDy(b.g, b.o[0] + ox, b.o[2] + oz);
+      if (dy == null) return;
+      bents.push([b, [ox, dy, oz]]);
+    });
+    const chairs = r.chairs.flatMap((ch, i) => { const tt = this.t - this.chairT[i]; if (tt < 0) return []; const u = Math.min(1, tt / (CAGE_T.chairFall * sc)); return [[ch[0], ch[1] + M(CAGE_T.chairDrop) * (1 - u * u), ch[2], ch[3]]]; });
+    const stars = (r.stars || []).flatMap((st, i) => { const g = G.stars?.[i] ?? 0, dy = g >= 0 ? secDy(g, st[0], st[2]) : this.t >= this.starT[i] ? 0 : null; return dy == null ? [] : [[st[0], st[1] + dy, st[2], ...st.slice(3)]]; });
+    const ties = [], gT = r.grp?.ties || [];
+    let nLap = 0;
+    r.ties.forEach((t, i) => { if (this.t >= this.tieAt2[i]) { ties.push(t); if ((gT[i] ?? 0) < 0) nLap++; } });
+    if (this.quick) this._sound(nLap);
+    else if (rods.length > (this._nR || 0)) this.app.sfx?.play?.('rebar', { vol: 0.4, gap: 0.12 });
+    this._nR = rods.length;
+    v.live = { rods, chairs, frogs: [], frogCage: r, ties, bents, stars };
+    v.dirty = true;
+  }
+
   update(dt) {
     if (this.done) return;
     if (this.app.journal.pending !== this.pending) { this._dispose(); return; }
@@ -278,6 +371,7 @@ export class RebarJob {
   }
 
   _show() {
+    if (this.s2) { this._show2(); return; }
     const v = this.app.rebarView, C = CAGE_T;
     // (the frogs: none till the bottom mat lies, then one by one — each set down with a clink)
     const F = this.frogs || [];

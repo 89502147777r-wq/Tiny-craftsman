@@ -190,6 +190,8 @@ export class Budget {
     } else if (type === 'cage' && isNew) {
       let m = 0, m6 = 0;
       for (const q of a.bars || []) { const l = len(q, q.slice(3)); if ((q[6] || 0) * M1 * 1000 < 8) m6 += l; else m += l; }
+      // (a strip cage's bent pieces — closed stirrups, L- and U-bars — by their legs' length)
+      for (const b of a.bents || []) { let l = 0; for (let i = 1; i < b.pts.length; i++) l += Math.hypot(b.pts[i][0] - b.pts[i - 1][0], b.pts[i][1] - b.pts[i - 1][1]) * M1; if (b.d * M1 * 1000 < 8) m6 += l; else m += l; }
       add(P.rebar * m, `Арматура Ø12 · ${Math.round(m)} м (${(m * 0.888 / 1000).toFixed(2)} т)`);
       add(P.wire6 * m6, `Хомуты Ø6 · ${Math.round(m6)} м`);
     } else if (type === 'belt') {

@@ -17,7 +17,7 @@ export class RebarView {
     this.objects = objects;
     this.group = new THREE.Group();
     this.group.name = 'rebar';
-    this.max = { rods: 6000, chairs: 6000, frogs: 1200, ties: 6000, stars: 600, ubars: 2000 };
+    this.max = { rods: 6000, chairs: 6000, frogs: 1200, ties: 6000, stars: 4000, ubars: 2000, bents: 3000 };
     const rodGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
     rodGeo.translate(0, 0.5, 0);
     rodGeo.setAttribute('aRib', new THREE.InstancedBufferAttribute(new Float32Array(this.max.rods), 1));
@@ -42,12 +42,14 @@ export class RebarView {
     this._wires = []; this._geo = new Map(); this._camAt = null; this.wireAll = false;
     // U-bars at the slabs' free edges: one instanced mesh per (height, d, leg), the rebar's material
     this.ubars = new THREE.Group(); this.ubars.name = 'ubars'; this._uSets = new Map(); this._tieMemo = new WeakMap();
-    // plastic wheel spacers («звёздочки») clipped on the bars: dark grey plastic
-    this.stars = new THREE.InstancedMesh(makeStarGeometry(), new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.5 }), this.max.stars);
+    // a strip cage's bent pieces — closed stirrups, L- and U-bars: one instanced mesh per shape, the rebar's material
+    this.bents = new THREE.Group(); this.bents.name = 'bents'; this._bSets = new Map();
+    // plastic wheel spacers («звёздочки») clipped on the bars: light grey matte plastic, as the chairs
+    this.stars = new THREE.InstancedMesh(makeStarGeometry(), new THREE.MeshStandardMaterial({ color: 0x8a8d86, roughness: 0.7 }), this.max.stars);
     // (the bars' own shadows: thin lines nobody sees — and the whole cage drawn again into the sun's
     // map for them; the small things — wire ties, chairs, spacers — only near the camera: lod())
     this.group.add(this.frogs);
-    this.group.add(this.ties, this.tieNear, this.tieTails, this.ubars);
+    this.group.add(this.ties, this.tieNear, this.tieTails, this.ubars, this.bents);
     for (const m of [this.rods, this.caps, this.chairs, this.stars]) {
       m.castShadow = false; m.receiveShadow = true;
       m.frustumCulled = false;
@@ -155,7 +157,7 @@ export class RebarView {
       }
       wire(C, m, id, { ring: 'c' + key, near: 'C' + key, tail: 't' + v + key }, { ring: () => crossLoopGeometry(lo, 'ring', top), near: () => crossLoopGeometry(lo, 'near', top), tail: () => crossLoopGeometry(lo, 'tail', top, v) });
     };
-    const fl = [], ul = [];   // (frogs: their poses, drawn at the end by size; U-bars)
+    const fl = [], ul = [], bl = [];   // (frogs: their poses, drawn at the end by size; U-bars; bent pieces [piece, id, offset])
     const frog = (cage, f, id, tied, dy = 0) => { if (nf++ < this.max.frogs) { const P = frogPose(cage, f); if (P) fl.push([dy && !P.chair ? { ...P, y: P.y + dy } : P, id, tied]); } };
     const rod = (ax, ay, az, bx, by, bz, d, id) => {
       if (nr >= this.max.rods) return;
@@ -177,6 +179,14 @@ export class RebarView {
       const bridges = fl.slice(f0).map(([P]) => P).filter((P) => !P.chair);
       for (const t of list) {
         if (kt++ >= nT) break;
+        if (t[4] === 'loop') {
+          // (round two bars lying side by side — a lap: [x, y, z, (x, z) across to the other bar, 'loop', circles [[across, up, r]…]])
+          const X = new THREE.Vector3(t[3][0], 0, t[3][1]), Z = _v3.crossVectors(X, _up).normalize(), circles = t[5];
+          const key = circles.map((c) => c.map((x) => Math.round(x / MM(0.1))).join(',')).join(';');
+          p.set(t[0], t[1], t[2]); m.makeBasis(X, _up, Z).setPosition(p);
+          wire(p, m, id, { ring: 'l' + key, near: 'L' + key }, { ring: () => frogLoopGeometry(circles, 'ring'), near: () => frogLoopGeometry(circles, 'near') });
+          nt++; continue;
+        }
         // (a tie's wire worked out once — its crossing, frame, shapes and tail — and kept by the tie itself: a cage going in is drawn
         // again every frame, 2–3 thousand ties of 64 rays and a tail search each were seconds a frame)
         let Mo = this._tieMemo.get(t);
@@ -244,13 +254,17 @@ export class RebarView {
         for (const st of r.stars || []) {
           // [x, y, z, yaw of the bar, radius]: the wheel stands across the bar
           if (ns >= this.max.stars || ks++ >= nS) break;
-          p.set(st[0], st[1], st[2]); q.setFromEuler(e.set(0, st[3] + Math.PI / 2, 0)); s.set(st[4], st[4], st[4]);
+          // (st[5]: flat — on an upright leg, the wheel level, its rim to the trench's wall)
+          p.set(st[0], st[1], st[2]); q.setFromEuler(st[5] ? e.set(Math.PI / 2, 0, 0) : e.set(0, st[3] + Math.PI / 2, 0)); s.set(st[4], st[4], st[4]);
           this.stars.setMatrixAt(ns, m.compose(p, q, s));
           o.stars[ns++] = r.id;
         }
         if (r.tied) tiesFor(r, r.ties, nT, f0, r.id);
         // U-bars at the free edges
         for (const u of r.ubars || []) ul.push([u, r.id]);
+        // the bent pieces (a strip cage's stirrups, L- and U-bars), going in with the bars in a film
+        const nBe = Math.ceil((r.bents?.length || 0) * part(0.12, 0.8));
+        (r.bents || []).slice(0, nBe).forEach((b) => bl.push([b, r.id, null]));
       }
     }
     // pieces in flight (physics, see rebarJob.js)
@@ -265,6 +279,12 @@ export class RebarView {
       // (each frog set down from above — frogLift; its feet tied as it stands ('feet'), the bridge once the top bar lies on it)
       (L.frogs || []).forEach((f, i) => { if (nf < this.max.frogs) frog(L.frogCage, f, null, L.frogTie ? L.frogTie[i] : !!L.frogsTied, L.frogLift ? L.frogLift[i] : 0); });
       for (const u of L.ubars || []) ul.push([u, null]);
+      for (const [b, off] of L.bents || []) bl.push([b, null, off]);
+      for (const st of L.stars || []) {
+        if (ns >= this.max.stars) break;
+        p.set(st[0], st[1], st[2]); q.setFromEuler(st[5] ? e.set(Math.PI / 2, 0, 0) : e.set(0, st[3] + Math.PI / 2, 0)); s.set(st[4], st[4], st[4]);
+        this.stars.setMatrixAt(ns, m.compose(p, q, s)); o.stars[ns++] = null;
+      }
       if (this.live.ties?.length) tiesFor(this.live.frogCage, this.live.ties, Infinity, f0, null);
     }
     for (const im of this._frogSets.values()) im.count = 0;
@@ -324,6 +344,26 @@ export class RebarView {
       im.setMatrixAt(im.count, m); im.userData.owner[im.count++] = id;
     }
     for (const im of this._uSets.values()) { im.instanceMatrix.needsUpdate = true; if (im.count) im.computeBoundingSphere(); }
+    // the bent pieces, by shape
+    for (const im of this._bSets.values()) im.count = 0;
+    for (const [b, id, off] of bl) {
+      const key = bentKey(b);
+      let im = this._bSets.get(key);
+      if (!im) {
+        im = new THREE.InstancedMesh(bentBar(b.pts, b.d, b.R, b.zr || 0, BENT_OPT), this._frogMat, this.max.bents);
+        im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.userData.owner = [];
+        this._bSets.set(key, im); this.bents.add(im);
+      }
+      if (im.count >= this.max.bents) continue;
+      const X = _v1.set(b.X[0], b.X[1], b.X[2]), Y = _v2.set(b.Y[0], b.Y[1], b.Y[2]), Z = _v3.crossVectors(X, Y);
+      m.makeBasis(X, Y, Z).setPosition(b.o[0] + (off ? off[0] : 0), b.o[1] + (off ? off[1] : 0), b.o[2] + (off ? off[2] : 0));
+      im.setMatrixAt(im.count, m); im.userData.owner[im.count++] = id;
+    }
+    for (const [k, im] of this._bSets) {
+      // (a shape no cage has any more let go)
+      if (!im.count) { this.bents.remove(im); im.geometry.dispose(); im.dispose(); this._bSets.delete(k); continue; }
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+    }
     // the wire: its shapes no longer used let go, the groups filled for where the camera is
     for (const [k, g] of this._geo) if (!keep.has(k)) { g.dispose(); this._geo.delete(k); }
     this._wirePass(this._camAt, true);
@@ -337,7 +377,7 @@ export class RebarView {
 
   ownerOf(hit) {
     for (const k of ['rods', 'chairs', 'stars']) if (hit.object === this[k]) return this.owner[k][hit.instanceId];
-    if ([this.ties, this.tieNear, this.tieTails, this.ubars].includes(hit.object?.parent)) return hit.object.userData.owner[hit.instanceId] ?? null;
+    if ([this.ties, this.tieNear, this.tieTails, this.ubars, this.bents].includes(hit.object?.parent)) return hit.object.userData.owner[hit.instanceId] ?? null;
     if (hit.object?.parent === this.frogs) return hit.object.userData.owner[hit.instanceId] ?? null;
     return null;
   }
@@ -349,7 +389,13 @@ const _up = new THREE.Vector3(0, 1, 0);
 // dropped carries its pose: p / q of its centre).
 export function rodsOf(r) {
   if (r.type === 'bar') return [[...r.a, ...r.b, r.d]];
-  if (r.type === 'cage') return r.bars;
+  if (r.type === 'cage') {
+    if (!r.bents?.length) return r.bars;
+    const out = r.bars.slice();
+    // (a bent piece by its straight legs — its polyline, not every ring of its arcs: supports for the work after it)
+    for (const b of r.bents) { const L = b.pts.map(([u, v]) => [b.o[0] + b.X[0] * u + b.Y[0] * v, b.o[1] + b.X[1] * u + b.Y[1] * v, b.o[2] + b.X[2] * u + b.Y[2] * v]); for (let i = 0; i < L.length - 1; i++) out.push([...L[i], ...L[i + 1], b.d]); }
+    return out;
+  }
   if (r.type !== 'mesh') return [];
   const out = meshLocal(r);
   if (!r.q) {
@@ -439,46 +485,191 @@ export function cageForRect(o, terrain, st) {
   return { type: 'cage', outlineId: o.id, bars, chairs, frogs, ties, ubars, tied: true, d, step };
 }
 
-// Strip-foundation cage along a trench: 2 + 2 longitudinal bars and stirrups.
+// Strip-foundation cage along a trench, as tied on site (the realist, 359): sections ≤ 6 m tied on trestles by the trench — 2 + 2 long
+// bars in closed stirrups, each one bent Ø8 bar (corners on a 4 ds mandrel, both ends hooked 135° round one top bar, tails 10 ds into the
+// core, the hooked corner alternating), the long bars lying in the bends; let down whole; where sections meet the bars lap 50 d side by
+// side (the later one inward, cranked back over 250 mm), the top laps staggered 800 mm from the bottom ones; at a corner the straight bars
+// stop at the corner square and four L-bars (top / bottom × outer / inner) lap them 50 d, inward; at a free end the bars stop at the cover
+// and two U-bars close it; the laps and ends without stirrups — spare stirrups hang on the sections and are slid along over them, tied;
+// plastic wheels (Ø 2 c + ds) on the stirrups' legs keep the side cover, chairs under every other stirrup.
+//   grp: section k ≥ 0 (let down whole; a spare stirrup with it, hung `sl` short of its place, slid there after) · -1 lower lap bars
+//   · -2 upper lap bars · -4 lap ties · -5 spare ties and wheels
+export const STRIP = { sec: 6000, lapD: 50, stagger: 800, crank: 250, tail: 10, gap: 10, edge: 50, tieEnd: 40 };
+export function stirrupE(d, ds) { const Ri = 2 * ds; return ds / 2 + Ri - (Ri - d / 2) / Math.SQRT2; }
+// a closed stirrup in its plane: u across (0 — the left leg, W — the right), v up (0 — the bottom); hooks at the top left (or right: flip)
+export function stirrupPts(W, H, ds, flip) {
+  const Ra = 2.5 * ds, s = Math.SQRT2 * Ra, k = Ra * Math.tan(Math.PI * 3 / 8) + STRIP.tail * ds, q = Math.SQRT1_2 * k;
+  const p = [[-s + q, H - q], [-s, H], [W, H], [W, 0], [0, 0], [0, H + s], [q, H + s - q]];
+  return flip ? p.map(([u, v]) => [W - u, v]) : p;
+}
 export function cageForTrench(o, terrain, st) {
   const d = MM(st.rebarD), ds = MM(8), step = MM(st.rebarStep * 1.5), cover = MM(st.cover);
-  const half = o.width / 2 - cover;
+  const w = o.width, hw = w / 2 - cover - ds / 2, e = stirrupE(d, ds), a = hw - e;
   const bb = bbox(o);
   const floor = groundMax(terrain, bb, (x, z) => contains(o, x, z));
   const top = TRAY.soil + MM(st.slab) * 0.5;  // a low plinth above ground
-  const yb = floor + cover, yt = Math.max(yb + 4 * d, top - cover);
-  // (a long bar inside a stirrup touches both its legs: (d + ds) / 2 off the stirrup's axis each way — not ds; the realist)
-  const k = (d + ds) / 2;
-  const bars = [], chairs = [], frogs = [], ties = [];
-  const L = offsetPolyline(o.pts, half - k), R = offsetPolyline(o.pts, -(half - k));
-  for (const side of [L, R]) for (const y of [yb + k, yt - k]) {
-    for (let i = 0; i < side.length - 1; i++) bars.push([side[i][0], y, side[i][1], side[i + 1][0], y, side[i + 1][1], d]);
+  // (the cover to the steel's face: the stirrup's axis ds / 2 in from it)
+  const yb = floor + cover + ds / 2, yt = Math.max(yb + 4 * d + 2 * e, top - cover - ds / 2), H = yt - yb;
+  const yLo = yb + e, yHi = yt - e, lap = STRIP.lapD * d, stag = MM(STRIP.stagger), crank = MM(STRIP.crank), secMax = MM(STRIP.sec);
+  const R = 2.5 * ds, RL = 2.5 * d, gap = MM(STRIP.gap), edge = MM(STRIP.edge);
+  const bars = [], chairs = [], ties = [], bents = [], stars = [], grp = { bars: [], chairs: [], ties: [], stars: [] };
+  const pts = o.pts, nP = pts.length, closed = nP > 3 && Math.hypot(pts[0][0] - pts[nP - 1][0], pts[0][1] - pts[nP - 1][1]) < MM(1);
+  const seg = [];
+  for (let i = 0; i < nP - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az);
+    if (len < MM(1)) continue;
+    seg.push({ A: [ax, az], D: [(bx - ax) / len, (bz - az) / len], len });
   }
-  // stirrups (хомуты) along each segment — their four bars together (bottom, the two legs, the closing top bar); the first and the last
-  // ≥ half + d + 25 mm off a corner (not into the next segment's bars — the realist)
-  const end = half + d + MM(25);
-  for (let i = 0; i < o.pts.length - 1; i++) {
-    const [ax, az] = o.pts[i], [bx, bz] = o.pts[i + 1];
-    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
-    const nx = -dz / len, nz = dx / len;
-    const t0 = i > 0 ? end : step / 2, t1 = i < o.pts.length - 2 ? len - end : len - step / 2;
-    if (t1 < t0) continue;
-    const n = Math.max(1, Math.round((t1 - t0) / step)), dt = n > 0 ? (t1 - t0) / n : 0;
-    for (let j = 0; j <= n; j++) {
-      const t = t0 + dt * j, cx = ax + dx / len * t, cz = az + dz / len * t;
-      const p1 = [cx + nx * half, cz + nz * half], p2 = [cx - nx * half, cz - nz * half];
-      bars.push([p1[0], yb, p1[1], p2[0], yb, p2[1], ds]);
-      bars.push([p1[0], yt, p1[1], p2[0], yt, p2[1], ds]);
-      bars.push([p1[0], yb, p1[1], p1[0], yt, p1[1], ds]);
-      bars.push([p2[0], yb, p2[1], p2[0], yt, p2[1], ds]);
-      for (const pp of [p1, p2]) for (const y of [yb + k, yt - k]) ties.push([pp[0] - nx * k * (pp === p1 ? 1 : -1), y, pp[1] - nz * k * (pp === p1 ? 1 : -1), d * 0.9, 0.785]);
-      const g = terrain.inside(cx, cz) ? terrain.heightAt(cx, cz) : floor;
-      // (the cradle's top under the stirrup's bottom bar — its underside, not its axis)
-      chairs.push([cx + nx * half * 0.6, g, cz + nz * half * 0.6, chairH(yb - ds / 2 - g)]);
-      chairs.push([cx - nx * half * 0.6, g, cz - nz * half * 0.6, chairH(yb - ds / 2 - g)]);
+  const nS = seg.length;
+  for (const S of seg) S.N = [-S.D[1], S.D[0]];
+  const P = (S, t, off) => [S.A[0] + S.D[0] * t + S.N[0] * off, S.A[1] + S.D[1] * t + S.N[1] * off];
+  const bar = (p0, p1, y, g) => { bars.push([p0[0], y, p0[1], p1[0], y, p1[1], d]); grp.bars.push(g); };
+  // (a corner's half-width along a segment: w / 2 at a right angle, more at a sharp one)
+  const cornerAt = (S1, S2) => { const c = Math.abs(S1.D[0] * S2.N[0] + S1.D[1] * S2.N[1]); return (w / 2) / Math.max(0.5, c); };
+  // ring tie at a stirrup's corner on its long bar; loop tie round a lapped pair (`out` the outer bar's place, `inw` across toward the inner)
+  const ring = (p, y, g) => { ties.push([p[0], y, p[1], d * 0.9, 0.785]); grp.ties.push(g); };
+  const loop = (p, y, inw) => { ties.push([p[0], y, p[1], inw, 'loop', [[0, 0, d / 2], [d, 0, d / 2]]]); grp.ties.push(-4); };
+  const lapTies = (S, t0, t1, off, y) => { const sg = Math.sign(off), inw = [-S.N[0] * sg, -S.N[1] * sg]; for (const t of [t0 + MM(STRIP.tieEnd), (t0 + t1) / 2, t1 - MM(STRIP.tieEnd)]) loop(P(S, t, off), y, inw); };
+  let secBase = 0, runSt = [];
+  const stirrup = (S, t, g, sl) => {
+    const O = P(S, t, hw);
+    const b = { o: [O[0], yb, O[1]], X: [-S.N[0], 0, -S.N[1]], Y: [0, 1, 0], pts: stirrupPts(2 * hw, H, ds, false), d: ds, R, zr: ds, g };
+    if (sl) b.sl = sl;
+    bents.push(b); runSt.push([t, b]);
+    return b;
+  };
+  for (let i = 0; i < nS; i++) {
+    const S = seg[i], prev = i > 0 ? seg[i - 1] : closed ? seg[nS - 1] : null, next = i < nS - 1 ? seg[i + 1] : closed ? seg[0] : null;
+    const t0 = prev ? cornerAt(prev, S) : cover, t1 = next ? S.len - cornerAt(S, next) : S.len - cover, Lr = t1 - t0;
+    if (Lr < MM(300)) continue;
+    runSt = [];
+    // sections: ≤ 6 m with their staggered top bars (S + stag) when more than one
+    const n = Lr <= secMax ? 1 : Math.ceil((Lr - lap) / (secMax - stag - lap)), L = (Lr + (n - 1) * lap) / n, s = (k) => t0 + k * (L - lap);
+    // the long bars: bottom [s_k, s_k + L], top shifted back by the stagger (the run's own ends kept); a later section's bars inward by d
+    // over its lap, cranked back over 250 mm
+    for (const sg of [1, -1]) for (const [y, sh] of [[yLo, 0], [yHi, stag]]) for (let k = 0; k < n; k++) {
+      const b0 = k > 0 ? s(k) - sh : t0, b1 = k < n - 1 ? s(k) + L - sh : t1;
+      if (k > 0) {
+        const e0 = s(k - 1) + L - sh;   // (the earlier section's end on this level: the lap's end)
+        bar(P(S, b0, sg * (a - d)), P(S, e0, sg * (a - d)), y, secBase + k);
+        bar(P(S, e0, sg * (a - d)), P(S, e0 + crank, sg * a), y, secBase + k);
+        bar(P(S, e0 + crank, sg * a), P(S, b1, sg * a), y, secBase + k);
+        lapTies(S, b0, e0, sg * a, y);
+      } else bar(P(S, b0, sg * a), P(S, b1, sg * a), y, secBase + k);
+    }
+    // the runs without stirrups: the ends (an L's or U's legs), the laps between sections (top lap's start to the bottom one's end + crank)
+    // (a U-bar's legs run d / 2 past the lap from their upright in the cover)
+    const zones = [[t0, t0 + lap + (prev ? 0 : d)]];
+    // (a lap's spares only over the lap itself — none on the crank, where the later bar is not yet in the bend)
+    for (let k = 1; k < n; k++) zones.push([s(k) - stag, s(k - 1) + L + crank, s(k - 1) + L]);
+    zones.push([t1 - lap - (next ? 0 : d), t1]);
+    // spare stirrups in each zone (spaced ≤ step; one 50 mm off the bars' ends at a run's end) — hung on the section beside it, 10 mm apart
+    const spares = zones.map(([z0, z1], j) => {
+      const pos = [];
+      const a0 = j === 0 ? z0 + edge : z0, a1 = j === zones.length - 1 ? z1 - edge : zones[j][2] ?? z1;
+      const lo = j === 0 ? a0 : null, hi = j === zones.length - 1 ? a1 : null;
+      const from = lo ?? a0, to = hi ?? a1, m = Math.max(1, Math.ceil((to - from) / step));
+      for (let q = 0; q <= m; q++) { const t = from + (to - from) * q / m; if ((q === 0 && lo == null) || (q === m && hi == null)) continue; pos.push(t); }
+      return pos;
+    });
+    // who hangs which spares: a run's end zone — all on its one section; a zone between two — its left half on the left section, the rest
+    // on the right; the one hung nearest the zone goes deepest into it (closed stirrups do not pass each other)
+    const nLeftOf = (j) => (j === 0 ? 0 : j === n ? spares[j].length : Math.ceil(spares[j].length / 2));   // (hung left of zone j)
+    for (let k = 0; k < n; k++) {
+      const zl = zones[k], zr = zones[k + 1], onL = spares[k].slice(nLeftOf(k)), onR = spares[k + 1].slice(0, nLeftOf(k + 1));
+      const cL = zl[1] + gap + onL.length * (ds + gap) + edge, cR = zr[0] - gap - onR.length * (ds + gap) - edge;
+      if (cR >= cL) {
+        const m = Math.max(1, Math.round((cR - cL) / step));
+        for (let q = 0; q <= m; q++) {
+          const t = cL + (cR - cL) * q / m, b = stirrup(S, t, secBase + k);
+          for (const sg of [1, -1]) for (const y of [yLo, yHi]) ring(P(S, t, sg * a), y, secBase + k);
+          // chairs under every other stirrup (two), wheels on the legs of each — at the leg's own place (its ends lie side by side)
+          if (q % 2 === 0) for (const f of [0.6, -0.6]) {
+            const pp = P(S, t, f * hw), g = terrain.inside(pp[0], pp[1]) ? terrain.heightAt(pp[0], pp[1]) : floor;
+            chairs.push([pp[0], g, pp[1], chairH(yb - ds / 2 - g)]); grp.chairs.push(secBase + k);
+          }
+        }
+      }
+      // its spares: right of the zone on its left (rank 0 nearest — to the deepest place), left of the zone on its right
+      const hang = (list, side, z) => list.forEach((t, r) => {
+        const h = side > 0 ? z[1] + gap + (r + 0.5) * (ds + gap) : z[0] - gap - (r + 0.5) * (ds + gap);
+        // (its place `t`; sl — how far it is slid there from where it hangs, `h`)
+        stirrup(S, t, secBase + k, [S.D[0] * (t - h), S.D[1] * (t - h)]);
+        for (const sg of [1, -1]) for (const y of [yLo, yHi]) ring(P(S, t, sg * a), y, -5);   // (its ties, where it is slid to)
+      });
+      hang(onL, 1, zl); hang(onR.slice().reverse(), -1, zr);
+    }
+    secBase += n;
+    // the hooked corner alternating along the run (by where each stirrup ends up); a wheel on each leg of every stirrup (a spare's
+    // clipped on once slid), at the leg's own place — its ends lie side by side
+    runSt.sort((p, q) => p[0] - q[0]).forEach(([, b], j) => {
+      b.pts = stirrupPts(2 * hw, H, ds, j % 2 === 1);
+      const line = bentLine(b), hs = H > MM(500) ? [H / 3, 2 * H / 3] : [H / 2], off = [0, 0, 0];
+      for (const u of [0, 2 * hw]) for (const h of hs) {
+        const pp = [b.o[0] + b.X[0] * u, yb + h, b.o[2] + b.X[2] * u];
+        let best = null, bd = Infinity;
+        for (let i = 0; i < line.length - 1; i++) {
+          const A = line[i], B = line[i + 1], ab = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1e-18;
+          const f = Math.max(0, Math.min(1, ((pp[0] - A[0]) * ab[0] + (pp[1] - A[1]) * ab[1] + (pp[2] - A[2]) * ab[2]) / L2)), Q = [A[0] + ab[0] * f, A[1] + ab[1] * f, A[2] + ab[2] * f];
+          const dd = Math.hypot(Q[0] - pp[0], Q[1] - pp[1], Q[2] - pp[2]); if (dd < bd) { bd = dd; best = Q; }
+        }
+        stars.push([best[0] + off[0], best[1], best[2] + off[2], 0, cover + ds / 2, 1]); grp.stars.push(b.sl ? -5 : b.g);
+      }
+    });
+    S.t0 = t0; S.t1 = t1;
+    // a free end: two U-bars (one each side), upright in the cover at the end, legs along the bars, inward of them
+    for (const [free, t, dir] of [[!prev, cover + d / 2, 1], [!next, S.len - cover - d / 2, -1]]) {
+      if (!free) continue;
+      for (const sg of [1, -1]) {
+        const O = P(S, t, sg * (a - d));
+        bents.push({ o: [O[0], yLo, O[1]], X: [S.D[0] * dir, 0, S.D[1] * dir], Y: [0, 1, 0], pts: [[lap, 0], [0, 0], [0, yHi - yLo], [lap, yHi - yLo]], d, R: RL, g: -1, kind: 'U' });
+        for (const y of [yLo, yHi]) lapTies(S, dir > 0 ? t : t - lap, dir > 0 ? t + lap : t, sg * a, y);
+      }
     }
   }
-  return { type: 'cage', outlineId: o.id, bars, chairs, frogs, ties, tied: true, d, step };
+  // the corners: four L-bars each (bottom / top × outer / inner), inward of the straight bars, legs through the corner square + 50 d
+  for (let i = 0; i < nS; i++) {
+    const S1 = seg[i], S2 = i < nS - 1 ? seg[i + 1] : closed ? seg[0] : null;
+    if (!S2 || S1.t1 == null || S2.t0 == null) continue;
+    const V = [S1.A[0] + S1.D[0] * S1.len, S1.A[1] + S1.D[1] * S1.len];
+    const l1 = Math.min(S1.len - S1.t1 + lap, S1.len * 0.5), l2 = Math.min(S2.t0 + lap, S2.len * 0.5);
+    for (const sg of [1, -1]) {
+      const [p1, m, p2] = offsetPolyline([[V[0] - S1.D[0] * l1, V[1] - S1.D[1] * l1], V, [V[0] + S2.D[0] * l2, V[1] + S2.D[1] * l2]], sg * (a - d));
+      const X = [-S1.D[0], 0, -S1.D[1]];
+      let Yx = S2.D[0] - (S2.D[0] * X[0] + S2.D[1] * X[2]) * X[0], Yz = S2.D[1] - (S2.D[0] * X[0] + S2.D[1] * X[2]) * X[2];
+      const yl = Math.hypot(Yx, Yz) || 1; Yx /= yl; Yz /= yl;
+      const loc = (q) => [(q[0] - m[0]) * X[0] + (q[1] - m[1]) * X[2], (q[0] - m[0]) * Yx + (q[1] - m[1]) * Yz];
+      for (const [y, g] of [[yLo, -1], [yHi, -2]]) {
+        bents.push({ o: [m[0], y, m[1]], X, Y: [Yx, 0, Yz], pts: [loc(p1), [0, 0], loc(p2)], d, R: RL, g, kind: 'L' });
+        lapTies(S1, S1.t1 - lap, S1.t1, sg * a, y);
+        lapTies(S2, S2.t0, S2.t0 + lap, sg * a, y);
+      }
+    }
+  }
+  return { type: 'cage', v: 2, outlineId: o.id, bars, chairs, frogs: [], ties, bents, stars, grp, tied: true, d, step };
+}
+
+// A strip cage of before 359 (stirrups of four straight bars: bottom, top, two legs) read as today's: each stirrup one bent closed bar
+// with its hooks (alternating), made 2,9 mm bigger each way so the long bars lie in its bends (they were (d + ds) / 2 off its legs —
+// today e), the chairs as much lower; its long bars, corners and ends as they were
+export function stripToV2(r) {
+  const bars = r.bars || [], ds = Math.min(...bars.map((b) => b[6])), d = r.d;
+  if (!(d - ds > 1e-9)) return null;
+  const tol = MM(0.5), up = (b) => Math.abs(b[4] - b[1]) > ds, same = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1]) < tol;
+  const out = [], bents = [], used = new Set(), g = stirrupE(d, ds) - (d + ds) / 2;
+  let n = 0;
+  for (let i = 0; i + 3 < bars.length; i++) {
+    const [B, T, L1, L2] = bars.slice(i, i + 4);
+    if (![B, T, L1, L2].every((b) => Math.abs(b[6] - ds) < 1e-9) || up(B) || up(T) || !up(L1) || !up(L2)) continue;
+    if (!same([B[0], B[2]], [T[0], T[2]]) || !same([B[3], B[5]], [T[3], T[5]]) || !same([L1[0], L1[2]], [B[0], B[2]]) || !same([L2[0], L2[2]], [B[3], B[5]])) continue;
+    const dx = B[3] - B[0], dz = B[5] - B[2], W = Math.hypot(dx, dz), X = [dx / W, 0, dz / W], H = T[1] - B[1];
+    bents.push({ o: [B[0] - X[0] * g, B[1] - g, B[2] - X[2] * g], X, Y: [0, 1, 0], pts: stirrupPts(W + 2 * g, H + 2 * g, ds, n++ % 2 === 1), d: ds, R: 2.5 * ds, zr: ds, g: 0 });
+    for (let k = 0; k < 4; k++) used.add(i + k);
+    i += 3;
+  }
+  if (!bents.length) return null;
+  bars.forEach((b, i) => { if (!used.has(i)) out.push(b); });
+  return { ...r, v: 2, bars: out, bents, chairs: (r.chairs || []).map((c) => [c[0], c[1], c[2], Math.max(MM(15), c[3] - g)]) };
 }
 
 export function meshPanel(x0, z0, x1, z1, terrain, st) {
@@ -673,7 +864,9 @@ export function uBarGeometry(H, d, leg) {
 // A bar bent through points (x, y) in its plane (z = 0), arcs of radius R on the centre line at the bends (2 d inside at 2,5 d — a
 // mandrel of 4 d); rings only where they shape it: 8 on each arc, one at each end of a straight (≤ ~800 triangles for a frog); the
 // ends cut flat (closed); uv: x round, y along by length (the ribs), aRib — tiles along (0 on the cut ends: no ribs there)
-function bentBar(pts2, d, R) {
+// zr: the two ends of a closed stirrup side by side — the bar's centre line goes zr along its plane's normal from its first end to its
+// last (over the middle 70 % of its length): the hooks at one corner lie bar to bar, not one through the other
+export function bentBar(pts2, d, R, zr = 0, opt = {}) {
   const r = d / 2, pts = pts2.map(([x, y]) => new THREE.Vector2(x, y)), line = [pts[0]], ks = [];
   let leg = Infinity;
   for (let i = 1; i < pts.length - 1; i++) {
@@ -687,32 +880,48 @@ function bentBar(pts2, d, R) {
     const bis = u.clone().add(v).normalize(), c = P.clone().addScaledVector(bis, R / Math.cos(phi / 2));
     const a0 = Math.atan2(p0.y - c.y, p0.x - c.x), a1 = Math.atan2(p1.y - c.y, p1.x - c.x);
     let da = a1 - a0; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
-    for (let j = 0; j <= 8; j++) { const t = a0 + da * j / 8; line.push(new THREE.Vector2(c.x + R * Math.cos(t), c.y + R * Math.sin(t))); }
+    const na = opt.arc ? Math.max(3, Math.ceil(Math.abs(da) / (Math.PI / 2) * opt.arc)) : 8;
+    for (let j = 0; j <= na; j++) { const t = a0 + da * j / na; line.push(new THREE.Vector2(c.x + R * Math.cos(t), c.y + R * Math.sin(t))); }
   }
   line.push(pts[pts.length - 1]);
   const cum = [0];
   for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + line[i].distanceTo(line[i - 1]));
   const L = cum[cum.length - 1], N = line.length - 1, curve = new THREE.Curve();
+  const zs = cum.map((c) => (zr ? zr * (bentZ(c / L) - 0.5) : 0));
   // (t → the polyline's own vertices: the tube's rings fall on them)
   curve.getPoint = (t, out = new THREE.Vector3()) => {
     const x = Math.max(0, Math.min(N, t * N)), i = Math.min(N - 1, Math.floor(x)), k = x - i;
-    return out.set(line[i].x + (line[i + 1].x - line[i].x) * k, line[i].y + (line[i + 1].y - line[i].y) * k, 0);
+    return out.set(line[i].x + (line[i + 1].x - line[i].x) * k, line[i].y + (line[i + 1].y - line[i].y) * k, zs[i] + (zs[i + 1] - zs[i]) * k);
   };
   curve.getPointAt = curve.getPoint;
-  const tube = new THREE.TubeGeometry(curve, N, r, 8, false);
+  const tube = new THREE.TubeGeometry(curve, N, r, opt.radial || 8, false);
   const uv = tube.attributes.uv, nu = uv.count, rib = new Float32Array(nu);
   for (let i = 0; i < nu; i++) { const a = uv.getX(i), c = uv.getY(i); uv.setXY(i, c, cum[Math.round(a * N)] / L); rib[i] = L / (d * REBAR_TILE); }
   tube.setAttribute('aRib', new THREE.Float32BufferAttribute(rib, 1));
-  const cap = (P, T) => {
+  const cap = (P, T, z = 0) => {
     const c = new THREE.CircleGeometry(r, 8);
     c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(T.x, T.y, 0).normalize()));
-    c.translate(P.x, P.y, 0);
+    c.translate(P.x, P.y, z);
     c.setAttribute('aRib', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count), 1));
     return c.toNonIndexed();
   };
-  const g = mergeGeometries([tube.toNonIndexed(), cap(line[0], line[0].clone().sub(line[1])), cap(line[N], line[N].clone().sub(line[N - 1]))]);
-  g.userData = { leg, R, span: 0, r, line: line.map((q) => [q.x, q.y]) };   // (its centre line, for tests)
+  const g = mergeGeometries([tube.toNonIndexed(), cap(line[0], line[0].clone().sub(line[1]), zs[0]), cap(line[N], line[N].clone().sub(line[N - 1]), zs[N])]);
+  g.userData = { leg, R, span: 0, r, line: line.map((q, i) => [q.x, q.y, zs[i]]) };   // (its centre line, for tests)
   return g;
+}
+
+const bentZ = (f) => { const u = Math.max(0, Math.min(1, (f - 0.15) / 0.7)); return u * u * (3 - 2 * u); };
+// A bent piece of a cage record — { o: [x, y, z], X: [x, y, z], Y: [x, y, z], pts: [[u, v]…], d, R, zr } — its centre line in the plot
+// (arcs as bentBar draws them; the shape's line kept by its key)
+const _bentLines = new Map();
+export const BENT_OPT = { arc: 6, radial: 6 };   // (a cage's stirrups, L- and U-bars: 5 rings a quarter turn, 6 sides — ≤ 600 triangles a stirrup)
+export function bentKey(b) { return b.pts.map(([u, v]) => Math.round(u / MM(0.5)) + ',' + Math.round(v / MM(0.5))).join(';') + '|' + [b.d, b.R, b.zr || 0].map((x) => Math.round(x / MM(0.1))).join(','); }
+export function bentLine(b) {
+  const k = bentKey(b);
+  let line = _bentLines.get(k);
+  if (!line) { const g = bentBar(b.pts, b.d, b.R, b.zr || 0, BENT_OPT); line = g.userData.line; g.dispose(); _bentLines.set(k, line); }
+  const [ox, oy, oz] = b.o, [Xx, Xy, Xz] = b.X, [Yx, Yy, Yz] = b.Y, Zx = Xy * Yz - Xz * Yy, Zy = Xz * Yx - Xx * Yz, Zz = Xx * Yy - Xy * Yx;
+  return line.map(([u, v, w]) => [ox + Xx * u + Yx * v + Zx * w, oy + Xy * u + Yy * v + Zy * w, oz + Xz * u + Yz * v + Zz * w]);
 }
 
 // Where a frog of a cage really stands: on the top of the bottom mesh, its feet along one of that mesh's upper bars,
@@ -974,24 +1183,24 @@ export function frogPose(cage, f) {
 }
 
 function makeStarGeometry() {
-  // wheel spacer, unit outer radius, in the XY plane (the bar runs along Z through its
-  // hub): a toothed rim, spokes, a hub with the clip slot; 4 % thick
-  const sh = new THREE.Shape(), teeth = 14;
+  // wheel spacer («звёздочка»), unit outer radius, in the XY plane (the bar runs along Z through its hub): 18 teeth, a rim ~3 mm at the
+  // cover's size (0,07), 7 spokes, a hub ~10 mm round the bar's hole (the realist, 359); 8 % thick
+  const sh = new THREE.Shape(), teeth = 18;
   for (let i = 0; i < teeth * 2; i++) {
-    const a = i / (teeth * 2) * Math.PI * 2, r = i % 2 ? 0.86 : 1.0;
+    const a = i / (teeth * 2) * Math.PI * 2, r = i % 2 ? 0.93 : 1.0;
     if (i === 0) sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); else sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
   sh.closePath();
   // windows between the spokes, and the hole for the bar
-  const win = 6;
+  const win = 7;
   for (let i = 0; i < win; i++) {
-    const a0 = (i + 0.12) / win * Math.PI * 2, a1 = (i + 0.88) / win * Math.PI * 2, h = new THREE.Path();
-    h.absarc(0, 0, 0.74, a0, a1, false);
-    h.absarc(0, 0, 0.36, a1, a0, true);
+    const a0 = (i + 0.1) / win * Math.PI * 2, a1 = (i + 0.9) / win * Math.PI * 2, h = new THREE.Path();
+    h.absarc(0, 0, 0.86, a0, a1, false);
+    h.absarc(0, 0, 0.33, a1, a0, true);
     h.closePath();
     sh.holes.push(h);
   }
-  const hole = new THREE.Path(); hole.absarc(0, 0, 0.19, 0, Math.PI * 2, true); sh.holes.push(hole);
+  const hole = new THREE.Path(); hole.absarc(0, 0, 0.1, 0, Math.PI * 2, true); sh.holes.push(hole);
   const g = new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false, curveSegments: 6 });
   g.translate(0, 0, -0.04);
   return g;
