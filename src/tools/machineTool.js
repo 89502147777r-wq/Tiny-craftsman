@@ -1391,12 +1391,16 @@ export class MachineTool {
     if (cutting && t.inside(p.x, p.z)) {
       const hy = E.yaw + E.swing, ux = Math.sin(hy), uz = Math.cos(hy), hw = E.bucketW / 2, depth = R(1.0) * 0.8;
       let any = false, x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1;
-      for (let q = -hw; q <= hw; q += t.cell * 0.7) {
+      // (the cut over every cell the edge and the body pass, once a cell (the deepest asked), the whole width at once — the step's rate
+      // or the bucket's room short: every cell cut less, not some bands cut and some left standing between: thin walls of ground — the
+      // owner's «колья», the realist)
+      const cuts = new Map(), want = (i, d) => { if (d > 1e-7 && d > (cuts.get(i) || 0)) cuts.set(i, d); };
+      for (let q = -hw; q <= hw; q += t.cell * 0.5) {
         const px = p.x + ux * q, pz = p.z + uz * q; if (!t.inside(px, pz)) continue;
         const i = t.index(px, pz); if (!g.free(i, px, pz)) continue;
         // (what lies over the teeth, as high as the bucket is deep: into it — what is higher stays)
-        const s = t.nat[i] + t.loose[i], d = Math.min((s - p.y) * Math.min(1, mv.length() / t.cell), depth, cap * 1.3 - g.load - this._lumpL(), budget);   // (the column over its teeth as far as they went this step, not a whole cell's row each step)
-        if (d > 1e-7) { g.cut(i, d); budget -= d; any = true; const ix = i % t.nx, iz = (i / t.nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz); }
+        const s = t.nat[i] + t.loose[i], d = Math.min((s - p.y) * Math.min(1, mv.length() / t.cell), depth);   // (the column over its teeth as far as they went this step, not a whole cell's row each step)
+        want(i, d);
       }
       // (and what the bucket's body goes through behind its teeth on the stroke: into it too — the bucket
       // is the cut; not the stick's end, that is held by the ground)
@@ -1409,15 +1413,17 @@ export class MachineTool {
         const ks = [...low.keys()].sort((a, b) => a - b);
         for (let n = 0; n + 1 < ks.length; n++) for (let k = ks[n] + 1; k < ks[n + 1]; k++) low.set(k, low.get(ks[n]) + (low.get(ks[n + 1]) - low.get(ks[n])) * (k - ks[n]) / (ks[n + 1] - ks[n]));
         for (const [k, y] of low) {
-          if (g.load >= cap * 1.3) break;
           const cx = p.x + lx * k * bin, cz = p.z + lz * k * bin;
-          for (let q = -hw; q <= hw; q += t.cell * 0.7) {
+          for (let q = -hw; q <= hw; q += t.cell * 0.5) {
             const px = cx + ux * q, pz = cz + uz * q; if (!t.inside(px, pz)) continue;
             const i = t.index(px, pz); if (!g.free(i, px, pz)) continue;
-            const d = Math.min(t.nat[i] + t.loose[i] - y, cap * 1.3 - g.load - this._lumpL(), budget);
-            if (d > 1e-7) { g.cut(i, d); budget -= d; any = true; const ix = i % t.nx, iz = (i / t.nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz); }
+            want(i, t.nat[i] + t.loose[i] - y);
           }
         } }
+      { let tot = 0; for (const d of cuts.values()) tot += d;
+        const k = tot > 0 ? Math.max(0, Math.min(1, budget / tot, (cap * 1.3 - g.load - this._lumpL()) / tot)) : 0;
+        if (k > 0) for (const [i, d] of cuts) { g.cut(i, d * k); any = true; const ix = i % t.nx, iz = (i / t.nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz); }
+        budget -= tot * k; }
       if (any) { app.sfx.play('gravel_dig', { gap: 0.45, at: p }); t._touch(Math.max(0, x0 - 2), Math.max(0, z0 - 2), Math.min(t.rx, x1 + 2), Math.min(t.rz, z1 + 2)); if (Math.random() < 0.3) app.particles?.emit(p.clone(), new THREE.Vector3((Math.random() - 0.5) * R(0.3), R(0.4), (Math.random() - 0.5) * R(0.3)), 0, R(0.03 + Math.random() * 0.03), 0, 0, 0); }
     }
     // the ground holds: the bucket's shell and the stick's end do not go into it (nor the teeth, but along
@@ -1813,10 +1819,10 @@ export class MachineTool {
   // that is loose over that is cut (its layers kept: sand, stone, topsoil) and laid as a windrow just ahead of its leading wall,
   // along that wall; it slumps there to its angle (afterRelax, as the loader's), and once it has, the band is cleared again
   _excShove(P0, P1, teeth, noSpill = false) {
-    const t = this.app.terrain, g = this.grader, c1 = t.cell, low = new Map(), foot = new Set();
+    const t = this.app.terrain, g = this.grader, c1 = t.cell, low = new Map(), foot = new Set(), footY = new Map();
     let sx = 0, sz = 0, n = 0;
     const surf = (x, z) => { const i = t.index(x, z); return t.nat[i] + t.loose[i]; };
-    const mark = (x, z, y, into) => { if (!t.inside(x, z)) return; const i = t.index(x, z), ix = i % t.nx, iz = (i / t.nx) | 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const k = jz * t.nx + jx; if (into) into.add(k); else if (y < (low.get(k) ?? Infinity)) low.set(k, y); } };
+    const mark = (x, z, y, into) => { if (!t.inside(x, z)) return; const i = t.index(x, z), ix = i % t.nx, iz = (i / t.nx) | 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const k = jz * t.nx + jx; if (into) { into.add(k); if (y < (footY.get(k) ?? Infinity)) footY.set(k, y); } else if (y < (low.get(k) ?? Infinity)) low.set(k, y); } };
     for (let k = 0; k < P1.length; k++) {
       const a = P0[k], b = P1[k]; if (!a || !b || !t.inside(b.x, b.z) || !t.inside(a.x, a.z)) continue;
       const under = b.y <= surf(b.x, b.z) + c1 * 0.5, was = a.y <= surf(a.x, a.z) + c1 * 0.5; if (!under && !was) continue;
@@ -1829,7 +1835,7 @@ export class MachineTool {
     // (its footprint a wall to the slumping soil while it is in the ground, going or standing (the realist, build 319); lifted clear or
     // put elsewhere (a jump) — none)
     const going = n > 0 && av > c1 * 0.02 && av < R(0.5);
-    if (foot.size && av < R(0.5)) { let key = foot.size; for (const q of foot) key = (key * 31 + q) % 1e9; if (sl > 1e-12) this._footDir = [sx / sl, sz / sl]; const fd = this._footDir || [0, 0]; if (key !== this._footKey || !this._footSet) t.setStopCells?.('excBucket', [...foot], fd[0], fd[1]); this._footKey = key; this._footSet = this._footNow = true; }
+    if (foot.size && av < R(0.5)) { let key = foot.size; for (const q of foot) key = (key * 31 + q) % 1e9; if (sl > 1e-12) this._footDir = [sx / sl, sz / sl]; const fd = this._footDir || [0, 0]; if (key !== this._footKey || !this._footSet) t.setStopCells?.('excBucket', [...foot], fd[0], fd[1], footY); this._footKey = key; this._footSet = this._footNow = true; }
     else if (this._footSet) { t.setStopCells?.('excBucket', null); this._footSet = false; }
     if (!going || !low.size) { this._excPush(P0, P1, teeth, true); return 0; }
     const ux = sx / sl, uz = sz / sl;
@@ -1927,7 +1933,7 @@ export class MachineTool {
     // run in through it) — out of it the way it last went; what is tipped there lands as it falls (terrain: stops of kind 2);
     // lifted clear, or the machine put elsewhere (a jump), nothing: the soil is free again)
     { const sl = Math.hypot(sum[0], sum[1]), av = sl / Math.max(1, sum[2]);
-      if (foot.size && av < R(0.5)) { if (av > t.cell * 0.02) this._footDir = [sum[0] / sl, sum[1] / sl]; const fd = this._footDir || [0, 0]; let key = foot.size; for (const c of foot) key = (key * 31 + c) % 1e9; if (key !== this._footKey || !this._footSet) t.setStopCells?.('excBucket', [...foot], fd[0], fd[1]); this._footKey = key; this._footSet = this._footNow = true; } else if (this._footSet) { t.setStopCells?.('excBucket', null); this._footSet = false; } }   // (a jump — the machine put elsewhere — is no going; the same footprint as last frame — a bucket standing — is not set again: the soil round it is not woken every frame)
+      if (foot.size && av < R(0.5)) { if (av > t.cell * 0.02) this._footDir = [sum[0] / sl, sum[1] / sl]; const fd = this._footDir || [0, 0]; let key = foot.size; for (const c of foot) key = (key * 31 + c) % 1e9; if (key !== this._footKey || !this._footSet) t.setStopCells?.('excBucket', [...foot], fd[0], fd[1], lowY); this._footKey = key; this._footSet = this._footNow = true; } else if (this._footSet) { t.setStopCells?.('excBucket', null); this._footSet = false; } }   // (a jump — the machine put elsewhere — is no going; the same footprint as last frame — a bucket standing — is not set again: the soil round it is not woken every frame)
     this._pushStat = (this._pushStat || 0) + moved;   // (for the tests)
     this._pushLoad = (this._pushLoad || 0) + moved * t.cellArea * MODEL_SCALE ** 3;   // (m³ shoved lately: the windrow it is driving — the slew slows under it)
     if (moved > 0) { t._touch(Math.max(0, x0 - 2), Math.max(0, z0 - 2), Math.min(t.rx, x1 + 2), Math.min(t.rz, z1 + 2)); this.app.sfx.play('soil_dump', { gap: 0.6, at: P1[0], vol: 0.35 }); }

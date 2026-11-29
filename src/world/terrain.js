@@ -5,6 +5,8 @@ import { TRAY, SOIL_TILE, TERRAIN_CELL, REPOSE_NATIVE, MATERIALS, M_SOIL, CONCRE
 export const LAYERS = 3;
 const REPOSE = MATERIALS.map((m) => m.repose);
 const REPOSE_MIN = Math.min(...REPOSE);
+// (a fin of ground 1–2 cells thick standing more than this over both its sides crumbles: 5 cm)
+const SPIKE = 0.05 / MODEL_SCALE;
 import { makeNoise2 } from '../core/rand.js';
 
 // Soil heightfield inside the tray:
@@ -207,6 +209,7 @@ export class Terrain {
   // ---- editing ---------------------------------------------------------------
   _touch(ix0, iz0, ix1, iz1) {
     this._chg(ix0 - 1, iz0 - 1, ix1 + 1, iz1 + 1);
+    this._spikeBox = grow(this._spikeBox, ix0 - 2, iz0 - 2, ix1 + 2, iz1 + 2, this.rx, this.rz);
     this.active = grow(this.active, ix0 - 1, iz0 - 1, ix1 + 1, iz1 + 1, this.rx, this.rz);
     // (the mesh: each place touched apart — the bucket here, the wheels' tracks there — not the box
     // round them all; one that overlaps another (or nearly) joins it)
@@ -505,10 +508,24 @@ export class Terrain {
   // the same by cells (an excavator's bucket in the ground: its footprint), one way out (ox, oz) for all; null takes them away.
   // These are marked 2: only the slumping soil keeps out of them (relax) — what is tipped or poured there lands as it would
   // (on the bucket's place: the bucket is not a tyre standing on the ground)
-  setStopCells(key, list, ox = 0, oz = 0) {
+  setStopCells(key, list, ox = 0, oz = 0, ys = null) {
     const old = this._stops.get(key);
     if (old) { for (const i of old) { this.stop[i] = 0; this.stopDir[2 * i] = this.stopDir[2 * i + 1] = 0; } if (old.length) { const b = old.box; this._touch(b[0], b[1], b[2], b[3]); } }
     if (!list?.length) { this._stops.delete(key); return; }
+    // (the bucket's footprint whole: its gaps between the shell's points closed — a cell with the footprint either side of it is under the
+    // bucket too (loose stood there in columns, the owner's «колья»); each cell knows the steel's underside over it (ys) — the realist)
+    const n = this.nx, set = new Set(list), Y = ys ? new Map(ys) : null;
+    for (let pass = 0; pass < 2; pass++) {
+      const add = [];
+      for (const i of set) for (const a of [1, n, n + 1, n - 1]) for (const c of [i + a, i - a]) {
+        if (set.has(c) || c < 0 || c >= this.stop.length) continue;
+        for (const b of [1, n, n + 1, n - 1]) if (set.has(c - b) && set.has(c + b)) { add.push([c, Y ? ((Y.get(c - b) ?? Infinity) + (Y.get(c + b) ?? Infinity)) / 2 : 0]); break; }
+      }
+      for (const [c, y] of add) { set.add(c); if (Y && Number.isFinite(y)) Y.set(c, y); }
+    }
+    list = [...set];
+    if (!this.stopY) this.stopY = new Float32Array(this.stop.length).fill(-Infinity);
+    for (const i of list) this.stopY[i] = Y && Y.has(i) ? Y.get(i) : -Infinity;
     const cells = []; let bx0 = 1e9, bz0 = 1e9, bx1 = -1, bz1 = -1;
     for (const i of list) {
       if (this.stop[i]) continue; this.stop[i] = 2; this.stopDir[2 * i] = Math.round(ox * 127); this.stopDir[2 * i + 1] = Math.round(oz * 127); cells.push(i);
@@ -606,6 +623,73 @@ export class Terrain {
     return !!this.active;
   }
 
+  // what changed since the last call (edits, slumping): its thin fins crumble — once a frame (main.js)
+  despike() { this._clearFoot(); if (this._spikeBox) { const b = this._spikeBox; this._spikeBox = null; this._despike(b); this._spikeBox = null; } }
+
+  // a bucket's footprint (stops of kind 2 with the steel's underside known): what is loose there over the underside + 10 mm is in the
+  // bucket's place — it goes out past its wall the way it last went (the realist: «всё, что в следе выше низа ковша, уходит за стенку»)
+  _clearFoot() {
+    if (!this._stops.size || !this.stopY) return;
+    const n = this.nx, T = 0.01 / MODEL_SCALE;
+    let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1;
+    for (const cells of this._stops.values()) for (const i of cells) {
+      if (this.stop[i] !== 2) continue;
+      const y = this.stopY[i]; if (!(y > -1e30)) continue;
+      const ex = Math.min(this.loose[i], this.nat[i] + this.loose[i] - (y + T)); if (!(ex > 1e-7)) continue;
+      const dx = this.stopDir[2 * i] / 127, dz = this.stopDir[2 * i + 1] / 127, dl = Math.hypot(dx, dz); if (dl < 0.1) continue;
+      let ix = i % n, iz = (i / n) | 0, j = -1;
+      for (let k = 1; k <= 60; k++) { const jx = Math.round(ix + dx / dl * k), jz = Math.round(iz + dz / dl * k); if (jx < 0 || jz < 0 || jx > this.rx || jz > this.rz) break; const c = jz * n + jx; if (!this.stop[c] && this.conc[c] <= 1e-6) { j = c; break; } }
+      if (j < 0) continue;
+      this._move(i, j, ex);
+      for (const c of [i, j]) { const cx = c % n, cz = (c / n) | 0; if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cz < z0) z0 = cz; if (cz > z1) z1 = cz; }
+    }
+    if (x1 >= 0) { this.active = grow(this.active, x0 - 1, z0 - 1, x1 + 1, z1 + 1, this.rx, this.rz); this._markMesh(x0 - 1, z0 - 1, x1 + 1, z1 + 1); }
+  }
+
+  // A fin of ground one or two cells thick (3–6 cm) standing over the ground on both its sides crumbles (the owner, 2026-11-28: «грунт
+  // кольями идёт вверх» — the bucket's cut left thin native walls between its bands, up to 15 cm: native ground holds a steep face, not a
+  // blade). Over SPIKE above the higher side it falls: its loose first, then its native ground as loose soil, onto its lower side (never
+  // into a bucket's footprint while there is another) — then it slumps as loose does. Done once a frame over what was touched.
+  _despike(b) {
+    const { nx: n, nat, loose, conc, zone, rx, rz, stop } = this, T = SPIKE, H = (i) => nat[i] + loose[i];
+    const AX = [[1, 0], [0, 1], [1, 1], [1, -1]];
+    let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1;
+    const ok = (i) => conc[i] <= 1e-6 && this.top[i] <= 1e-6;
+    const drop = (i, to, amt) => {
+      if (!(amt > 1e-7)) return;
+      const mL = Math.min(loose[i], amt); if (mL > 0) this._move(i, to, mL);
+      const mN = Math.min(amt - mL, nat[i] - this.floorY);
+      if (mN > 0) { const dN = this.orig[i] - nat[i] + mN / 2; nat[i] -= mN; this._push(to, mN, M_SOIL, dN); }
+      for (const c of [i, to]) { const cx = c % n, cz = (c / n) | 0; if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cz < z0) z0 = cz; if (cz > z1) z1 = cz; }
+    };
+    for (let pass = 0; pass < 3; pass++) {
+      let any = false;
+      for (let iz = Math.max(2, b.z0); iz <= Math.min(rz - 2, b.z1); iz++) for (let ix = Math.max(2, b.x0); ix <= Math.min(rx - 2, b.x1); ix++) {
+        const i = iz * n + ix; if (!ok(i)) continue;
+        for (const [ax, az] of AX) {
+          const a = az * n + ax, lo = i - a, hi = i + a;
+          if (!ok(lo) || !ok(hi) || zone[lo] !== zone[i] || zone[hi] !== zone[i]) continue;
+          // (one cell thick)
+          let w = H(i) - Math.max(H(lo), H(hi));
+          if (w > T) {
+            const sideA = stop[lo] && !stop[hi] ? hi : stop[hi] && !stop[lo] ? lo : H(lo) < H(hi) ? lo : hi, other = sideA === lo ? hi : lo;
+            const e = H(i) - (Math.max(H(lo), H(hi)) + T * 0.5);
+            drop(i, sideA, e * 0.6); drop(i, other, e * 0.4); any = true; continue;
+          }
+          // (two cells thick: i and the next one along the axis)
+          const lo2 = i - a, hi2 = i + 2 * a; if (hi2 < 0 || hi2 >= nat.length || !ok(hi) || !ok(hi2) || zone[hi2] !== zone[i]) continue;
+          w = Math.min(H(i), H(hi)) - Math.max(H(lo2), H(hi2));
+          if (w > T) {
+            const base = Math.max(H(lo2), H(hi2)) + T * 0.5;
+            drop(i, lo2, H(i) - base); drop(hi, hi2, H(hi) - base); any = true;
+          }
+        }
+      }
+      if (!any) break;
+    }
+    if (x1 >= 0) { this.active = grow(this.active, x0 - 1, z0 - 1, x1 + 1, z1 + 1, this.rx, this.rz); this._markMesh(x0 - 1, z0 - 1, x1 + 1, z1 + 1); }
+  }
+
   // In-place (Gauss–Seidel) pass: each over-steep pair is relaxed straight to
   // its limit angle, alternating the sweep direction to avoid a bias.
   // Unconditionally stable, exactly volume-conserving.
@@ -694,6 +778,7 @@ export class Terrain {
 
   _markMesh(x0, z0, x1, z1) {
     this._chg(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
+    this._spikeBox = grow(this._spikeBox, x0 - 2, z0 - 2, x1 + 2, z1 + 2, this.rx, this.rz);
     this.meshDirty = grow(this.meshDirty, x0, z0, x1, z1, this.rx, this.rz);
     this.version++;
   }
