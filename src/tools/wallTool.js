@@ -11,7 +11,7 @@ import { COL_SECS, secOf, castDone } from '../world/columns.js';
 import { findSlab, slabCage, isSlab, cantText, SLAB, slabHole } from './slab.js';
 import { findUpstand, UPSTAND } from './upstand.js';
 import { PALLETS } from '../core/budget.js';
-import { findOpenings, findCorners, openingAt } from './windowFit.js';
+import { findOpenings, findCorners, openingAt, recessAt } from './windowFit.js';
 import { LANG } from '../i18n/i18n.js';
 import { findRail, RAIL, FASCIA, FASCIA_COLOURS } from '../world/railing.js';
 import { WINDOWS, windowFits, WIN_COLOURS, buildWindow, buildCorner } from '../world/windows.js';
@@ -1001,7 +1001,10 @@ export class WallTool {
     } else if (c.kind === 'window' || c.kind === 'door') {
       // a window / a door: into the opening under the finger, made to its size
       if (!c.openings) c.openings = [...findOpenings(app), ...(c.kind === 'window' ? findCorners(app) : [])];
-      const door = c.kind === 'door', o = openingAt(c.openings, p, scr, fing), key = door ? app.settings.doorKey || 'door1' : app.settings.windowKey || 'pvc2';
+      // (the finger on the floor of a recess under a slab, away from an opening's plane: the glass across the recess at that depth)
+      let o = openingAt(c.openings, p, scr, fing);
+      { const R = recessAt(app, p); if (R && (!o || Math.abs((p.x - o.x) * Math.sin(o.yaw) + (p.z - o.z) * Math.cos(o.yaw)) > MM(300))) o = R; }
+      const door = c.kind === 'door', key = door ? app.settings.doorKey || 'door1' : app.settings.windowKey || 'pvc2';
       c.win = o; c.free = undefined; c.snap = null;
       v.live = null; v.liveBed = null; v.liveWin = null; v.hl = null;
       if (o) {
@@ -1010,10 +1013,11 @@ export class WallTool {
           : o.corner && key !== 'corner' && !door ? 'Это угловой проём (без стойки в углу) — для него «Угловое остекление»'
           : o.corner && door ? 'Это угловой проём — дверь ставят в обычный проём'
           : !o.corner && key === 'corner' ? 'Угловое остекление — в угловой проём: оставьте угол дома открытым до перекрытия (обе стены не доходят до угла)'
+          : o.recess && !door && !['floor', 'portal', 'corner'].includes(key) ? 'Для ниши — витраж в пол или портал (створки ПВХ так велики не бывают)'
           : key === 'floor' && !o.floor ? 'Витраж в пол — в проём до пола; здесь снизу кладка (под обычное окно)'
           : door ? (o.floor ? doorFits(key, o.w, o.h) : 'Под дверь нужен проём до пола — здесь снизу кладка (это проём под окно)') : windowFits(key, o.w, o.h);
         const corner = o.corner ? { O: o.O, dA: o.dA, dB: o.dB, wA: o.wA, wB: o.wB, floor: o.floor } : undefined;
-        if (!o.why2) v.liveWin = { key, w: o.w, h: o.h, t: o.t, x: o.x, y: o.y0, z: o.z, yaw: o.yaw, corner, ...(door ? {} : { col: app.settings.winCol || (key === 'corner' || key === 'floor' ? 'anth' : 'white') }) };
+        if (!o.why2) v.liveWin = { key, w: o.w, h: o.h, t: o.t, x: o.x, y: o.y0, z: o.z, yaw: o.yaw, corner, ...(o.recess ? { recess: true } : {}), ...(door ? {} : { col: app.settings.winCol || (key === 'corner' || key === 'floor' ? 'anth' : 'white') }) };
         else v.hl = { p: [o.x, (o.y0 + o.y1) / 2, o.z], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.yaw).toArray(), s: [o.w * S, o.y1 - o.y0, o.t * S], ok: false };
       }
       v.dirty = true;
@@ -1212,7 +1216,7 @@ export class WallTool {
   // it, anchors drilled through the jambs into the wall, the gap foamed round it
   _fitWindow(r, save) {
     const app = this.app, steps = [], parts = [], S1 = 1 / 1000 / MODEL_SCALE;
-    const g = r.corner ? buildCorner(r.corner, r.h, r.col || 'anth') : (isDoor(r.key) ? buildDoor : buildWindow)(r.key, r.w, r.h, r.t, r.col || 'white');
+    const g = r.corner ? buildCorner(r.corner, r.h, r.col || 'anth') : (isDoor(r.key) ? buildDoor(r.key, r.w, r.h, r.t, r.col || 'white') : buildWindow(r.key, r.w, r.h, r.t, r.col || 'white', { recess: r.recess }));
     const holder = new THREE.Group(); holder.add(g); parts.push(holder);
     if (r.corner) {
       const c = r.corner; g.matrixAutoUpdate = false;
@@ -1309,7 +1313,7 @@ export class WallTool {
       if (!o) { app.ui.toast(door ? 'Дверь — в проём до пола: оставьте его в кладке (перемычка или перекрытие сверху) и поднесите дверь к нему' : 'Окно — в проём: оставьте его в кладке (перемычка или перекрытие сверху) и поднесите окно к нему'); return; }
       if (o.why2) { app.ui.toast(o.why2); return; }
       const corner = o.corner ? { O: o.O, dA: o.dA.map((v) => +v.toFixed(6)), dB: o.dB.map((v) => +v.toFixed(6)), wA: o.wA, wB: o.wB, floor: o.floor } : undefined;
-      const wrec = { type: 'window', key, ...(door ? {} : { col: app.settings.winCol || (key === 'corner' || key === 'floor' ? 'anth' : 'white') }), ...(corner ? { corner } : {}), w: o.w, h: o.h, t: o.t, x: +o.x.toFixed(6), y: +o.y0.toFixed(6), z: +o.z.toFixed(6), yaw: +o.yaw.toFixed(5) };
+      const wrec = { type: 'window', key, ...(door ? {} : { col: app.settings.winCol || (key === 'corner' || key === 'floor' ? 'anth' : 'white') }), ...(corner ? { corner } : {}), ...(o.recess ? { recess: true } : {}), w: o.w, h: o.h, t: o.t, x: +o.x.toFixed(6), y: +o.y0.toFixed(6), z: +o.z.toFixed(6), yaw: +o.yaw.toFixed(5) };
       this._fitWindow(wrec, () => app.journal.act(door ? 'door' : 'window', {}, app.clock, () => app.objects.add(wrec)));
       if (corner) { app.ui.toast(`Угловое остекление ${o.wA} + ${o.wB} × ${o.h} мм: рамы только у кладки, по полу и по плите; в углу стеклопакеты стык в стык на чёрном структурном силиконе, без стойки — угол держит плита`); return; }
       if (key === 'floor') { app.ui.toast(`Витраж в пол ${o.w} × ${o.h} мм: рама утоплена в пол на 40 мм под стяжку, порог с водоотводом, стекло — закалённый триплекс`); return; }
@@ -1397,7 +1401,7 @@ export class WallTool {
     if (c?.kind === 'lform') return c.lform ? (c.lform.ok ? `Опалубка перемычки над проёмом ${c.lform.gapMm} мм, длина ${c.lform.lenMm} мм — отпустите` : 'Красный — ' + lformWhy(c.lform)) : 'Поднесите опалубку к проёму в кладке';
     if (c?.kind === 'belt') return c.belt ? (c.belt.exists ? 'Здесь опалубка пояса уже стоит' : `Опалубка по верху стен: ${c.belt.lenM.toFixed(1).replace('.', ',')} м — отпустите`) : 'Поднесите к верхнему ряду кладки — опалубка встанет по всему его контуру';
     if (['roof', 'facade', 'blind', 'proof', 'rwin'].includes(c?.kind)) return this.works[c.kind].status(true);
-    if (c?.kind === 'window' || c?.kind === 'door') { const door = c.kind === 'door', key = door ? this.app.settings.doorKey || 'door1' : this.app.settings.windowKey || 'pvc2'; return c.win ? (c.win.why2 ? 'Красный — ' + c.win.why2 : `${winName(key)}: ${c.win.w} × ${c.win.h} мм — отпустите`) : door ? 'Поднесите дверь к проёму до пола — она встанет по его размеру' : key === 'corner' ? 'Угловое окно: 1) обе стены кладите, не доводя до угла (в каждую сторону проём от 350 мм, по всей высоте этажа); 2) над углом — монолитный пояс или перекрытие (его консоль держит угол без стойки); 3) поднесите окно к углу' : 'Поднесите окно к проёму в кладке — оно встанет по его размеру'; }
+    if (c?.kind === 'window' || c?.kind === 'door') { const door = c.kind === 'door', key = door ? this.app.settings.doorKey || 'door1' : this.app.settings.windowKey || 'pvc2'; return c.win ? (c.win.why2 ? 'Красный — ' + c.win.why2 : `${winName(key)}: ${c.win.w} × ${c.win.h} мм — отпустите${c.win.note ? (LANG === 'en' ? ' (narrow behind the glass: < 0.9 m)' : ' (за стеклом узко: < 0,9 м)') : ''}`) : door ? 'Поднесите дверь к проёму до пола — она встанет по его размеру' : key === 'corner' ? 'Угловое окно: 1) обе стены кладите, не доводя до угла (в каждую сторону проём от 350 мм, по всей высоте этажа); 2) над углом — монолитный пояс или перекрытие (его консоль держит угол без стойки); 3) поднесите окно к углу' : 'Поднесите окно к проёму в кладке — оно встанет по его размеру; утопленный витраж или портал — к полу ниши под плитой, между стенами или колоннами: встанет на этой глубине'; }
     if (c?.kind === 'upstand') return c.belt ? (c.belt.exists ? 'Здесь опалубка парапета уже стоит' : 'Парапет по свободному краю плиты — отпустите') : c.why || 'Поднесите к залитому перекрытию';
     if (c?.kind === 'slab') return c.belt ? (c.belt.exists ? 'Здесь опалубка перекрытия уже стоит' : `Перекрытие ${c.belt.area.toFixed(1).replace('.', ',')} м², ${cantText(c.belt.rec)} — отпустите`) : 'Поднесите к верху стен, армопояса или залитых колонн — перекрытие встанет на весь дом' + ((this.app.settings.slabCant || 0) ? ', консоль — с той стороны, где коснулись' : '');
     if (c?.kind === 'ucage') return c.cage ? (c.cage.has ? 'В этих U-блоках каркас уже есть' : `Каркас в ${c.cage.run.length} U-блок(а) — отпустите`) : c.beltCage ? (isSlab(c.beltCage) ? 'Арматура перекрытия — отпустите' : 'Каркас пояса — отпустите') : 'Поднесите каркас к ряду U-блоков, в опалубку пояса или перекрытия';

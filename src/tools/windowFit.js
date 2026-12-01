@@ -206,7 +206,7 @@ function columnBays(app, cols, units, out) {
     const sl = slabOver(app, x, z, top - MM(30), top + MM(80), [[A.x, A.z], [B.x, B.z]]);
     if (!sl) continue;
     const y1 = sl.top;
-    if (y1 - y0 < MM(MIN_H)) continue;
+    if (y1 - y0 < MM(1800)) continue;   // (under 1,8 m between the columns' feet and the slab: a crawl space on piles, not a storey)
     // masonry laid in the bay: its openings are the masonry's own (found above)
     if (units.some((u) => al(u) > A.h && al(u) < D - B.h && Math.abs(ac(u)) < t + MM(200) && u.top > y0 + MM(30) && u.bot < y1 - MM(30))) continue;
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < Math.max(MM(150), w / 2) && Math.abs(o.y0 - y0) < MM(300))) continue;
@@ -312,4 +312,141 @@ export function findCorners(app) {
       x: mx, z: mz, yaw: Math.atan2(-dA[1], dA[0]), ok: !!bl, why: bl ? null : 'Над угловым проёмом нужна плита или монолитный пояс — угол без стойки держит перекрытие (консоль)', floor: y0 - floor0 < MM(450) });
   }
   return out;
+}
+
+// A recessed glazing line (the owner, 2026-12-01: panoramic windows set back in the wall — under a slab that projects over them,
+// between side walls / columns): the finger on the floor of a recess under a cast slab → the glass across it at the finger's depth,
+// from the support on one side to the support on the other (masonry, columns), from the floor slab to the soffit (or a beam /
+// a capital under it); no further out than 200 mm from the slab's edge (the frame, the edge's finish, the drip). Open on two sides
+// — a corner of the slab over it, a support along each of the other two: corner glazing (no post in the corner).
+//   → an opening as findOpenings / findCorners give (recess: true), or null
+const RECESS_W = [450, 12000];   // (over 6 m: aluminium frames side by side on coupling mullions — windows.js)
+const EDGE_MIN = 200;
+export function recessAt(app, p) {
+  if (!p) return null;
+  // the floor: cast concrete with its top just under the point (the highest such); the head: the lowest soffit over it, ≥ 1,8 m up
+  let floor = null, fy = -Infinity;
+  for (const b of app.objects.all('belt')) {
+    if (!(b.fill > 0.3)) continue;
+    const k = cellAt(b, p.x, p.z), i = k < 0 ? -1 : plan(b).index[k];
+    if (i < 0) continue;
+    const t = b.top + (b.lv[i] || 0) * S;
+    if (t <= p.y + MM(60) && t > fy) { fy = t; floor = b; }
+  }
+  if (!floor) return null;
+  const head = slabOver(app, p.x, p.z, fy + MM(1800), fy + MM(6000));
+  if (!head) return null;
+  const y0 = fy;
+  // the supports: masonry units (over their bed joints: a probe at a joint is not a gap in the wall) and cast columns
+  const units = masonry(app), boxes = units.map((b) => ({ x: b.x, z: b.z, ux: b.ux, uz: b.uz, hl: b.hl, hw: b.hw, bot: b.bot - MM(15), top: b.top + MM(15) }));
+  const cols = columnJambs(app);
+  for (const c of cols) boxes.push({ x: c.x, z: c.z, ux: 1, uz: 0, hl: c.h, hw: c.h, bot: c.bot, top: c.top, round: secOf(c.r).round });
+  // the nearest support along (dx, dz) from (x, z) at the height y (≤ 12 m): { d, b }, d −1 — the point inside one
+  const ray = (x, z, dx, dz, y) => {
+    let best = Infinity, bb = null;
+    for (const b of boxes) {
+      if (b.bot > y || b.top < y) continue;
+      const rx = x - b.x, rz = z - b.z, a = rx * b.ux + rz * b.uz, c = -rx * b.uz + rz * b.ux, da = dx * b.ux + dz * b.uz, dc = -dx * b.uz + dz * b.ux;
+      let t0 = -Infinity, t1 = Infinity;
+      for (const [o, d, h] of [[a, da, b.hl], [c, dc, b.hw]]) {
+        if (Math.abs(d) < 1e-9) { if (Math.abs(o) > h) { t0 = Infinity; break; } continue; }
+        const u0 = (-h - o) / d, u1 = (h - o) / d; t0 = Math.max(t0, Math.min(u0, u1)); t1 = Math.min(t1, Math.max(u0, u1));
+      }
+      if (t0 > t1 || t1 < 0) continue;
+      if (t0 < 0) return { d: -1, b };
+      if (t0 < best) { best = t0; bb = b; }
+    }
+    return best <= MM(RECESS_W[1]) ? { d: best, b: bb } : { d: Infinity, b: null };
+  };
+  const ys = [y0 + MM(200), y0 + MM(1300), head.top - MM(250)];
+  // a side: the support found at 2 of the 3 heights at least (the third may look into a window in that wall); its nearest face
+  const side = (x, z, dx, dz) => {
+    let d = Infinity, n = 0, round = false;
+    for (const y of ys) { const r = ray(x, z, dx, dz, y); if (r.d < 0) return { d: -1 }; if (Number.isFinite(r.d)) { n++; if (r.d < d) { d = r.d; round = !!r.b.round; } } }
+    return n >= 2 ? { d, round } : { d: Infinity };
+  };
+  // the axes: the plan's, and the nearest wall's (a house set at an angle)
+  const axes = [[1, 0], [0, 1]];
+  { let nb = null, nd = MM(6000); for (const b of units) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < nd) { nd = d; nb = b; } }
+    if (nb && Math.min(Math.abs(nb.ux), Math.abs(nb.uz)) > 0.02) axes.push([nb.ux, nb.uz], [-nb.uz, nb.ux]); }
+  // how far the slab over runs from (x, z) along (dx, dz) (its edge), to 20 m
+  const edge = (x, z, dx, dz) => { for (let d = MM(50); d < MM(20000); d += MM(50)) if (!beltContains(head, x + dx * d, z + dz * d)) return d - MM(25); return Infinity; };
+  const snap = (v) => Math.round(v / MM(50)) * MM(50);
+  // the point itself no nearer the slab's edge than 200 mm, along each axis (the glass is set back of it)
+  { const q0 = p; p = { x: p.x, y: p.y, z: p.z }; void q0;
+    for (const [ux, uz] of axes) for (const sg of [-1, 1]) { const e = edge(p.x, p.z, ux * sg, uz * sg); if (e < MM(EDGE_MIN)) { const k = MM(EDGE_MIN) - e + MM(10); p.x -= ux * sg * k; p.z -= uz * sg * k; } } }
+  let best = null, corner = null;
+  for (const [ux, uz] of axes) {
+    const A = side(p.x, p.z, -ux, -uz), B = side(p.x, p.z, ux, uz);
+    if (A.d < 0 || B.d < 0) return null;
+    if (Number.isFinite(A.d) && Number.isFinite(B.d)) { const w = A.d + B.d; if (w >= MM(RECESS_W[0]) && w <= MM(RECESS_W[1]) && (!best || w < best.w)) best = { ux, uz, w }; }
+    else if (Number.isFinite(A.d) !== Number.isFinite(B.d)) (corner ||= []).push({ ux, uz, sg: Number.isFinite(A.d) ? -1 : 1 });   // (sg: toward the support)
+  }
+  if (!best && corner?.length >= 2) return cornerRecess(app, p, corner, side, edge, snap, head, y0);
+  if (!best) return null;
+  const { ux, uz } = best, nx = -uz, nz = ux;
+  // the outside: the side with no wall behind the glass (the rooms); either way — toward the nearer edge of the slab over it
+  const s0 = -p.x * uz + p.z * ux, ln = (s) => [p.x + nx * (s - s0), p.z + nz * (s - s0)];
+  const bp = ray(p.x, p.z, nx, nz, ys[1]).d, bn = ray(p.x, p.z, -nx, -nz, ys[1]).d;
+  const out = Number.isFinite(bp) !== Number.isFinite(bn) ? (Number.isFinite(bp) ? -1 : 1) : edge(p.x, p.z, nx, nz) <= edge(p.x, p.z, -nx, -nz) ? 1 : -1;
+  // the line at the finger's depth (to 50 mm), not nearer the slab's edge outside than 200 mm
+  let s = snap(s0);
+  { const [lx, lz] = ln(s), e = edge(lx, lz, nx * out, nz * out); if (e < MM(EDGE_MIN)) s -= out * (Math.ceil((MM(EDGE_MIN) - e) / MM(50)) * MM(50)); }
+  const [lx, lz] = ln(s), A = side(lx, lz, -ux, -uz), B = side(lx, lz, ux, uz);
+  if (!(A.d >= 0 && B.d >= 0 && Number.isFinite(A.d) && Number.isFinite(B.d))) return null;
+  const w = A.d + B.d;
+  if (w < MM(RECESS_W[0]) || w > MM(RECESS_W[1])) return null;
+  const x = lx + ux * (B.d - A.d) / 2, z = lz + uz * (B.d - A.d) / 2;
+  const L = { x, z, ux, uz, w };
+  const { why: why0, y1 } = recessLine(app, head, y0, [L]);
+  let why = why0 || (A.round || B.round ? 'К круглой колонне раму ставят через доборный профиль — здесь витраж упрётся в округлость: поставьте его к плоской опоре' : null);
+  const yaw = Math.atan2(nx * out, nz * out);
+  // (behind the glass to the back wall under 0,9 m: said, not refused)
+  const back = ray(x, z, -nx * out, -nz * out, ys[1]).d, note = Number.isFinite(back) && back < MM(900);
+  let lux = ux, luz = uz; if (lux < -1e-6 || (Math.abs(lux) < 1e-6 && luz < 0)) { lux = -lux; luz = -luz; }
+  return { x, z, y0, y1, w: Math.round(w / S), h: Math.round((y1 - y0) / S), t: 200, yaw, ok: !why, why, note, floor: true, recess: true, line: { ux: lux, uz: luz, d: -x * luz + z * lux, hw: MM(100), units: [] } };
+}
+
+// the glass lines of a recess { x, z, ux, uz, w } (each from its middle) under the slab `head` on the floor at y0: 9 points along
+// each — concrete under at y0 (± 30 mm), the slab over, stripped; the top — the lowest thing under the slab over them (a beam,
+// a ring beam, a capital flared 45° from its column) → { why, y1 }
+function recessLine(app, head, y0, lines) {
+  let y1 = head.top, why = null;
+  const belts = app.objects.all('belt').filter((b) => b !== head && b.fill > 0.3 && b.top > y0 + MM(1800) && b.top < head.top - MM(5));
+  const caps = head.cants ? app.objects.all('column').filter((c) => fillOf(c) >= 1 && Math.abs(colTop(c) - head.top) < MM(30)) : [];
+  for (const L of lines) for (let k = 0; k <= 8; k++) {
+    const t = -L.w / 2 + MM(100) + (L.w - MM(200)) * k / 8, px = L.x + L.ux * t, pz = L.z + L.uz * t;
+    if (!why && !castFloorAt(app, px, pz, y0)) why = 'Под окном нет пола по всей ширине — сначала плита';
+    if (!why && !beltContains(head, px, pz)) why = 'Над окном нет плиты по всей ширине — витраж ставят под перекрытие';
+    for (const b of belts) if (beltContains(b, px, pz)) y1 = Math.min(y1, b.top);
+    for (const c of caps) { const a = MM(secOf(c).a) / 2, e = secOf(c).round ? Math.hypot(px - c.x, pz - c.z) - a : Math.max(Math.abs(px - c.x), Math.abs(pz - c.z)) - a; if (e < MM(500)) y1 = Math.min(y1, head.top - (MM(500) - Math.max(0, e))); }
+  }
+  if (!why && !head.stripped) why = STRIP_FIRST;
+  return { why, y1 };
+}
+
+// corner glazing in a recess: the slab over it open on two sides; along each of the other two a support (a wall, a column) —
+// the two glass lines meet at the finger's point (to 50 mm), each ≥ 200 mm in from the slab's edges, the corner without a post
+function cornerRecess(app, p, axes, side, edge, snap, head, y0) {
+  const [a1, a2] = [axes[0], axes.find((q) => Math.abs(q.ux * axes[0].ux + q.uz * axes[0].uz) < 0.05)];
+  if (!a2) return null;
+  // dA, dB: from the corner toward each support; outside — away from both
+  const dA = [a1.ux * a1.sg, a1.uz * a1.sg], dB = [a2.ux * a2.sg, a2.uz * a2.sg];
+  // the corner point: snapped, then pulled in so each glass line is ≥ 200 mm from the edge out across it
+  let cx = snap(p.x), cz = snap(p.z);
+  for (const [o, q] of [[dA, dB], [dB, dA]]) {   // (the line along o is set off the edge across it: out = −q)
+    const e = edge(cx, cz, -q[0], -q[1]);
+    if (e < MM(EDGE_MIN)) { const k = Math.ceil((MM(EDGE_MIN) - e) / MM(50)) * MM(50); cx += q[0] * k; cz += q[1] * k; }
+    void o;
+  }
+  const Q = MM(105), sa = side(cx, cz, dA[0], dA[1]), sb = side(cx, cz, dB[0], dB[1]);
+  if (!(sa.d > 0 && sb.d > 0 && Number.isFinite(sa.d) && Number.isFinite(sb.d))) return null;
+  if (sa.d < MM(350) || sb.d < MM(350)) return null;
+  const O = [cx - (dA[0] + dB[0]) * Q, cz - (dA[1] + dB[1]) * Q];
+  const lines = [{ x: cx + dA[0] * sa.d / 2, z: cz + dA[1] * sa.d / 2, ux: dA[0], uz: dA[1], w: sa.d }, { x: cx + dB[0] * sb.d / 2, z: cz + dB[1] * sb.d / 2, ux: dB[0], uz: dB[1], w: sb.d }];
+  const { why, y1 } = recessLine(app, head, y0, lines);
+  const wA = Math.round((sa.d + Q) / S), wB = Math.round((sb.d + Q) / S);
+  // (for picking: leg A; its outside — away from leg B's support)
+  const yaw = Math.atan2(-dB[0], -dB[1]);
+  return { corner: true, recess: true, O, dA, dB, wA, wB, tA: 200, tB: 200, y0, y1, x: lines[0].x, z: lines[0].z, w: Math.round(sa.d / S), h: Math.round((y1 - y0) / S), yaw, ok: !why, why, floor: true, line: { ux: Math.abs(dA[0]), uz: Math.abs(dA[1]), d: 0, hw: MM(100), units: [] } };
 }

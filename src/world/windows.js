@@ -123,10 +123,12 @@ export function glazing(G, x0, y0, x1, y1, z, gap = 16) {
 
 // The window `key` for an opening w × h (mm) in a wall t thick: a THREE.Group in the model's
 // scale, its origin at the middle of the bottom of the opening, in the middle of the wall
-export function buildWindow(key, w, h, t = 300, col = 'white') {
-  const P = WINDOWS[key], M = mats(), gap = 18;
-  const G = { frame: [], inner: [], seal: [], bead: [], glass: [], spacer: [], chrome: [], board: [], foam: [], tapeOut: [], tapeIn: [], sillF: [] };
-  const X0 = -w / 2 + gap, X1 = w / 2 - gap, Y0 = P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = h - gap;   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
+// opt.recess — glazing set back in a recess under a slab (windowFit.recessAt): its top a sliding joint 25 mm under the slab
+// (the slab bends — the glass must not take it), on a warm support profile 60 mm over the slab, a drain grate before it outside
+export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
+  const P = WINDOWS[key], M = mats(), gap = 18, rec = !!opt.recess && !!P.floor;
+  const G = { frame: [], inner: [], seal: [], bead: [], glass: [], spacer: [], chrome: [], board: [], foam: [], tapeOut: [], tapeIn: [], sillF: [], grate: [] };
+  const X0 = -w / 2 + gap, X1 = w / 2 - gap, Y0 = rec ? 60 : P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = h - (opt.recess ? 25 : gap);   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
   const zF = t / 2 - 35 - 70;   // the frame stands in the outer part of the wall, 70 in from its face
   // the foam in the gap round it, a little back from the faces of the frame
   sweep(G.foam, X0 - gap, Y0 - gap, X1 + gap, Y1 + gap, [[0, -28], [0, 28], [gap, 28], [gap, -28]], zF);
@@ -154,19 +156,29 @@ export function buildWindow(key, w, h, t = 300, col = 'white') {
     // the threshold track
     box(G.chrome, (X0 + X1) / 2, Y0 + 6, zF, X1 - X0 - 2 * F, 12, 100);
   } else if (P.narrow) {
-    // panoramic: the narrow aluminium frame, split into panes by mullions as it needs
-    sweep(G.frame, X0, Y0, X1, Y1, PROF.alu, zF);
-    const F = 25, n = Math.max(1, Math.ceil((X1 - X0 - 2 * F) / P.maxPane)), mw = 50;
-    const pw = (X1 - X0 - 2 * F - (n - 1) * mw) / n;
-    for (let i = 0; i < n; i++) {
-      const a = X0 + F + i * (pw + mw), b = a + pw;
-      if (i > 0) box(G.frame, a - mw / 2, (Y0 + Y1) / 2, zF, mw, Y1 - Y0 - 2 * F, 70);
-      glazing(G, a + 2, Y0 + F + 2, b - 2, Y1 - F - 2, zF + 2, 16);
-      // (in the floor: a drained threshold track over the sunk frame, flush with the floor)
-      if (P.floor && i === 0) box(G.frame, (X0 + X1) / 2, 2, zF, X1 - X0, 4, 90);
-      sweep(G.seal, a, Y0 + F, b, Y1 - F, [[0, 12], [0, 16], [5, 16], [5, 12]], zF);
-      sweep(G.bead, a, Y0 + F, b, Y1 - F, PROF.aluBead, zF);
+    // panoramic: the narrow aluminium frame, split into panes by mullions as it needs; a frame is up to 6 m (carriage, its
+    // expansion) — wider: frames side by side on coupling mullions 60 mm with a steel core; glass over 3,2 m high (a float sheet
+    // is 3210): a transom 70 mm at 2,7 m, the panes ≤ 3 m
+    const F = 25, CW = 60, nf = Math.max(1, Math.ceil((X1 - X0) / 6000)), fw = (X1 - X0 - (nf - 1) * CW) / nf;
+    const yT = Y1 - Y0 > 3200 ? Y0 + 2700 : null, rows = yT ? [[Y0 + F, yT - 35], [yT + 35, Y1 - F]] : [[Y0 + F, Y1 - F]];
+    for (let f = 0; f < nf; f++) {
+      const fa = X0 + f * (fw + CW), fb = fa + fw;
+      sweep(G.frame, fa, Y0, fb, Y1, PROF.alu, zF);
+      if (f > 0) box(G.frame, fa - CW / 2, (Y0 + Y1) / 2, zF, CW, Y1 - Y0, 90);
+      if (yT) box(G.frame, (fa + fb) / 2, yT, zF, fb - fa - 2 * F, 70, 70);
+      const n = Math.max(1, Math.ceil((fb - fa - 2 * F) / P.maxPane)), mw = 50, pw = (fb - fa - 2 * F - (n - 1) * mw) / n;
+      for (let i = 0; i < n; i++) {
+        const a = fa + F + i * (pw + mw), b = a + pw;
+        if (i > 0) box(G.frame, a - mw / 2, (Y0 + Y1) / 2, zF, mw, Y1 - Y0 - 2 * F, 70);
+        for (const [r0, r1] of rows) {
+          glazing(G, a + 2, r0 + 2, b - 2, r1 - 2, zF + 2, 16);
+          sweep(G.seal, a, r0, b, r1, [[0, 12], [0, 16], [5, 16], [5, 12]], zF);
+          sweep(G.bead, a, r0, b, r1, PROF.aluBead, zF);
+        }
+      }
     }
+    // (in the floor: a drained threshold track over the sunk frame, flush with the floor)
+    if (P.floor && !rec) box(G.frame, (X0 + X1) / 2, 2, zF, X1 - X0, 4, 90);
   } else {
     // PVC: the frame, mullions between the columns, a sash (with a handle) or a fixed pane in each
     sweep(G.frame, X0, Y0, X1, Y1, PROF.frame, zF);
@@ -209,18 +221,35 @@ export function buildWindow(key, w, h, t = 300, col = 'white') {
     const zi = zF - 35, inn = zi + t / 2 + 50;
     box(G.board, 0, Y0 - 20, zi - inn / 2, w + 100, 40, inn);
   }
+  if (rec) {
+    // the warm support profile under the frame (PUR, 60 high, 90 deep) on the slab
+    box(G.tapeOut, (X0 + X1) / 2, Y0 / 2, zF, X1 - X0, Y0, 90);
+    // outside along it: a linear drain, its stainless slot grate 120 wide over a dark channel, 15 mm off the frame
+    const zc = zF + 35 + 15 + 60, L = X1 - X0 + 2 * gap;
+    box(G.seal, 0, 0.5, zc, L, 1, 120);
+    // (its top 3 mm over the floor outside: the channel is set in the concrete)
+    for (const sd of [-1, 1]) box(G.grate, 0, 2, zc + sd * 56, L, 2, 8);
+    for (let x = -L / 2 + 8; x <= L / 2 - 8; x += 15) box(G.grate, x, 2, zc, 6, 2, 104);
+  }
   const g = new THREE.Group();
   // the modelled window (openingKits.js), when it has come: its frame, sashes, glass, handles
   // instead of the drawn ones (the foam, the tapes, the sill and the board stay ours)
   const kit = windowKit(key);
   if (kit) {
     for (const k of ['frame', 'inner', 'seal', 'bead', 'glass', 'spacer', 'chrome']) G[k] = [];
-    kitWindow(g, kit, P, X0, X1, Y0, Y1, zF, col, M);
+    if (rec) { const zc = zF + 35 + 15 + 60; box(G.seal, 0, 0.5, zc, X1 - X0 + 2 * gap, 1, 120); }
+    // (the aluminium one: frame by frame on the coupling mullions, row by row over the transom)
+    if (P.narrow && !P.slide) {
+      const CW = 60, nf = Math.max(1, Math.ceil((X1 - X0) / 6000)), fw = (X1 - X0 - (nf - 1) * CW) / nf, yT = Y1 - Y0 > 3200 ? Y0 + 2700 : null;
+      for (let f = 0; f < nf; f++) { const fa = X0 + f * (fw + CW), fb = fa + fw;
+        if (f > 0) box(G.frame, fa - CW / 2, (Y0 + Y1) / 2, zF, CW, Y1 - Y0, 90);
+        if (yT) { kitWindow(g, kit, P, fa, fb, Y0, yT, zF, col, M); kitWindow(g, kit, P, fa, fb, yT, Y1, zF, col, M); } else kitWindow(g, kit, P, fa, fb, Y0, Y1, zF, col, M); }
+    } else kitWindow(g, kit, P, X0, X1, Y0, Y1, zF, col, M);
   }
   for (const [k, list] of Object.entries(G)) {
     if (!list.length) continue;
     const fm = frameMat(col, P.mat === 'alu');
-    const mat = k === 'frame' || k === 'sillF' ? fm : k === 'inner' ? M.pvc : k === 'bead' ? fm : k === 'board' ? (P.mat === 'pvc' || P.mat === 'anth' ? M.pvc : M.board) : M[k];
+    const mat = k === 'grate' ? M.chrome : k === 'frame' || k === 'sillF' ? fm : k === 'inner' ? M.pvc : k === 'bead' ? fm : k === 'board' ? (P.mat === 'pvc' || P.mat === 'anth' ? M.pvc : M.board) : M[k];
     const mesh = new THREE.Mesh(mergeGeometries(list.map((q) => (q.index ? q.toNonIndexed() : q)), false), mat);
     mesh.castShadow = k !== 'glass'; mesh.receiveShadow = k !== 'glass';
     if (k === 'glass') mesh.renderOrder = 2;
@@ -228,6 +257,7 @@ export function buildWindow(key, w, h, t = 300, col = 'white') {
   }
   g.scale.setScalar(S);
   g.userData.window = { key, w, h, col };
+  if (P.narrow && !P.slide) Object.assign(g.userData.window, { frames: Math.max(1, Math.ceil((X1 - X0) / 6000)), rows: Y1 - Y0 > 3200 ? 2 : 1, Y0, Y1, grate: G.grate.length > 0, grateTop: G.grate.length ? Math.max(...G.grate.map((q) => { q.computeBoundingBox(); return q.boundingBox.max.y; })) : null });
   return g;
 }
 
