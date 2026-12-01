@@ -1769,6 +1769,50 @@ if (want('2cw')) {
       const P = SL.findPileSlab(tc, new V(XC[0] * S, gc + 3000 * S, zc * S), null, null, undefined, 1000);
       if (P?.rec) { P.rec.o = [P.rec.o[0], P.rec.o[1] + 1000 * S]; const sl = tc.objects.add(P.rec); tc.objects.update(sl.id, { lv: sl.lv.map(() => Math.round(sl.H / S)), fill: 1, stripped: true }); tc.simulate(0.05); }
       const c = near(ops(), 10800, zc); o.pair = c && { cos: +Math.cos(c.yaw).toFixed(2), why: c.why }; }
+    // ---- D: a recess (the owner's pictures, 2026-12-01: panoramic glazing set back in the wall): a floor slab on piles, columns on it,
+    // the slab on them projecting 1,5 m to +z; side walls along z and a back wall, 14 courses; the finger on the floor 1 m in from
+    // the front columns — the glass across between the side walls at that depth, floor to soffit, facing +z
+    { const XD = [-11400, -6000], ZD = [-13400, -8000], gd = tc.terrain.heightAt(-9000 * S, -11000 * S), qz = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
+      tc.journal.act('pd', {}, tc.clock, () => { for (const x of XD) for (const z of ZD) tc.objects.add(col(x, z, gd, 500)); }); tc.simulate(0.05);
+      const fd = cast(new V(XD[0] * S, gd + 500 * S, ZD[0] * S), true), fy = fd ? fd.top + fd.H : gd;
+      tc.journal.act('cd', {}, tc.clock, () => { for (const x of XD) for (const z of ZD) tc.objects.add(col(x, z, fy, 3000)); }); tc.simulate(0.05);
+      const P = SL.findPileSlab(tc, new V(XD[0] * S, fy + 3000 * S, ZD[0] * S), null, null, undefined, 1500);
+      let hd = null; if (P?.rec) { hd = tc.objects.add(P.rec); tc.objects.update(hd.id, { lv: hd.lv.map(() => Math.round(hd.H / S)), fill: 1, stripped: true }); tc.simulate(0.05); hd = tc.objects.get(hd.id); }
+      const recs = [];
+      for (let r = 0; r < 14; r++) {
+        for (let k = 0; k < 14; k++) { const a = ZD[0] + 150 + 10 + 195 + k * 400 + (r % 2) * 200; if (a + 195 > ZD[1] - 150) continue; for (const x of XD) recs.push({ ...cinder(x, a, fy, r), q: qz }); }
+        for (let k = 0; k < 14; k++) { const a = XD[0] + 150 + 10 + 195 + k * 400 + (r % 2) * 200; if (a + 195 > XD[1] - 150) continue; recs.push(cinder(a, ZD[0], fy, r)); } }
+      tc.journal.act('wd', {}, tc.clock, () => { for (const r of recs) tc.objects.add(r); }); for (let i = 0; i < 5; i++) tc.simulate(1 / 30);
+      const pf = new V(-8700 * S, fy, -9020 * S), R = WF.recessAt?.(tc, pf);
+       o.recess = R ? { ok: R.ok, why: R.why, w: R.w, h: R.h, x: Math.round(R.x / S), z: Math.round(R.z / S), cos: +Math.cos(R.yaw).toFixed(2), y0: Math.round((R.y0 - fy) / S), head: hd ? Math.round((R.y1 - hd.top) / S) : null } : null;
+      // (carried there: the recess, not the bay of the front columns 1 m off)
+      const wt = tc.wallTool, cam = tc.camera; cam.position.set(pf.x, pf.y + 1600 * S, pf.z + 9000 * S); cam.lookAt(pf); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
+      const pt = pf.clone().project(cam), rect = tc.renderer.domElement.getBoundingClientRect(), ev = { clientX: rect.left + (pt.x + 1) / 2 * rect.width, clientY: rect.top + (1 - pt.y) / 2 * rect.height };
+      wt.carry = { kind: 'window', tray: true, snap: null }; wt._carryMove(pf, ev);
+      const W = wt.carry?.win; o.recessLive = { live: !!tc.wallView.liveWin, recess: !!W?.recess, why2: W?.why2 || null, z: W ? Math.round(W.z / S) : null }; wt.carry = null; tc.wallView.liveWin = null;
+      // (the slab still on its props: «strip first»)
+      tc.objects.update(hd.id, { stripped: false }); tc.simulate(0.05); const R2 = WF.recessAt?.(tc, pf); o.recessProp = R2?.why || null; tc.objects.update(hd.id, { stripped: true }); }
+    // ---- E: corner glazing in a recess (the owner's first picture): both slabs projecting 1,5 m to +z, a side wall along z at the
+    // left and a back wall; open to +x and +z — the two glass lines meet at the finger's point; the finger 80 mm from the slab's front
+    // edge — the corner pulled in to 200 mm from it
+    { const XE = [6000, 11400], ZE = [-17000, -11600], ge = tc.terrain.heightAt(8700 * S, -14300 * S), qz = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
+      tc.journal.act('pe', {}, tc.clock, () => { for (const x of XE) for (const z of ZE) tc.objects.add(col(x, z, ge, 500)); }); tc.simulate(0.05);
+      const castC = (at) => { const P = SL.findPileSlab(tc, at, null, null, undefined, 1500); if (!P?.rec) return null; const sl = tc.objects.add(P.rec); tc.objects.update(sl.id, { lv: sl.lv.map(() => Math.round(sl.H / S)), fill: 1, stripped: true }); tc.simulate(0.05); return tc.objects.get(sl.id); };
+      const fe = castC(new V(XE[0] * S, ge + 500 * S, ZE[0] * S)), fy = fe ? fe.top + fe.H : ge;
+      tc.journal.act('ce', {}, tc.clock, () => { for (const x of XE) for (const z of ZE) tc.objects.add(col(x, z, fy, 3000)); }); tc.simulate(0.05);
+      const he = castC(new V(XE[0] * S, fy + 3000 * S, ZE[0] * S));
+      const recs = [];
+      for (let r = 0; r < 14; r++) {
+        for (let k = 0; k < 20; k++) { const a = ZE[0] + 150 + 10 + 195 + 100 + k * 400 + (r % 2) * 200; if (a + 195 > ZE[1] + 1750 - 50) continue; recs.push({ ...cinder(XE[0], a, fy, r), q: qz }); }
+        for (let k = 0; k < 14; k++) { const a = XE[0] + 150 + 10 + 195 + k * 400 + (r % 2) * 200; if (a + 195 > XE[1] - 150) continue; recs.push(cinder(a, ZE[0], fy, r)); } }
+      tc.journal.act('we', {}, tc.clock, () => { for (const r of recs) tc.objects.add(r); }); for (let i = 0; i < 5; i++) tc.simulate(1 / 30);
+      const edgeZ = ZE[1] + 150 + 100 + 1500, C = WF.recessAt?.(tc, new V(10400 * S, fy, (edgeZ - 80) * S));
+      const cz = C?.corner ? Math.round((C.O[1] + (C.dA[1] + C.dB[1]) * 105 * S) / S) : null;
+      o.corner = C ? { corner: !!C.corner, ok: C.ok, why: C.why, wA: C.wA, wB: C.wB, h: C.h, fromEdge: cz != null ? edgeZ - cz : null, dA: C.dA?.map((v) => Math.round(v)), dB: C.dB?.map((v) => Math.round(v)) } : null; }
+    // ---- the frame of a recess's glazing: on a warm profile 60 over the slab, its top 25 under the soffit (a sliding joint), the
+    // drain grate outside along it; 10 m — two frames on a coupling mullion; 4 m high — a transom, two rows
+    { const g1 = WN.buildWindow('floor', 5210, 3000, 200, 'anth', { recess: true }).userData.window, g2 = WN.buildWindow('floor', 10000, 4000, 200, 'anth', { recess: true }).userData.window, g0 = WN.buildWindow('floor', 3000, 2700, 300, 'anth').userData.window;
+      o.frame = { y0: g1.Y0, top: 3000 - g1.Y1, grate: g1.grate, grateTop: g1.grateTop, rows1: g1.rows, frames: g2.frames, rows: g2.rows, plain: { y0: g0.Y0, top: 2700 - g0.Y1, grate: g0.grate } }; }
     return o;
   });
   const J = (x) => JSON.stringify(x);
@@ -1776,6 +1820,8 @@ if (want('2cw')) {
   check('window between columns: a frame 3 × 3 on a floor slab — 8 bays of the outline (one half laid: masonry and a column its jambs, the slab its head), none on the inner axes, each facing out; a bare bay 3300 × 3000 from the floor to the soffit (the realist)', o.slabs && o.gridN === 8 && o.gridOk === 8 && o.inner === 0 && o.out === 8 && o.bare?.ok && Math.abs(o.bare.w - 3300) <= 15 && Math.abs(o.bare.h - 3000) <= 15 && Math.abs(o.bare.y0) <= 5 && Math.abs(o.bare.head) <= 5 && o.bare.fits && o.half?.ok && Math.abs(o.half.head) <= 5, J(o));
   check('window between columns: the slab still on its props — «strip it first»; columns on the bare ground — «no floor» (the realist)', o.propped && !o.propped.ok && /распалуб/.test(o.propped.why) && o.noFloor && !o.noFloor.ok && /нет пола/.test(o.noFloor.why), J(o));
   check('window between columns: two columns alone — the window faces away from the slab\'s middle (the house), not by chance (the realist)', o.pair && o.pair.cos < -0.9, J(o.pair));
+  check('recessed glazing: the finger on the floor of a recess under a slab projecting 1,5 m, between side walls — the glass across between their faces (5210 mm) at the finger\'s depth (to 50 mm), floor to soffit (3000), facing out (+z, away from the back wall); carried there — the recess, not the front columns\' bay; under props — «strip first» (the owner\'s pictures)', o.recess?.ok && Math.abs(o.recess.w - 5210) <= 15 && o.recess.h === 3000 && o.recess.z === -9000 && Math.abs(o.recess.x + 8700) <= 5 && o.recess.cos > 0.99 && o.recess.y0 === 0 && o.recess.head === 0 && o.recessLive.live && o.recessLive.recess && !o.recessLive.why2 && o.recessLive.z === -9000 && /распалуб/.test(o.recessProp || ''), J({ recess: o.recess, live: o.recessLive, prop: o.recessProp }));
+  check('recessed glazing: a corner in a recess under a slab open on two sides — corner glazing, its legs to the side wall and the back wall, ≥ 200 mm in from the slab\'s edge (the finger 80 mm from it); the frame on a warm profile 60 over the slab, a sliding joint 25 under the soffit, a drain grate outside; 10 m — two frames on a coupling mullion, 4 m high — a transom (the realist)', o.corner?.corner && o.corner.ok && o.corner.fromEdge >= 200 && o.corner.fromEdge <= 250 && o.corner.wA > 3000 && o.corner.wB > 3000 && o.frame.y0 === 60 && o.frame.top === 25 && o.frame.grate && o.frame.grateTop > 0 && o.frame.grateTop <= 3 && o.frame.rows1 === 1 && o.frame.frames === 2 && o.frame.rows === 2 && o.frame.plain.y0 === -40 && o.frame.plain.top === 18 && !o.frame.plain.grate, J({ corner: o.corner, frame: o.frame }));
   check('window between columns: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
