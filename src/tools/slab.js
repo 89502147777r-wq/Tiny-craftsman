@@ -170,7 +170,7 @@ export function findPileSlab(app, p, screen, finger, belts = app.objects.all('be
     const top = colTop(r), [x, z] = axisAt(r, top);
     let d;
     if (finger) { const sp = screen(new THREE.Vector3(x, top, z)); if (!sp.front) continue; d = Math.hypot(sp.x - finger.x, sp.y - finger.y); if (d > 110) continue; }
-    else { d = Math.hypot(p.x - x, p.z - z); if (d > MM(secOf(r).a)) continue; }
+    else { d = Math.hypot(p.x - x, p.z - z); if (d > MM(secOf(r).a)) continue; d += Math.abs(p.y - top); }   // (a column over a pile: the one whose top is at the point)
     if (d < bd) bd = d, pick = r;
   }
   if (!pick) return null;
