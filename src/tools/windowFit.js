@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { boxOf } from './freeBrick.js';
-import { beltContains } from './belt.js';
+import { beltContains, cellAt, plan } from './belt.js';
+import { secOf, colTop, fillOf } from '../world/columns.js';
 
 // The openings left in the masonry (by hand, block by block, or by a wall drawn with an
 // opening): along each line of wall, in each course, the gaps between the units; a gap
@@ -11,6 +12,9 @@ import { beltContains } from './belt.js';
 //        w, h, t (mm), yaw (the window's: local +z = outside), ok, why }]
 const S = 1 / 1000 / MODEL_SCALE, MM = (v) => v * S;
 const MIN_W = 350, MIN_H = 350;
+const BAY_W = [450, 9000];   // (a frame's bay glazed: under 450 the frames eat the glass; over 6 m — several frames on coupling mullions, to 9 m)
+const STRIP_FIRST = 'Под плитой ещё опалубка — сначала распалубка (стойки стоят в проёме)';
+const NO_FLOOR = 'Под проёмом нет пола — сначала плита или ростверк между колоннами';
 
 // the lines of wall: a direction (one way only), the offset across it (d), the half
 // thickness (hw), the units along it { a0, a1, bot, top, b }
@@ -51,9 +55,35 @@ export function courseLevels(units) {
 }
 export const masonry = (app) => app.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);
 
+// the cast upright columns (poured at least to their middle): jambs of the openings between them
+//   → [{ x, z, h (half the section, model), bot, top, r }]
+export function columnJambs(app) {
+  return app.objects.all('column').filter((r) => fillOf(r) > 0.5 && Math.hypot(r.tilt?.[0] || 0, r.tilt?.[1] || 0) < 0.01)
+    .map((r) => ({ x: r.x, z: r.z, h: MM(secOf(r).a) / 2, bot: r.y0, top: colTop(r), r }));
+}
+// cast concrete (a slab, a raft, a ground beam) with its top at y (± 30 mm) over (x, z): a floor to stand on
+function castFloorAt(app, x, z, y) {
+  for (const b of app.objects.all('belt')) {
+    if (!(b.fill > 0.3)) continue;
+    const k = cellAt(b, x, z), i = k < 0 ? -1 : plan(b).index[k];
+    if (i >= 0 && Math.abs(b.top + (b.lv[i] || 0) * S - y) <= MM(30)) return true;
+  }
+  return false;
+}
+// the slab whose soffit spans an opening at (x, z) (or each side of it): the lowest one between lo and hi
+function slabOver(app, x, z, lo, hi, side) {
+  let best = null;
+  for (const b of app.objects.all('belt')) {
+    if (!(b.fill > 0.3) || b.top < lo || b.top > hi) continue;
+    if (!beltContains(b, x, z) && !(side && side.every(([sx, sz]) => beltContains(b, sx, sz)))) continue;
+    if (!best || b.top < best.top) best = b;
+  }
+  return best;
+}
+
 export function findOpenings(app) {
-  const units = masonry(app);
-  if (!units.length) return [];
+  const units = masonry(app), cols = columnJambs(app);
+  if (!units.length) return columnBays(app, cols, units, []);
   // the middle of the masonry (which side of a wall is outside)
   let cx = 0, cz = 0; for (const b of units) { cx += b.x; cz += b.z; } cx /= units.length; cz /= units.length;
   const lines = wallLines(units);
@@ -62,8 +92,11 @@ export function findOpenings(app) {
     if (L.units.length < 3) continue;
     // its courses: the levels of the bottoms of the units
     const lv = courseLevels(L.units);
-    // each course: the masonry along it (joints bridged), the gaps between
-    const covered = (c) => { const iv = c.us.map((u) => [u.a0, u.a1]).sort((p, q) => p[0] - q[0]), m = []; for (const v of iv) { if (m.length && v[0] <= m.at(-1)[1] + MM(30)) m.at(-1)[1] = Math.max(m.at(-1)[1], v[1]); else m.push([...v]); } return m; };
+    // the columns standing in this line of wall (cast in it, the masonry laid up to them): jambs
+    // (its section across the wall over ≥ 50 mm of the wall's thickness: a column set in front of a curtain wall is not a jamb)
+    const jambs = cols.map((c) => ({ ...c, a: c.x * L.ux + c.z * L.uz, d: -c.x * L.uz + c.z * L.ux })).filter((c) => Math.min(c.d + c.h, L.d + L.hw) - Math.max(c.d - c.h, L.d - L.hw) >= MM(50));
+    // each course: the masonry along it (joints bridged) and the columns beside it, the gaps between
+    const covered = (c) => { const iv = [...c.us.map((u) => [u.a0, u.a1]), ...jambs.filter((j) => j.bot < c.bot + MM(30) && j.top > c.top - MM(30)).map((j) => [j.a - j.h, j.a + j.h])].sort((p, q) => p[0] - q[0]), m = []; for (const v of iv) { if (m.length && v[0] <= m.at(-1)[1] + MM(30)) m.at(-1)[1] = Math.max(m.at(-1)[1], v[1]); else m.push([...v]); } return m; };
     const gaps = lv.map((c) => { const m = covered(c), g = []; for (let i = 1; i < m.length; i++) if (m[i][0] - m[i - 1][1] >= MM(MIN_W)) g.push([m[i - 1][1], m[i][0]]); return g; });
     const used = lv.map(() => new Set());
     for (let k = 0; k < lv.length; k++) gaps[k].forEach((g0, gi) => {
@@ -72,7 +105,7 @@ export function findOpenings(app) {
       // (only the courses with masonry by the gap count: the courses of a pier or a wall further
       // along the same line, laid to other heights, neither stop nor split it)
       let a0 = g0[0], a1 = g0[1], top = k, prev = k;
-      const by = (c) => c.us.some((u) => u.a1 > a0 - MM(300) && u.a0 < a1 + MM(300));
+      const by = (c) => c.us.some((u) => u.a1 > a0 - MM(300) && u.a0 < a1 + MM(300)) || jambs.some((j) => j.bot < c.bot + MM(30) && j.top > c.top - MM(30) && j.a + j.h > a0 - MM(300) && j.a - j.h < a1 + MM(300));   // (a column beside it counts)
       used[k].add(gi);
       for (let q = k + 1; q < lv.length; q++) {
         if (!by(lv[q])) continue;
@@ -108,6 +141,10 @@ export function findOpenings(app) {
       let Ld = L.d;
       { const ds = []; for (let q = k; q <= top; q++) for (const u of lv[q].us) if (u.a1 > a0 - MM(1200) && u.a0 < a1 + MM(1200)) ds.push(-u.b.x * L.uz + u.b.z * L.ux);
         if (ds.length) { ds.sort((p, q) => p - q); Ld = ds[ds.length >> 1]; } }
+      // (between two columns: the window in the plane of their axes, as deep as they are — the jambs are theirs)
+      const cj = jambs.filter((j) => Math.abs(j.a + j.h - a0) < MM(40) || Math.abs(j.a - j.h - a1) < MM(40));
+      let T = L.hw * 2;
+      if (cj.length >= 2) { Ld = cj.reduce((v, j) => v + j.d, 0) / cj.length; T = 2 * Math.min(...cj.map((j) => j.h)); }
       const mid = (a0 + a1) / 2, x = L.ux * mid - L.uz * Ld, z = L.uz * mid + L.ux * Ld;
       let y1 = null, why = null;
       const over = L.units.filter((u) => u.bot > yTop - MM(5) && u.bot < yTop + MM(80) && u.a0 < a1 && u.a1 > a0);
@@ -120,8 +157,11 @@ export function findOpenings(app) {
         // a ring beam / a slab cast on the walls each side of it (its plan may stop at the gap:
         // it was set out on the masonry) spans it
         const side = (a) => [L.ux * a - L.uz * Ld, L.uz * a + L.ux * Ld];
-        const bl = app.objects.all('belt').find((b) => b.fill > 0.3 && b.top > yTop - MM(30) && b.top < yTop + MM(80) && (beltContains(b, x, z) || (beltContains(b, ...side(a0 - MM(150))) && beltContains(b, ...side(a1 + MM(150))))));
-        if (bl) y1 = bl.top;
+        // (a column for a jamb: the slab on it — the masonry beside may stop short of its soffit)
+        const hi = cj.length ? Math.max(yTop, ...cj.map((j) => j.top)) : yTop;
+        const bl = slabOver(app, x, z, yTop - MM(30), hi + MM(80), [side(a0 - MM(150)), side(a1 + MM(150))]);
+        // (a slab or a beam cast on the columns: on its props till stripped)
+        if (bl) { y1 = bl.top; if (cj.length && !bl.stripped) why = STRIP_FIRST; }
         else { y1 = yTop; why = 'Над проёмом нет перемычки — сначала перемычка, U-блоки или перекрытие'; }
       }
       const w = (a1 - a0) / S, h = (y1 - y0) / S;
@@ -130,8 +170,60 @@ export function findOpenings(app) {
       const nx = -L.uz, nz = L.ux, outSign = (x - cx) * nx + (z - cz) * nz >= 0 ? 1 : -1;
       const yaw = Math.atan2(-L.uz, L.ux) + (outSign > 0 ? 0 : Math.PI);
       const floor0 = Math.min(deep, lv[k0].bot - (lv[k0].us[0].b.u.bedT ?? MM(20)));   // (a doorway: from the floor, or over the first course — a step; a brick plinth under it too: ≤ 450 mm)
-      out.push({ x, z, y0, y1, w: Math.round(w), h: Math.round(h), t: Math.round((L.hw * 2) / S), yaw, ok: !why, why, floor: y0 - floor0 < MM(450), line: L });
+      out.push({ x, z, y0, y1, w: Math.round(w), h: Math.round(h), t: Math.round(T / S), yaw, ok: !why, why, floor: y0 - floor0 < MM(450), line: L });
     });
+  }
+  return columnBays(app, cols, units, out);
+}
+
+// the bays of a frame: two columns on a slab (a raft, a ground beam) with a slab cast on them, nothing laid
+// between — an opening from the floor up to the soffit, the columns its jambs (a frame's glazing). Only
+// the bays of the outline: a bay with columns on both sides of it (inside a grid) is not glazed.
+function columnBays(app, cols, units, out) {
+  if (cols.length < 2) return out;
+  let cx = 0, cz = 0, n = 0;
+  for (const q of [...cols, ...units]) { cx += q.x; cz += q.z; n++; }
+  cx /= n; cz /= n;
+  for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
+    const A = cols[i], B = cols[j], dx = B.x - A.x, dz = B.z - A.z, D = Math.hypot(dx, dz);
+    if (D > MM(BAY_W[1]) + A.h + B.h) continue;
+    // along a line of the plan (x or z), their faces 450 mm to 9 m apart
+    const ux = dx / D, uz = dz / D;
+    if (Math.min(Math.abs(ux), Math.abs(uz)) > 0.05) continue;
+    const w = D - A.h - B.h;
+    if (w < MM(BAY_W[0])) continue;
+    if (Math.abs(A.top - B.top) > MM(80)) continue;   // (columns of other heights: not one storey's bay)
+    const t = Math.min(A.h, B.h), x = (A.x + B.x) / 2 + (ux * (A.h - B.h)) / 2, z = (A.z + B.z) / 2 + (uz * (A.h - B.h)) / 2;
+    const al = (c) => (c.x - A.x) * ux + (c.z - A.z) * uz, ac = (c) => (c.x - A.x) * -uz + (c.z - A.z) * ux;
+    // no column between them (the bay is to the next one)
+    if (cols.some((c, k) => k !== i && k !== j && Math.abs(ac(c)) < c.h + t && al(c) > 0 && al(c) < D)) continue;
+    // columns beside the bay on each side (along it, up to 9 m off): both — an inner axis of the grid
+    const sideHas = (sg) => cols.some((c, k) => k !== i && k !== j && al(c) > -A.h && al(c) < D + B.h && ac(c) * sg > MM(600) && ac(c) * sg < MM(9000) && Math.abs(c.top - Math.min(A.top, B.top)) < MM(300));
+    const sp = sideHas(1), sn = sideHas(-1);
+    if (sp && sn) continue;
+    // the floor: the higher of their feet; the head: a slab on both
+    const y0 = Math.max(A.bot, B.bot), top = Math.min(A.top, B.top);
+    const sl = slabOver(app, x, z, top - MM(30), top + MM(80), [[A.x, A.z], [B.x, B.z]]);
+    if (!sl) continue;
+    const y1 = sl.top;
+    if (y1 - y0 < MM(MIN_H)) continue;
+    // masonry laid in the bay: its openings are the masonry's own (found above)
+    if (units.some((u) => al(u) > A.h && al(u) < D - B.h && Math.abs(ac(u)) < t + MM(200) && u.top > y0 + MM(30) && u.bot < y1 - MM(30))) continue;
+    if (out.some((o) => Math.hypot(o.x - x, o.z - z) < Math.max(MM(150), w / 2) && Math.abs(o.y0 - y0) < MM(300))) continue;
+    // what the window stands on: cast concrete at the columns' feet all along the bay (+100 each side), not the ground
+    let floorOk = true;
+    for (let k = 0; k <= 8 && floorOk; k++) { const a = A.h - MM(100) + (w + MM(200)) * k / 8, px = A.x + ux * a, pz = A.z + uz * a;
+      if (!castFloorAt(app, px, pz, y0)) floorOk = false; }
+    let lux = ux, luz = uz; if (lux < -1e-6 || (Math.abs(lux) < 1e-6 && luz < 0)) { lux = -lux; luz = -luz; }
+    const d = -x * luz + z * lux, nx = -luz, nz = lux;
+    // the outside: the side with no columns (a row on its own: away from the middle of the building)
+    const s0 = (lux === ux && luz === uz) ? 1 : -1;   // (ac's side +1 in the line's own normal)
+    // (two columns on their own: the house is where the slab over them goes — its middle; the centre of the columns is on the line)
+    let mx = cx, mz = cz; if (!sp && !sn) { const P = plan(sl); let n2 = 0, sx = 0, sz = 0; for (let k = 0; k < sl.ni * sl.nj; k++) if (P.index[k] >= 0) { const ii = k % sl.ni, jj = (k / sl.ni) | 0, s1 = (ii + 0.5) * sl.c, t1 = (jj + 0.5) * sl.c; sx += sl.o[0] + sl.u[0] * s1 - sl.u[1] * t1; sz += sl.o[1] + sl.u[1] * s1 + sl.u[0] * t1; n2++; } if (n2) { mx = sx / n2; mz = sz / n2; } }
+    const outSign = sp !== sn ? (sp ? -s0 : s0) : (x - mx) * nx + (z - mz) * nz >= 0 ? 1 : -1;
+    const yaw = Math.atan2(-luz, lux) + (outSign > 0 ? 0 : Math.PI);
+    const why = !floorOk ? NO_FLOOR : !sl.stripped ? STRIP_FIRST : null;
+    out.push({ x, z, y0, y1, w: Math.round(w / S), h: Math.round((y1 - y0) / S), t: Math.round((2 * t) / S), yaw, ok: !why, why, floor: true, cols: [A.r.id, B.r.id], line: { ux: lux, uz: luz, d, hw: t, units: [] } });
   }
   return out;
 }

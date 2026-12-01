@@ -939,6 +939,8 @@ export default {
 "На этом крыле уже стоят стропила — тип и уклон не меняются (снимите стропила «Удалить»)": "This wing has its rafters already — the type and pitch do not change (remove the rafters with “Remove”)",
 "Над проёмом кладка не сплошная — положите перемычку или U-блоки": "The masonry over the opening is not continuous — lay a lintel or U-blocks",
 "Над проёмом нет перемычки — сначала перемычка, U-блоки или перекрытие": "There is no lintel over the opening — a lintel, U-blocks or a slab first",
+"Под плитой ещё опалубка — сначала распалубка (стойки стоят в проёме)": "The slab is still on its formwork — strip it first (the props stand in the opening)",
+"Под проёмом нет пола — сначала плита или ростверк между колоннами": "There is no floor under the opening — a slab or a ground beam between the columns first",
 "Над проёмом уже перемычка — сначала снимите её": "There is a lintel over the opening already — take it off first",
 "Над угловым проёмом нужна плита или монолитный пояс — угол без стойки держит перекрытие (консоль)": "A corner opening needs a slab or a cast ring beam over it — a corner without a post is held by the slab (cantilever)",
 "Наклон": "Tilt",

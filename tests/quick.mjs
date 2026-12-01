@@ -1714,6 +1714,72 @@ if (want('2r')) {
   await browser.close();
 }
 
+// ---- 2cw. A window between two columns under a slab (the owner, 2026-12-01: «окна не встают в проём между плитой, двумя колоннами и
+// перекрытием — пишет, что обязательно нужна перемычка»): the columns are the jambs, the slab cast on them is the head — no lintel;
+// masonry laid up to the columns a little short of the soffit, the bay between them left open — the same; a bare frame bay too ----
+if (want('2cw')) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, V = tc.camera.position.constructor, o = {};
+    const { MODEL_SCALE } = await import('./src/config.js'), S = 1 / 1000 / MODEL_SCALE, WF = await import('./src/tools/windowFit.js'), SL = await import('./src/tools/slab.js'), WN = await import('./src/world/windows.js');
+    const q = [0, 0, 0, 1], col = (x, z, y0, h) => ({ type: 'column', sec: 'sq', a: 300, n: 10, course: 'block', tilt: [0, 0], x: x * S, z: z * S, y0, h: h * S, dep: 0, stage: 4, cage: true, fill: 1, on: 'concrete' });
+    const cast = (at, stripped) => { const P = SL.findPileSlab(tc, at, null, null, undefined, 0); if (!P?.rec) return null; const sl = tc.objects.add(P.rec), Hm = sl.H / S;
+      tc.objects.update(sl.id, { lv: sl.lv.map(() => Math.round(Hm)), fill: 1, castT: tc.clock - 1e6, pourT: tc.clock - 1e6, wetT: tc.clock - 1e6, ...(stripped ? { stripped: true } : {}) }); tc.simulate(0.05); return tc.objects.get(sl.id); };
+    const cinder = (x, z, y, r) => ({ type: 'unit', free: true, kind: 'cinder', p: [x * S, y + (12 + r * 198 + 94) * S, z * S], q, s: [390 * S, 188 * S, 190 * S], bedT: 10 * S });
+    const ops = () => WF.findOpenings(tc), near = (L, x, z) => L.find((op) => Math.abs(op.x / S - x) < 150 && Math.abs(op.z / S - z) < 150);
+    // ---- A: a frame 3 × 3 columns (3,6 m) on a slab on short piles — the floor; the slab on the columns; in the bay x 1,0–4,6 at
+    // z 8,2 m cinder blocks from the column 1,2 m, 14 courses (0,2 m short of the soffit), the rest of the bay open
+    const X = [1000, 4600, 8200], g = tc.terrain.heightAt(4600 * S, 4600 * S);
+    tc.journal.act('p', {}, tc.clock, () => { for (const x of X) for (const z of X) tc.objects.add(col(x, z, g, 500)); }); tc.simulate(0.05);
+    const f1 = cast(new V(X[0] * S, g + 500 * S, X[0] * S), true), fl = f1 ? f1.top + f1.H : g;
+    tc.journal.act('c', {}, tc.clock, () => { for (const x of X) for (const z of X) tc.objects.add(col(x, z, fl, 3000)); }); tc.simulate(0.05);
+    const s2 = cast(new V(X[0] * S, fl + 3000 * S, X[0] * S), false);
+    o.slabs = !!(f1 && s2);
+    { const recs = []; for (let r = 0; r < 14; r++) for (let k = 0; k < 3; k++) { const a = 160 + 195 + k * 400 - (r % 2) * 0; recs.push(cinder(X[0] + a, X[2], fl, r)); }
+      tc.journal.act('w', {}, tc.clock, () => { for (const r of recs) tc.objects.add(r); }); for (let i = 0; i < 5; i++) tc.simulate(1 / 30); }
+    const inA = (op) => op.y0 > fl - 50 * S && op.x / S > 500 && op.x / S < 8700 && op.z / S > 500 && op.z / S < 8700;
+    { const L = ops().filter(inA), b = near(L, 2800, X[0]); o.propped = b && { ok: b.ok, why: b.why }; }
+    tc.objects.update(s2.id, { stripped: true }); tc.simulate(0.05);
+    { const L = ops().filter(inA), c = 4600 * S;
+      o.gridN = L.length; o.gridOk = L.filter((op) => op.ok).length;
+      o.inner = L.filter((op) => Math.abs(op.x / S - 4600) < 200 || Math.abs(op.z / S - 4600) < 200).length;   // (the middle axes: x = 4,6 or z = 4,6 m at a bay's middle)
+      o.out = L.filter((op) => (op.x - c) * Math.sin(op.yaw) + (op.z - c) * Math.cos(op.yaw) > 0).length;
+      const bare = near(L, 2800, X[0]); o.bare = bare && { ok: bare.ok, w: bare.w, h: bare.h, y0: Math.round((bare.y0 - fl) / S), head: Math.round((bare.y1 - s2.top) / S), t: bare.t, fits: !WN.windowFits('floor', bare.w, bare.h) };
+      const half = L.find((op) => Math.abs(op.z / S - X[2]) < 150 && op.x / S > 2300 && op.x / S < 4500);
+      o.half = half && { ok: half.ok, why: half.why, w: half.w, head: Math.round((half.y1 - s2.top) / S) }; }
+    // ---- B: two columns on the ground (no floor slab), the slab on them; cinder blocks outside each up to it, 14 courses — the bay
+    // between: the owner's case, an opening with the columns for jambs, the window in the plane of their axes; the bare bays — no floor
+    { const XB = [-9000, -5400], ZB = [1000, 4600], gb = tc.terrain.heightAt(-7200 * S, 2800 * S);
+      tc.journal.act('cb', {}, tc.clock, () => { for (const x of XB) for (const z of ZB) tc.objects.add(col(x, z, gb, 3000)); }); tc.simulate(0.05);
+      const sb = cast(new V(XB[0] * S, gb + 3000 * S, ZB[0] * S), true);
+      const recs = []; for (let r = 0; r < 14; r++) for (let k = 0; k < 6; k++) for (const sd of [-1, 1]) { const a = 160 + 195 + k * 400 + (r % 2) * 200; recs.push(cinder(sd < 0 ? XB[0] - a : XB[1] + a, ZB[1] + 40, gb, r)); }   // (the wall 40 mm off the columns' axis: the window goes on theirs)
+      tc.journal.act('wb', {}, tc.clock, () => { for (const r of recs) tc.objects.add(r); }); for (let i = 0; i < 5; i++) tc.simulate(1 / 30);
+      const L = ops(), w = near(L, -7200, ZB[1]), bare = near(L, -7200, ZB[0]);
+      o.walled = w && { ok: w.ok, why: w.why, w: w.w, head: Math.round((w.y1 - sb.top) / S), plane: Math.round(w.z / S - ZB[1]), t: w.t };
+      o.noFloor = bare && { ok: bare.ok, why: bare.why };
+      // (the window carried to it: it goes in — the live window shown, nothing red)
+      const wt = tc.wallTool; tc.setTool('wall'); tc.settings.wallKind = 'window'; tc.settings.windowKey = 'floor';
+      const cam = tc.camera, c = new V(-7200 * S, gb + 1500 * S, ZB[1] * S); cam.position.set(c.x, c.y + 0.1, c.z + 8000 * S); cam.lookAt(c); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
+      const pt = c.clone().project(cam), rect = tc.renderer.domElement.getBoundingClientRect(), ev = { clientX: rect.left + (pt.x + 1) / 2 * rect.width, clientY: rect.top + (1 - pt.y) / 2 * rect.height };
+      wt.carry = { kind: 'window', tray: true, snap: null }; wt._carryMove(c, ev);
+      o.live = !!tc.wallView.liveWin; o.why2 = wt.carry?.win?.why2 || null; wt.carry = null; tc.wallView.liveWin = null; }
+    // ---- C: two columns alone, the slab on them shifted 1 m toward +z (the house that way): the window faces −z (the realist)
+    { const XC = [9000, 12600], zc = -6000, gc = tc.terrain.heightAt(10800 * S, zc * S);
+      tc.journal.act('cc', {}, tc.clock, () => { for (const x of XC) tc.objects.add(col(x, zc, gc, 3000)); }); tc.simulate(0.05);
+      const P = SL.findPileSlab(tc, new V(XC[0] * S, gc + 3000 * S, zc * S), null, null, undefined, 1000);
+      if (P?.rec) { P.rec.o = [P.rec.o[0], P.rec.o[1] + 1000 * S]; const sl = tc.objects.add(P.rec); tc.objects.update(sl.id, { lv: sl.lv.map(() => Math.round(sl.H / S)), fill: 1, stripped: true }); tc.simulate(0.05); }
+      const c = near(ops(), 10800, zc); o.pair = c && { cos: +Math.cos(c.yaw).toFixed(2), why: c.why }; }
+    return o;
+  });
+  const J = (x) => JSON.stringify(x);
+  check('window between columns: the owner\'s case — a masonry wall up to two columns 0,2 m short of the slab cast on them: an opening, no lintel; the columns its jambs (3300 mm), the slab its head, the window in the plane of the columns\' axes as deep as they are; a floor-to-ceiling window goes in (the owner)', o.walled?.ok && Math.abs(o.walled.w - 3300) <= 15 && Math.abs(o.walled.head) <= 5 && Math.abs(o.walled.plane) <= 5 && o.walled.t === 300 && o.live && !o.why2, J(o));
+  check('window between columns: a frame 3 × 3 on a floor slab — 8 bays of the outline (one half laid: masonry and a column its jambs, the slab its head), none on the inner axes, each facing out; a bare bay 3300 × 3000 from the floor to the soffit (the realist)', o.slabs && o.gridN === 8 && o.gridOk === 8 && o.inner === 0 && o.out === 8 && o.bare?.ok && Math.abs(o.bare.w - 3300) <= 15 && Math.abs(o.bare.h - 3000) <= 15 && Math.abs(o.bare.y0) <= 5 && Math.abs(o.bare.head) <= 5 && o.bare.fits && o.half?.ok && Math.abs(o.half.head) <= 5, J(o));
+  check('window between columns: the slab still on its props — «strip it first»; columns on the bare ground — «no floor» (the realist)', o.propped && !o.propped.ok && /распалуб/.test(o.propped.why) && o.noFloor && !o.noFloor.ok && /нет пола/.test(o.noFloor.why), J(o));
+  check('window between columns: two columns alone — the window faces away from the slab\'s middle (the house), not by chance (the realist)', o.pair && o.pair.cos < -0.9, J(o.pair));
+  check('window between columns: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2i⁰. The excavator's cab from inside (the owner, 2026-11-19: «реалистичный вид с кабины … руки на настоящих джойстиках, чтобы
 // двигались за моим пальцем … ботинки на педалях, мониторы с логотипом … при повороте камеры руки не обрывались … большие пальцы не
 // вверх»): the driver seated, his head hidden, each hand on its grip as the sticks lean, the boots on the pedals, the thumbs not up;
