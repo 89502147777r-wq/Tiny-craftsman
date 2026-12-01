@@ -341,7 +341,10 @@ export class FacadeWork {
       if (L === 'eps') slot = [...slot, ...epsTrim(F, slot, (G) => this._rec(G))];
       if (L === 'pan') slot = this._panTrim(F, rec, slot, a) || slot;
       const ca = (slot[0] + slot[2]) / 2, cy = (slot[1] + slot[3]) / 2;
-      if (ca < a0 - MM(40) || ca > a1 + MM(40) || cy < y0 - MM(40) || cy > y1 + MM(40)) continue;
+      // (its middle in the area — or, the area narrower than a board (a pier, a cheek's end, 300 wide), the board over it: else
+      // every other row of the bond, its boards' middles off the face, was left out — the end in pieces, the realist)
+      const narrowA = a1 - a0 < slot[2] - slot[0] - MM(1) && slot[0] < a0 + MM(1) && slot[2] > a1 - MM(1);
+      if ((!narrowA && (ca < a0 - MM(40) || ca > a1 + MM(40))) || cy < y0 - MM(40) || cy > y1 + MM(40)) continue;
       if (out.some((q) => sameSlot(q, slot))) continue;
       const piece = cutPiece(F, slot, off);
       if (!this._why(F, rec, L, slot, piece, out)) out.push(slot);

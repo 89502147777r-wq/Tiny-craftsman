@@ -22,6 +22,14 @@ export async function setup() {
   const o = WF.recessAt(tc, new V(0, fy, -1000 * S));
   if (o) tc.objects.add({ type: 'window', key: 'floor', col: 'anth', recess: true, w: o.w, h: o.h, t: o.t, x: o.x, y: o.y0, z: o.z, yaw: o.yaw });
   tc.wallView.dirty = true; for (let i = 0; i < 5; i++) tc.simulate(1 / 30);
+  // (365: the recess finished — the cheeks plastered white over the insulation as the facade does them, the slab's front edge
+  // with the fascia and its soffit back to the glass)
+  const FC = await import('/src/world/facade.js'), RL = await import('/src/world/railing.js'), { ext, OFF, CELL, cutPiece, ck, runsOf } = FC;
+  const FT = tc.wallTool.facade, st = tc.settings;
+  const allCells = (F) => { const e = ext(F, OFF.fin), set = new Set(); for (let j = Math.floor(e[1] / CELL); j * CELL < e[3]; j++) for (let i = Math.floor(e[0] / CELL); i * CELL < e[2]; i++) { const a = (i + 0.5) * CELL, y = (j + 0.5) * CELL; if (a > e[0] && a < e[2] && y > e[1] && y < e[3] && cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) set.add(ck(i, j)); } return runsOf(set); };
+  for (const F of FT.faces().filter((F) => F.cheek)) { st.facLayer = 'eps'; const sl = FT._areaSlots(F, ext(F, 0)).slots, cells = allCells(F); FT._save(F, { eps: sl }, 'cu'); FT._save(F, { glue: cells, mesh: [ext(F, OFF.loose)], emb: cells, pl: { 'bark:white': cells } }, 'cu'); }
+  { const fr = RL.findRail(tc, new V(0, h.top + h.H, (Z[1] + 1750) * S), 'ral7016'); if (fr && !fr.why) tc.objects.add(fr.rec); }
+  tc.wallView.dirty = true; for (let i = 0; i < 10; i++) tc.simulate(1 / 30);
   const zg = o ? o.z / S : -1000;
   return { front: [0, fy + 1500 * S, zg * S], grate: [0, fy, (zg + 120) * S], top: [800 * S, h.top - 50 * S, zg * S], side: [X[1] * S - 0.02, fy + 300 * S, zg * S] };
 }
@@ -30,4 +38,6 @@ export const views = [
   { name: 'grate', at: 'grate', yaw: 0.5, pitch: 0.6, dist: 0.9 },
   { name: 'top joint', at: 'top', yaw: 0.4, pitch: -0.35, dist: 1.0 },
   { name: 'cheek', at: 'side', yaw: -0.6, pitch: 0.25, dist: 1.2 },
+  { name: 'soffit', at: 'top', yaw: 0.3, pitch: -0.5, dist: 2.2 },
+  { name: 'front low', at: 'front', yaw: -0.25, pitch: 0.05, dist: 6 },
 ];
