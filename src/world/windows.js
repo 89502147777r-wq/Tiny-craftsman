@@ -128,14 +128,23 @@ export function glazing(G, x0, y0, x1, y1, z, gap = 16) {
 export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
   const P = WINDOWS[key], M = mats(), gap = 18, rec = !!opt.recess && !!P.floor;
   const G = { frame: [], inner: [], seal: [], bead: [], glass: [], spacer: [], chrome: [], board: [], foam: [], tapeOut: [], tapeIn: [], sillF: [], grate: [] };
-  const X0 = -w / 2 + gap, X1 = w / 2 - gap, Y0 = rec ? 60 : P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = h - (opt.recess ? 25 : gap);   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
+  // (a recess's frame is made narrower by the finish that laps 25 onto it — 100 on the cheeks, 134 under the soffit (the realist):
+  // extension profiles of its colour fill from it to the masonry and to the concrete, the sliding joint 25 over them)
+  const X0 = rec ? -w / 2 + 75 : -w / 2 + gap, X1 = rec ? w / 2 - 75 : w / 2 - gap, Y0 = rec ? 60 : P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = rec ? h - 109 : h - (opt.recess ? 25 : gap);   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
   const zF = t / 2 - 35 - 70;   // the frame stands in the outer part of the wall, 70 in from its face
+  if (rec) {
+    // the extension profiles: each side from the floor's profile to the top, over the frame to the sliding joint; the joint's tape
+    for (const sd of [-1, 1]) box(G.frame, sd * (w / 2 - 37.5), (Y0 + h - 25) / 2, zF, 75, h - 25 - Y0, 70);
+    box(G.frame, 0, (Y1 + h - 25) / 2, zF, X1 - X0, h - 25 - Y1, 70);
+    box(G.tapeOut, 0, h - 12.5, zF, w, 25, 60);
+  } else {
   // the foam in the gap round it, a little back from the faces of the frame
   sweep(G.foam, X0 - gap, Y0 - gap, X1 + gap, Y1 + gap, [[0, -28], [0, 28], [gap, 28], [gap, -28]], zF);
   // over it the tapes: outside the grey pre-compressed tape (ПСУЛ — the foam must stay dry),
   // inside the foil vapour barrier tape
   sweep(G.tapeOut, X0 - gap - 6, Y0 - gap - 6, X1 + gap + 6, Y1 + gap + 6, [[0, 34], [0, 36], [gap + 14, 36], [gap + 14, 34]], zF, P.sill ? [0, 1, 1, 1] : [1, 1, 1, 1]);
   sweep(G.tapeIn, X0 - gap - 6, Y0 - gap - 6, X1 + gap + 6, Y1 + gap + 6, [[0, -36], [0, -34], [gap + 14, -34], [gap + 14, -36]], zF, P.sill ? [0, 1, 1, 1] : [1, 1, 1, 1]);
+  }
   if (P.slide) {
     // the portal: a deep frame, two big panels in two tracks, the one inside slides over
     sweep(G.frame, X0, Y0, X1, Y1, PROF.slideFrame, zF);
@@ -225,7 +234,7 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
     // the warm support profile under the frame (PUR, 60 high, 90 deep) on the slab
     box(G.tapeOut, (X0 + X1) / 2, Y0 / 2, zF, X1 - X0, Y0, 90);
     // outside along it: a linear drain, its stainless slot grate 120 wide over a dark channel, 15 mm off the frame
-    const zc = zF + 35 + 15 + 60, L = X1 - X0 + 2 * gap;
+    const zc = zF + 35 + 15 + 60, L = w - 2 * 108 - 20;   // (between the faces of the cheeks' finish, 10 off each)
     box(G.seal, 0, 0.5, zc, L, 1, 120);
     // (its top 3 mm over the floor outside: the channel is set in the concrete)
     for (const sd of [-1, 1]) box(G.grate, 0, 2, zc + sd * 56, L, 2, 8);
@@ -237,7 +246,7 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
   const kit = windowKit(key);
   if (kit) {
     for (const k of ['frame', 'inner', 'seal', 'bead', 'glass', 'spacer', 'chrome']) G[k] = [];
-    if (rec) { const zc = zF + 35 + 15 + 60; box(G.seal, 0, 0.5, zc, X1 - X0 + 2 * gap, 1, 120); }
+    if (rec) { const zc = zF + 35 + 15 + 60; box(G.seal, 0, 0.5, zc, w - 2 * 108 - 20, 1, 120); }
     // (the aluminium one: frame by frame on the coupling mullions, row by row over the transom)
     if (P.narrow && !P.slide) {
       const CW = 60, nf = Math.max(1, Math.ceil((X1 - X0) / 6000)), fw = (X1 - X0 - (nf - 1) * CW) / nf, yT = Y1 - Y0 > 3200 ? Y0 + 2700 : null;
@@ -257,7 +266,7 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
   }
   g.scale.setScalar(S);
   g.userData.window = { key, w, h, col };
-  if (P.narrow && !P.slide) Object.assign(g.userData.window, { frames: Math.max(1, Math.ceil((X1 - X0) / 6000)), rows: Y1 - Y0 > 3200 ? 2 : 1, Y0, Y1, grate: G.grate.length > 0, grateTop: G.grate.length ? Math.max(...G.grate.map((q) => { q.computeBoundingBox(); return q.boundingBox.max.y; })) : null });
+  if (P.narrow && !P.slide) Object.assign(g.userData.window, { frames: Math.max(1, Math.ceil((X1 - X0) / 6000)), rows: Y1 - Y0 > 3200 ? 2 : 1, Y0, Y1, grate: G.grate.length > 0, grateTop: G.grate.length ? Math.max(...G.grate.map((q) => { q.computeBoundingBox(); return q.boundingBox.max.y; })) : null, grateL: G.grate.length ? Math.max(...G.grate.map((q) => { q.computeBoundingBox(); return q.boundingBox.max.x; })) * 2 : null, X0 });
   return g;
 }
 

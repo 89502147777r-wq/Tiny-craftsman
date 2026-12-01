@@ -4,6 +4,7 @@ import { MODEL_SCALE } from '../config.js';
 import { canvas, asTex, normalOf } from './roof.js';
 import { wallLines, masonry, findOpenings } from '../tools/windowFit.js';
 import { beltContains } from '../tools/belt.js';
+import { secOf, fillOf } from './columns.js';
 import { gableWalls } from './pitched.js';
 import { houseOutside } from '../tools/pitchedTool.js';
 import { printLogo } from './brandPrint.js';
@@ -508,6 +509,50 @@ export function facadeFaces(objects) {
     if (best[1]) { F.a1 = best[1].aG; F.wrap1 = wrap; F.cn1 = { G: best[1].G, aF: best[1].bF }; }
     if (best[0]) { F.a0 = best[0].aG; F.wrap0 = wrap; F.cn0 = { G: best[0].G, aF: best[0].bF }; }
   });
+  // the cheeks of a recess (365): the walls either side of glazing set back under a slab — their faces toward the glass are
+  // outside from the frame's outer face (the glass line + 35) out to the cheek's front end; insulated and finished as the facade
+  // (the realist: the coats lap onto the frame), up to the soffit's cladding (the slab's edge fascia: 134 under the concrete)
+  for (const r of objects.all('window')) {
+    if (!r.recess) continue;
+    const legs = r.corner ? [[r.corner.dA, -1, r.corner.wA, r.corner.dB], [r.corner.dB, -1, r.corner.wB, r.corner.dA]].map(([d, , wl, o]) => {
+      // a leg of corner glazing: from the corner along d to its support; its glass 105 in from O across (toward o); out = −o
+      const Q = MM(105), O = r.corner.O, L = MM(wl);
+      return { e: [O[0] + d[0] * L + o[0] * Q, O[1] + d[1] * L + o[1] * Q], toWin: [-d[0], -d[1]], out: [-o[0], -o[1]] };
+    }) : (() => { const ux = Math.cos(r.yaw), uz = -Math.sin(r.yaw), out = [Math.sin(r.yaw), Math.cos(r.yaw)], hw = MM(r.w) / 2;
+      return [1, -1].map((sd) => ({ e: [r.x + ux * hw * sd, r.z + uz * hw * sd], toWin: [-ux * sd, -uz * sd], out })); })();
+    for (const { e, toWin, out } of legs) {
+      // the cheek: the units against the glass's end, beyond it (away from the window), reaching out past the glass line
+      const eu = e[0] * -toWin[0] + e[1] * -toWin[1], eo = e[0] * out[0] + e[1] * out[1];
+      let front = -Infinity, top = -Infinity, hw = 0;
+      for (const b of units) {
+        const bu = b.x * -toWin[0] + b.z * -toWin[1], xu = across(b, -toWin[0], -toWin[1]), bo = b.x * out[0] + b.z * out[1], xo = across(b, out[0], out[1]);
+        if (Math.abs(bu - xu - eu) > MM(25) || bo + xo < eo + MM(50) || b.bot > r.y + MM(400)) continue;
+        front = Math.max(front, bo + xo); top = Math.max(top, b.top); hw = Math.max(hw, xu);
+      }
+      if (!Number.isFinite(front) || front - eo < MM(200)) continue;
+      let colU = null;
+      // a column the cheek runs into at its front (a frame's corner): the cheek goes on over its face to its front (its face up
+      // to 100 proud of the wall's — inside the insulation)
+      for (const c of objects.all('column')) {
+        const a = MM(secOf(c).a) / 2, cu = c.x * -toWin[0] + c.z * -toWin[1], co = c.x * out[0] + c.z * out[1];
+        if (!(fillOf(c) > 0.5) || cu - a > eu + 2 * hw || cu + a < eu || co - a - front > MM(150) || co + a < front) continue;   // (the wall laid up to it, or a joint short of it — the coats bridge that)
+        if (co + a > front) { front = co + a; colU = [cu - a, cu + a]; }
+      }
+      // the cheek's end face, out across the wall's end (to its outer face): finished too, the cheek's coats round its corner
+      { let fu = [-toWin[0], -toWin[1]]; if (fu[0] < -1e-6 || (Math.abs(fu[0]) < 1e-6 && fu[1] < 0)) fu = [-fu[0], -fu[1]];
+        const nx = -fu[1], nz = fu[0], sg = out[0] * nx + out[1] * nz > 0 ? 1 : -1, ep = [e[0] + out[0] * (front - eo), e[1] + out[1] * (front - eo)];
+        // (across the wall's end — or across the column's front, its whole width)
+        const u0 = colU ? colU[0] : eu, u1 = colU ? colU[1] : eu + 2 * hw, sgU = -toWin[0] * fu[0] - toWin[1] * fu[1];
+        const P = ep[0] * nx + ep[1] * nz, a0 = u0 * sgU, a1 = u1 * sgU;
+        faces.push({ ux: fu[0], uz: fu[1], nx, nz, sg, P, a0: Math.min(a0, a1), a1: Math.max(a0, a1), y0: r.y + MM(25), y1: Math.max(top, r.y + MM(r.h) - MM(142)), holes: [], hw, wrap0: false, wrap1: false, ledge: false, ru: Math.sign(fu[0] * sg * nz - fu[1] * sg * nx) || 1, cheek: 'end' }); }
+      front += MM(100);   // (the cheek's coats on past the corner by the end face's insulation)
+      // the face's own frame: along it u (canonical: ux ≥ 0), n = (−uz, ux), sg — toward the window
+      let fu = [out[0], out[1]]; if (fu[0] < -1e-6 || (Math.abs(fu[0]) < 1e-6 && fu[1] < 0)) fu = [-fu[0], -fu[1]];
+      const nx = -fu[1], nz = fu[0], sg = toWin[0] * nx + toWin[1] * nz > 0 ? 1 : -1, P = e[0] * nx + e[1] * nz;
+      const ga = (e[0] + out[0] * MM(35)) * fu[0] + (e[1] + out[1] * MM(35)) * fu[1], fa = (e[0] + out[0] * (front - eo)) * fu[0] + (e[1] + out[1] * (front - eo)) * fu[1];
+      faces.push({ ux: fu[0], uz: fu[1], nx, nz, sg, P, a0: Math.min(ga, fa), a1: Math.max(ga, fa), y0: r.y + MM(25), y1: Math.max(top, r.y + MM(r.h) - MM(142)), holes: [], hw, wrap0: false, wrap1: false, ledge: false, ru: Math.sign(fu[0] * sg * nz - fu[1] * sg * nx) || 1, cheek: true });
+    }
+  }
   // up the ring beam cast on the wall (its band over the top course) and the gables of the
   // roof (built with it, not of units): the face goes up to the gable's slopes — the part
   // over them a hole in 100 mm steps

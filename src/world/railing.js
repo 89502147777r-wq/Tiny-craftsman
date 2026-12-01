@@ -92,12 +92,42 @@ export function findRail(app, p, fascia = null) {
   if (!why && hi - lo < MM(400)) why = 'Здесь слишком короткий свободный край';
   const A = [r.a[0] + u[0] * lo, r.a[1] + u[1] * lo], B = [r.a[0] + u[0] * hi, r.a[1] + u[1] * hi];
   const rec = { type: 'rail', slab: b.id, a: A.map((v) => +v.toFixed(6)), b: B.map((v) => +v.toFixed(6)), y: +r.y.toFixed(6), out: r.out.map((v) => +v.toFixed(5)) };
-  if (fascia) { rec.fascia = fascia; rec.h = +b.H.toFixed(6); }
+  if (fascia) { rec.fascia = fascia; rec.h = +b.H.toFixed(6); const sf = soffitStrips(app, b, r, u, lo, hi); if (sf.length) rec.soffit = sf; }
   // (a terrace's concrete upstand on this edge: the railing's shoe on its top, the fascia up over its face)
   { const m = [(A[0] + B[0]) / 2 - r.out[0] * b.c * 0.5, (A[1] + B[1]) / 2 - r.out[1] * b.c * 0.5], [fs, ft] = toFrame(b, m[0], m[1]), i = Math.floor(fs / b.c), j = Math.floor(ft / b.c);
     const U = app.objects.all('belt').find((q) => q.kind === 'upstand' && q.slab === b.id && q.fill > 0.9 && i >= 0 && j >= 0 && i < q.ni && j < q.nj && plan(q).mask[j * q.ni + i]);
     if (U) rec.up = +U.H.toFixed(6); }
   return { rec, len: Math.round((hi - lo) / S), why };
+}
+
+// the glass lines of a recessed window (windowFit.recessAt; 365): [{ p0, p1, out, cornerAt }] — model coords; a corner glazing's
+// two legs, each from the corner (cornerAt 0) to its support
+export function recessGlass(w) {
+  if (!w.recess) return [];
+  if (w.corner) {
+    const { O, dA, dB, wA, wB } = w.corner, Q = MM(105), P = [O[0] + (dA[0] + dB[0]) * Q, O[1] + (dA[1] + dB[1]) * Q];
+    return [[dA, dB, wA], [dB, dA, wB]].map(([d, o, wl]) => ({ p0: P, p1: [O[0] + d[0] * MM(wl) + o[0] * Q, O[1] + d[1] * MM(wl) + o[1] * Q], out: [-o[0], -o[1]], cornerAt: 0 }));
+  }
+  const ux = Math.cos(w.yaw), uz = -Math.sin(w.yaw), hw = MM(w.w) / 2;
+  return [{ p0: [w.x - ux * hw, w.z - uz * hw], p1: [w.x + ux * hw, w.z + uz * hw], out: [Math.sin(w.yaw), Math.cos(w.yaw)], cornerAt: null }];
+}
+// the soffit of the slab's edge over recessed glazing (365): the strips under it from the edge back to the frame's outer face
+// (the glass line + 35) → [[s0, s1, depth]] mm, s along the rail from its start (lo); a corner's leg on to the run's end
+function soffitStrips(app, b, r, u, lo, hi) {
+  const out = [], L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+  for (const w of app.objects.all('window')) {
+    if (!w.recess || Math.abs(w.y + MM(w.h) - b.top) > MM(80)) continue;   // (its top under this slab's soffit)
+    for (const g of recessGlass(w)) {
+      if (g.out[0] * r.out[0] + g.out[1] * r.out[1] < 0.99) continue;
+      const d = (r.a[0] - g.p0[0]) * r.out[0] + (r.a[1] - g.p0[1]) * r.out[1];
+      if (d < MM(100) || d > MM(6000)) continue;
+      let s0 = (g.p0[0] - r.a[0]) * u[0] + (g.p0[1] - r.a[1]) * u[1], s1 = (g.p1[0] - r.a[0]) * u[0] + (g.p1[1] - r.a[1]) * u[1];
+      if (g.cornerAt === 0) { if (s0 < s1) s0 = 0; else s0 = L; }   // (the corner's square out to the other edge: this leg's strip)
+      const a = Math.max(lo, Math.min(s0, s1)), c = Math.min(hi, Math.max(s0, s1));
+      if (c - a > MM(100)) out.push([Math.round((a - lo) / S), Math.round((c - lo) / S), Math.round((d - MM(35)) / S)]);
+    }
+  }
+  return out;
 }
 
 let MATS = null;
@@ -151,6 +181,21 @@ function buildFascia(r, ghost, reveal = 1) {
     const x0 = -ext + k * (pw + F.joint), x1 = x0 + pw;
     box('face', x0, x1, yb, yt, z0, z1);
     if (!(up > 0)) box('face', x0, x1, yt - F.t, yt, 0, z1); box('face', x0, x1, yb, yb + F.t, 0, z1);
+  }
+  // the soffit over recessed glazing (r.soffit [[s0, s1, depth]]): mineral wool 100 dowelled to the slab's underside, the
+  // subframe, the cassettes 4 mm 130 under the concrete (the realist: the recess's ceiling ~120 lower than the soffit inside —
+  // a step at the top of the glass), from the edge back to the frame's face, ≤ 2 m × 1,5 m with 12 mm open joints (the joints read); the fascia's
+  // bottom return 16 under them — the drip
+  if (reveal >= 1) for (const [s0, s1, dep] of r.soffit || []) {
+    const yS = -H, yP = -H - F.gap;
+    box('wool', s0, s1, yS - F.wool, yS, -dep, 0);
+    box('dark', s0, s1, yS - F.wool - 3, yS - F.wool - 1, -dep, 0);
+    for (let x = s0 + 150; x < s1 - 100; x += F.bracket) box('sub', x - 20, x + 20, yP + 4, yS, -dep + 50, -60);
+    const nx = Math.max(1, Math.ceil((s1 - s0) / 2000)), px = (s1 - s0 - (nx - 1) * F.joint) / nx, nz = Math.max(1, Math.ceil(dep / 1500)), pz = (dep - (nz - 1) * F.joint) / nz;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const x0 = s0 + i * (px + F.joint), z1 = -j * (pz + F.joint);
+      box('face', x0, x0 + px, yP - F.t, yP, z1 - pz, z1);
+    }
   }
   const g = new THREE.Group();
   for (const [k, list] of Object.entries(G)) {
