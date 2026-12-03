@@ -316,7 +316,7 @@ export class FacadeWork {
     else if ((rec?.[L] || []).some(over) || more.some(over)) why = 'Это место уже закрыто';
     else if (L === 'mw' && (rec?.eps?.length || rec?.pan?.length)) why = 'Здесь мокрый фасад — вентфасад на него не делают';
     else if (L === 'mw' && !(rec?.br || []).some(([a, y]) => inR([slot[0] - MM(300), slot[1] - MM(800), slot[2] + MM(300), slot[3] + MM(800)], a, y))) why = 'Сначала кронштейны: минвату ставят между ними (они проходят сквозь плиту)';
-    else if (L === 'vp' && !railsHold(rec, piece)) why = 'Панель крепят к направляющим: под ней нужно минимум две (на её краях — на стыках)';
+    else if (L === 'vp' && !railsHold(rec, piece, F)) why = 'Панель крепят к направляющим: под ней нужно минимум две (на её краях — на стыках)';
     else if (L === 'pan') {
       // on the insulation, not over the plaster
       // (its points under the face's top: by a gable's slope the panel is cut along it)
@@ -345,7 +345,8 @@ export class FacadeWork {
       // (its middle in the area — or, the area narrower than a board (a pier, a cheek's end, 300 wide), the board over it: else
       // every other row of the bond, its boards' middles off the face, was left out — the end in pieces, the realist)
       const narrowA = a1 - a0 < slot[2] - slot[0] - MM(1) && slot[0] < a0 + MM(1) && slot[2] > a1 - MM(1);
-      if ((!narrowA && (ca < a0 - MM(40) || ca > a1 + MM(40))) || cy < y0 - MM(40) || cy > y1 + MM(40)) continue;
+      const narrowY = y1 - y0 < slot[3] - slot[1] - MM(1) && slot[1] < y0 + MM(1) && slot[3] > y1 - MM(1);   // (a band lower than a panel — a slab's edge)
+      if ((!narrowA && (ca < a0 - MM(40) || ca > a1 + MM(40))) || (!narrowY && (cy < y0 - MM(40) || cy > y1 + MM(40)))) continue;
       if (out.some((q) => sameSlot(q, slot))) continue;
       const piece = cutPiece(F, slot, off);
       if (!this._why(F, rec, L, slot, piece, out)) out.push(slot);

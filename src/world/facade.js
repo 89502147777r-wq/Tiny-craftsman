@@ -438,7 +438,10 @@ function frameFaces(app, units, opens, faces) {
       if (units.some((u) => { const d = dIn(u.x, u.z), a = al(u.x, u.z); return d > -MM(50) && d < MM(700) && a > a0 && a < a1 && u.top > y0 && u.bot < y1; })) continue;
       const near = mine.filter((r) => { const d = dIn(r.x, r.z), h = MM(secOf(r).a) / 2; return d - h > -MM(20) && d - h < MM(400); });
       if (!near.length) continue;
-      const deep = crawl ? [] : near.map((r) => { const h = MM(secOf(r).a) / 2, a = al(r.x, r.z), d = dIn(r.x, r.z) - h; return [a - h, r.y0, a + h, colTop(r), Math.max(0, d)]; }).filter((q) => q[4] > MM(5));
+      // (a column at the slab's corner, back from both edges by the overhang: the coats fill the corner — its first layer out to the face's
+      // end, no strip of air between the column and the corner)
+      const toEnd = (lo, hi) => [lo - a0 < MM(150) ? a0 : lo, a1 - hi < MM(150) ? a1 : hi];
+      const deep = crawl ? [] : near.map((r) => { const h = MM(secOf(r).a) / 2, a = al(r.x, r.z), d = dIn(r.x, r.z) - h, [lo, hi] = toEnd(a - h, a + h); return [lo, r.y0, hi, colTop(r), Math.max(0, d)]; }).filter((q) => q[4] > MM(5));
       // what the coats are fixed to: the slab's edge, the columns (the brackets of a ventilated facade only there, 50 off their edges)
       const solid = [[a0, sl.top, a1, y1], ...(crawl ? [] : near.map((r) => { const h = MM(secOf(r).a) / 2, a = al(r.x, r.z); return [a - h, r.y0, a + h, colTop(r)]; }))];
       const colAx = crawl ? [] : near.map((r) => al(r.x, r.z));
@@ -466,7 +469,7 @@ function frameFaces(app, units, opens, faces) {
       }
       // (between the columns, under the slab, where no glazing is: air — no coats there (a bay not an opening yet, the overhang past the last column))
       if (!crawl) {
-        const iv = [...solid.slice(1).map((q) => [q[0], q[2]]), ...holes.map((h) => [h[0], h[2]])].sort((p, q) => p[0] - q[0]);
+        const iv = [...solid.slice(1).map((q) => toEnd(q[0], q[2])), ...holes.map((h) => [h[0], h[2]])].sort((p, q) => p[0] - q[0]);
         let at = a0; for (const [p, q] of iv) { if (p > at + MM(20)) holes.push([at, y0, p, sl.top, 0]); at = Math.max(at, q); }
         if (a1 > at + MM(20)) holes.push([at, y0, a1, sl.top, 0]);
       }
@@ -797,13 +800,13 @@ export function ventSlot(F, a, y, kind, mod) {
 }
 // whether the panel (its pieces as cut to the face: by an opening it is shorter) rests on rails: in
 // it (a joint rail at its edge counts) running over most of its height — two, a narrow strip one
-export function railsHold(rec, pieces) {
+export function railsHold(rec, pieces, F = null) {
   if (!pieces.length) return false;
   // (each piece as cut — by an opening a panel falls into strips: each on its own rails)
   return pieces.every(([a0, y0, a1, y1]) => {
     if (a1 - a0 < MM(60) || y1 - y0 < MM(60)) return true;
     const n = (rec?.rl || []).filter(([a, r0, r1]) => a >= a0 - MM(5) && a <= a1 + MM(5) && Math.min(r1, y1) - Math.max(r0, y0) > Math.min(y1 - y0, MM(300)) * 0.6).length;
-    return n >= (a1 - a0 < MM(450) ? 1 : y1 - y0 <= MM(330) ? Math.max(1, Math.floor((a1 - a0) / MM(700))) : 2);   // (a low strip — a slab's band over glass: on its short rails, one per 600)
+    return n >= (a1 - a0 < MM(F?.frame ? 700 : 450) ? 1 : y1 - y0 <= MM(330) ? Math.max(1, Math.floor((a1 - a0) / MM(700))) : 2);   // (a low strip — a slab's band over glass: on its short rails, one per 600)
   });
 }
 // a board at a corner of the house: never out in the air — round the corner it runs on over the end
