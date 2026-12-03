@@ -54,6 +54,7 @@ import { buildBitumen } from './world/bitumen.js';
 import { Budget } from './core/budget.js';
 import { HandTools } from './world/handTools.js';
 import { initLang, LANG } from './i18n/i18n.js';
+import { tameGlass } from './world/machines/models.js';
 
 const app = (window.__tc = { ready: false, BUILD });
 
@@ -904,6 +905,10 @@ function saveNow(force = false) {
 app.saveNow = saveNow;
 // camera/tool track is saved now and then even without edits (when nothing is going on)
 setInterval(() => { if (app.ready && !document.hidden) lazySave(); }, 60000);
+// (a guard: glass with transmission anywhere in the scene — a model's, a drawn one — doubles every frame's drawing while it is on the
+// screen (the owner's phone hung and reloaded on the skid steer's view from behind); made plain see-through glass, counted for the tests)
+app.glassTamed = 0;
+setInterval(() => { if (!app.ready || document.hidden) return; let n = 0; app.scene.traverse((o) => { for (const m of o.material ? [o.material].flat() : []) if (m?.transmission > 0) n++; }); if (n) { tameGlass(app.scene); app.glassTamed += n; console.warn('glass with transmission made plain:', n); } }, 3000);
 
 app.exportProject = () => {
   app.shovelTool.finish();
