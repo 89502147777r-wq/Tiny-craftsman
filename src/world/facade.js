@@ -803,7 +803,7 @@ export function railsHold(rec, pieces) {
   return pieces.every(([a0, y0, a1, y1]) => {
     if (a1 - a0 < MM(60) || y1 - y0 < MM(60)) return true;
     const n = (rec?.rl || []).filter(([a, r0, r1]) => a >= a0 - MM(5) && a <= a1 + MM(5) && Math.min(r1, y1) - Math.max(r0, y0) > Math.min(y1 - y0, MM(300)) * 0.6).length;
-    return n >= (a1 - a0 < MM(450) ? 1 : 2);
+    return n >= (a1 - a0 < MM(450) ? 1 : y1 - y0 <= MM(330) ? Math.max(1, Math.floor((a1 - a0) / MM(700))) : 2);   // (a low strip — a slab's band over glass: on its short rails, one per 600)
   });
 }
 // a board at a corner of the house: never out in the air — round the corner it runs on over the end
