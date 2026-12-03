@@ -6,7 +6,7 @@ import { uStrength } from './lintels.js';
 import { boxOf, beltTopAt } from './freeBrick.js';
 import { isSlab } from './slab.js';
 import { LANG } from '../i18n/i18n.js';
-import { COURSES, COL_TYPES, PILE_DEP, BORE_DEP, holeR, secOf, typeOf, courseH, axisAt, colTop, colBot, cageOn, formOn, fillOf, castDone } from '../world/columns.js';
+import { COURSES, COL_TYPES, PILE_DEP, BORE_DEP, holeR, secOf, typeOf, courseH, minCourses, axisAt, colTop, colBot, cageOn, formOn, fillOf, castDone } from '../world/columns.js';
 
 // Columns and piles by the finger («Фундамент → Колонны и сваи», columns.js). «Размеры» — sliders: the
 // section, the height (in courses of the masonry), the slope and its side; they show the column picked
@@ -46,7 +46,7 @@ export class ColumnWork {
   get spec() { return secOf({ sec: this.type, a: this.a }); }
   get sec() { return this.type; }
   get course() { return COURSES[this.s.colCourse] ? this.s.colCourse : 'block'; }
-  get n() { return Math.max(1, Math.min(60, this.s.colN || (this.course === 'brick' ? 36 : this.course === 'cinder' ? 14 : 11))); }
+  get n() { return Math.max(this.type === 'pile' ? 1 : minCourses(this.course), Math.min(60, this.s.colN || (this.course === 'brick' ? 36 : this.course === 'cinder' ? 14 : 11))); }
   get tiltDeg() { return Math.max(0, Math.min(40, Math.round(this.s.colTilt || 0))); }   // (to 40°: the branches of a tree column)
   get dirDeg() { return ((Math.round((this.s.colDir || 0) / 45) * 45) % 360 + 360) % 360; }
   get rec() { return this.app.objects.get(this.sel) || null; }
