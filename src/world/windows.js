@@ -309,30 +309,51 @@ function kitWindow(g, kit, P, X0, X1, Y0, Y1, zF, col, M) {
 // at the outer corner at the bottom of the opening; local x along leg A (from the corner toward its
 // masonry), local z along leg B — both glass lines 105 mm in from the outer faces, meeting there.
 export function buildCorner(c, h, col = 'anth') {
-  const M = mats(), G = { frame: [], seal: [], glass: [], spacer: [] }, Q = 105, gap = 18, F = 50, low = c.floor ? -40 : 10 + gap;
+  // (373, the realist: the frame fixed all round — on a warm support profile 60 over a bare floor, 12 mm to the support with the
+  // joint closed, the head a sliding channel tight under the slab with the glass 25 into it; fields ≤ 3 m between mullions 50,
+  // a transom at 2,7 m over 3,2 m; the stepped unit — one outer pane over the corner, the black enamel and the spacer at its edge)
+  const M = mats(), G = { frame: [], seal: [], glass: [], spacer: [] }, Q = 105, gap = 12, F = 50, low = c.floor ? 60 : 28, FIELD = 3000;
   const legs = [[c.wA, false], [c.wB, true]];
+  const glassTop = h - 25, tr = h - low > 3200 ? 2700 : null;
+  const info = { low, gap, glassTop, head: h, transom: tr, fields: [] };
   for (const [w, B] of legs) {
-    // in the leg's own terms: s along it from the corner, n across (0 = its glass line)
-    const bx = (s0, s1, y0, y1, n0, n1) => { const sm = (s0 + s1) / 2, nm = (n0 + n1) / 2; if (B) box(G.frame, Q + nm, (y0 + y1) / 2, sm, n1 - n0, y1 - y0, s1 - s0); else box(G.frame, sm, (y0 + y1) / 2, Q + nm, s1 - s0, y1 - y0, n1 - n0); };
-    const end = w - gap;
-    // the frame at the masonry, along the floor and the slab (none in the corner)
-    bx(end - F, end, low, h - gap, -35, 35);
-    bx(Q - 12, end, low, low + F, -35, 35);
-    bx(Q - 12, end, h - gap - F, h - gap, -35, 35);
-    if (c.floor) bx(Q, end, 0, 4, -45, 45);
-    // the unit: two panes; the outer one runs on to the corner over the other leg's edge (stepped)
-    const y0 = low + F + 2, y1 = h - gap - F - 2;
-    // (outside is toward n < 0: the outer pane runs on to the other leg's outer pane, the inner
-    // one stops at the other's inner pane — the panes of the two legs butt, the silicone between)
-    for (const [dn, s0] of [[-12, Q - 15], [12, Q + 9]]) {
-      const s1 = end - F - 2;
-      if (B) box(G.glass, Q + dn, (y0 + y1) / 2, (s0 + s1) / 2, 6, y1 - y0, s1 - s0); else box(G.glass, (s0 + s1) / 2, (y0 + y1) / 2, Q + dn, s1 - s0, y1 - y0, 6);
+    // in the leg's own terms: s along it from the corner, n across (0 = its glass line; outside n < 0)
+    const put = (list, s0, s1, y0, y1, n0, n1) => { const sm = (s0 + s1) / 2, nm = (n0 + n1) / 2; if (B) box(list, Q + nm, (y0 + y1) / 2, sm, n1 - n0, y1 - y0, s1 - s0); else box(list, sm, (y0 + y1) / 2, Q + nm, s1 - s0, y1 - y0, n1 - n0); };
+    const bx = (s0, s1, y0, y1, n0, n1) => put(G.frame, s0, s1, y0, y1, n0, n1);
+    const end = w - gap, s00 = Q - 35;
+    // the support under it on a bare floor (dark, matt), the frame: at the support, along the floor, the head under the slab
+    if (c.floor) put(G.seal, s00, end, 0, low, -35, 35);
+    bx(end - F, end, low, h, -35, 35);
+    bx(s00, end, low, low + F, -35, 35);
+    bx(s00, end, h - F, h, -35, 35);
+    // the joint at the support closed (the tape / sealant 4 mm in from the face)
+    put(G.seal, end, w, low, h, -31, 35);
+    // the fields: from the corner to the frame at the support, ≤ 3 m each, mullions 50 between
+    const a0 = Q, a1 = end - F, nF = Math.max(1, Math.ceil((a1 - a0) / FIELD)), cuts = [];
+    for (let k = 1; k < nF; k++) { const m = a0 + (a1 - a0) * k / nF; cuts.push(m); bx(m - F / 2, m + F / 2, low, h, -35, 35); }
+    if (tr) bx(a0, a1, tr - F / 2, tr + F / 2, -35, 35);
+    const rows = tr ? [[low + F + 2, tr - F / 2 - 2], [tr + F / 2 + 2, glassTop]] : [[low + F + 2, glassTop]];
+    const edges = [a0, ...cuts, a1];
+    info.fields.push(edges.slice(1).map((e, k) => Math.round(e - edges[k] - (k ? F / 2 : 0) - (k < nF - 1 ? F / 2 : 0))));
+    for (let k = 0; k < nF; k++) {
+      const e0 = k ? edges[k] + F / 2 + 2 : null, e1 = (k < nF - 1 ? edges[k + 1] - F / 2 : a1) - 2;
+      for (const [y0, y1] of rows) {
+        // the corner field: leg A's outer pane runs on over the corner, leg B's stops at its inner face; the inner panes butt
+        for (const dn of [-12, 12]) {
+          const s0 = e0 ?? (dn < 0 ? (B ? Q - 9 : Q - 15) : (B ? Q + 15 : Q + 9));
+          put(G.glass, s0, e1, y0, y1, dn - 3, dn + 3);
+        }
+        // the spacers: at the support / the mullions, and along the inner pane's corner edge
+        put(G.spacer, e1 - 8, e1, y0, y1, -8, 8);
+        if (e0 != null) put(G.spacer, e0, e0 + 8, y0, y1, -8, 8);
+        else { const si = B ? Q + 15 : Q + 9; put(G.spacer, si, si + 8, y0, y1, -8, 8);
+          // the black enamel on the outer pane's inside over the corner — hides the spacer
+          put(G.seal, B ? Q - 9 : Q - 15, (B ? Q - 9 : Q - 15) + 30, y0, y1, -8.6, -8.9 + 0.6); }
+      }
     }
-    // the spacer along the edge at the masonry, the seal along the frames
-    if (B) box(G.spacer, Q, (y0 + y1) / 2, end - F - 8, 16, y1 - y0, 8); else box(G.spacer, end - F - 8, (y0 + y1) / 2, Q, 8, y1 - y0, 16);
   }
-  // the corner: black structural silicone down the joint, the black edge band of the stepped unit
-  box(G.seal, Q - 12, (low + h) / 2, Q - 12, 10, h - gap - low - 2 * F, 10);
+  // the corner: black structural silicone down the joint
+  box(G.seal, Q - 12, (low + h) / 2, Q - 12, 10, h - low - 2 * F, 10);
   const g = new THREE.Group();
   for (const [k, list] of Object.entries(G)) {
     if (!list.length) continue;
@@ -345,5 +366,6 @@ export function buildCorner(c, h, col = 'anth') {
   g.matrixAutoUpdate = false;
   g.userData.corner = true;
   g.userData.window = { key: 'corner', w: c.wA, h, col };
+  g.userData.cornerInfo = info;
   return g;
 }
