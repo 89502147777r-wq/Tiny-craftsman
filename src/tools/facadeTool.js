@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { FitJob, bring, wait, drill, drive, hammer, part, at } from './fitJob.js';
-import { buildFacade, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
+import { buildFacade, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, onSolid, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
 // what each layer of the facade sounds like going on
 const FACADE_SND = { eps: 'plank', mw: 'plank', glue: 'trowel_tap', mesh: 'tap', emb: 'trowel_tap', pl: 'trowel_tap', fl: 'trowel_tap', pan: 'sheet', vp: 'sheet', mb: 'fabric', br: 'metal_hit', rl: 'metal_hit' };
 
@@ -220,6 +220,7 @@ export class FacadeWork {
           if (d.pts.has(key) || have.some(([ba, by]) => Math.abs(ba - ca) < MM(5) && Math.abs(by - ry) < MM(5))) continue;
           if (!cutPiece(F, [ca - MM(30), ry - MM(60), ca + MM(30), ry + MM(60)], 0).length || F.holes.some((q) => ca > q[0] - MM(60) && ca < q[2] + MM(60) && ry > q[1] - MM(80) && ry < q[3] + MM(80))) continue;   // (an opening: none in it, 60 mm off its edge)
           if (F.topAt && ry > F.topAt(ca) - MM(120)) continue;
+          if (!onSolid(F, ca, ry)) continue;   // (a frame: on the concrete, 50 off its edges)
           d.pts.set(key, [ca, ry]);
         }
       }
@@ -234,7 +235,7 @@ export class FacadeWork {
     if (y0 - e[1] < MM(400)) y0 = e[1] + MM(20); if (e[3] - y1 < MM(400)) y1 = e[3] - MM(20);
     if (F.topAt) y1 = Math.min(y1, F.topAt(ca) - MM(20));
     const on = (d.rec?.br || []).filter(([ba, by]) => Math.abs(ba - ca) < MM(5) && by >= y0 - MM(60) && by <= y1 + MM(60)).length;
-    d.rail = y1 - y0 > MM(300) ? [ca, +y0.toFixed(6), +y1.toFixed(6)] : null; d.on = on;
+    d.rail = y1 - y0 > (F.frame ? MM(140) : MM(300)) ? [ca, +y0.toFixed(6), +y1.toFixed(6)] : null; d.on = on;   // (a frame's slab band: a short rail on one bracket)
     this._live(F, { layer: 'rl', rail: d.rail });
     if (d.rail) this.app.ui.showMeasure(`Направляющая ${((y1 - y0) / S / 1000).toFixed(2).replace('.', ',')} м — на ${on} кронштейн${on === 1 ? 'е' : 'ах'}`);
   }
@@ -315,7 +316,7 @@ export class FacadeWork {
     else if ((rec?.[L] || []).some(over) || more.some(over)) why = 'Это место уже закрыто';
     else if (L === 'mw' && (rec?.eps?.length || rec?.pan?.length)) why = 'Здесь мокрый фасад — вентфасад на него не делают';
     else if (L === 'mw' && !(rec?.br || []).some(([a, y]) => inR([slot[0] - MM(300), slot[1] - MM(800), slot[2] + MM(300), slot[3] + MM(800)], a, y))) why = 'Сначала кронштейны: минвату ставят между ними (они проходят сквозь плиту)';
-    else if (L === 'vp' && !railsHold(rec, piece)) why = 'Панель крепят к направляющим: под ней нужно минимум две (на её краях — на стыках)';
+    else if (L === 'vp' && !railsHold(rec, piece, F)) why = 'Панель крепят к направляющим: под ней нужно минимум две (на её краях — на стыках)';
     else if (L === 'pan') {
       // on the insulation, not over the plaster
       // (its points under the face's top: by a gable's slope the panel is cut along it)
@@ -344,7 +345,8 @@ export class FacadeWork {
       // (its middle in the area — or, the area narrower than a board (a pier, a cheek's end, 300 wide), the board over it: else
       // every other row of the bond, its boards' middles off the face, was left out — the end in pieces, the realist)
       const narrowA = a1 - a0 < slot[2] - slot[0] - MM(1) && slot[0] < a0 + MM(1) && slot[2] > a1 - MM(1);
-      if ((!narrowA && (ca < a0 - MM(40) || ca > a1 + MM(40))) || cy < y0 - MM(40) || cy > y1 + MM(40)) continue;
+      const narrowY = y1 - y0 < slot[3] - slot[1] - MM(1) && slot[1] < y0 + MM(1) && slot[3] > y1 - MM(1);   // (a band lower than a panel — a slab's edge)
+      if ((!narrowA && (ca < a0 - MM(40) || ca > a1 + MM(40))) || (!narrowY && (cy < y0 - MM(40) || cy > y1 + MM(40)))) continue;
       if (out.some((q) => sameSlot(q, slot))) continue;
       const piece = cutPiece(F, slot, off);
       if (!this._why(F, rec, L, slot, piece, out)) out.push(slot);

@@ -510,6 +510,8 @@ export class WallView {
       if (rec?.type === 'rail' || rec?.type === 'lift' || this._railIds?.has(id)) { if (!(rec?.type === 'lift' && this._liftG?.has(id) && this._ride?.id === id)) this.railDirty = true; return; }
       if (rec?.type === 'facade' || this._facKnown.has(id)) { this.facadeDirty = true; if (rec?.type === 'facade') this._facKnown.add(id); return; }
       if (rec?.type === 'stock' || this._stockIds?.has(id)) { this.dirty = true; return; }
+      // (a column cast, or one gone: the frame's faces in «Фасад» change — its cladding — 376; not on every pour step)
+      if (rec?.type === 'column' || this._colCast?.has(id)) { const c = !!rec && rec.fill > 0.5; if (c !== !!this._colCast?.get(id)) { (this._colCast || (this._colCast = new Map())).set(id, c); this._faces = null; this.facadeDirty = true; } }
       if (rec?.type === 'belt' && this._liftG?.size) this.railDirty = true;   // (a slab over a lift: its stops)
       if (['wall', 'unit', 'bed', 'opening', 'belt', 'window', 'roof'].includes(rec?.type) || this._known?.has(id)) { this.dirty = true; this._faces = null; if (rec?.type === 'unit' || !rec) this._byUnits = true; }
     });
