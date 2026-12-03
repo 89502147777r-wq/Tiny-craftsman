@@ -126,11 +126,11 @@ export function glazing(G, x0, y0, x1, y1, z, gap = 16) {
 // opt.recess — glazing set back in a recess under a slab (windowFit.recessAt): its top a sliding joint 25 mm under the slab
 // (the slab bends — the glass must not take it), on a warm support profile 60 mm over the slab, a drain grate before it outside
 export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
-  const P = WINDOWS[key], M = mats(), gap = 18, rec = !!opt.recess && !!P.floor;
+  const P = WINDOWS[key], M = mats(), rec = !!opt.recess && !!P.floor, frm = !!opt.frame && !rec && !P.sill, gap = frm ? 12 : 18;   // (frm: in a bay of a frame of columns on a bare slab — on a support 60, the joints closed)
   const G = { frame: [], inner: [], seal: [], bead: [], glass: [], spacer: [], chrome: [], board: [], foam: [], tapeOut: [], tapeIn: [], sillF: [], grate: [] };
   // (a recess's frame is made narrower by the finish that laps 25 onto it — 100 on the cheeks, 134 under the soffit (the realist):
   // extension profiles of its colour fill from it to the masonry and to the concrete, the sliding joint 25 over them)
-  const X0 = rec ? -w / 2 + 75 : -w / 2 + gap, X1 = rec ? w / 2 - 75 : w / 2 - gap, Y0 = rec ? 60 : P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = rec ? h - 109 : h - (opt.recess ? 25 : gap);   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
+  const X0 = rec ? -w / 2 + 75 : -w / 2 + gap, X1 = rec ? w / 2 - 75 : w / 2 - gap, Y0 = rec || frm ? 60 : P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = rec ? h - 109 : frm ? h : h - (opt.recess ? 25 : gap);   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
   const zF = t / 2 - 35 - 70;   // the frame stands in the outer part of the wall, 70 in from its face
   if (rec) {
     // the extension profiles: each side from the floor's profile to the top, over the frame to the sliding joint; the joint's tape
@@ -219,6 +219,12 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
       }
     }
   }
+  if (frm) {
+    // the support 60 under the frame, the joints at the columns closed (4 in from the frame's face); no sill flashing (the owner,
+    // 2026-12-03: «отливы не нужно делать»)
+    box(G.tapeOut, (X0 + X1) / 2, Y0 / 2, zF, X1 - X0, Y0, 70);
+    for (const sd of [-1, 1]) box(G.seal, sd * (w / 2 - gap / 2), (Y0 + h) / 2, zF - 2, gap, h - Y0, 66);
+  }
   if (P.sill) {
     // outside: the sill flashing — out past the face of the wall, sloped, a drip at its edge
     const zo = zF + 35, out = t / 2 - zo + 40, ys = Y0 - 4;
@@ -266,6 +272,7 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
   }
   g.scale.setScalar(S);
   g.userData.window = { key, w, h, col };
+  if (frm) Object.assign(g.userData.window, { frm: true, Y0, Y1, gap });
   if (P.narrow && !P.slide) Object.assign(g.userData.window, { frames: Math.max(1, Math.ceil((X1 - X0) / 6000)), rows: Y1 - Y0 > 3200 ? 2 : 1, Y0, Y1, grate: G.grate.length > 0, grateTop: G.grate.length ? Math.max(...G.grate.map((q) => { q.computeBoundingBox(); return q.boundingBox.max.y; })) : null, grateL: G.grate.length ? Math.max(...G.grate.map((q) => { q.computeBoundingBox(); return q.boundingBox.max.x; })) * 2 : null, X0 });
   return g;
 }
