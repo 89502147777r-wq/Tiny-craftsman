@@ -173,7 +173,10 @@ export class ColumnWork {
   // an existing column the carried piece goes onto: a formwork round a cage standing alone, a cage
   // into a formwork with none (no concrete in either)
   target(p, e, what) {
-    const r = this.pick(p, e, 350);
+    // (only a column at the finger's height: the one under the slab the finger is on is not a target — a cage / a formwork goes
+    // over it as its continuation, a new column; the owner 2026-12-03: «не могу сделать каркас колонны на перекрытии над залитой»)
+    let r = this.pick(p, e, 350);
+    if (r && p && p.y > colTop(r) + MM(50)) r = null;
     if (!r || fillOf(r) > 0 || castDone(r)) return r ? { r, why: castDone(r) ? 'Эта колонна уже залита' : 'В опалубку уже залит бетон' } : null;
     if (what === 'form') {
       if (formOn(r)) return { r, why: 'Опалубка здесь уже стоит' };
