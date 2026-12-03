@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODEL_SCALE } from '../config.js';
 import { canvas, asTex, normalOf } from './roof.js';
-import { wallLines, masonry, findOpenings } from '../tools/windowFit.js';
-import { beltContains } from '../tools/belt.js';
-import { secOf, fillOf } from './columns.js';
+import { wallLines, masonry, findOpenings, findCorners } from '../tools/windowFit.js';
+import { beltContains, plan } from '../tools/belt.js';
+import { secOf, fillOf, colTop } from './columns.js';
 import { gableWalls } from './pitched.js';
 import { houseOutside } from '../tools/pitchedTool.js';
 import { printLogo } from './brandPrint.js';
@@ -402,9 +402,68 @@ export const VLAYERS = [['br', 'Кронштейны'], ['mw', 'Минвата']
 export const VENT_SUB = { col: 600, row: 800, row0: 300, mwL: 1000, mwW: 600, mbW: 1500, mbLap: 100 };
 
 const across = (b, nx, nz) => Math.abs(b.hl * (b.ux * nx + b.uz * nz)) + Math.abs(b.hw * (-b.uz * nx + b.ux * nz));
+// The faces of a frame of columns (the owner, 2026-12-03: «чтобы столбы облицовывались так же как стены, чтобы идеально было»): each side
+// of a slab laid on columns (piles ≥ 3) with no masonry along it — one face in the plane of the slab's edge, from the storey's floor (its
+// columns' feet) up to the slab's top; the glazing between the columns (findOpenings' bays, findCorners' frame corners) its holes. The
+// columns stand back from that plane by the slab's overhang: `deep` [[a0, y0, a1, y1, depth]] — there the insulation goes on twice as thick
+// (a first layer of the same boards / wool behind, the realist: one plane for the whole facade, the edge + 108); the reveals run in from
+// the plane to the frames (`rev`), 33 thick (20 of insulation + the coat, onto the frame 21 past the 12 joint).
+function frameFaces(app, units, opens, faces) {
+  const cols = app.objects.all('column').filter((r) => fillOf(r) > 0.5 && Math.hypot(r.tilt?.[0] || 0, r.tilt?.[1] || 0) < 0.01 && !secOf(r).pile);
+  if (cols.length < 3) return;
+  const corners = findCorners(app).filter((c) => c.frame), bays = opens.filter((o) => o.cols && !o.corner);
+  for (const sl of app.objects.all('belt')) {
+    if (!(sl.fill > 0.3) || !(sl.piles >= 3)) continue;
+    const mine = cols.filter((r) => Math.abs(colTop(r) - sl.top) < MM(100) && beltContains(sl, r.x, r.z));
+    if (mine.length < 3) continue;
+    const ux = sl.u[0], uz = sl.u[1], vx = -uz, vz = ux, P = plan(sl);
+    let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity;
+    for (let k = 0; k < sl.ni * sl.nj; k++) if (P.index[k] >= 0) { const i = k % sl.ni, j = (k / sl.ni) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+    if (!Number.isFinite(i0)) continue;
+    const S0 = i0 * sl.c, S1 = (i1 + 1) * sl.c, T0 = j0 * sl.c, T1 = (j1 + 1) * sl.c, W2 = (s, t) => [sl.o[0] + ux * s + vx * t, sl.o[1] + uz * s + vz * t];
+    const y0 = Math.min(...mine.map((r) => r.y0)), y1 = sl.top + sl.H;
+    // the four sides: two corners each, the outward direction
+    for (const [A, B, out] of [[W2(S0, T0), W2(S0, T1), [-ux, -uz]], [W2(S1, T0), W2(S1, T1), [ux, uz]], [W2(S0, T0), W2(S1, T0), [-vx, -vz]], [W2(S0, T1), W2(S1, T1), [vx, vz]]]) {
+      let fu = [B[0] - A[0], B[1] - A[1]]; const L = Math.hypot(...fu); fu = [fu[0] / L, fu[1] / L];
+      if (fu[0] < -1e-6 || (Math.abs(fu[0]) < 1e-6 && fu[1] < 0)) fu = [-fu[0], -fu[1]];
+      const nx = -fu[1], nz = fu[0], sg = out[0] * nx + out[1] * nz > 0 ? 1 : -1, Pp = A[0] * nx + A[1] * nz;
+      const al = (x, z) => x * fu[0] + z * fu[1], dIn = (x, z) => (Pp - (x * nx + z * nz)) * sg;   // (how far in from the plane)
+      const a0 = Math.min(al(...A), al(...B)), a1 = Math.max(al(...A), al(...B));
+      // (masonry along it: the walls' own faces — not this one)
+      if (units.some((u) => { const d = dIn(u.x, u.z), a = al(u.x, u.z); return d > -MM(50) && d < MM(700) && a > a0 && a < a1 && u.top > y0 && u.bot < y1; })) continue;
+      const near = mine.filter((r) => { const d = dIn(r.x, r.z), h = MM(secOf(r).a) / 2; return d - h > -MM(20) && d - h < MM(400); });
+      if (!near.length) continue;
+      const deep = near.map((r) => { const h = MM(secOf(r).a) / 2, a = al(r.x, r.z), d = dIn(r.x, r.z) - h; return [a - h, r.y0, a + h, colTop(r), Math.max(0, d)]; }).filter((q) => q[4] > MM(5));
+      const holes = [];
+      let rev = null;
+      for (const o of bays) {
+        const d = dIn(o.x, o.z), oa = Math.cos(o.yaw) * fu[0] - Math.sin(o.yaw) * fu[1];
+        if (Math.abs(Math.abs(oa) - 1) > 0.02 || d < 0 || d > MM(1200) || o.y0 < y0 - MM(200) || o.y0 > y1) continue;
+        const m = al(o.x, o.z), w = MM(o.w) / 2;
+        holes.push([m - w, o.y0, m + w, o.y1, 1, { lo: true, hi: true }]);
+        rev = rev ?? d - (MM(o.t) / 2 - MM(70));
+      }
+      for (const c of corners) {
+        for (const [dv, w, other] of [[c.dA, c.wA, c.dB], [c.dB, c.wB, c.dA]]) {
+          if (Math.abs(Math.abs(dv[0] * fu[0] + dv[1] * fu[1]) - 1) > 0.02) continue;
+          const d = dIn(c.O[0], c.O[1]);
+          if (d < -MM(20) || d > MM(800) || c.y0 < y0 - MM(200) || c.y0 > y1) continue;
+          const e0 = al(c.O[0], c.O[1]), e1 = al(c.O[0] + dv[0] * MM(w), c.O[1] + dv[1] * MM(w)), lo = Math.min(e0, e1), hi = Math.max(e0, e1);
+          // (the corner's end runs out to the face's end — glass to glass round the corner, no reveal there; the column's end has one)
+          const atLo = e0 < e1, A0 = atLo ? Math.min(lo, a0) : lo, A1 = atLo ? hi : Math.max(hi, a1);
+          holes.push([A0, c.y0, A1, c.y1, 1, { lo: !atLo, hi: atLo }]);
+          rev = rev ?? d + MM(70);
+          void other;
+        }
+      }
+      faces.push({ ux: fu[0], uz: fu[1], nx, nz, sg, P: Pp, a0, a1, y0, y1, holes, hw: MM(100), wrap0: false, wrap1: false, ledge: false, ru: Math.sign(fu[0] * sg * nz - fu[1] * sg * nx) || 1,
+        frame: true, deep, rev: rev ?? MM(170), revT: MM(33) });
+    }
+  }
+}
 export function facadeFaces(objects) {
   const app = { objects }, units = masonry(app);
-  if (!units.length) return [];
+  if (!units.length && !objects.all('column').length) return [];
   let cx = 0, cz = 0; for (const b of units) { cx += b.x; cz += b.z; } cx /= units.length; cz /= units.length;
   const lines = wallLines(units), opens = findOpenings(app), faces = [], isOut = houseOutside(app);
   for (const L of lines) {
@@ -490,6 +549,7 @@ export function facadeFaces(objects) {
   // the corners: an end of a face meets an end of a face across it (a corner of the house —
   // not any wall the line of it crosses); the nearest such for each end, on the extents the
   // faces had before (the order they are met in does not matter)
+  frameFaces(app, units, opens, faces);
   const orig = faces.map((F) => [F.a0, F.a1]);
   faces.forEach((F, fi) => {
     const best = [null, null];
@@ -832,6 +892,8 @@ export function woolDowels(F, s) {
 
 // rec: { eps, glue, mesh, emb, pl: {variant: runs}, fl: { v, h }, pan }; live (the hand):
 // { layer, slot | rect | cells, variant, dir, tool: { kind, a, y } }
+// (a frame's face: where a column stands back from the plane, the first layer behind — the same pieces, from the concrete to the plane)
+const deepOf = (F, rects) => { const out = []; for (const d of F.deep || []) for (const r of rects) { const q = [Math.max(d[0], r[0]), Math.max(d[1], r[1]), Math.min(d[2], r[2]), Math.min(d[3], r[3])]; if (q[2] - q[0] > 1e-7 && q[3] - q[1] > 1e-7) out.push([q, d[4]]); } return out; };
 export function buildFacade(F, rec, live, recG = null) {
   const group = new THREE.Group();
   // (an area being laid: its pieces so far / to go, as if they were on)
@@ -861,6 +923,7 @@ export function buildFacade(F, rec, live, recG = null) {
   const ge = new Geo(), gd = [];
   for (const s of eps) {
     board(ge, F, cutPiece(F, s, OFF.eps), 0, OFF.eps, [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0], s[1]] : [s[2], s[1]]);
+    for (const [q, d] of deepOf(F, cutPiece(F, s, OFF.eps))) board(ge, F, [q], -d, 0, [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0] + MM(250), s[1] + MM(250)] : [s[2] - MM(250), s[1] + MM(250)]);   // (the first layer, its joints off the second's)
     for (const [da, dy] of DOWELS) {
       const a = F.ru > 0 ? s[0] + MM(da) : s[2] - MM(da), y = s[1] + MM(dy);
       if (!cutPiece(F, s, OFF.eps).some((r) => inR(r, a, y))) continue;
@@ -939,12 +1002,16 @@ export function buildFacade(F, rec, live, recG = null) {
       br.forEach(([a, y], i) => im.setMatrixAt(i, at(a, y, 0)));
       im.castShadow = true; group.add(im);
     }
+    // (on a column back from the plane: the bracket on an extension from the concrete — a channel 2 mm, 60 wide, its foot on the column)
+    const ext = []; for (const [a, y] of br) for (const d of F.deep || []) if (a >= d[0] && a <= d[2] && y >= d[1] && y <= d[3]) ext.push([a, y, d[4]]);
+    if (ext.length) { const gx = new Geo(); for (const [a, y, d] of ext) { boxUV(gx, F, a - MM(4), a - MM(2), -d, MM(2), y - MM(30), y + MM(30), [0, 0, 1, 1]); boxUV(gx, F, a - MM(30), a + MM(30), -d, -d + MM(3), y - MM(40), y + MM(40), [0, 0, 1, 1]); } add(gx.mesh(alu)); }
   }
   // the mineral wool slabs (slit round the brackets — they come through), two plate dowels each
   const mw = [...(rec.mw || [])], gw = new Geo(), wd = [];
   if (ghost?.kind === 'mw' && ghost.ok) mw.push(ghost.slot);
   for (const s of mw) {
     board(gw, F, cutPiece(F, s, OFF.mw), 0, OFF.mw, [VENT_SUB.mwL, VENT_SUB.mwW], F.ru > 0 ? [s[0], s[1]] : [s[2], s[1]]);
+    for (const [q, d] of deepOf(F, cutPiece(F, s, OFF.mw))) board(gw, F, [q], -d, 0, [VENT_SUB.mwL, VENT_SUB.mwW], F.ru > 0 ? [s[0] + MM(250), s[1] + MM(250)] : [s[2] - MM(250), s[1] + MM(250)]);
     if (!rec._piece) for (const [a, y] of woolDowels(F, s)) wd.push(W(F, a, y, OFF.mw + MM(2)));
   }
   add(gw.mesh(mat('wool', () => stdMat(woolTex()))));
@@ -981,9 +1048,10 @@ export function buildFacade(F, rec, live, recG = null) {
     if (!near) continue;
     const cols = PANELS[near[4]][2], gf = new Geo(), t = MM(1.2), R0 = [0.5, 0.5, 0.5, 0.5];
     // (1 mm into the opening: over the cut edges of the wool and the membrane)
-    boxUV(gf, F, h[0] + MM(1), h[0] + MM(1) + t, -REVEAL, OFF.vent, h[1], h[3] - MM(1), R0);
-    boxUV(gf, F, h[2] - MM(1) - t, h[2] - MM(1), -REVEAL, OFF.vent, h[1], h[3] - MM(1), R0);
-    if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) boxUV(gf, F, h[0] + MM(1), h[2] - MM(1), -REVEAL, OFF.vent, h[3] - MM(1) - t, h[3] - MM(1), R0);
+    const rv = F.rev ?? REVEAL, sd = h[5] || { lo: true, hi: true };
+    if (sd.lo) boxUV(gf, F, h[0] + MM(1), h[0] + MM(1) + t, -rv, OFF.vent, h[1], h[3] - MM(1), R0);
+    if (sd.hi) boxUV(gf, F, h[2] - MM(1) - t, h[2] - MM(1), -rv, OFF.vent, h[1], h[3] - MM(1), R0);
+    if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) boxUV(gf, F, h[0] + MM(1), h[2] - MM(1), -rv, OFF.vent, h[3] - MM(1) - t, h[3] - MM(1), R0);
     const ys = h[1];
     if (ys > F.y0 + MM(50)) { boxUV(gf, F, h[0] - MM(20), h[2] + MM(20), -REVEAL, OFF.vent + MM(40), ys, ys + t * 1.5, R0); boxUV(gf, F, h[0] - MM(20), h[2] + MM(20), OFF.vent + MM(38), OFF.vent + MM(40), ys - MM(25), ys, R0); }
     group.add(gf.mesh(mat('reveal' + near[4], () => new THREE.MeshStandardMaterial({ color: cols[0], metalness: 0.35, roughness: 0.5 }))));
@@ -1013,10 +1081,10 @@ export function buildFacade(F, rec, live, recG = null) {
     for (const [variant, set] of Object.entries(pl)) { const [tex, col] = variant.split(':'); if ([...set].some((k) => (fl.v.has(k) || fl.h.has(k)) && ring(k))) { m = mat('fin' + variant, () => stdMat(plasterTex(tex, col), {}, 3)); break; } }
     if (!m) { const p = pan.find((q) => q[0] < h[2] + MM(150) && q[2] > h[0] - MM(150) && q[1] < h[3] + MM(150) && q[3] > h[1] - MM(150)); if (p) { m = mat('pan' + p[4], () => stdMat(panelTex(p[4]))); o1 = OFF.pan; } }
     if (!m) continue;
-    const gr = new Geo(), t = MM(15), R0 = [0, 0, 0.3, 1];
-    boxUV(gr, F, h[0], h[0] + t, -REVEAL, o1, h[1], h[3], R0);
-    boxUV(gr, F, h[2] - t, h[2], -REVEAL, o1, h[1], h[3], R0);
-    if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) boxUV(gr, F, h[0], h[2], -REVEAL, o1, h[3] - t, h[3], [0, 0, 1, 0.3]);
+    const gr = new Geo(), t = F.revT ?? MM(15), R0 = [0, 0, 0.3, 1], rv = F.rev ?? REVEAL, sd = h[5] || { lo: true, hi: true };
+    if (sd.lo) boxUV(gr, F, h[0], h[0] + t, -rv, o1, h[1], h[3], R0);
+    if (sd.hi) boxUV(gr, F, h[2] - t, h[2], -rv, o1, h[1], h[3], R0);
+    if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) boxUV(gr, F, h[0], h[2], -rv, o1, h[3] - t, h[3], [0, 0, 1, 0.3]);
     group.add(gr.mesh(m));
     if (h[1] > F.y0 + MM(50)) {
       const gs = new Geo(), R1 = [0.5, 0.5, 0.5, 0.5];
