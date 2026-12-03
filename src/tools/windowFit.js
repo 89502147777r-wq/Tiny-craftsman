@@ -236,7 +236,7 @@ function columnBays(app, cols, units, out) {
       continue;
     }
     const y1 = sl.top;
-    if (y1 - y0 < MM(1800)) { no(A, B, 'от пола до плиты меньше 1,8 м', 'less than 1.8 m from the floor to the slab'); continue; }   // (under 1,8 m between the columns' feet and the slab: a crawl space on piles, not a storey)
+    if (y1 - y0 < MM(1800)) { { const hm = ((y1 - y0) / S / 1000).toFixed(2), cm = (Math.min(A.top - A.bot, B.top - B.bot) / S / 1000).toFixed(2); no(A, B, `колонны ${cm.replace('.', ',')} м, от пола до плиты ${hm.replace('.', ',')} м — нужно не меньше 1,8 м (этаж 2,7–3 м): колонны выше — «Колонны» → «Размеры» → «Высота, рядов»`, `the columns are ${cm} m, ${hm} m from the floor to the slab — at least 1.8 m is needed (a storey 2.7–3 m): taller columns — «Columns» → «Sizes» → «Height, courses»`); } continue; }   // (under 1,8 m between the columns' feet and the slab: a crawl space on piles, not a storey)
     // masonry laid in the bay: its openings are the masonry's own (found above)
     if (units.some((u) => al(u) > hA && al(u) < D - hB && Math.abs(ac(u)) < t + MM(200) && u.top > y0 + MM(30) && u.bot < y1 - MM(30))) continue;
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < Math.max(MM(150), w / 2) && Math.abs(o.y0 - y0) < MM(300))) continue;
