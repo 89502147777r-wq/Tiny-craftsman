@@ -16,9 +16,9 @@ export async function setup() {
   tc.simulate(0.05);
   cast(new V(X[0] * S, fy + 3000 * S, Z[0] * S), 0);
   const o = WF.findCorners(tc).find((c) => c.frame);
-  if (o) tc.objects.add({ type: 'window', key: 'corner', col: 'anth', w: o.w, h: o.h, t: o.t, x: o.x, y: o.y0, z: o.z, yaw: o.yaw, corner: { O: o.O, dA: o.dA, dB: o.dB, wA: o.wA, wB: o.wB, floor: o.floor, frame: true, eA: o.eA, eB: o.eB } });
-  // (the bays between the other columns: panoramic windows, their sills)
-  for (const b of WF.findOpenings(tc).filter((q) => q.cols && q.ok)) tc.objects.add({ type: 'window', key: 'pano', col: 'anth', frame: { e: b.edge }, w: b.w, h: b.h, t: b.t, x: b.x, y: b.y0, z: b.z, yaw: b.yaw });
+  if (o) tc.objects.add({ type: 'window', key: 'corner', col: 'anth', w: o.w, h: o.h, t: o.t, x: o.x, y: o.y0, z: o.z, yaw: o.yaw, corner: { O: o.O, dA: o.dA, dB: o.dB, wA: o.wA, wB: o.wB, floor: o.floor, frame: true } });
+  // (the bays between the other columns: panoramic windows)
+  for (const b of WF.findOpenings(tc).filter((q) => q.cols && q.ok)) tc.objects.add({ type: 'window', key: 'pano', col: 'anth', frame: true, w: b.w, h: b.h, t: b.t, x: b.x, y: b.y0, z: b.z, yaw: b.yaw });
   tc.wallView.dirty = true; for (let i = 0; i < 8; i++) tc.simulate(1 / 30);
   const O = o ? o.O : [X[1] * S, Z[1] * S];
   return { all: [0, fy + 1500 * S, -2000 * S], corner: [O[0], fy + 1500 * S, O[1]], foot: [O[0], fy, O[1]], end: [(X[0] + 200) * S, fy + 1200 * S, (Z[1] + 150) * S], cap: [(X[0] + 150) * S, fy + 60 * S, (Z[1] + 200) * S], back: [X[0] * S - 0.03, fy + 80 * S, (Z[0] + 2000) * S] };

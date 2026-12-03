@@ -65,9 +65,6 @@ function frameMat(col, alu) {
   const k = 'f' + col + (alu ? 'a' : '');
   return MATS[k] || (MATS[k] = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: (WIN_COLOURS[col] || WIN_COLOURS.white)[1], roughness: alu ? 0.36 : 0.32, metalness: alu ? 0.45 : 0 }));
 }
-// the sill flashing's paint: the frame's colour, a powder coat (metalness 0, the realist)
-const SILLM = {};
-export function sillMat(col) { const f = frameMat(col, true); return SILLM[col] || (SILLM[col] = new THREE.MeshStandardMaterial({ color: f.color.clone(), roughness: 0.75, metalness: 0, envMapIntensity: 0.3, side: THREE.DoubleSide })); }
 export function mats() {
   if (MATS.pvc) return MATS;
   const std = (o) => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
@@ -110,41 +107,6 @@ export function sweep(out, x0, y0, x1, y1, prof, z = 0, sides = [1, 1, 1, 1]) {
   g.computeVertexNormals();
   out.push(g);
 }
-// a prism over a plan quad q [[x, z] × 4] from bot(x, z) to top(x, z) (flat normals, no uv — merges with box())
-export function prism(out, q, top, bot) {
-  const T = q.map(([x, z]) => [x, top(x, z), z]), B = q.map(([x, z]) => [x, bot(x, z), z]), pos = [];
-  const tri = (a, b, c) => pos.push(...a, ...b, ...c), quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
-  quad(T[0], T[1], T[2], T[3]); quad(B[3], B[2], B[1], B[0]);
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(B[i], B[j], T[j], T[i]); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  out.push(g);
-}
-// The sill flashing under glazing on a slab's edge in a frame of columns (373+, the realist): aluminium 2 mm in the frame's colour,
-// from under the frame (its top 2 mm under the frame's bottom `yb`, over the support) out at 5°, `D` deep from the frame's outer face
-// (to the facade's plane + 40), the drip 22 down with an 8 mm kick out at 45°; an end against a support — a stop-end 25 up, 5 off it;
-// an end at a corner — mitred on the diagonal (the other leg's sill meets it there). In the caller's plan: x along [x0, x1], the
-// frame's outer face at z0, outward toward z0 + sz·D; `m0` / `m1` — that end mitred (x0 − (z − z0)·sz… on the diagonal)
-export const SILL = { slope: Math.tan((5 * Math.PI) / 180), t: 2, drip: 22, kick: 8, cap: 25, off: 5, over: 40, terrace: 600, clad: 0, below: 20 };   // (clad: the facade's coats on the slab's edge — 0 while it is bare (the drip 40 past the concrete); 108 with them)   // (the floor on past 600 mm out from the columns: a terrace / a balcony — its own fall and membrane, no sill)
-export function sillFlash(out, x0, x1, z0, D, yb, sz = 1, m0 = false, m1 = false, swap = false) {
-  const P = (x, z) => (swap ? [z, x] : [x, z]), top = (x, z) => yb - 2 - Math.abs(z - z0) * SILL.slope;
-  const xa = (d) => (m0 ? x0 - d : x0), xb = (d) => (m1 ? x1 + d : x1), zo = z0 + sz * D, t = SILL.t;
-  const at = (fn) => (a, b) => { const [x, z] = swap ? [b, a] : [a, b]; return fn(x, z); };
-  // the shelf
-  prism(out, [P(xa(0), z0), P(xb(0), z0), P(xb(D), zo), P(xa(D), zo)], at(top), at((x, z) => top(x, z) - t));
-  // the drip down its front, then the kick
-  // (the drip down to 20 under the top of what it stands over — the floor's top at y 0, the kick's lowest point there: no gap under it)
-  const yo = top(0, zo), dz = sz * t, k = SILL.kick * Math.SQRT1_2, yd = -SILL.below + k + t;
-  prism(out, [P(xa(D - t), zo - dz), P(xb(D - t), zo - dz), P(xb(D), zo), P(xa(D), zo)], () => yo, () => yd);
-  prism(out, [P(xa(D), zo), P(xb(D), zo), P(xb(D + k), zo + sz * k), P(xa(D + k), zo + sz * k)], at((x, z) => yd - Math.abs(z - zo)), at((x, z) => yd - Math.abs(z - zo) - t));
-  // the stop-ends: the whole section closed — 25 up over the shelf, down the drip's leg and its kick
-  for (const [m, x, s] of [[m0, x0, 1], [m1, x1, -1]]) {
-    if (m) continue;
-    prism(out, [P(x, z0), P(x + s * t, z0), P(x + s * t, zo), P(x, zo)], at((xx, z) => top(xx, z) + SILL.cap), at((xx, z) => top(xx, z) - t));
-    prism(out, [P(x, zo - dz), P(x + s * t, zo - dz), P(x + s * t, zo + sz * k), P(x, zo + sz * k)], () => yo + SILL.cap, () => -SILL.below);
-  }
-}
 export function box(out, cx, cy, cz, sx, sy, sz, rx = 0) {
   const g = new THREE.BoxGeometry(sx, sy, sz);
   if (rx) g.rotateX(rx);
@@ -164,7 +126,7 @@ export function glazing(G, x0, y0, x1, y1, z, gap = 16) {
 // opt.recess — glazing set back in a recess under a slab (windowFit.recessAt): its top a sliding joint 25 mm under the slab
 // (the slab bends — the glass must not take it), on a warm support profile 60 mm over the slab, a drain grate before it outside
 export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
-  const P = WINDOWS[key], M = mats(), rec = !!opt.recess && !!P.floor, frm = !!opt.frame && !rec && !P.sill, gap = frm ? 12 : 18;   // (frm: in a bay of a frame of columns on a bare slab — on a support 60, the joints closed, a sill flashing out to the facade's plane)
+  const P = WINDOWS[key], M = mats(), rec = !!opt.recess && !!P.floor, frm = !!opt.frame && !rec && !P.sill, gap = frm ? 12 : 18;   // (frm: in a bay of a frame of columns on a bare slab — on a support 60, the joints closed)
   const G = { frame: [], inner: [], seal: [], bead: [], glass: [], spacer: [], chrome: [], board: [], foam: [], tapeOut: [], tapeIn: [], sillF: [], grate: [] };
   // (a recess's frame is made narrower by the finish that laps 25 onto it — 100 on the cheeks, 134 under the soffit (the realist):
   // extension profiles of its colour fill from it to the masonry and to the concrete, the sliding joint 25 over them)
@@ -258,12 +220,10 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
     }
   }
   if (frm) {
-    // the support 60 under the frame, the joints at the columns closed (4 in from the frame's face), the sill flashing out to the
-    // facade's plane (the slab's edge + 108) + 40
+    // the support 60 under the frame, the joints at the columns closed (4 in from the frame's face); no sill flashing (the owner,
+    // 2026-12-03: «отливы не нужно делать»)
     box(G.tapeOut, (X0 + X1) / 2, Y0 / 2, zF, X1 - X0, Y0, 70);
     for (const sd of [-1, 1]) box(G.seal, sd * (w / 2 - gap / 2), (Y0 + h) / 2, zF - 2, gap, h - Y0, 66);
-    const z0 = zF + 35, e = opt.frame.e ?? t / 2 + 100;
-    if (e - t / 2 <= SILL.terrace) sillFlash(G.sillF, -w / 2 + SILL.off, w / 2 - SILL.off, z0, e + (opt.frame.clad ?? SILL.clad) + SILL.over - z0, Y0, 1);
   }
   if (P.sill) {
     // outside: the sill flashing — out past the face of the wall, sloped, a drip at its edge
@@ -304,7 +264,7 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
   for (const [k, list] of Object.entries(G)) {
     if (!list.length) continue;
     const fm = frameMat(col, P.mat === 'alu');
-    const mat = k === 'grate' ? M.chrome : k === 'sillF' && frm ? sillMat(col) : k === 'frame' || k === 'sillF' ? fm : k === 'inner' ? M.pvc : k === 'bead' ? fm : k === 'board' ? (P.mat === 'pvc' || P.mat === 'anth' ? M.pvc : M.board) : M[k];
+    const mat = k === 'grate' ? M.chrome : k === 'frame' || k === 'sillF' ? fm : k === 'inner' ? M.pvc : k === 'bead' ? fm : k === 'board' ? (P.mat === 'pvc' || P.mat === 'anth' ? M.pvc : M.board) : M[k];
     const mesh = new THREE.Mesh(mergeGeometries(list.map((q) => (q.index ? q.toNonIndexed() : q)), false), mat);
     mesh.castShadow = k !== 'glass'; mesh.receiveShadow = k !== 'glass';
     if (k === 'glass') mesh.renderOrder = 2;
@@ -399,18 +359,12 @@ export function buildCorner(c, h, col = 'anth') {
       }
     }
   }
-  // (a frame's corner on a slab's edge: the sill flashing of each leg out to the facade's plane + 40, mitred where they meet)
-  if (c.frame && c.eA != null && c.eB != null) {
-    const fl = [];
-    for (const [w, B, e] of [[c.wA, false, c.eA], [c.wB, true, c.eB]]) if (e <= SILL.terrace) sillFlash(fl, Q - 35, w - SILL.off, Q - 35, Q - 35 + e + (c.clad ?? SILL.clad) + SILL.over, low, -1, true, false, B);
-    G.sill = fl;
-  }
   // the corner: black structural silicone down the joint
   box(G.seal, Q - 12, (low + h) / 2, Q - 12, 10, h - low - 2 * F, 10);
   const g = new THREE.Group();
   for (const [k, list] of Object.entries(G)) {
     if (!list.length) continue;
-    const mesh = new THREE.Mesh(mergeGeometries(list.map((q) => (q.index ? q.toNonIndexed() : q)), false), k === 'frame' ? frameMat(col, true) : k === 'sill' ? sillMat(col) : M[k]);
+    const mesh = new THREE.Mesh(mergeGeometries(list.map((q) => (q.index ? q.toNonIndexed() : q)), false), k === 'frame' ? frameMat(col, true) : M[k]);
     mesh.castShadow = k !== 'glass'; mesh.receiveShadow = k !== 'glass';
     if (k === 'glass') mesh.renderOrder = 2;
     g.add(mesh);

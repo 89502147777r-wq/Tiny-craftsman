@@ -90,12 +90,6 @@ function slabOver(app, x, z, lo, hi, side) {
   return best;
 }
 
-// how far the floor slab reaches out from (x, z) along (dx, dz) at the floor's level y (mm; ≤ 1,5 m): the sill flashing goes to its edge
-function floorEdge(app, x, z, dx, dz, y) {
-  let d = 0;
-  while (d < 1500 && castFloorAt(app, x + dx * MM(d + 10), z + dz * MM(d + 10), y, MM(150), MM(60))) d += 10;
-  return d;
-}
 export function findOpenings(app) {
   const units = masonry(app), cols = columnJambs(app);
   if (!units.length) return columnBays(app, cols, units, []);
@@ -263,8 +257,7 @@ function columnBays(app, cols, units, out) {
     const outSign = sp !== sn ? (sp ? -s0 : s0) : (x - mx) * nx + (z - mz) * nz >= 0 ? 1 : -1;
     const yaw = Math.atan2(-luz, lux) + (outSign > 0 ? 0 : Math.PI);
     const why = !floorOk ? NO_FLOOR : !sl.stripped ? STRIP_FIRST : null;
-    const edge = floorEdge(app, x, z, Math.sin(yaw), Math.cos(yaw), y0);   // (from the columns' axis out to the floor slab's edge)
-    out.push({ x, z, y0, y1, w: Math.round(w / S), h: Math.round((y1 - y0) / S), t: Math.round((2 * t) / S), yaw, ok: !why, why, floor: true, cols: [A.r.id, B.r.id], edge, line: { ux: lux, uz: luz, d, hw: t, units: [] } });
+    out.push({ x, z, y0, y1, w: Math.round(w / S), h: Math.round((y1 - y0) / S), t: Math.round((2 * t) / S), yaw, ok: !why, why, floor: true, cols: [A.r.id, B.r.id], line: { ux: lux, uz: luz, d, hw: t, units: [] } });
   }
   return out;
 }
@@ -400,9 +393,7 @@ function columnCorners(app) {
       for (const [d, w] of [[dA, wA], [dB, wB]]) for (let k = 0; k <= 6 && floorOk; k++) { const a = MM(w) * k / 6, px = O[0] + d[0] * a + (dA[0] + dB[0]) * MM(120), pz = O[1] + d[1] * a + (dA[1] + dB[1]) * MM(120); if (!castFloorAt(app, px, pz, y0, MM(150), MM(60))) floorOk = false; }
       const why = !floorOk ? NO_FLOOR : !sl.stripped ? STRIP_FIRST : null;
       const mx = O[0] + dA[0] * MM(wA / 2) + dB[0] * MM(150), mz = O[1] + dA[1] * MM(wA / 2) + dB[1] * MM(150);
-      // (the floor's edge out from the outer corner's lines, at each leg's middle: the sill flashing reaches to it)
-      const eA = floorEdge(app, O[0] + dA[0] * MM(wA / 2) + dB[0] * MM(20), O[1] + dA[1] * MM(wA / 2) + dB[1] * MM(20), -dB[0], -dB[1], y0) - 20, eB = floorEdge(app, O[0] + dB[0] * MM(wB / 2) + dA[0] * MM(20), O[1] + dB[1] * MM(wB / 2) + dA[1] * MM(20), -dA[0], -dA[1], y0) - 20;
-      out.push({ corner: true, frame: true, eA: Math.max(0, eA), eB: Math.max(0, eB), O: [+O[0].toFixed(6), +O[1].toFixed(6)], dA, dB, wA, wB, tA: Math.round(A.hs * 2 / S), tB: Math.round(B.hs * 2 / S), y0, y1, h: Math.round((y1 - y0) / S), w: Math.min(wA, wB), t: Math.round(A.hs * 2 / S),
+      out.push({ corner: true, frame: true, O: [+O[0].toFixed(6), +O[1].toFixed(6)], dA, dB, wA, wB, tA: Math.round(A.hs * 2 / S), tB: Math.round(B.hs * 2 / S), y0, y1, h: Math.round((y1 - y0) / S), w: Math.min(wA, wB), t: Math.round(A.hs * 2 / S),
         x: mx, z: mz, yaw: Math.atan2(-dA[1], dA[0]), ok: !why, why, floor: true, cols: [A.r.id, B.r.id] });
     }
   }
