@@ -126,7 +126,7 @@ export function prism(out, q, top, bot) {
 // (to the facade's plane + 40), the drip 22 down with an 8 mm kick out at 45°; an end against a support — a stop-end 25 up, 5 off it;
 // an end at a corner — mitred on the diagonal (the other leg's sill meets it there). In the caller's plan: x along [x0, x1], the
 // frame's outer face at z0, outward toward z0 + sz·D; `m0` / `m1` — that end mitred (x0 − (z − z0)·sz… on the diagonal)
-export const SILL = { slope: Math.tan((5 * Math.PI) / 180), t: 2, drip: 22, kick: 8, cap: 25, off: 5, over: 40, terrace: 600 };   // (the floor on past 600 mm out from the columns: a terrace / a balcony — its own fall and membrane, no sill)
+export const SILL = { slope: Math.tan((5 * Math.PI) / 180), t: 2, drip: 22, kick: 8, cap: 25, off: 5, over: 40, terrace: 600, clad: 0 };   // (clad: the facade's coats on the slab's edge — 0 while it is bare (the drip 40 past the concrete); 108 with them)   // (the floor on past 600 mm out from the columns: a terrace / a balcony — its own fall and membrane, no sill)
 export function sillFlash(out, x0, x1, z0, D, yb, sz = 1, m0 = false, m1 = false, swap = false) {
   const P = (x, z) => (swap ? [z, x] : [x, z]), top = (x, z) => yb - 2 - Math.abs(z - z0) * SILL.slope;
   const xa = (d) => (m0 ? x0 - d : x0), xb = (d) => (m1 ? x1 + d : x1), zo = z0 + sz * D, t = SILL.t;
@@ -262,7 +262,7 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
     box(G.tapeOut, (X0 + X1) / 2, Y0 / 2, zF, X1 - X0, Y0, 70);
     for (const sd of [-1, 1]) box(G.seal, sd * (w / 2 - gap / 2), (Y0 + h) / 2, zF - 2, gap, h - Y0, 66);
     const z0 = zF + 35, e = opt.frame.e ?? t / 2 + 100;
-    if (e - t / 2 <= SILL.terrace) sillFlash(G.sillF, -w / 2 + SILL.off, w / 2 - SILL.off, z0, e + 108 + SILL.over - z0, Y0, 1);
+    if (e - t / 2 <= SILL.terrace) sillFlash(G.sillF, -w / 2 + SILL.off, w / 2 - SILL.off, z0, e + (opt.frame.clad ?? SILL.clad) + SILL.over - z0, Y0, 1);
   }
   if (P.sill) {
     // outside: the sill flashing — out past the face of the wall, sloped, a drip at its edge
@@ -401,7 +401,7 @@ export function buildCorner(c, h, col = 'anth') {
   // (a frame's corner on a slab's edge: the sill flashing of each leg out to the facade's plane + 40, mitred where they meet)
   if (c.frame && c.eA != null && c.eB != null) {
     const fl = [];
-    for (const [w, B, e] of [[c.wA, false, c.eA], [c.wB, true, c.eB]]) if (e <= SILL.terrace) sillFlash(fl, Q - 35, w - SILL.off, Q - 35, Q - 35 + e + 108 + SILL.over, low, -1, true, false, B);
+    for (const [w, B, e] of [[c.wA, false, c.eA], [c.wB, true, c.eB]]) if (e <= SILL.terrace) sillFlash(fl, Q - 35, w - SILL.off, Q - 35, Q - 35 + e + (c.clad ?? SILL.clad) + SILL.over, low, -1, true, false, B);
     G.sill = fl;
   }
   // the corner: black structural silicone down the joint
