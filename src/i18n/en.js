@@ -996,6 +996,7 @@ export default {
 "Окно сняли — кровля снова сплошная": "Window removed — the roofing is whole again",
 "Окно уже {0} — выберите другой цвет и коснитесь окна": "The window is {0} already — pick another colour and tap the window",
 "Окно — в проём: оставьте его в кладке (перемычка или перекрытие сверху) и поднесите окно к нему": "A window goes into an opening: leave it in the masonry (a lintel or a slab over it) and bring the window to it",
+"Окно — в проём: в кладке (перемычка или перекрытие сверху), между колоннами под плитой или в нишу под плитой — поднесите окно к нему": "A window goes into an opening: in masonry (a lintel or a slab over it), between columns under a slab or into a recess under a slab — bring the window to it",
 "Окно — на скат": "The window goes on a slope",
 "Окно — на скат крыши (между стропилами) или на плоскую кровлю": "The window goes on a roof slope (between the rafters) or on a flat roof",
 "Окно — на скат крыши или на плоскую кровлю": "The window goes on a roof slope or on a flat roof",

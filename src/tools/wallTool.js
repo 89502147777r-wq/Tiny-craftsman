@@ -1310,7 +1310,7 @@ export class WallTool {
     if (['roof', 'facade', 'blind', 'proof', 'rwin'].includes(ck)) { this.works[ck].carryDrop(); return; }
     if (ck === 'window' || ck === 'door') {
       const o = win, door = ck === 'door', key = door ? app.settings.doorKey || 'door1' : app.settings.windowKey || 'pvc2';
-      if (!o) { app.ui.toast(door ? 'Дверь — в проём до пола: оставьте его в кладке (перемычка или перекрытие сверху) и поднесите дверь к нему' : 'Окно — в проём: оставьте его в кладке (перемычка или перекрытие сверху) и поднесите окно к нему'); return; }
+      if (!o) { app.ui.toast(door ? 'Дверь — в проём до пола: оставьте его в кладке (перемычка или перекрытие сверху) и поднесите дверь к нему' : 'Окно — в проём: в кладке (перемычка или перекрытие сверху), между колоннами под плитой или в нишу под плитой — поднесите окно к нему'); return; }
       if (o.why2) { app.ui.toast(o.why2); return; }
       const corner = o.corner ? { O: o.O, dA: o.dA.map((v) => +v.toFixed(6)), dB: o.dB.map((v) => +v.toFixed(6)), wA: o.wA, wB: o.wB, floor: o.floor } : undefined;
       const wrec = { type: 'window', key, ...(door ? {} : { col: app.settings.winCol || (key === 'corner' || key === 'floor' ? 'anth' : 'white') }), ...(corner ? { corner } : {}), ...(o.recess ? { recess: true } : {}), w: o.w, h: o.h, t: o.t, x: +o.x.toFixed(6), y: +o.y0.toFixed(6), z: +o.z.toFixed(6), yaw: +o.yaw.toFixed(5) };
