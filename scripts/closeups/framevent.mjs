@@ -31,7 +31,7 @@ export async function setup() {
       const cols = railCols(F), rows = bracketRows(F), br = [], rl = [], mb = [];
       for (const a of cols) for (const y of rows) { if (!onSolid(F, a, y) || F.holes.some((q) => a > q[0] - MM(60) && a < q[2] + MM(60) && y > q[1] - MM(80) && y < q[3] + MM(80))) continue; br.push([a, y]); }
       const er = ext(F, OFF.rl);
-      for (const a of cols) { let pieces = [[er[1] + MM(20), er[3] - MM(20)]]; for (const q of F.holes) if (a > q[0] - MM(40) && a < q[2] + MM(40)) pieces = pieces.flatMap(([p, r]) => (q[3] <= p || q[1] >= r ? [[p, r]] : [[p, q[1] - MM(20)], [q[3] + MM(20), r]])); for (const [p, r] of pieces) if (r - p > MM(300) && br.filter(([ba, by]) => Math.abs(ba - a) < MM(5) && by >= p - MM(60) && by <= r + MM(60)).length >= 2) rl.push([a, p, r]); }
+      for (const a of cols) { let pieces = [[er[1] + MM(20), er[3] - MM(20)]]; for (const q of F.holes) if (a > q[0] - MM(40) && a < q[2] + MM(40)) pieces = pieces.flatMap(([p, r]) => (q[3] <= p || q[1] >= r ? [[p, r]] : [[p, q[1] - MM(20)], [q[3] + MM(20), r]])); for (const [p, r] of pieces) if (r - p > MM(140) && br.filter(([ba, by]) => Math.abs(ba - a) < MM(5) && by >= p - MM(60) && by <= r + MM(60)).length >= (r - p > MM(300) ? 2 : 1)) rl.push([a, p, r]); }
       const em = ext(F, OFF.mb); for (let a = em[0]; a < em[2] - MM(10); a += MM(VENT_SUB.mbW - VENT_SUB.mbLap)) mb.push([a, em[1], Math.min(em[2], a + MM(VENT_SUB.mbW)), em[3]]);
       st.facVent = key; save(F, { br }); save(F, { mw: slots(F, 'mw') }); save(F, { mb }); save(F, { rl }); save(F, { vp: slots(F, 'vp').map((q) => [...q, key]) });
     }

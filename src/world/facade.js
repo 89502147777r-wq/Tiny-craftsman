@@ -762,7 +762,14 @@ export function railCols(F) {
   }
   // (and one more each side of an opening, 70 mm off its jamb: the cut panels by it rest on it —
   // in a narrow pier between two windows both, however close)
-  if (F.frame) { for (const a of F.colAx || []) if (!out.some((c) => Math.abs(c - a) < MM(90))) out.push(+a.toFixed(6)); return out.sort((p, q) => p - q); }   // (a frame: the lines on the columns' axes; none by the openings — the column's edge is there)
+  if (F.frame) {
+    // (a frame: the lines on the columns' axes; on the slab's band between them short rails every 600 — the panels over the glass need two;
+    // none by the openings — the column's edge is there)
+    out.length = 0; for (const a of F.colAx || []) out.push(+a.toFixed(6));
+    for (let a = w[0] + MM(60); a < w[2] - MM(59); a += MM(600)) if (!out.some((c) => Math.abs(c - a) < MM(250))) out.push(+a.toFixed(6));
+    const last = w[2] - MM(60); if (!out.some((c) => Math.abs(c - last) < MM(250))) out.push(+last.toFixed(6));
+    return out.sort((p, q) => p - q);
+  }   // (a frame: the lines on the columns' axes; none by the openings — the column's edge is there)
   for (const h of F.holes) for (const a of [h[0] - MM(70), h[2] + MM(70)]) if (a > lo - MM(1) && a < hi + MM(1) && !out.some((c) => Math.abs(c - a) < MM(90))) out.push(+a.toFixed(6));
   return out.sort((p, q) => p - q);
 }

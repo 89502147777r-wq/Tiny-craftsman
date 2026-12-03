@@ -235,7 +235,7 @@ export class FacadeWork {
     if (y0 - e[1] < MM(400)) y0 = e[1] + MM(20); if (e[3] - y1 < MM(400)) y1 = e[3] - MM(20);
     if (F.topAt) y1 = Math.min(y1, F.topAt(ca) - MM(20));
     const on = (d.rec?.br || []).filter(([ba, by]) => Math.abs(ba - ca) < MM(5) && by >= y0 - MM(60) && by <= y1 + MM(60)).length;
-    d.rail = y1 - y0 > MM(300) ? [ca, +y0.toFixed(6), +y1.toFixed(6)] : null; d.on = on;
+    d.rail = y1 - y0 > (F.frame ? MM(140) : MM(300)) ? [ca, +y0.toFixed(6), +y1.toFixed(6)] : null; d.on = on;   // (a frame's slab band: a short rail on one bracket)
     this._live(F, { layer: 'rl', rail: d.rail });
     if (d.rail) this.app.ui.showMeasure(`Направляющая ${((y1 - y0) / S / 1000).toFixed(2).replace('.', ',')} м — на ${on} кронштейн${on === 1 ? 'е' : 'ах'}`);
   }
