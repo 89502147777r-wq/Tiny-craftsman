@@ -16,14 +16,18 @@ export async function setup() {
   tc.simulate(0.05);
   cast(new V(X[0] * S, fy + 3000 * S, Z[0] * S), 0);
   const o = WF.findCorners(tc).find((c) => c.frame);
-  if (o) tc.objects.add({ type: 'window', key: 'corner', col: 'anth', w: o.w, h: o.h, t: o.t, x: o.x, y: o.y0, z: o.z, yaw: o.yaw, corner: { O: o.O, dA: o.dA, dB: o.dB, wA: o.wA, wB: o.wB, floor: o.floor } });
+  if (o) tc.objects.add({ type: 'window', key: 'corner', col: 'anth', w: o.w, h: o.h, t: o.t, x: o.x, y: o.y0, z: o.z, yaw: o.yaw, corner: { O: o.O, dA: o.dA, dB: o.dB, wA: o.wA, wB: o.wB, floor: o.floor, frame: true } });
+  // (the bays between the other columns: panoramic windows)
+  for (const b of WF.findOpenings(tc).filter((q) => q.cols && q.ok)) tc.objects.add({ type: 'window', key: 'pano', col: 'anth', frame: true, w: b.w, h: b.h, t: b.t, x: b.x, y: b.y0, z: b.z, yaw: b.yaw });
   tc.wallView.dirty = true; for (let i = 0; i < 8; i++) tc.simulate(1 / 30);
   const O = o ? o.O : [X[1] * S, Z[1] * S];
-  return { all: [0, fy + 1500 * S, -2000 * S], corner: [O[0], fy + 1500 * S, O[1]], foot: [O[0], fy, O[1]], end: [(X[0] + 200) * S, fy + 1200 * S, (Z[1] + 150) * S] };
+  return { all: [0, fy + 1500 * S, -2000 * S], corner: [O[0], fy + 1500 * S, O[1]], foot: [O[0], fy, O[1]], end: [(X[0] + 200) * S, fy + 1200 * S, (Z[1] + 150) * S], cap: [(X[0] + 150) * S, fy + 60 * S, (Z[1] + 200) * S], back: [X[0] * S - 0.03, fy + 80 * S, (Z[0] + 2000) * S] };
 }
 export const views = [
   { name: 'frame', at: 'all', yaw: 0.6, pitch: 0.2, dist: 11 },
   { name: 'corner', at: 'corner', yaw: 0.7, pitch: 0.1, dist: 2.2 },
   { name: 'corner foot', at: 'foot', yaw: 0.6, pitch: 0.4, dist: 0.9 },
   { name: 'leg at column', at: 'end', yaw: 0.3, pitch: 0.1, dist: 1.2 },
+  { name: 'sill stop-end', at: 'cap', yaw: 0.9, pitch: 0.45, dist: 0.8 },
+  { name: 'sill section (bay)', at: 'back', yaw: -1.45, pitch: 0.12, dist: 0.7 },
 ];
