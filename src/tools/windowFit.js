@@ -3,6 +3,7 @@ import { MODEL_SCALE } from '../config.js';
 import { boxOf } from './freeBrick.js';
 import { beltContains, cellAt, plan } from './belt.js';
 import { secOf, colTop, fillOf } from '../world/columns.js';
+import { LANG } from '../i18n/i18n.js';
 
 // The openings left in the masonry (by hand, block by block, or by a wall drawn with an
 // opening): along each line of wall, in each course, the gaps between the units; a gap
@@ -62,15 +63,15 @@ export function columnJambs(app) {
     .map((r) => ({ x: r.x, z: r.z, h: MM(secOf(r).a) / 2, bot: r.y0, top: colTop(r), r }));
 }
 // cast concrete (a slab, a raft, a ground beam) with its top at y (± 30 mm) over (x, z): a floor to stand on
-function castFloorAt(app, x, z, y) {
+function castFloorAt(app, x, z, y, below = MM(30), above = MM(30)) {
   for (const b of app.objects.all('belt')) {
     if (!(b.fill > 0.3)) continue;
     const k = cellAt(b, x, z), i = k < 0 ? -1 : plan(b).index[k];
-    if (i >= 0 && Math.abs(b.top + (b.lv[i] || 0) * S - y) <= MM(30)) return true;
+    if (i >= 0) { const d = b.top + (b.lv[i] || 0) * S - y; if (d >= -below && d <= above) return true; }
   }
   // (a slab cast in its boards on the ground — «Фундамент»: its concrete is in the terrain, not a record — the owner's frame stood on one)
   const g = groundConcAt(app, x, z);
-  return g != null && Math.abs(g - y) <= MM(30);
+  return g != null && g - y >= -below && g - y <= above;
 }
 // the top of the concrete cast in the terrain at (x, z) (a ground slab, a strip), or null
 function groundConcAt(app, x, z) {
@@ -187,8 +188,19 @@ export function findOpenings(app) {
 // the bays of a frame: two columns on a slab (a raft, a ground beam) with a slab cast on them, nothing laid
 // between — an opening from the floor up to the soffit, the columns its jambs (a frame's glazing). Only
 // the bays of the outline: a bay with columns on both sides of it (inside a grid) is not glazed.
+// why the pairs of columns near an opening were not taken (the owner: «так и не встают окна» — the toast says which, not a riddle):
+// [{ x, z (the pair's middle), why }] of the last search
+export const bayRejects = [];
 function columnBays(app, cols, units, out) {
+  bayRejects.length = 0;
+  // (columns that cannot be jambs at all: said where they stand)
+  for (const r of app.objects.all('column')) {
+    if (cols.some((c) => c.r === r)) continue;
+    const ru = fillOf(r) <= 0.5 ? 'колонна ещё не залита бетоном' : 'колонна наклонная — в косой откос раму не ставят', en = fillOf(r) <= 0.5 ? 'the column is not cast yet' : 'the column leans — a frame does not go to a slanted jamb';
+    bayRejects.push({ x: r.x, z: r.z, why: LANG === 'en' ? en : ru });
+  }
   if (cols.length < 2) return out;
+  const no = (A, B, ru, en) => bayRejects.push({ x: (A.x + B.x) / 2, z: (A.z + B.z) / 2, why: LANG === 'en' ? en : ru });
   let cx = 0, cz = 0, n = 0;
   for (const q of [...cols, ...units]) { cx += q.x; cz += q.z; n++; }
   cx /= n; cz /= n;
@@ -198,12 +210,13 @@ function columnBays(app, cols, units, out) {
     // along a line of the plan (x or z), their faces 450 mm to 9 m apart
     const ux = dx / D, uz = dz / D;
     // (set out by a finger: along the slab's sides within 20° — not across a grid's diagonal)
-    if (Math.min(Math.abs(ux), Math.abs(uz)) > Math.sin(0.35)) continue;
+    if (Math.min(Math.abs(ux), Math.abs(uz)) > Math.sin(0.35)) { if (Math.min(Math.abs(ux), Math.abs(uz)) < Math.sin(0.6)) { const deg = Math.round(Math.asin(Math.min(Math.abs(ux), Math.abs(uz))) * 180 / Math.PI); no(A, B, `колонны стоят косо к сторонам плиты (${deg}°, можно до 20°)`, `the columns are askew to the slab's sides (${deg}°, up to 20°)`); } continue; }
     // (a square column's half across the line: its section seen along it)
     const hx = (c) => (secOf(c.r).round ? c.h : c.h * (Math.abs(ux) + Math.abs(uz)));
     const hA = hx(A), hB = hx(B), w = D - hA - hB;
     if (w < MM(BAY_W[0])) continue;
-    if (Math.abs(A.top - B.top) > MM(80)) continue;   // (columns of other heights: not one storey's bay)
+    // (columns of other heights: not one storey's bay — up to 100 mm: set by hand on a slab poured without the screed's rule)
+    if (Math.abs(A.top - B.top) > MM(100)) { const dmm = Math.round(Math.abs(A.top - B.top) / S); no(A, B, `верх колонн разный на ${dmm} мм (можно до 100)`, `the columns' tops differ by ${dmm} mm (up to 100)`); continue; }
     const t = Math.min(A.h, B.h), x = (A.x + B.x) / 2 + (ux * (hA - hB)) / 2, z = (A.z + B.z) / 2 + (uz * (hA - hB)) / 2;
     const al = (c) => (c.x - A.x) * ux + (c.z - A.z) * uz, ac = (c) => (c.x - A.x) * -uz + (c.z - A.z) * ux;
     // no column between them (the bay is to the next one)
@@ -214,17 +227,23 @@ function columnBays(app, cols, units, out) {
     if (sp && sn) continue;
     // the floor: the higher of their feet; the head: a slab on both
     const y0 = Math.max(A.bot, B.bot), top = Math.min(A.top, B.top);
-    const sl = slabOver(app, x, z, top - MM(30), top + MM(80), [[A.x, A.z], [B.x, B.z]]);
-    if (!sl) continue;
+    const sl = slabOver(app, x, z, top - MM(100), Math.max(A.top, B.top) + MM(100), [[A.x, A.z], [B.x, B.z]]);
+    if (!sl) {
+      // (a slab over them at another height, or none)
+      const any = app.objects.all('belt').filter((b) => b.fill > 0.3 && b.top > y0 + MM(500) && beltContains(b, x, z)).sort((a, b) => a.top - b.top)[0];
+      if (!any) no(A, B, 'на этих колоннах нет залитого перекрытия', 'there is no cast slab on these columns');
+      else { const dmm = Math.round((any.top - top) / S); no(A, B, `низ плиты на ${dmm} мм от верха колонн — плита не на них`, `the slab's underside is ${dmm} mm off the columns' tops — not on them`); }
+      continue;
+    }
     const y1 = sl.top;
-    if (y1 - y0 < MM(1800)) continue;   // (under 1,8 m between the columns' feet and the slab: a crawl space on piles, not a storey)
+    if (y1 - y0 < MM(1800)) { no(A, B, 'от пола до плиты меньше 1,8 м', 'less than 1.8 m from the floor to the slab'); continue; }   // (under 1,8 m between the columns' feet and the slab: a crawl space on piles, not a storey)
     // masonry laid in the bay: its openings are the masonry's own (found above)
     if (units.some((u) => al(u) > hA && al(u) < D - hB && Math.abs(ac(u)) < t + MM(200) && u.top > y0 + MM(30) && u.bot < y1 - MM(30))) continue;
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < Math.max(MM(150), w / 2) && Math.abs(o.y0 - y0) < MM(300))) continue;
     // what the window stands on: cast concrete at the columns' feet all along the bay (+100 each side), not the ground
     let floorOk = true;
     for (let k = 0; k <= 8 && floorOk; k++) { const a = hA - MM(100) + (w + MM(200)) * k / 8, px = A.x + ux * a, pz = A.z + uz * a;
-      if (!castFloorAt(app, px, pz, y0)) floorOk = false; }
+      if (!castFloorAt(app, px, pz, y0, MM(150), MM(60))) floorOk = false; }   // (a floor poured by hand: bumps of ±60 mm)
     let lux = ux, luz = uz; if (lux < -1e-6 || (Math.abs(lux) < 1e-6 && luz < 0)) { lux = -lux; luz = -luz; }
     const d = -x * luz + z * lux, nx = -luz, nz = lux;
     // the outside: the side with no columns (a row on its own: away from the middle of the building)

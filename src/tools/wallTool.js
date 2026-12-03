@@ -11,7 +11,7 @@ import { COL_SECS, secOf, castDone } from '../world/columns.js';
 import { findSlab, slabCage, isSlab, cantText, SLAB, slabHole } from './slab.js';
 import { findUpstand, UPSTAND } from './upstand.js';
 import { PALLETS } from '../core/budget.js';
-import { findOpenings, findCorners, openingAt, recessAt } from './windowFit.js';
+import { findOpenings, findCorners, openingAt, recessAt, bayRejects } from './windowFit.js';
 import { LANG } from '../i18n/i18n.js';
 import { findRail, RAIL, FASCIA, FASCIA_COLOURS } from '../world/railing.js';
 import { WINDOWS, windowFits, WIN_COLOURS, buildWindow, buildCorner } from '../world/windows.js';
@@ -1000,7 +1000,8 @@ export class WallTool {
       return;
     } else if (c.kind === 'window' || c.kind === 'door') {
       // a window / a door: into the opening under the finger, made to its size
-      if (!c.openings) c.openings = [...findOpenings(app), ...(c.kind === 'window' ? findCorners(app) : [])];
+      if (!c.openings) { c.openings = [...findOpenings(app), ...(c.kind === 'window' ? findCorners(app) : [])]; c.rejects = [...bayRejects]; }
+      c.lastP = p ? [p.x, p.z] : c.lastP;
       // (the finger on the floor of a recess under a slab, away from an opening's plane: the glass across the recess at that depth)
       let o = openingAt(c.openings, p, scr, fing);
       { const R = recessAt(app, p); if (R && (!o || Math.abs((p.x - o.x) * Math.sin(o.yaw) + (p.z - o.z) * Math.cos(o.yaw)) > MM(300))) o = R; }
@@ -1262,7 +1263,7 @@ export class WallTool {
 
   _carryDrop() {
     const app = this.app, snap = this.carry.snap, free = this.carry.free, ck = this.carry.kind, cage = this.carry.cage, belt = this.carry.belt, bc = this.carry.beltCage, win = this.carry.win, lf = this.carry.lform, sb = this.carry.studBelt;
-    const railR = this.carry.rail;
+    const railR = this.carry.rail, rejects = this.carry.rejects, lastP = this.carry.lastP;
     this._carryCancel();
     if (ck === 'studs') {
       if (!sb) { app.ui.toast('Шпильки — в армопояс: поднесите их к опалубке пояса на верху стен'); return; }
@@ -1310,6 +1311,9 @@ export class WallTool {
     if (['roof', 'facade', 'blind', 'proof', 'rwin'].includes(ck)) { this.works[ck].carryDrop(); return; }
     if (ck === 'window' || ck === 'door') {
       const o = win, door = ck === 'door', key = door ? app.settings.doorKey || 'door1' : app.settings.windowKey || 'pvc2';
+      // (columns near that were not taken: why — the nearest pair to where the finger was, within 6 m)
+      if (!o && rejects?.length && lastP) { const [px, pz] = lastP, r = rejects.map((q) => [Math.hypot(q.x - px, q.z - pz), q]).sort((a, b) => a[0] - b[0])[0];
+        if (r && r[0] < MM(6000)) { app.ui.toast((LANG === 'en' ? 'A window does not go between these columns: ' : 'Между колоннами окно не встаёт: ') + r[1].why); return; } }
       if (!o) { app.ui.toast(door ? 'Дверь — в проём до пола: оставьте его в кладке (перемычка или перекрытие сверху) и поднесите дверь к нему' : 'Окно — в проём: в кладке (перемычка или перекрытие сверху), между колоннами под плитой или в нишу под плитой — поднесите окно к нему'); return; }
       if (o.why2) { app.ui.toast(o.why2); return; }
       const corner = o.corner ? { O: o.O, dA: o.dA.map((v) => +v.toFixed(6)), dB: o.dB.map((v) => +v.toFixed(6)), wA: o.wA, wB: o.wB, floor: o.floor } : undefined;

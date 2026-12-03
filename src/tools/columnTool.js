@@ -162,6 +162,12 @@ export class ColumnWork {
     const rec = { type: 'column', ...this.sizes(), x: +q.x.toFixed(6), z: +q.z.toFixed(6), y0: +y0.toFixed(6), dep: sec.pile ? +MM(PILE_DEP).toFixed(6) : bore ? +MM(BORE_DEP).toFixed(6) : 0, stage: what === 'form' ? 2 : 0, cage: what === 'cage', fill: 0, on: H.on };
     if (H.on === 'fcage') rec.anc = H.anc;
     if (bore) rec.bored = true;
+    // (a frame's columns are cast up to one level, not to one length from a floor poured by hand: a column set among others of its storey —
+    // their feet within 200 mm of its, 9 m round — takes their top, up to 150 mm off; then the slab goes on all of them)
+    if (!sec.pile && H.on !== 'column') {
+      const tops = app.objects.all('column').filter((r) => !secOf(r).pile && Math.hypot(...(r.tilt || [0, 0])) < 0.01 && Math.abs(r.y0 - y0) < MM(200) && Math.hypot(r.x - q.x, r.z - q.z) < MM(9000)).map(colTop).sort((a, b) => a - b);
+      if (tops.length && Math.hypot(...rec.tilt) < 0.01) { const T = tops[tops.length >> 1]; if (Math.abs(y0 + rec.h - T) < MM(150) && T - y0 > MM(500)) rec.h = +(T - y0).toFixed(6); }
+    }
     return { rec, why, snap };
   }
   // an existing column the carried piece goes onto: a formwork round a cage standing alone, a cage
