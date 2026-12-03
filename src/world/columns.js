@@ -72,6 +72,9 @@ export const bored = (r) => secOf(r).pile || !!r.bored;
 export const STARTER = 150;   // (+ the bar's own half: its end ≥ 40 mm under the slab's top)
 const COVER = 30, STEP = 200;
 export const courseH = (course, n) => { const c = COURSES[course] || COURSES.block; return c.bed0 + n * c.H + (n - 1) * c.bed; };   // mm
+// (a column is a storey's: not lower than 2,5 m — the owner, 370; a pile is not held to it)
+export const COL_MIN_H = 2500;
+export const minCourses = (course) => { let n = 1; while (courseH(course, n) < COL_MIN_H) n++; return n; };
 // the axis at a height: the middle of the column's section at y (it leans by tilt)
 export const axisAt = (r, y) => [r.x + r.tilt[0] * (y - r.y0), r.z + r.tilt[1] * (y - r.y0)];
 export const colTop = (r) => r.y0 + r.h;

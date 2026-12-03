@@ -16,7 +16,7 @@ import { CATS } from '../world/disaster.js';
 import { MISTAKES } from '../world/mistakes.js';
 import { PORCH_LAYERS, PORCH_TILES, CANOPIES } from '../world/porch.js';
 import { FLIGHTS, FLIGHT_TEMPS } from '../world/facadeLights.js';
-import { COURSES, COL_TYPES, courseH } from '../world/columns.js';
+import { COURSES, COL_TYPES, courseH, minCourses } from '../world/columns.js';
 import { COL_TABS, DIRS, TYPE_NAMES } from '../tools/columnTool.js';
 import { LAWN_LAYERS2 } from '../tools/lawnTool.js';
 import { F2_TABS } from '../tools/fenceTool.js';
@@ -818,7 +818,7 @@ export class UI {
     const en = LANG === 'en', T = COL_TYPES[cw.type], mm = en ? 'mm' : 'мм', dir = (d) => (DIRS.find(([v]) => v === d) || DIRS[0])[1];
     const specs = [
       { k: 'colA', t: cw.type === 'sq' ? (en ? 'Section' : 'Сечение') : (en ? 'Diameter' : 'Диаметр'), min: T.min, max: T.max, step: 10, v: () => cw.a, out: (v) => (cw.type === 'sq' ? `${v} × ${v} ${mm}` : `Ø ${v} ${mm}`) },
-      { k: 'colN', t: en ? 'Height, courses' : 'Высота, рядов', min: 1, max: 60, step: 1, v: () => cw.n, out: (v) => `${v} → ${courseH(cw.course, v)} ${mm}` },
+      { k: 'colN', t: en ? 'Height, courses' : 'Высота, рядов', min: cw.type === 'pile' ? 1 : minCourses(cw.course), max: 60, step: 1, v: () => cw.n, out: (v) => `${v} → ${courseH(cw.course, v)} ${mm}` },
       { k: 'colTilt', t: en ? 'Tilt' : 'Наклон', min: 0, max: 40, step: 1, v: () => cw.tiltDeg, out: (v) => (v ? `${v}°` : (en ? 'upright' : 'вертикально')) },
       { k: 'colDir', t: en ? 'Side of the tilt' : 'Сторона наклона', min: 0, max: 315, step: 45, v: () => cw.dirDeg, out: (v) => `${dir(v)} ${v}°` },
     ];
