@@ -67,7 +67,7 @@ function frameMat(col, alu) {
 }
 // the sill flashing's paint: the frame's colour, a powder coat (metalness 0, the realist)
 const SILLM = {};
-export function sillMat(col) { const f = frameMat(col, true); return SILLM[col] || (SILLM[col] = new THREE.MeshStandardMaterial({ color: f.color.clone(), roughness: 0.65, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide })); }
+export function sillMat(col) { const f = frameMat(col, true); return SILLM[col] || (SILLM[col] = new THREE.MeshStandardMaterial({ color: f.color.clone(), roughness: 0.75, metalness: 0, envMapIntensity: 0.3, side: THREE.DoubleSide })); }
 export function mats() {
   if (MATS.pvc) return MATS;
   const std = (o) => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
