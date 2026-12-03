@@ -216,13 +216,17 @@ function columnBays(app, cols, units, out) {
     const hA = hx(A), hB = hx(B), w = D - hA - hB;
     if (w < MM(BAY_W[0])) continue;
     // (columns of other heights: not one storey's bay — up to 100 mm: set by hand on a slab poured without the screed's rule)
+    // (columns of different storeys — one on the slab over the other: no bay between them, nothing to say)
+    if (Math.min(A.top, B.top) - Math.max(A.bot, B.bot) < MM(500)) continue;
     if (Math.abs(A.top - B.top) > MM(100)) { const dmm = Math.round(Math.abs(A.top - B.top) / S); no(A, B, `верх колонн разный на ${dmm} мм (можно до 100)`, `the columns' tops differ by ${dmm} mm (up to 100)`); continue; }
     const t = Math.min(A.h, B.h), x = (A.x + B.x) / 2 + (ux * (hA - hB)) / 2, z = (A.z + B.z) / 2 + (uz * (hA - hB)) / 2;
     const al = (c) => (c.x - A.x) * ux + (c.z - A.z) * uz, ac = (c) => (c.x - A.x) * -uz + (c.z - A.z) * ux;
     // no column between them (the bay is to the next one)
-    if (cols.some((c, k) => k !== i && k !== j && Math.abs(ac(c)) < c.h + t && al(c) > 0 && al(c) < D)) continue;
+    // (only this storey's columns: those under or over the pair on other storeys — on the same axes — are not between them)
+    const same = (c) => c.bot < Math.min(A.top, B.top) - MM(300) && c.top > Math.max(A.bot, B.bot) + MM(300);
+    if (cols.some((c, k) => k !== i && k !== j && same(c) && Math.abs(ac(c)) < c.h + t && al(c) > hA && al(c) < D - hB)) continue;
     // columns beside the bay on each side (along it, up to 9 m off): both — an inner axis of the grid
-    const sideHas = (sg) => cols.some((c, k) => k !== i && k !== j && al(c) > -A.h && al(c) < D + B.h && ac(c) * sg > MM(600) && ac(c) * sg < MM(9000) && Math.abs(c.top - Math.min(A.top, B.top)) < MM(300));
+    const sideHas = (sg) => cols.some((c, k) => k !== i && k !== j && same(c) && al(c) > -A.h && al(c) < D + B.h && ac(c) * sg > MM(600) && ac(c) * sg < MM(9000) && Math.abs(c.top - Math.min(A.top, B.top)) < MM(300));
     const sp = sideHas(1), sn = sideHas(-1);
     if (sp && sn) continue;
     // the floor: the higher of their feet; the head: a slab on both
