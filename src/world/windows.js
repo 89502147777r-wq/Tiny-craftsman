@@ -67,7 +67,7 @@ function frameMat(col, alu) {
 }
 // the sill flashing's paint: the frame's colour, a powder coat (metalness 0, the realist)
 const SILLM = {};
-export function sillMat(col) { const f = frameMat(col, true); return SILLM[col] || (SILLM[col] = new THREE.MeshStandardMaterial({ color: f.color.clone(), roughness: 0.52, metalness: 0, side: THREE.DoubleSide })); }
+export function sillMat(col) { const f = frameMat(col, true); return SILLM[col] || (SILLM[col] = new THREE.MeshStandardMaterial({ color: f.color.clone(), roughness: 0.65, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide })); }
 export function mats() {
   if (MATS.pvc) return MATS;
   const std = (o) => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
@@ -126,7 +126,7 @@ export function prism(out, q, top, bot) {
 // (to the facade's plane + 40), the drip 22 down with an 8 mm kick out at 45°; an end against a support — a stop-end 25 up, 5 off it;
 // an end at a corner — mitred on the diagonal (the other leg's sill meets it there). In the caller's plan: x along [x0, x1], the
 // frame's outer face at z0, outward toward z0 + sz·D; `m0` / `m1` — that end mitred (x0 − (z − z0)·sz… on the diagonal)
-export const SILL = { slope: Math.tan((5 * Math.PI) / 180), t: 2, drip: 22, kick: 8, cap: 25, off: 5, over: 40, terrace: 600, clad: 0 };   // (clad: the facade's coats on the slab's edge — 0 while it is bare (the drip 40 past the concrete); 108 with them)   // (the floor on past 600 mm out from the columns: a terrace / a balcony — its own fall and membrane, no sill)
+export const SILL = { slope: Math.tan((5 * Math.PI) / 180), t: 2, drip: 22, kick: 8, cap: 25, off: 5, over: 40, terrace: 600, clad: 0, below: 20 };   // (clad: the facade's coats on the slab's edge — 0 while it is bare (the drip 40 past the concrete); 108 with them)   // (the floor on past 600 mm out from the columns: a terrace / a balcony — its own fall and membrane, no sill)
 export function sillFlash(out, x0, x1, z0, D, yb, sz = 1, m0 = false, m1 = false, swap = false) {
   const P = (x, z) => (swap ? [z, x] : [x, z]), top = (x, z) => yb - 2 - Math.abs(z - z0) * SILL.slope;
   const xa = (d) => (m0 ? x0 - d : x0), xb = (d) => (m1 ? x1 + d : x1), zo = z0 + sz * D, t = SILL.t;
@@ -134,14 +134,15 @@ export function sillFlash(out, x0, x1, z0, D, yb, sz = 1, m0 = false, m1 = false
   // the shelf
   prism(out, [P(xa(0), z0), P(xb(0), z0), P(xb(D), zo), P(xa(D), zo)], at(top), at((x, z) => top(x, z) - t));
   // the drip down its front, then the kick
-  const yo = top(0, zo), dz = sz * t;
-  prism(out, [P(xa(D - t), zo - dz), P(xb(D - t), zo - dz), P(xb(D), zo), P(xa(D), zo)], () => yo, () => yo - SILL.drip);
-  const k = SILL.kick * Math.SQRT1_2;
-  prism(out, [P(xa(D), zo), P(xb(D), zo), P(xb(D + k), zo + sz * k), P(xa(D + k), zo + sz * k)], at((x, z) => yo - SILL.drip - Math.abs(z - zo)), at((x, z) => yo - SILL.drip - Math.abs(z - zo) - t));
-  // the stop-ends
+  // (the drip down to 20 under the top of what it stands over — the floor's top at y 0, the kick's lowest point there: no gap under it)
+  const yo = top(0, zo), dz = sz * t, k = SILL.kick * Math.SQRT1_2, yd = -SILL.below + k + t;
+  prism(out, [P(xa(D - t), zo - dz), P(xb(D - t), zo - dz), P(xb(D), zo), P(xa(D), zo)], () => yo, () => yd);
+  prism(out, [P(xa(D), zo), P(xb(D), zo), P(xb(D + k), zo + sz * k), P(xa(D + k), zo + sz * k)], at((x, z) => yd - Math.abs(z - zo)), at((x, z) => yd - Math.abs(z - zo) - t));
+  // the stop-ends: the whole section closed — 25 up over the shelf, down the drip's leg and its kick
   for (const [m, x, s] of [[m0, x0, 1], [m1, x1, -1]]) {
     if (m) continue;
     prism(out, [P(x, z0), P(x + s * t, z0), P(x + s * t, zo), P(x, zo)], at((xx, z) => top(xx, z) + SILL.cap), at((xx, z) => top(xx, z) - t));
+    prism(out, [P(x, zo - dz), P(x + s * t, zo - dz), P(x + s * t, zo + sz * k), P(x, zo + sz * k)], () => yo + SILL.cap, () => -SILL.below);
   }
 }
 export function box(out, cx, cy, cz, sx, sy, sz, rx = 0) {
