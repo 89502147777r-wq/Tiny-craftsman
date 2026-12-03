@@ -68,7 +68,15 @@ function castFloorAt(app, x, z, y) {
     const k = cellAt(b, x, z), i = k < 0 ? -1 : plan(b).index[k];
     if (i >= 0 && Math.abs(b.top + (b.lv[i] || 0) * S - y) <= MM(30)) return true;
   }
-  return false;
+  // (a slab cast in its boards on the ground — «Фундамент»: its concrete is in the terrain, not a record — the owner's frame stood on one)
+  const g = groundConcAt(app, x, z);
+  return g != null && Math.abs(g - y) <= MM(30);
+}
+// the top of the concrete cast in the terrain at (x, z) (a ground slab, a strip), or null
+function groundConcAt(app, x, z) {
+  const t = app.terrain; if (!t?.inside?.(x, z)) return null;
+  const i = t.index(x, z);
+  return t.conc[i] > MM(20) && !(t.top?.[i] > MM(20)) ? t.heightAt(x, z) : null;
 }
 // the slab whose soffit spans an opening at (x, z) (or each side of it): the lowest one between lo and hi
 function slabOver(app, x, z, lo, hi, side) {
@@ -189,11 +197,14 @@ function columnBays(app, cols, units, out) {
     if (D > MM(BAY_W[1]) + A.h + B.h) continue;
     // along a line of the plan (x or z), their faces 450 mm to 9 m apart
     const ux = dx / D, uz = dz / D;
-    if (Math.min(Math.abs(ux), Math.abs(uz)) > 0.05) continue;
-    const w = D - A.h - B.h;
+    // (set out by a finger: along the slab's sides within 20° — not across a grid's diagonal)
+    if (Math.min(Math.abs(ux), Math.abs(uz)) > Math.sin(0.35)) continue;
+    // (a square column's half across the line: its section seen along it)
+    const hx = (c) => (secOf(c.r).round ? c.h : c.h * (Math.abs(ux) + Math.abs(uz)));
+    const hA = hx(A), hB = hx(B), w = D - hA - hB;
     if (w < MM(BAY_W[0])) continue;
     if (Math.abs(A.top - B.top) > MM(80)) continue;   // (columns of other heights: not one storey's bay)
-    const t = Math.min(A.h, B.h), x = (A.x + B.x) / 2 + (ux * (A.h - B.h)) / 2, z = (A.z + B.z) / 2 + (uz * (A.h - B.h)) / 2;
+    const t = Math.min(A.h, B.h), x = (A.x + B.x) / 2 + (ux * (hA - hB)) / 2, z = (A.z + B.z) / 2 + (uz * (hA - hB)) / 2;
     const al = (c) => (c.x - A.x) * ux + (c.z - A.z) * uz, ac = (c) => (c.x - A.x) * -uz + (c.z - A.z) * ux;
     // no column between them (the bay is to the next one)
     if (cols.some((c, k) => k !== i && k !== j && Math.abs(ac(c)) < c.h + t && al(c) > 0 && al(c) < D)) continue;
@@ -208,11 +219,11 @@ function columnBays(app, cols, units, out) {
     const y1 = sl.top;
     if (y1 - y0 < MM(1800)) continue;   // (under 1,8 m between the columns' feet and the slab: a crawl space on piles, not a storey)
     // masonry laid in the bay: its openings are the masonry's own (found above)
-    if (units.some((u) => al(u) > A.h && al(u) < D - B.h && Math.abs(ac(u)) < t + MM(200) && u.top > y0 + MM(30) && u.bot < y1 - MM(30))) continue;
+    if (units.some((u) => al(u) > hA && al(u) < D - hB && Math.abs(ac(u)) < t + MM(200) && u.top > y0 + MM(30) && u.bot < y1 - MM(30))) continue;
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < Math.max(MM(150), w / 2) && Math.abs(o.y0 - y0) < MM(300))) continue;
     // what the window stands on: cast concrete at the columns' feet all along the bay (+100 each side), not the ground
     let floorOk = true;
-    for (let k = 0; k <= 8 && floorOk; k++) { const a = A.h - MM(100) + (w + MM(200)) * k / 8, px = A.x + ux * a, pz = A.z + uz * a;
+    for (let k = 0; k <= 8 && floorOk; k++) { const a = hA - MM(100) + (w + MM(200)) * k / 8, px = A.x + ux * a, pz = A.z + uz * a;
       if (!castFloorAt(app, px, pz, y0)) floorOk = false; }
     let lux = ux, luz = uz; if (lux < -1e-6 || (Math.abs(lux) < 1e-6 && luz < 0)) { lux = -lux; luz = -luz; }
     const d = -x * luz + z * lux, nx = -luz, nz = lux;
@@ -333,6 +344,8 @@ export function recessAt(app, p) {
     const t = b.top + (b.lv[i] || 0) * S;
     if (t <= p.y + MM(60) && t > fy) { fy = t; floor = b; }
   }
+  // (or a slab cast in its boards on the ground: its concrete in the terrain)
+  { const g = groundConcAt(app, p.x, p.z); if (g != null && g <= p.y + MM(60) && g > fy) { fy = g; floor = 'ground'; } }
   if (!floor) return null;
   const head = slabOver(app, p.x, p.z, fy + MM(1800), fy + MM(6000));
   if (!head) return null;
