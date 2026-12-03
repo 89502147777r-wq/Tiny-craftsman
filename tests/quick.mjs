@@ -1839,6 +1839,40 @@ if (want('2cw')) {
   await browser.close();
 }
 
+// ---- 2gl. Glass with transmission (the owner, 2026-12-02: «игра виснет и перезагружается, особенно при смене вида в технике»): the
+// skid steer's windows were MeshPhysicalMaterial with transmission — while on the screen three.js drew the whole scene again each frame
+// into a mipmapped buffer (5× the frame, 227 draws against 120); its view from behind hung the phone. No model keeps it ----
+if (want('2gl')) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, mt = tc.machineTool, R = tc.renderer, o = { views: {} }, raf = () => new Promise((r) => requestAnimationFrame(r));
+    const glassy = () => { let n = 0; tc.scene.traverse((q) => { for (const m of q.material ? [q.material].flat() : []) if (m?.transmission > 0) n++; }); return n; };
+    tc.setTool('machine'); await mt.ensure();
+    for (const kind of ['loader', 'truck', 'excavator']) {
+      mt.enter(kind); for (let i = 0; i < 200 && !mt.driving; i++) await new Promise((r) => setTimeout(r, 50));
+      mt.setView('back'); await raf(); await raf();
+      o[kind] = glassy();
+      R.info.autoReset = false; R.info.reset(); await raf(); o.views[kind] = R.info.render.calls; R.info.autoReset = true;
+      mt.exit?.(); await raf();
+    }
+    // (the loader's own model, as loaded: its windows plain see-through glass)
+    const MM = await import('./src/world/machines/models.js'), { scene } = await MM.loadModel('loader'); let wins = 0, tr = 0, cover = null;
+    scene.traverse((q) => { for (const m of q.material ? [q.material].flat() : []) { if (m.transmission > 0) tr++; if (m.userData.fresnelGlass) wins++; if (/roof_light_cover/.test(m.name)) cover = { op: m.opacity, tr: m.transparent }; } });
+    o.loaderModel = { tr, wins, cover };
+    // (the same mark on what is not glass — the realist: w_tilt's PVC frame, the lantern's brass — solid; satin door glass milky)
+    { const T = (await import('three')), mk = (name) => { const m = new T.MeshPhysicalMaterial({ name, transmission: 1, transparent: true, opacity: 1 }); const g = new T.Group(); g.add(new T.Mesh(new T.BufferGeometry(), m)); MM.tameGlass(g); return { tr: m.transparent, op: +m.opacity.toFixed(2), fr: !!m.userData.fresnelGlass, t: m.transmission }; };
+      o.kinds = { frame: mk('frame:WIN0003_Textures'), brass: mk('Lantern_01_brass'), frosted: mk('frosted:doorFront_glass'), lamp: mk('industrial_wall_lamp_glass'), glass: mk('back_window') }; }
+    await new Promise((r) => setTimeout(r, 3500)); o.guard = tc.glassTamed;
+    return o;
+  });
+  const J = (x) => JSON.stringify(x);
+  check('glass: no material with transmission in the scene with each machine seen from behind (it doubles the frame — the owner\'s phone hung and reloaded); the loader\'s windows plain see-through glass; the guard found nothing to mend (every load path is clean)', o.loader === 0 && o.truck === 0 && o.excavator === 0 && o.loaderModel.tr === 0 && o.loaderModel.wins >= 1 && o.guard === 0, J(o));
+  { const K = o.kinds || {}; check('glass: only glass is made see-through — a PVC frame and brass with the same mark solid, satin door glass milky (0,8), a beacon\'s cap / a lamp\'s shade dense (≥ 0,6), the windows Fresnel glass (the realist)', K.frame && !K.frame.tr && K.frame.op === 1 && !K.brass.tr && K.brass.op === 1 && K.frosted.op === 0.8 && K.lamp.op >= 0.6 && !K.lamp.fr && K.glass.fr && Object.values(K).every((k) => k.t === 0) && o.loaderModel.cover?.op >= 0.6, J({ kinds: K, cover: o.loaderModel.cover })); }
+  check('glass: the skid steer from behind — no second pass of the scene (draws ≤ 160; with the transmission pass 227)', o.views.loader > 0 && o.views.loader <= 160, J(o.views));
+  check('glass: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2i⁰. The excavator's cab from inside (the owner, 2026-11-19: «реалистичный вид с кабины … руки на настоящих джойстиках, чтобы
 // двигались за моим пальцем … ботинки на педалях, мониторы с логотипом … при повороте камеры руки не обрывались … большие пальцы не
 // вверх»): the driver seated, his head hidden, each hand on its grip as the sticks lean, the boots on the pedals, the thumbs not up;

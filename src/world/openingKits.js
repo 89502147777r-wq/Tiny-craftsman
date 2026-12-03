@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { tameGlass } from './machines/models.js';
 
 // The modelled doors, gates and windows (assets/models/openings, CC-BY / CC0 — see CREDITS.md),
 // fitted to any opening: a model of a fixed size can't be scaled as a whole (its frames would
@@ -109,7 +110,7 @@ function prepare(name, gltf) {
 // their textures would take the phone's memory for nothing
 const loadingK = new Map();
 function loadOne(n) {
-  return new Promise((res) => loader.load(`assets/models/openings/${KITS[n].file || n}.glb`, (g) => { try { prepare(n, g); } catch (e) { console.warn('kit', n, e); } res(); }, undefined, () => res()))
+  return new Promise((res) => loader.load(`assets/models/openings/${KITS[n].file || n}.glb`, (g) => { try { tameGlass(g.scene); prepare(n, g); } catch (e) { console.warn('kit', n, e); } res(); }, undefined, () => res()))
     .then(() => { for (const f of waiters) f(n); });
 }
 export function wantKit(n) {

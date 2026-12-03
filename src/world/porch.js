@@ -190,7 +190,7 @@ export function canopyMesh(r, U) {
   const anchor = (x, y, m = st) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(MM(11), MM(11), MM(14), 6), m); b.rotation.x = Math.PI / 2; b.position.set(MM(x), MM(y), MM(14)); G.add(b); parts.anchors.push(b); };
   if (style === 'glass') {
     // triplex 8+8 on stainless arms, each held by a tie rod to a plate above, the glass on point fixings
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0xd8ece8, roughness: 0.04, metalness: 0, transmission: 0.7, transparent: true, opacity: 0.38, thickness: MM(17) });
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0xd8ece8, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.38, depthWrite: false });   // (no transmission: a second pass of the whole scene each frame — machines/models.js tameGlass)
     for (const x of xs) {
       B(bar([x, 0, 0], [x, 0, P - 80], 40, 40, st));
       B(new THREE.Mesh(new THREE.BoxGeometry(MM(100), MM(160), MM(12)), st)).position.set(MM(x), MM(0), MM(6));
@@ -202,7 +202,7 @@ export function canopyMesh(r, U) {
     const gl = new THREE.Mesh(new THREE.BoxGeometry(MM(W), MM(17), MM(P)), glass); gl.position.set(0, MM(58), MM(P / 2)); parts.glass.add(gl);
   } else if (style === 'arch') {
     // bronze polycarbonate 8 mm bent over three arched steel ribs, an aluminium edge
-    const poly = new THREE.MeshPhysicalMaterial({ color: 0xb88a4e, roughness: 0.25, transmission: 0.35, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
+    const poly = new THREE.MeshPhysicalMaterial({ color: 0xb88a4e, roughness: 0.25, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
     const H = 420, arc = (t) => [P * Math.sin(t * Math.PI / 2), H * Math.cos(t * Math.PI / 2) - H * 0.15];   // (z, y) along the arch
     for (const x of [...xs, 0]) {
       for (let k = 0; k < 12; k++) { const [z0, y0] = arc(k / 12), [z1, y1] = arc((k + 1) / 12); B(bar([x, y0, Math.max(10, z0)], [x, y1, z1], 30, 30, blk)); }

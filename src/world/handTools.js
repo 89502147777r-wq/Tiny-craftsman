@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MODEL_SCALE } from '../config.js';
+import { tameGlass } from './machines/models.js';
 
 // The hand tools of the fitting work (fitJob.js), drawn in real sizes:
 //   drill  – a rotary hammer (перфоратор) with an 8 mm bit 160 long,
@@ -136,7 +137,7 @@ export class HandTools {
     for (const [which, M0] of Object.entries(TOOL_MODELS)) {
       L.load(M0.url, (g) => {
         const t = this.tools[which]; if (!t) return;
-        const o = g.scene;
+        const o = tameGlass(g.scene);
         o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } });
         // (to the tool's frame: from metres to the model's scale, turned about y, shifted so its
         // working point — the chuck's nose, the hammer's face — is where the drawn one's was)

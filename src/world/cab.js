@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { tameGlass } from './machines/models.js';
 
 // The excavator's cab from inside (the owner, 2026-11-19, a photo from a cab: «a realistic view from the cab — the hands on the
 // joysticks, the boots on the pedals, the monitors with the logo, the small things; the camera turned with the finger»). The model's own
@@ -205,7 +206,7 @@ export class Cab {
     }
     // the joysticks
     this.sticks = {};
-    const jg = await loader.loadAsync('assets/models/joystick.glb').catch(() => null);
+    const jg = await loader.loadAsync('assets/models/joystick.glb').catch(() => null); if (jg) tameGlass(jg.scene);
     for (const [k, p] of Object.entries(this.STICK)) {
       const piv = new THREE.Group(); piv.position.copy(p); G.add(piv);
       if (jg) { const j = jg.scene.clone(true); j.traverse((o) => { if (o.isMesh) { const n = o.material?.name || ''; o.material = /Plastic1/.test(n) ? std({ color: 0xe0a030, roughness: 0.5, side: THREE.DoubleSide }) : std({ map: grainTex(/Plastic7/.test(n) ? '#1a1b1c' : '#2a2b2d', 0.1), roughness: /lambert/.test(n) ? 0.9 : 0.6, side: THREE.DoubleSide }); } });
@@ -300,7 +301,7 @@ export class Cab {
   }
   // the driver: loaded, measured by his bones, sat
   async _driver() {
-    const g = await loader.loadAsync('assets/models/operator.glb').catch(() => null); if (!g) return;
+    const g = await loader.loadAsync('assets/models/operator.glb').catch(() => null); if (!g) return; tameGlass(g.scene);
     const man = g.scene; this.man = man; this.group.add(man);
     const bones = {}; man.traverse((o) => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '').replace(/_\d+$/, '')] = o; if (o.isMesh) { o.frustumCulled = false; const mn = o.material?.name || '';
       // (no head, eyes or hair — the camera is in his head; the trousers darker work-blue, the shoes dark brown work boots — the realist)
