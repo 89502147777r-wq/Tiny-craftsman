@@ -1055,11 +1055,11 @@ export class WallView {
   _buildWindows() {
     const recs = [...this.objects.all('window'), ...(this.liveWin ? [{ id: 'live', ...this.liveWin }] : [])], seen = new Set();
     for (const r of recs) {
-      const key = `${r.key}:${r.w}:${r.h}:${r.t}:${r.col || 'white'}:${r.corner ? JSON.stringify(r.corner) : ''}:${r.recess ? 'r' : ''}:${kitsLoaded()}`;   // (built anew when the models have come)
+      const key = `${r.key}:${r.w}:${r.h}:${r.t}:${r.col || 'white'}:${r.corner ? JSON.stringify(r.corner) : ''}:${r.recess ? 'r' : ''}:${r.frame ? JSON.stringify(r.frame) : ''}:${kitsLoaded()}`;   // (built anew when the models have come)
       let e = this._win.get(r.id);
       if (!e || e.key !== key) {
         if (e) { this.windows.remove(e.group); e.group.traverse((o) => o.geometry?.dispose()); }
-        const g = r.corner ? buildCorner(r.corner, r.h, r.col || 'anth') : (isDoor(r.key) ? buildDoor(r.key, r.w, r.h, r.t, r.col || 'white') : buildWindow(r.key, r.w, r.h, r.t, r.col || 'white', { recess: r.recess }));
+        const g = r.corner ? buildCorner(r.corner, r.h, r.col || 'anth') : (isDoor(r.key) ? buildDoor(r.key, r.w, r.h, r.t, r.col || 'white') : buildWindow(r.key, r.w, r.h, r.t, r.col || 'white', { recess: r.recess, frame: r.frame }));
         g.traverse((o) => { if (o.isMesh) o.userData.uOwner = r.id === 'live' ? null : r.id; });
         this.windows.add(g);
         this._win.set(r.id, (e = { key, group: g }));
