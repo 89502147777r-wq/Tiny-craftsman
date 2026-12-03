@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { FitJob, bring, wait, drill, drive, hammer, part, at } from './fitJob.js';
-import { buildFacade, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
+import { buildFacade, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, onSolid, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
 // what each layer of the facade sounds like going on
 const FACADE_SND = { eps: 'plank', mw: 'plank', glue: 'trowel_tap', mesh: 'tap', emb: 'trowel_tap', pl: 'trowel_tap', fl: 'trowel_tap', pan: 'sheet', vp: 'sheet', mb: 'fabric', br: 'metal_hit', rl: 'metal_hit' };
 
@@ -220,6 +220,7 @@ export class FacadeWork {
           if (d.pts.has(key) || have.some(([ba, by]) => Math.abs(ba - ca) < MM(5) && Math.abs(by - ry) < MM(5))) continue;
           if (!cutPiece(F, [ca - MM(30), ry - MM(60), ca + MM(30), ry + MM(60)], 0).length || F.holes.some((q) => ca > q[0] - MM(60) && ca < q[2] + MM(60) && ry > q[1] - MM(80) && ry < q[3] + MM(80))) continue;   // (an opening: none in it, 60 mm off its edge)
           if (F.topAt && ry > F.topAt(ca) - MM(120)) continue;
+          if (!onSolid(F, ca, ry)) continue;   // (a frame: on the concrete, 50 off its edges)
           d.pts.set(key, [ca, ry]);
         }
       }

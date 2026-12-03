@@ -421,7 +421,12 @@ function frameFaces(app, units, opens, faces) {
     for (let k = 0; k < sl.ni * sl.nj; k++) if (P.index[k] >= 0) { const i = k % sl.ni, j = (k / sl.ni) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
     if (!Number.isFinite(i0)) continue;
     const S0 = i0 * sl.c, S1 = (i1 + 1) * sl.c, T0 = j0 * sl.c, T1 = (j1 + 1) * sl.c, W2 = (s, t) => [sl.o[0] + ux * s + vx * t, sl.o[1] + uz * s + vz * t];
-    const y0 = Math.min(...mine.map((r) => r.y0)), y1 = sl.top + sl.H;
+    const yC = Math.min(...mine.map((r) => r.y0)), y1 = sl.top + sl.H;
+    // (a slab on short columns / piles — a crawl space under it: the coats on its edge only, from its underside, on a starter track; the
+    // void under it open — the piles seen; the realist: insulation glued to nothing over the void «hangs»)
+    const crawl = sl.top - yC < MM(1800), y0 = crawl ? sl.top : yC;
+    // (nothing on it — its top the building's: the coat turned over the insulation's top, onto the slab)
+    const capTop = !cols.some((r) => Math.abs(r.y0 - y1) < MM(60) && beltContains(sl, r.x, r.z)) && !units.some((u) => Math.abs(u.bot - y1) < MM(80) && beltContains(sl, u.x, u.z));
     // the four sides: two corners each, the outward direction
     for (const [A, B, out] of [[W2(S0, T0), W2(S0, T1), [-ux, -uz]], [W2(S1, T0), W2(S1, T1), [ux, uz]], [W2(S0, T0), W2(S1, T0), [-vx, -vz]], [W2(S0, T1), W2(S1, T1), [vx, vz]]]) {
       let fu = [B[0] - A[0], B[1] - A[1]]; const L = Math.hypot(...fu); fu = [fu[0] / L, fu[1] / L];
@@ -433,17 +438,20 @@ function frameFaces(app, units, opens, faces) {
       if (units.some((u) => { const d = dIn(u.x, u.z), a = al(u.x, u.z); return d > -MM(50) && d < MM(700) && a > a0 && a < a1 && u.top > y0 && u.bot < y1; })) continue;
       const near = mine.filter((r) => { const d = dIn(r.x, r.z), h = MM(secOf(r).a) / 2; return d - h > -MM(20) && d - h < MM(400); });
       if (!near.length) continue;
-      const deep = near.map((r) => { const h = MM(secOf(r).a) / 2, a = al(r.x, r.z), d = dIn(r.x, r.z) - h; return [a - h, r.y0, a + h, colTop(r), Math.max(0, d)]; }).filter((q) => q[4] > MM(5));
+      const deep = crawl ? [] : near.map((r) => { const h = MM(secOf(r).a) / 2, a = al(r.x, r.z), d = dIn(r.x, r.z) - h; return [a - h, r.y0, a + h, colTop(r), Math.max(0, d)]; }).filter((q) => q[4] > MM(5));
+      // what the coats are fixed to: the slab's edge, the columns (the brackets of a ventilated facade only there, 50 off their edges)
+      const solid = [[a0, sl.top, a1, y1], ...(crawl ? [] : near.map((r) => { const h = MM(secOf(r).a) / 2, a = al(r.x, r.z); return [a - h, r.y0, a + h, colTop(r)]; }))];
+      const colAx = crawl ? [] : near.map((r) => al(r.x, r.z));
       const holes = [];
       let rev = null;
-      for (const o of bays) {
+      for (const o of crawl ? [] : bays) {
         const d = dIn(o.x, o.z), oa = Math.cos(o.yaw) * fu[0] - Math.sin(o.yaw) * fu[1];
         if (Math.abs(Math.abs(oa) - 1) > 0.02 || d < 0 || d > MM(1200) || o.y0 < y0 - MM(200) || Math.abs(o.y1 - sl.top) > MM(150)) continue;   // (this storey's: its head at this slab's underside)
         const m = al(o.x, o.z), w = MM(o.w) / 2;
         holes.push([m - w, o.y0, m + w, o.y1, 1, { lo: true, hi: true }]);
         rev = rev ?? d - (MM(o.t) / 2 - MM(70));
       }
-      for (const c of corners) {
+      for (const c of crawl ? [] : corners) {
         for (const [dv, w, other] of [[c.dA, c.wA, c.dB], [c.dB, c.wB, c.dA]]) {
           if (Math.abs(Math.abs(dv[0] * fu[0] + dv[1] * fu[1]) - 1) > 0.02) continue;
           const d = dIn(c.O[0], c.O[1]);
@@ -456,8 +464,14 @@ function frameFaces(app, units, opens, faces) {
           void other;
         }
       }
-      faces.push({ ux: fu[0], uz: fu[1], nx, nz, sg, P: Pp, a0, a1, y0, y1, holes, hw: MM(100), wrap0: false, wrap1: false, ledge: false, ru: Math.sign(fu[0] * sg * nz - fu[1] * sg * nx) || 1,
-        frame: true, deep, rev: rev ?? MM(170), revT: MM(33) });
+      // (between the columns, under the slab, where no glazing is: air — no coats there (a bay not an opening yet, the overhang past the last column))
+      if (!crawl) {
+        const iv = [...solid.slice(1).map((q) => [q[0], q[2]]), ...holes.map((h) => [h[0], h[2]])].sort((p, q) => p[0] - q[0]);
+        let at = a0; for (const [p, q] of iv) { if (p > at + MM(20)) holes.push([at, y0, p, sl.top, 0]); at = Math.max(at, q); }
+        if (a1 > at + MM(20)) holes.push([at, y0, a1, sl.top, 0]);
+      }
+      faces.push({ ux: fu[0], uz: fu[1], nx, nz, sg, P: Pp, a0, a1, y0, y1, holes, hw: MM(100), wrap0: false, wrap1: false, ledge: crawl, ru: Math.sign(fu[0] * sg * nz - fu[1] * sg * nx) || 1,
+        frame: true, deep, solid, colAx, slabY: [sl.top, y1], capTop, rev: rev ?? MM(170), revT: MM(33), revH: MM(25) });
     }
   }
 }
@@ -748,16 +762,20 @@ export function railCols(F) {
   }
   // (and one more each side of an opening, 70 mm off its jamb: the cut panels by it rest on it —
   // in a narrow pier between two windows both, however close)
+  if (F.frame) { for (const a of F.colAx || []) if (!out.some((c) => Math.abs(c - a) < MM(90))) out.push(+a.toFixed(6)); return out.sort((p, q) => p - q); }   // (a frame: the lines on the columns' axes; none by the openings — the column's edge is there)
   for (const h of F.holes) for (const a of [h[0] - MM(70), h[2] + MM(70)]) if (a > lo - MM(1) && a < hi + MM(1) && !out.some((c) => Math.abs(c - a) < MM(90))) out.push(+a.toFixed(6));
   return out.sort((p, q) => p - q);
 }
 // the heights of the brackets on a rail's line: 300 mm up from the face's bottom, every 800; and
 // 150 mm under a sill / over a head, 200 under the top — a short stretch (over a window, a low
 // wall) gets two at the least, as a rail needs
+// a bracket's anchor on a frame's face: in the concrete, ≥ 50 mm from its edges (the realist: the edge spalls)
+export const onSolid = (F, a, y, m = MM(50)) => !F.solid || F.solid.some((q) => a > q[0] + m && a < q[2] - m && y > q[1] + m && y < q[3] - m);
 export function bracketRows(F) {
   const out = [], add = (y) => { if (y > F.y0 + MM(100) && y < F.y1 - MM(100) && !out.some((q) => Math.abs(q - y) < MM(300))) out.push(+y.toFixed(6)); };
   for (let y = F.y0 + MM(VENT_SUB.row0); y < F.y1 - MM(100); y += MM(VENT_SUB.row)) add(y);
   for (const h of F.holes) { add(h[1] - MM(150)); add(h[3] + MM(150)); }
+  if (F.frame && F.slabY) { out.length = 0; for (let y = F.y0 + MM(VENT_SUB.row0); y < F.slabY[0] - MM(150); y += MM(VENT_SUB.row)) out.push(+y.toFixed(6)); out.push(+((F.slabY[0] + F.slabY[1]) / 2).toFixed(6)); return out.sort((p, q) => p - q); }   // (a frame: on the columns every 800, one row on the slab's edge — its middle, 100 off its arrises)
   add(F.y1 - MM(200));
   return out.sort((p, q) => p - q);
 }
@@ -893,6 +911,7 @@ export function woolDowels(F, s) {
 // rec: { eps, glue, mesh, emb, pl: {variant: runs}, fl: { v, h }, pan }; live (the hand):
 // { layer, slot | rect | cells, variant, dir, tool: { kind, a, y } }
 // (a frame's face: where a column stands back from the plane, the first layer behind — the same pieces, from the concrete to the plane)
+const deepAt = (F, a, y) => { for (const d of F.deep || []) if (a >= d[0] && a <= d[2] && y >= d[1] && y <= d[3]) return d[4]; return 0; };
 const deepOf = (F, rects) => { const out = []; for (const d of F.deep || []) for (const r of rects) { const q = [Math.max(d[0], r[0]), Math.max(d[1], r[1]), Math.min(d[2], r[2]), Math.min(d[3], r[3])]; if (q[2] - q[0] > 1e-7 && q[3] - q[1] > 1e-7) out.push([q, d[4]]); } return out; };
 export function buildFacade(F, rec, live, recG = null) {
   const group = new THREE.Group();
@@ -999,12 +1018,13 @@ export function buildFacade(F, rec, live, recG = null) {
     const G2 = bracketGeo(), dk = mat('brDark', () => new THREE.MeshStandardMaterial({ color: 0x222325, roughness: 0.7, metalness: 0.2 }));
     for (const [geo, m] of [[G2.alu, alu], [G2.dark, dk]]) {
       const im = new THREE.InstancedMesh(geo, m, br.length);
-      br.forEach(([a, y], i) => im.setMatrixAt(i, at(a, y, 0)));
+      br.forEach(([a, y], i) => im.setMatrixAt(i, at(a, y, -deepAt(F, a, y))));
       im.castShadow = true; group.add(im);
     }
-    // (on a column back from the plane: the bracket on an extension from the concrete — a channel 2 mm, 60 wide, its foot on the column)
-    const ext = []; for (const [a, y] of br) for (const d of F.deep || []) if (a >= d[0] && a <= d[2] && y >= d[1] && y <= d[3]) ext.push([a, y, d[4]]);
-    if (ext.length) { const gx = new Geo(); for (const [a, y, d] of ext) { boxUV(gx, F, a - MM(4), a - MM(2), -d, MM(2), y - MM(30), y + MM(30), [0, 0, 1, 1]); boxUV(gx, F, a - MM(30), a + MM(30), -d, -d + MM(3), y - MM(40), y + MM(40), [0, 0, 1, 1]); } add(gx.mesh(alu)); }
+    // (on a column back from the plane: the bracket's foot on the column's concrete, an extension of the arm's section (2,5 × 60) riveted beside
+    // it, side by side, out to the rail — the arm 100 longer in effect, the realist)
+    const ext2 = br.map(([a, y]) => [a, y, deepAt(F, a, y)]).filter((q) => q[2] > 0);
+    if (ext2.length) { const gx = new Geo(); for (const [a, y, d] of ext2) { boxUV(gx, F, a + MM(-7.25), a + MM(-4.75), -d + MM(110), MM(150), y - MM(30), y + MM(30), [0, 0, 1, 1]); for (const z of [-d + MM(125), -d + MM(140)]) for (const dy of [-12, 12]) boxUV(gx, F, a + MM(-8.5), a + MM(-3.5), z - MM(3), z + MM(3), y + MM(dy - 3), y + MM(dy + 3), [0, 0, 1, 1]); } add(gx.mesh(alu)); }
   }
   // the mineral wool slabs (slit round the brackets — they come through), two plate dowels each
   const mw = [...(rec.mw || [])], gw = new Geo(), wd = [];
@@ -1081,10 +1101,22 @@ export function buildFacade(F, rec, live, recG = null) {
     for (const [variant, set] of Object.entries(pl)) { const [tex, col] = variant.split(':'); if ([...set].some((k) => (fl.v.has(k) || fl.h.has(k)) && ring(k))) { m = mat('fin' + variant, () => stdMat(plasterTex(tex, col), {}, 3)); break; } }
     if (!m) { const p = pan.find((q) => q[0] < h[2] + MM(150) && q[2] > h[0] - MM(150) && q[1] < h[3] + MM(150) && q[3] > h[1] - MM(150)); if (p) { m = mat('pan' + p[4], () => stdMat(panelTex(p[4]))); o1 = OFF.pan; } }
     if (!m) continue;
-    const gr = new Geo(), t = F.revT ?? MM(15), R0 = [0, 0, 0.3, 1], rv = F.rev ?? REVEAL, sd = h[5] || { lo: true, hi: true };
-    if (sd.lo) boxUV(gr, F, h[0], h[0] + t, -rv, o1, h[1], h[3], R0);
-    if (sd.hi) boxUV(gr, F, h[2] - t, h[2], -rv, o1, h[1], h[3], R0);
-    if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) boxUV(gr, F, h[0], h[2], -rv, o1, h[3] - t, h[3], [0, 0, 1, 0.3]);
+    const gr = new Geo(), t = F.revT ?? MM(15), rv = F.rev ?? REVEAL, sd = h[5] || { lo: true, hi: true }, tile = MM(500);
+    // (the texture's scale as on the face: uv in the plaster's tile, 500 mm — the realist: fractions stretched the bark into streaks)
+    const RS = [0, 0, (rv + o1) / tile, (h[3] - h[1]) / tile];
+    // (at an open corner the opening runs out past the face's end: its head and sill stop at the face's end — on past it by the coats
+    // only on the face that wraps the corner; the other's stop at its end — no strips in the air, no double thickness)
+    const ca0 = h[0] < F.a0 ? F.a0 - (F.wrap0 ? o1 : 0) : h[0], ca1 = h[2] > F.a1 ? F.a1 + (F.wrap1 ? o1 : 0) : h[2], tH = F.revH ?? t;
+    if (sd.lo) boxUV(gr, F, h[0], h[0] + t, -rv, o1, h[1], h[3], RS);
+    if (sd.hi) boxUV(gr, F, h[2] - t, h[2], -rv, o1, h[1], h[3], RS);
+    if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) boxUV(gr, F, ca0, ca1, -rv, o1, h[3] - tH, h[3], [0, 0, (ca1 - ca0) / tile, (rv + o1) / tile]);
+    // (a frame's opening from the floor: the sill reveal — the facade on under the frame's support, its top 10 under the frame (+50), falling
+    // 7° out to the face, a PVC drip profile on its edge; the realist: no bare shelf, no black support showing)
+    if (F.frame && h[1] <= F.y0 + MM(5)) {
+      const yIn = h[1] + MM(50), yOut = yIn - (rv + o1) * Math.tan(7 * Math.PI / 180), gs = gr;
+      slopeUV(gs, F, ca0, ca1, -rv, o1, h[1], yIn, yOut, tile);
+      boxUV(gr, F, ca0, ca1, o1, o1 + MM(3), yOut - MM(12), yOut, [0, 0, (ca1 - ca0) / tile, 0.02]);
+    }
     group.add(gr.mesh(m));
     if (h[1] > F.y0 + MM(50)) {
       const gs = new Geo(), R1 = [0.5, 0.5, 0.5, 0.5];
@@ -1093,6 +1125,11 @@ export function buildFacade(F, rec, live, recG = null) {
       for (const a of [h[0] - MM(25), h[2] + MM(23)]) boxUV(gs, F, a, a + MM(2), -REVEAL, o1 + MM(40), h[1], h[1] + MM(30), R1);   // (the end caps up the jambs)
       group.add(gs.mesh(mat('sillFlash', () => new THREE.MeshStandardMaterial({ color: 0x3b3e42, metalness: 0.45, roughness: 0.45 }))));
     }
+  }
+  // (a frame's top face with nothing on its slab yet: the coat turned over the insulation's top and 50 onto the slab — the realist)
+  if (F.capTop) {
+    const v = Object.entries(pl).find(([, set]) => set.size);
+    if (v) { const [tex, col] = v[0].split(':'), e = ext(F, OFF.fin), gc = new Geo(), tile = MM(500); boxUV(gc, F, e[0], e[2], -MM(50), OFF.fin, F.y1, F.y1 + MM(4), [0, 0, (e[2] - e[0]) / tile, (OFF.fin + MM(50)) / tile]); group.add(gc.mesh(mat('fin' + v[0], () => stdMat(plasterTex(tex, col), {}, 3)))); }
   }
   // its corners: an angle over the panels' ends where both faces are clad
   for (const e of [0, 1]) {
@@ -1140,6 +1177,14 @@ function overlapY(mine, theirs) {
 }
 // a box on the face: along it a0…a1, off it o0…o1, up y0…y1; every side shows the uv rect
 // [u0, v0, u1, v1] (rot: the grain up)
+// a block from y0 up to its top falling from yIn at o0 to yOut at o1 (a sill reveal), uv in tiles of `tile`
+function slopeUV(geo, F, a0, a1, o0, o1, y0, yIn, yOut, tile) {
+  const P = (a, y, o) => W(F, a, y, o), n = [F.sg * F.nx, 0, F.sg * F.nz], u = [F.ux, 0, F.uz], neg = (v) => v.map((x) => -x), L = (a1 - a0) / tile, D = (o1 - o0) / tile;
+  geo.quad([P(a0, yIn, o0), P(a1, yIn, o0), P(a1, yOut, o1), P(a0, yOut, o1)], [[0, 0], [L, 0], [L, D], [0, D]], [0, 1, 0]);
+  geo.quad([P(a0, y0, o1), P(a1, y0, o1), P(a1, yOut, o1), P(a0, yOut, o1)], [[0, 0], [L, 0], [L, (yOut - y0) / tile], [0, (yOut - y0) / tile]], n);
+  geo.quad([P(a1, y0, o0), P(a0, y0, o0), P(a0, yIn, o0), P(a1, yIn, o0)], [[0, 0], [L, 0], [L, (yIn - y0) / tile], [0, (yIn - y0) / tile]], neg(n));
+  for (const [a, nn] of [[a0, neg(u)], [a1, u]]) geo.quad([P(a, y0, o0), P(a, y0, o1), P(a, yOut, o1), P(a, yIn, o0)], [[0, 0], [D, 0], [D, (yOut - y0) / tile], [0, (yIn - y0) / tile]], nn);
+}
 function boxUV(geo, F, a0, a1, o0, o1, y0, y1, R, rot = false) {
   const [A0, A1] = [Math.min(a0, a1), Math.max(a0, a1)], [O0, O1] = [Math.min(o0, o1), Math.max(o0, o1)];
   const U = rot ? [[R[0], R[1]], [R[0], R[3]], [R[2], R[3]], [R[2], R[1]]] : [[R[0], R[1]], [R[2], R[1]], [R[2], R[3]], [R[0], R[3]]];
