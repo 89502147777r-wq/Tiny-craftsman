@@ -292,7 +292,7 @@ export function openingAt(list, p, screen, finger) {
 //        x, z, w, h, yaw (for picking: leg A), ok, why, floor }]
 export function findCorners(app) {
   const units = masonry(app);
-  if (units.length < 6) return [];
+  if (units.length < 6) return columnCorners(app);
   let cx = 0, cz = 0; for (const b of units) { cx += b.x; cz += b.z; } cx /= units.length; cz /= units.length;
   const lines = wallLines(units).filter((L) => L.units.length >= 3), out = [];
   // a course of a line: its bottom, top and what it covers along it (the joints bridged)
@@ -344,6 +344,58 @@ export function findCorners(app) {
     const mx = Ox + dA[0] * MM(wA / 2) + dB[0] * MM(150), mz = Oz + dA[1] * MM(wA / 2) + dB[1] * MM(150);
     out.push({ corner: true, O: [+Ox.toFixed(6), +Oz.toFixed(6)], dA, dB, wA, wB, tA: Math.round(A.hw * 2 / S), tB: Math.round(B.hw * 2 / S), y0, y1, h, w: Math.min(wA, wB), t: Math.round(A.hw * 2 / S),
       x: mx, z: mz, yaw: Math.atan2(-dA[1], dA[0]), ok: !!bl, why: bl ? null : 'Над угловым проёмом нужна плита или монолитный пояс — угол без стойки держит перекрытие (консоль)', floor: y0 - floor0 < MM(450) });
+  }
+  return [...out, ...columnCorners(app)];
+}
+
+// Corner glazing in a frame of columns (the owner, 2026-12-03: a storey of columns with no column in a corner — the slab over it
+// carries the corner as a cantilever): for each cast slab, the columns of one storey under it (tops at its underside ± 100); a
+// corner of their rows with no column in it (none within 600 mm of where the two rows cross) and the slab over it — two legs
+// from the corner, each to the face of the nearest column of its row; the glass lines 105 in from the columns' outer faces.
+//   → openings as findCorners gives them
+function columnCorners(app) {
+  const out = [], all = columnJambs(app), units = masonry(app);
+  for (const sl of app.objects.all('belt')) {
+    if (!(sl.fill > 0.3) || !(sl.piles >= 3)) continue;   // (a slab laid on columns)
+    const ux = sl.u[0], uz = sl.u[1];
+    const cs = all.filter((c) => Math.abs(c.top - sl.top) < MM(100) && beltContains(sl, c.x, c.z)).map((c) => ({ ...c, s: c.x * ux + c.z * uz, t: -c.x * uz + c.z * ux, hs: secOf(c.r).round ? c.h : c.h * (Math.abs(ux) + Math.abs(uz)) }));
+    if (cs.length < 3) continue;
+    const S0 = Math.min(...cs.map((c) => c.s)), S1 = Math.max(...cs.map((c) => c.s)), T0 = Math.min(...cs.map((c) => c.t)), T1 = Math.max(...cs.map((c) => c.t));
+    if (S1 - S0 < MM(900) || T1 - T0 < MM(900)) continue;
+    const row = MM(400);
+    for (const sc of [S0, S1]) for (const tc of [T0, T1]) {
+      // the rows meeting at this corner: along t = tc (leg A, along s) and along s = sc (leg B, along t)
+      const ra = cs.filter((c) => Math.abs(c.t - tc) < row), rb = cs.filter((c) => Math.abs(c.s - sc) < row);
+      if (!ra.length || !rb.length) continue;
+      // (the corner's own column: the two rows' nearest ends meet)
+      const A = ra.sort((p, q) => Math.abs(p.s - sc) - Math.abs(q.s - sc))[0], B = rb.sort((p, q) => Math.abs(p.t - tc) - Math.abs(q.t - tc))[0];
+      const Cs = B.s, Ct = A.t;
+      if (cs.some((c) => Math.hypot(c.s - Cs, c.t - Ct) < MM(600))) continue;
+      // (a cell of the frame with this one corner left open: its other three columns stand — the one across from the corner too)
+      if (!cs.some((c) => Math.hypot(c.s - A.s, c.t - B.t) < MM(600))) continue;
+      // (masonry at the corner: a wall's own corner — findCorners above; not a frame's)
+      if (units.some((u) => Math.hypot(u.x * ux + u.z * uz - Cs, -u.x * uz + u.z * ux - Ct) < MM(1500) && u.top > Math.max(A.bot, B.bot) && u.bot < sl.top)) continue;
+      const sa = Math.sign(A.s - Cs), sb = Math.sign(B.t - Ct);
+      if (!sa || !sb) continue;
+      // outward: away from the columns' middle
+      const oS = -sa, oT = -sb;
+      const Os = Cs + oS * B.hs, Ot = Ct + oT * A.hs;
+      const wA = Math.round((Math.abs(A.s - Os) - A.hs) / S), wB = Math.round((Math.abs(B.t - Ot) - B.hs) / S);
+      if (wA < 500 || wB < 500 || wA > 7000 || wB > 7000) continue;
+      const W = (s1, t1) => [s1 * ux - t1 * uz, s1 * uz + t1 * ux];
+      const O = W(Os, Ot), dA = [ux * sa, uz * sa], dB = [-uz * sb, ux * sb];
+      // the slab over the corner (a cantilever reaches it), the floor under both legs
+      const pin = W(Os - oS * MM(200), Ot - oT * MM(200));
+      if (!beltContains(sl, pin[0], pin[1])) continue;
+      const y0 = Math.max(A.bot, B.bot), y1 = sl.top;
+      if (y1 - y0 < MM(1800)) continue;
+      let floorOk = true;
+      for (const [d, w] of [[dA, wA], [dB, wB]]) for (let k = 0; k <= 6 && floorOk; k++) { const a = MM(w) * k / 6, px = O[0] + d[0] * a + (dA[0] + dB[0]) * MM(120), pz = O[1] + d[1] * a + (dA[1] + dB[1]) * MM(120); if (!castFloorAt(app, px, pz, y0, MM(150), MM(60))) floorOk = false; }
+      const why = !floorOk ? NO_FLOOR : !sl.stripped ? STRIP_FIRST : null;
+      const mx = O[0] + dA[0] * MM(wA / 2) + dB[0] * MM(150), mz = O[1] + dA[1] * MM(wA / 2) + dB[1] * MM(150);
+      out.push({ corner: true, frame: true, O: [+O[0].toFixed(6), +O[1].toFixed(6)], dA, dB, wA, wB, tA: Math.round(A.hs * 2 / S), tB: Math.round(B.hs * 2 / S), y0, y1, h: Math.round((y1 - y0) / S), w: Math.min(wA, wB), t: Math.round(A.hs * 2 / S),
+        x: mx, z: mz, yaw: Math.atan2(-dA[1], dA[0]), ok: !why, why, floor: true, cols: [A.r.id, B.r.id] });
+    }
   }
   return out;
 }
