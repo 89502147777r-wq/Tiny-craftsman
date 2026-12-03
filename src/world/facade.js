@@ -438,7 +438,7 @@ function frameFaces(app, units, opens, faces) {
       let rev = null;
       for (const o of bays) {
         const d = dIn(o.x, o.z), oa = Math.cos(o.yaw) * fu[0] - Math.sin(o.yaw) * fu[1];
-        if (Math.abs(Math.abs(oa) - 1) > 0.02 || d < 0 || d > MM(1200) || o.y0 < y0 - MM(200) || o.y0 > y1) continue;
+        if (Math.abs(Math.abs(oa) - 1) > 0.02 || d < 0 || d > MM(1200) || o.y0 < y0 - MM(200) || Math.abs(o.y1 - sl.top) > MM(150)) continue;   // (this storey's: its head at this slab's underside)
         const m = al(o.x, o.z), w = MM(o.w) / 2;
         holes.push([m - w, o.y0, m + w, o.y1, 1, { lo: true, hi: true }]);
         rev = rev ?? d - (MM(o.t) / 2 - MM(70));
@@ -447,10 +447,10 @@ function frameFaces(app, units, opens, faces) {
         for (const [dv, w, other] of [[c.dA, c.wA, c.dB], [c.dB, c.wB, c.dA]]) {
           if (Math.abs(Math.abs(dv[0] * fu[0] + dv[1] * fu[1]) - 1) > 0.02) continue;
           const d = dIn(c.O[0], c.O[1]);
-          if (d < -MM(20) || d > MM(800) || c.y0 < y0 - MM(200) || c.y0 > y1) continue;
+          if (d < -MM(20) || d > MM(800) || c.y0 < y0 - MM(200) || Math.abs(c.y1 - sl.top) > MM(150)) continue;
           const e0 = al(c.O[0], c.O[1]), e1 = al(c.O[0] + dv[0] * MM(w), c.O[1] + dv[1] * MM(w)), lo = Math.min(e0, e1), hi = Math.max(e0, e1);
           // (the corner's end runs out to the face's end — glass to glass round the corner, no reveal there; the column's end has one)
-          const atLo = e0 < e1, A0 = atLo ? Math.min(lo, a0) : lo, A1 = atLo ? hi : Math.max(hi, a1);
+          const atLo = e0 < e1, A0 = atLo ? Math.min(lo, a0) - MM(400) : lo, A1 = atLo ? hi : Math.max(hi, a1) + MM(400);   // (past the face's end: its coats wrap round the corner by their thickness — not in front of the glass)
           holes.push([A0, c.y0, A1, c.y1, 1, { lo: !atLo, hi: atLo }]);
           rev = rev ?? d + MM(70);
           void other;
