@@ -1079,6 +1079,10 @@ export function buildFacade(F, rec, live, recG = null) {
     const cols = PANELS[near[4]][2], gf = new Geo(), t = MM(1.2), R0 = [0.5, 0.5, 0.5, 0.5];
     // (1 mm into the opening: over the cut edges of the wool and the membrane)
     const rv = F.rev ?? REVEAL, sd = h[5] || { lo: true, hi: true };
+    // (a frame's opening from the floor: the wool's top under the glass closed by a sheet of the panels' colour, flush with them — from
+    // the frame's support (its top 10 under the frame) out to the panels' face and down it; not a projecting sill — the owner: no sills)
+    if (F.frame && h[1] <= F.y0 + MM(5)) { const ca0 = h[0] < F.a0 ? F.a0 - (F.wrap0 ? OFF.vent : 0) : h[0], ca1 = h[2] > F.a1 ? F.a1 + (F.wrap1 ? OFF.vent : 0) : h[2];
+      boxUV(gf, F, ca0, ca1, -rv, OFF.vent, h[1] + MM(48), h[1] + MM(50), R0); boxUV(gf, F, ca0, ca1, OFF.vent - MM(1.5), OFF.vent, h[1] - MM(30), h[1] + MM(50), R0); }
     if (sd.lo) boxUV(gf, F, h[0] + MM(1), h[0] + MM(1) + t, -rv, OFF.vent, h[1], h[3] - MM(1), R0);
     if (sd.hi) boxUV(gf, F, h[2] - MM(1) - t, h[2] - MM(1), -rv, OFF.vent, h[1], h[3] - MM(1), R0);
     if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) boxUV(gf, F, h[0] + MM(1), h[2] - MM(1), -rv, OFF.vent, h[3] - MM(1) - t, h[3] - MM(1), R0);
