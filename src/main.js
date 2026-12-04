@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { BUILD, STAGE, TRAY, MODEL_SCALE, DEFAULT_SETTINGS, DEFAULT_OUTLINES, MACHINES_ENABLED, K, KT, M_SOIL, M_SAND, M_G5, M_G20, M_BLACK, CONCRETE, PUMP, DELIVERY } from './config.js';
 import { loadAssets } from './world/assets.js';
 import { buildWorkshop } from './world/workshop.js';
-import { Terrain } from './world/terrain.js';
+import { Terrain, CONC_BUDGET } from './world/terrain.js';
 import { SOIL } from './world/soilColor.js';
 import { makeTerrainMaterial, makeLightTerrainMaterial, makeFallbackTerrainMaterial } from './world/terrainMaterial.js';
 import { Grass } from './world/grass.js';
@@ -385,7 +385,7 @@ function step(dt, time, render = true) {
   // (30 times a second, with the time that has passed: the same flow, half the work at 60 fps;
   // the surface redrawn with it — while pouring it would change every frame for nothing)
   let concTick = true;
-  if (Object.values(app.concreteTools).some((c) => c.busy) || (app.shovelTool.busy && terrain.cActive)) { concAcc += dt; concTick = concAcc >= 1 / 31; if (concTick) { terrain.concStep(Math.min(concAcc, 0.1), 2); concAcc = 0; } } else concAcc = 0;   // only the tiles where it moves
+  if (Object.values(app.concreteTools).some((c) => c.busy) || (app.shovelTool.busy && terrain.cActive)) { concAcc += dt; concTick = concAcc >= 1 / 31; if (concTick) { terrain.concBudget = app.filmMode ? Infinity : app.settings.quality === 'low' ? CONC_BUDGET.low : CONC_BUDGET.tiles; terrain.concFocus = [app.rig.target.x, app.rig.target.z]; terrain.concStep(Math.min(concAcc, 0.1), 2); concAcc = 0; } } else concAcc = 0;   // only the tiles where it moves
   if (concTick) terrain.updateMesh();
   app.grass.update();
   app.outlineView.update();

@@ -20,6 +20,11 @@ import { makeNoise2 } from '../core/rand.js';
 const MM_CHIP = 0.0005 / MODEL_SCALE;
 const BOARD_SHOW = 0.002 / MODEL_SCALE;
 const MM_FACE = 0.001 / MODEL_SCALE;   // (1 mm real)   // (a board's cell is shown 2 mm under the board's top: its top face stays clean, not in the concrete)
+// fresh concrete stepped at most `tiles` tiles (16 × 16 cells, 0,5 × 0,5 m real) a step — the hottest of the phone's work while pouring
+// and vibrating a big slab (a 9 × 9 m slab flowing everywhere: ~190 tiles, ~30 ms a step 30 times a second): those a tool touched in the
+// last `hot` s first, then those within `focus` m (real) of where the camera looks, then the ones that waited longest; a small pour is
+// stepped as before. Films: every tile every step.
+export const CONC_BUDGET = { tiles: 72, low: 48, hot: 0.5, focus: 2.5 };
 const OVER_BOARD = 0.005 / MODEL_SCALE;   // (concrete higher than a board's top by this — 5 mm real, a meniscus — runs over it: the realist)
 const TAU_JOLT = 45;   // (Pa: the concrete round where the stream falls, shaken by the pump's strokes — П4 is 300–800 still, the realist)   // (a crust thinner than 0,5 mm: gone)
 const TILE = 96;   // cells a side of a piece of the mesh (drawn or not as a whole)
@@ -66,6 +71,8 @@ export class Terrain {
     // concrete is simulated tile by tile (16 × 16 cells): only tiles where it moves
     this.TS = 16; this.tnx = Math.ceil(this.nx / 16); this.tnz = Math.ceil(this.nz / 16);
     this._tAct = new Uint8Array(this.tnx * this.tnz); this._tList = [];
+    this._tHot = new Float32Array(this.tnx * this.tnz); this._tLast = new Int32Array(this.tnx * this.tnz); this._tAcc = new Float64Array(this.tnx * this.tnz);
+    this.concBudget = CONC_BUDGET.tiles; this._cTick = 0;
     this.meshTiles = new Set();
     this.vib = new Float32Array(N);   // vibrated until (project clock)
     this.jolt = new Float32Array(N);  // shaken by the pump's strokes and the stream's fall until (project clock): a softer, local vibration
@@ -802,7 +809,7 @@ export class Terrain {
 
   // is concrete still moving somewhere (null = at rest); setting it to null stops it
   get cActive() { return this._tList && this._tList.length ? this._tList : null; }
-  set cActive(v) { if (!v && this._tList) { for (const t of this._tList) this._tAct[t] = 0; this._tList.length = 0; } }
+  set cActive(v) { if (!v && this._tList) { for (const t of this._tList) { this._tAct[t] = 0; this._tAcc[t] = 0; } this._tList.length = 0; } }
 
   _tileOn(t) { if (!this._tAct[t]) { this._tAct[t] = 1; this._tList.push(t); } }
 
@@ -1018,10 +1025,17 @@ export class Terrain {
       let hj = h; for (const k of [i - 1, i + 1, i - n, i + n]) { if (k < 0 || k >= wl.length || wl[k] > 0 || conc[k] <= 1e-6) continue; const hk = nat[k] + loose[k] + conc[k] + top[k]; if (hk > hj) hj = hk; }
       return Math.max(h, Math.min(hj, wl[i] - BOARD_SHOW));
     };
+    // (the heights of the rect and the probes' reach, once: each cell asked its neighbours 12 times — normals and cavity —
+    // half of a redraw of the concrete while it flows; the same numbers)
+    const hx0 = Math.max(0, ox0 - OR), hx1 = Math.min(rx, ox1 + OR), hz0 = Math.max(0, oz0 - OR), hz1 = Math.min(rz, oz1 + OR), hw = hx1 - hx0 + 1;
+    const need = hw * (hz1 - hz0 + 1);
+    if (!this._hb || this._hb.length < need) this._hb = new Float64Array(Math.max(need, 4096));
+    const hb = this._hb;
+    for (let iz = hz0; iz <= hz1; iz++) { const r = (iz - hz0) * hw - hx0, o = iz * n; for (let ix = hx0; ix <= hx1; ix++) hb[r + ix] = lifted(o + ix); }
     const H = (ix, iz) => {
       ix = ix < 0 ? 0 : ix > rx ? rx : ix;
       iz = iz < 0 ? 0 : iz > rz ? rz : iz;
-      return lifted(iz * n + ix);
+      return hb[(iz - hz0) * hw + ix - hx0];
     };
     const done = this._done, pass = this._pass, tiles = this.tiles, tnx = tiles ? Math.ceil(rx / TILE) : 0, tnz = tiles ? Math.ceil(rz / TILE) : 0;
     for (let iz = oz0; iz <= oz1; iz++) for (let ix = ox0; ix <= ox1; ix++) {
@@ -1274,11 +1288,11 @@ export class Terrain {
   }
 
   // wake the concrete in a rectangle of cells (and redraw it)
-  _concTouch(ix0, iz0, ix1, iz1) {
+  _concTouch(ix0, iz0, ix1, iz1, hot = true) {   // (hot: a tool did it — stepped first for a moment; the flow's own spill over a board — not)
     const TS = this.TS;
     const tx0 = Math.max(0, Math.floor((ix0 - 1) / TS)), tx1 = Math.min(this.tnx - 1, Math.floor((ix1 + 1) / TS));
     const tz0 = Math.max(0, Math.floor((iz0 - 1) / TS)), tz1 = Math.min(this.tnz - 1, Math.floor((iz1 + 1) / TS));
-    for (let tz = tz0; tz <= tz1; tz++) for (let tx = tx0; tx <= tx1; tx++) { const t = tz * this.tnx + tx; this._tileOn(t); this.meshTiles.add(t); }
+    for (let tz = tz0; tz <= tz1; tz++) for (let tx = tx0; tx <= tx1; tx++) { const t = tz * this.tnx + tx; this._tileOn(t); this.meshTiles.add(t); if (hot) this._tHot[t] = (this.clock || 0) + CONC_BUDGET.hot; }
     this.version++;
   }
 
@@ -1321,14 +1335,39 @@ export class Terrain {
     const setT = C.stiff * C.cure, stiffT = clock - setT;
     const h = dt / substeps;
     this.overBoards = false;   // (set when concrete ran over a board this step: the pour lets it run on — concreteTools)
+    // (more tiles awake than the budget: the hot ones and those that waited longest are stepped, each with the time it waited — the
+    // rest keep _tAct and wait; a neighbour's flow into a waiting tile does not step it now)
+    const tick = (this._cTick = (this._cTick + 1) | 0), acc = this._tAcc, last = this._tLast, tH = (this._tH ||= new Float64Array(acc.length));
+    const hold = [], cap = this.concBudget;
+    for (const t of this._tList) acc[t] += dt;
+    if (this._tList.length > cap) {
+      const hot = this._tHot, f = this.concFocus, R = CONC_BUDGET.focus / MODEL_SCALE, half = TS * cell / 2;
+      const rank = (t) => (hot[t] >= clock ? 2 : f && Math.hypot(this.toWorldX((t % tnx) * TS) + half - f[0], this.toWorldZ(((t / tnx) | 0) * TS) + half - f[1]) < R ? 1 : 0);
+      const rk = this._tRank ||= new Uint8Array(acc.length);
+      for (const t of this._tList) rk[t] = rank(t);
+      // (the tool's and the eye's first, but at most 70 % of the budget: the rest by turns — nothing waits for ever)
+      const L = this._tList.slice().sort((a, b) => (rk[b] - rk[a]) || (last[a] - last[b]) || (a - b)), pri = Math.floor(cap * 0.7);
+      this._tList.length = 0;
+      const rest = [];
+      L.forEach((t, k) => (rk[t] > 0 && k < pri ? this._tList : rest).push(t));
+      rest.sort((a, b) => (last[a] - last[b]) || (a - b));
+      for (const t of rest) (this._tList.length < cap ? this._tList : hold).push(t);
+    }
+    for (const t of this._tList) { tH[t] = Math.min(acc[t], 0.15) / substeps; acc[t] = 0; last[t] = tick; }
+    const nStep = this._tList.length;
+    const hOf = (t) => (tH[t] > 0 ? tH[t] : h);
     for (let sub = 0; sub < substeps; sub++) {
       const list = this._tList.slice();
-      for (const t of list) { this._tAct[t] = 0; const tx = t % tnx, tz = (t / tnx) | 0; this._chg(tx * TS - 1, tz * TS - 1, tx * TS + TS, tz * TS + TS); }
+      for (const t of list) { this._tAct[t] = 0; if (!(tH[t] > 0)) { tH[t] = h; acc[t] = 0; last[t] = tick; } const tx = t % tnx, tz = (t / tnx) | 0; this._chg(tx * TS - 1, tz * TS - 1, tx * TS + TS, tz * TS + TS); }
       this._tList.length = 0;
-      this._coarseFlow(list, h, clock, setT);
+      this._coarseFlow(hold.length ? list.concat(hold) : list, hOf, clock, setT);   // (the waiting tiles too: the big flow keeps its pace — a sixteenth of the work)
       const fwd = (this._csweep = !this._csweep), NB = fwd ? NB_FWD : NB_BWD;
+      // (out of the loop: what it read through objects for every pair — the same numbers, the same order of the arithmetic)
+      const jolt = this.jolt, cSpill = this.cSpill, rhoG = C.rho * G, tauVib = C.tauVib, tau0 = C.tau, muVib = C.muVib, mu0 = C.mu;
+      const nbx = [NB[0][0], NB[1][0], NB[2][0], NB[3][0]], nbz = [NB[0][1], NB[1][1], NB[2][1], NB[3][1]], nbd = [NB[0][2], NB[1][2], NB[2][2], NB[3][2]];
+      const dxs = nbd.map((dg) => (dg ? 1.41421356 : 1) * cell), dd = dxs.map((dx) => dx * S * dx * S);
       for (const t of list) {
-        const tx = t % tnx, tz = (t / tnx) | 0;
+        const tx = t % tnx, tz = (t / tnx) | 0, h = hOf(t);
         const x0 = tx * TS, z0 = tz * TS, x1 = Math.min(rx, x0 + TS - 1), z1 = Math.min(rz, z0 + TS - 1);
         let moved = false;
         for (let zz = z0; zz <= z1; zz++) {
@@ -1338,7 +1377,7 @@ export class Terrain {
             const i = iz * n + ix;
             if (wall[i]) continue;
             for (let k = 0; k < 4; k++) {
-              const jx = ix + NB[k][0], jz = iz + NB[k][1];
+              const jx = ix + nbx[k], jz = iz + nbz[k];
               if (jx < 0 || jx > rx || jz < 0 || jz > rz) continue;
               const j = jz * n + jx;
               if (wall[j]) {
@@ -1360,19 +1399,23 @@ export class Terrain {
               const src = d > 0 ? i : j, dst = d > 0 ? j : i;
               const hs = conc[src] - cBase[src];                  // the fresh part flows, not its set base
               if (hs <= 1e-6 || cTime[src] < stiffT) continue;   // nothing to flow, or already set
-              const ad = d < 0 ? -d : d, dx = (NB[k][2] ? 1.41421356 : 1) * cell;
+              const ad = d < 0 ? -d : d, dx = dxs[k];
               const slope = ad / dx;
-              const vibr = vib[src] > clock || vib[dst] > clock, jolt = this.jolt[src] > clock || this.jolt[dst] > clock;
+              const vibr = vib[src] > clock || vib[dst] > clock, jlt = jolt[src] > clock || jolt[dst] > clock;
+              const hr = hs * S;
+              // (held for sure: under the yield stress of fresh concrete even before its age and stiffness raise it — skipped without the
+              // division; half the pairs of a slab at rest-ish. The bound is a hair below, the borderline ones go the full way: the same result)
+              if (hr * rhoG * slope < (vibr ? tauVib : jlt ? TAU_JOLT : tau0) * 0.999) continue;
               // older concrete is stiffer (it starts to set); a fallen lump is stiffer too
               const age = Math.max(0, clock - cTime[src]);   // (never negative: a clock behind would turn the law round)
-              const tau = (vibr ? C.tauVib : jolt ? TAU_JOLT : C.tau) * (1 + 3 * age / setT) * (1 + cY[src]);
-              const mu = vibr ? C.muVib : C.mu;
-              const hr = hs * S, h0 = tau / (C.rho * G * slope);
+              const tau = (vibr ? tauVib : jlt ? TAU_JOLT : tau0) * (1 + 3 * age / setT) * (1 + cY[src]);
+              const mu = vibr ? muVib : mu0;
+              const h0 = tau / (rhoG * slope);
               if (hr <= h0) continue;                              // the yield stress holds it
               const r = Math.max(0, h0 / hr), F = hr * hr * hr / 3 * (1 - 1.5 * r + 0.5 * r * r * r);
-              const D = C.rho * G * F / mu;                        // m²/s
-              const kk = h * D / (dx * S * dx * S);
-              let m = ad * kk / (1 + 2 * kk) * (NB[k][2] ? 0.5 : 1);
+              const D = rhoG * F / mu;                             // m²/s
+              const kk = h * D / dd[k];
+              let m = ad * kk / (1 + 2 * kk) * (nbd[k] ? 0.5 : 1);
               if (m > hs) m = hs;
               if (m < 2e-7) continue;   // (under ~2 µm of the real concrete: it has come to rest — the tile may sleep)
               const ts = cTime[src], ss = cSm[src], ys = cY[src];
@@ -1382,7 +1425,7 @@ export class Terrain {
                 // onto set concrete: a fresh layer on it
                 cBase[dst] = c; cTime[dst] = ts; cSm[dst] = ss * 0.8; cY[dst] = ys;
               } else {
-                if (c <= 0) { cBase[dst] = 0; this.cSpill[dst] = this._spillAt(dst); }   // (run over the boards onto the ground: a spill)
+                if (c <= 0) { cBase[dst] = 0; cSpill[dst] = this._spillAt(dst); }   // (run over the boards onto the ground: a spill)
                 cTime[dst] = c > 0 ? (cTime[dst] * c + ts * m) / tt : ts;
                 cSm[dst] = c > 0 ? (cSm[dst] * c + ss * 0.8 * m) / tt : ss * 0.8;
                 cY[dst] = c > 0 ? (cY[dst] * c + ys * m) / tt : ys;
@@ -1398,6 +1441,9 @@ export class Terrain {
       }
       if (!this._tList.length) break;
     }
+    tH.fill(0);   // (cheap: one tile per 256 cells)
+    this.cStat = { stepped: nStep, held: hold.length };   // (for the tests)
+    for (const t of hold) this._tList.push(t);
     this.version++;
     return this._tList.length > 0;
   }
@@ -1406,7 +1452,7 @@ export class Terrain {
   // for minutes. A coarse pass first: blocks of 4 × 4 cells exchange concrete by the
   // same Bingham law on their mean surface (blocks with a board or set concrete in them
   // are left to the fine pass: nothing leaks through formwork, nothing piles on set concrete).
-  _coarseFlow(list, h, clock, setT) {
+  _coarseFlow(list, hOf, clock, setT) {
     const B = 4, { nx: n, cell, nat, loose, conc, wall, cTime, cSm, cY, vib, rx, rz, TS, tnx } = this;
     const S = MODEL_SCALE, G = 9.81, C = CONCRETE, per = TS / B;
     const bw = Math.ceil(this.nx / B), info = (this._cInfo ||= new Map());
@@ -1434,7 +1480,7 @@ export class Terrain {
     };
     const dx = B * cell * S, area = B * B, on = new Set(list);
     for (const t of list) {
-      const tx = t % tnx, tz = (t / tnx) | 0;
+      const tx = t % tnx, tz = (t / tnx) | 0, h = hOf(t);
       for (let bz = tz * per; bz < tz * per + per; bz++) for (let bx = tx * per; bx < tx * per + per; bx++) {
         for (let k = 0; k < 4; k++) {
           const ox = k === 0 ? 1 : k === 1 ? -1 : 0, oz = k === 2 ? 1 : k === 3 ? -1 : 0;
@@ -1557,7 +1603,7 @@ export class Terrain {
       for (let a = -20; a <= 20; a++) for (let b = -20; b <= 20; b++) { const d = Math.hypot(a, b); if (d > 20) continue; const j = ok(kx + a, kz + b); if (j >= 0) ring.push([j, 1 / (1 + d)]); }
       put(ring);
     }
-    this._concTouch(kx - 21, kz - 21, kx + 21, kz + 21);
+    this._concTouch(kx - 21, kz - 21, kx + 21, kz + 21, false);
     return Math.max(0, left) * ca;   // (what found no room: it stays where it was)
   }
   _overflow(kx, kz, vol, ox, oz) {

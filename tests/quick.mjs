@@ -162,6 +162,44 @@ if (want("0p")) {
   await browser.close();
 }
 
+// ---- 0c. Chromium: fresh concrete — at most a budget of tiles stepped a step, the tool's first (377) ------------------------------
+if (want("0c")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, V = tc.camera.position.constructor, T = tc.terrain, S = (await import('/src/config.js')).MODEL_SCALE, out = {};
+    const keys = ['conc', 'cTime', 'cSm', 'cY', 'cBase', 'vib', 'jolt', 'cSpill', '_tAct', '_tHot', '_tLast', '_tAcc'];
+    const save = () => ({ a: keys.map((k) => T[k].slice()), list: T._tList.slice(), clock: T.clock, sw: T._csweep, tick: T._cTick });
+    const load = (s) => { keys.forEach((k, j) => T[k].set(s.a[j])); T._tList.length = 0; T._tList.push(...s.list); T.clock = s.clock; T._csweep = s.sw; T._cTick = s.tick; };
+    const r = tc.objects.all('outline').find((x) => x.kind === 'rect'), cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    tc.setTool('form'); tc.formTool.setMode('outline'); tc.formTool.down(new V(cx, 0.1, r.z0), { clientX: 0, clientY: 0 }); for (let i = 0; i < 200 && tc.busy(); i++) tc.simulate(1 / 15);
+    tc.setTool('hose'); tc.settings.pump = 0; const tool = tc.activeTool(); tool.down(new V(cx, 0.1, r.z0 + 0.1));
+    // 1. a small pour (a few seconds by one side): under the budget — stepped exactly as before
+    for (let k = 0; k < 15; k++) { tool.move(new V(cx + (k % 5 - 2) * 0.05, 0.1, r.z0 + 0.1)); tc.simulate(0.2); }
+    const run = (cap, n, px, pz) => { T.concBudget = cap; T.concFocus = px != null ? [px, pz] : null; let ms = 0, st = 0, mx = 0, tl = 0; for (let i = 0; i < n; i++) { tl = Math.max(tl, T._tList.length); T.clock += 1 / 30; if (px != null && i < n * 0.7) T.vibrate(px, pz, 0.8 / S); const t0 = performance.now(); T.concStep(1 / 30, 2); ms += performance.now() - t0; st += T.cStat?.stepped || 0; mx = Math.max(mx, T.cStat?.stepped || 0); } return { c: T.conc.slice(), ms: ms / n, st: st / n, mx, tl }; };
+    { const s0 = save(), A = run(72, 60, cx, r.z0 + 0.15); load(s0); const B = run(Infinity, 60, cx, r.z0 + 0.15); load(s0); let d = 0; for (let i = 0; i < A.c.length; i++) if (A.c[i] !== B.c[i]) d++;
+      out.small = { tiles: T._tList.length, maxStepped: B.mx, cellsDiffer: d }; }
+    // 2. a 9 × 9 m slab (the hose over it for 20 s, no overflow), the poker in the middle for 2 s, then 1 s of flow
+    for (let k = 0; k < 100; k++) { tool.move(new V(cx + (k % 10 - 4.5) * 0.08, 0.1, r.z0 + 0.1 + ((k / 10 | 0) % 8) * 0.08)); tc.simulate(0.2); }
+    tool.up(); tc.setTool('view'); tc.simulate(1 / 60);
+    const s0 = save(), v0 = T.concVolume(), A = run(72, 90, cx, cz), v1 = T.concVolume(); load(s0); const B = run(Infinity, 90, cx, cz); load(s0);
+    let near = 0, far = 0, farSum = 0, farN = 0, flow = 0;
+    for (let i = 0; i < A.c.length; i++) {
+      if (A.c[i] <= 0 && B.c[i] <= 0) continue;
+      const d = Math.abs(A.c[i] - B.c[i]) * S * 1000, x = T.toWorldX(i % T.nx), z = T.toWorldZ((i / T.nx) | 0), q = Math.hypot(x - cx, z - cz) * S;
+      flow = Math.max(flow, Math.abs(B.c[i] - s0.a[0][i]) * S * 1000);
+      if (q < 1.5) near = Math.max(near, d); else { far = Math.max(far, d); farSum += d; farN++; }
+    }
+    out.big = { tiles: B.tl, maxStepped: A.mx, msBudget: +A.ms.toFixed(2), msAll: +B.ms.toFixed(2), nearMm: +near.toFixed(2), farMaxMm: +far.toFixed(1), farMeanMm: +(farSum / Math.max(1, farN)).toFixed(2), flowMm: +flow.toFixed(1), volume: +Math.abs(v1 / v0 - 1).toExponential(2) };
+    T.concBudget = 72;
+    return out;
+  });
+  check('a small pour (under the budget): stepped to the bit as before', o.small.tiles > 5 && o.small.maxStepped <= 72 && o.small.cellsDiffer === 0, JSON.stringify(o.small));
+  check('a 9 × 9 m slab under the poker: ≤ 72 tiles stepped a step (all ~180 were, 30 a second), the step ≤ 60 % of the time', o.big.tiles > 120 && o.big.maxStepped <= 72 && o.big.msBudget <= 0.6 * o.big.msAll, JSON.stringify(o.big));
+  check('the poker\'s concrete the same (≤ 1 mm within 0,6 m), the volume kept; away from it the flow only slower', o.big.nearMm <= 1 && +o.big.volume < 1e-5 && o.big.flowMm > 5, JSON.stringify(o.big));
+  check('concrete budget: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2mk. Chromium: setting-out — a trench closed round, joined, continued (361) -----------------
 if (want("2mk")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
