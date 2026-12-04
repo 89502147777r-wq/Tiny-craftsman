@@ -317,7 +317,7 @@ if (want("2mc")) {
     out.buried = drive((g) => { const c = RB.cageForRect({ id: 778, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st); c.bars = c.bars.map((b) => [b[0], g - 0.3 * M, b[2], b[3], g - 0.3 * M, b[5], b[6]]); c.chairs = []; c.frogs = []; c.ubars = []; c.ties = []; return c; }, null);
     // (the owner, 2026-12-04: «не может проехать даже один ряд, останавливается сильно заранее и ковшом, и колёсами; ковш опускается сквозь
     // них»): a row of cinder blocks lying on the ground across its way, 390 × 190 × 188 — the bucket on the ground comes up to it
-    const row = (g, x) => [-0.8, -0.4, 0, 0.4, 0.8].map((z) => ({ type: 'unit', kind: 'block', free: true, p: [x * M, g + 0.094 * M, z * M], s: [0.39 * M, 0.188 * M, 0.19 * M], q: [0, Math.SQRT1_2, 0, Math.SQRT1_2] }));
+    const row = (g, x) => [-0.8, -0.4, 0, 0.4, 0.8].map((z) => ({ type: 'unit', kind: 'block', free: true, p: [x * M, g + 0.094 * M, z * M], s: [0.39 * M, 0.188 * M, 0.19 * M], q: [0, Math.SQRT1_2, 0, Math.SQRT1_2], bedT: 0.01 * M, t: -1e6 }));   // (on mortar that has set: they hold — 380)
     { L.place(t, -4 * M, 0, 0); frames(2); mt.joystick('r', 0, 1); frames(90); mt.joystick('r', 0, 0); frames(10);   /* (the bucket down on the ground first, as in the owner's picture) */
       const g = t.heightAt(1 * M, 0), recs = row(g, 1 + 0.095).map((q) => tc.objects.add(q)); frames(1); const x0 = L.x, by = L.lowWorld(new V()).y - g;
       mt.joystick('l', 0, -1); frames(150); mt.joystick('l', 0, 0); frames(5);
@@ -357,7 +357,7 @@ if (want("2mc")) {
       out.angled = [];
       for (const [deg, len] of [[0, 390], [30, 390], [45, 390], [60, 190], [45, 190]]) {
         const a = deg * Math.PI / 180, bx = 1, bz = 0, d = 3.2; L.place(t, (bx - Math.cos(a) * d) * M, (bz + Math.sin(a) * d) * M, a); frames(2); lower();
-        const g = t.heightAt(bx * M, bz * M), rec = tc.objects.add({ type: 'unit', kind: 'block', free: true, p: [bx * M, g + 0.094 * M, bz * M], s: [len / 1000 * M, 0.188 * M, 0.19 * M], q: [0, 0, 0, 1] }); frames(1);
+        const g = t.heightAt(bx * M, bz * M), rec = tc.objects.add({ type: 'unit', kind: 'block', free: true, p: [bx * M, g + 0.094 * M, bz * M], s: [len / 1000 * M, 0.188 * M, 0.19 * M], q: [0, 0, 0, 1], bedT: 0.01 * M, t: -1e6 }); frames(1);
         mt.joystick('l', 0, -1); frames(120); mt.joystick('l', 0, 0); frames(5);
         out.angled.push({ deg, len, ...meet(boxesOf([rec])), ex: +(L.edgeWorld(vv).x * SC).toFixed(3), lx: +(L.x * SC).toFixed(3), low: Math.round((L.lowWorld(vv).y - g) * SC * 1000), lift: +(L.lift || 0).toFixed(3), arm: +L.arm.toFixed(2) }); tc.objects.remove(rec.id); }
       out.poses = [];
@@ -373,7 +373,7 @@ if (want("2mc")) {
       out.cheek = [];
       for (const off of [0, 20, 40]) {
         L.place(t, (1.0 - 1.27) * M, 0, 0); frames(2); mt.joystick('r', 0, -1); frames(30); mt.joystick('r', 0, 0); frames(3);
-        const g = t.heightAt(1 * M, 0), hw = L.bucketW / 2 * SC, z = hw - off / 1000 - 0.195, rec = tc.objects.add({ type: 'unit', kind: 'block', free: true, p: [1.0 * M, g + 0.094 * M, z * M], s: [0.19 * M, 0.188 * M, 0.39 * M], q: [0, 0, 0, 1] }); frames(1);
+        const g = t.heightAt(1 * M, 0), hw = L.bucketW / 2 * SC, z = hw - off / 1000 - 0.195, rec = tc.objects.add({ type: 'unit', kind: 'block', free: true, p: [1.0 * M, g + 0.094 * M, z * M], s: [0.19 * M, 0.188 * M, 0.39 * M], q: [0, 0, 0, 1], bedT: 0.01 * M, t: -1e6 }); frames(1);
         mt.joystick('r', 0, 1); frames(70); mt.joystick('r', 0, 0); frames(5);
         out.cheek.push({ off, ...meet(boxesOf([rec])) }); tc.objects.remove(rec.id); }
       out.liftOnRow = out.blocksLower?.lift; }
@@ -2146,6 +2146,17 @@ if (want('2ub')) {
         const need = (A[6] + C[6]) / 2 - 0.5 * S, dd = segD(A.slice(0, 3), A.slice(3, 6), C.slice(0, 3), C.slice(3, 6));
         if (dd < need && o1.clash.length < 8) o1.clash.push([i, j, mm(dd), mm(need)]);
       }
+      // (the ties on the U-bars' legs: each where the leg crosses a bar — the bar across it, its axis d/2 over or under the tie (the realist 380-2:
+      // the ties hung in the air as flat rings))
+      o1.legTies = 0; o1.legTiesBad = [];
+      for (const [x, y, z, ix, iz, Hh, d, leg] of r.ubars) for (const tt of r.ties) {
+        const dx = tt[0] - x, dz = tt[2] - z, al = dx * ix + dz * iz, ac = -dx * iz + dz * ix;
+        if (Math.abs(ac) > 3 * S || al < 0 || al > leg || !(Math.abs(tt[1] - y) < d || Math.abs(tt[1] - (y + Hh)) < d)) continue;
+        o1.legTies++;
+        const ok = r.bars.some((q) => { const bx = q[3] - q[0], bz = q[5] - q[2], L = Math.hypot(bx, bz); if (L < 1e-9 || Math.abs((bx * ix + bz * iz) / L) > 0.2) return false;
+          const t0 = ((tt[0] - q[0]) * bx + (tt[2] - q[2]) * bz) / (L * L), px = q[0] + bx * t0, pz = q[2] + bz * t0; return t0 >= -0.01 && t0 <= 1.01 && Math.hypot(px - tt[0], pz - tt[2]) < 1 * S && Math.abs(Math.abs(q[1] - tt[1]) - d / 2) < 0.6 * S; });
+        if (!ok && o1.legTiesBad.length < 4) o1.legTiesBad.push([mm(tt[0]), mm(tt[1] - b.top), mm(tt[2])]); else if (!ok) o1.legTiesBad.push(1);
+      }
       o1.upright = [Math.min(...o1.upright), Math.max(...o1.upright)]; o1.legsY = [...o1.legsY].sort((p, q) => p - q); o1.Hs = [...o1.Hs];
       out.push(o1);
     }
@@ -2155,7 +2166,65 @@ if (want('2ub')) {
   check('…the mesh\'s bars end ≥ 45 off a free face, a U-bar beside each line of them', o.every((q) => q.ends.free > 10 && q.ends.near.length === 0 && q.ends.unmatched === 0), JSON.stringify(o.map((q) => q.ends)));
   check('…every pair of the steel apart by their radii (− 0,5 mm): no bar\'s end in a U\'s upright, none through another at a corner', o.every((q) => q.clash.length === 0), JSON.stringify(o.map((q) => q.clash)));
   check('…an inside corner of a slab\'s outline: two diagonal bars at it', o.every((q) => q.diag >= 2 * q.inner), JSON.stringify(o.map((q) => [q.diag, q.inner])));
+  check('…the U-bars\' legs tied where they cross bars — the bar across each tie, d/2 over or under it, within 1 mm (no ring in the air)', o.every((q) => q.legTies >= 2 * q.ub && q.legTiesBad.length === 0), JSON.stringify(o.map((q) => ({ n: q.legTies, ub: q.ub, bad: q.legTiesBad.slice(0, 4) }))));
   check('U-bars: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
+// ---- 2bk. Chromium: machines and loose units (380, the realist): a block shoved by the loader's bucket, a held one stops it, a fresh bed
+// gives, a brick flat run over by a wheel, a pinned block crushed by a wheel, a block crushed under the excavator's track --------------
+if (want('2bk')) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const out = {};
+    try {
+    const tc = window.__tc, SC = (await import('/src/config.js')).MODEL_SCALE, M = 1 / SC, t = tc.terrain, mt = tc.machineTool;
+    const frames = (n, f) => { for (let i = 0; i < n; i++) { tc.simulate(1 / 30, 1 / 30); f?.(); } };
+    for (const r of tc.objects.all().filter((q) => ['form', 'cage', 'column', 'siteprop', 'unit', 'wall', 'bar'].includes(q.type))) tc.objects.remove(r.id);
+    tc.setTool('machine'); mt.enter('loader');
+    for (let i = 0; i < 400 && !mt.loader?.loaded; i++) await new Promise((r) => setTimeout(r, 50));
+    const L = mt.loader, LD = mt._loaderDims(), g = (x, z = 0) => t.heightAt(x * M, z * M);
+    const unit = (x, z, s, extra = {}, kind = 'block') => tc.objects.add({ type: 'unit', free: true, kind, p: [x * M, g(x, z) + s[1] / 2 * M, z * M], s: s.map((v) => v * M), q: [0, 0, 0, 1], row: 0, i: 0, ...extra });
+    const GB = [0.6, 0.25, 0.3], pose = (bucket) => { L.place(t, -4 * M, 0, 0); frames(2); mt.joystick('r', 0, bucket); frames(bucket ? 70 : 2); mt.joystick('r', 0, 0); frames(5); };
+    const run = (n = 150) => { const x0 = L.x; let nod = 0; mt._rollPeak = 0; mt.joystick('l', 0, -1); frames(n, () => { if (mt._bump?.M === L) nod = Math.max(nod, Math.abs(mt._bump.ang || 0)); }); mt.joystick('l', 0, 0); frames(90); return { trav: (L.x - x0) * SC, nod: nod * 180 / Math.PI, roll: (mt._rollPeak || 0) * 180 / Math.PI }; };
+    const clear = () => { for (const r of tc.objects.all('unit')) tc.objects.remove(r.id); frames(1); };
+    // A: the bucket on the ground, a block lying 1 m ahead of where it starts — shoved along; the drive as fast as with nothing there
+    pose(1); const free = run(); clear();
+    pose(1); { const u = unit(-1.4, 0, GB), r = run(), v = tc.objects.get(u.id), bx = L.x * SC + mt._loaderDims().a1;
+      out.shove = { trav: +r.trav.toFixed(2), free: +free.trav.toFixed(2), moved: +((v.p[0] * SC) + 1.4).toFixed(2), side: +Math.abs(v.p[2] * SC).toFixed(3), sinkMm: Math.round((v.p[1] * SC - GB[1] / 2 - g(v.p[0] * SC, v.p[2] * SC) * SC) * 1000),
+        intoMm: Math.round((bx - (v.p[0] * SC - GB[0] / 2)) * 1000), nod: +r.nod.toFixed(2), size: v.s.map((q) => Math.round(q * SC * 1000)), recs: tc.objects.all('unit').length }; clear(); }
+    // B: a block on a bed of mortar that has set — it holds: the loader up to it (0–30 mm), it does not move
+    pose(1); { const u = unit(-1.4, 0, GB, { bedT: 0.01 * M, t: tc.clock - 1e4 }), r = run(), v = tc.objects.get(u.id), bx = L.x * SC + mt._loaderDims().a1;
+      out.held = { moved: +((v.p[0] * SC) + 1.4).toFixed(3), gapMm: Math.round(((v.p[0] * SC - GB[0] / 2) - bx) * 1000) }; clear(); }
+    // C: the same on fresh mortar — it goes
+    pose(1); { const u = unit(-1.4, 0, GB, { bedT: 0.01 * M, t: tc.clock }), r = run(), v = tc.objects.get(u.id); out.fresh = { moved: +((v.p[0] * SC) + 1.4).toFixed(2) }; clear(); }
+    // D: the bucket lifted, a brick lying flat under the left wheels — run over whole, pressed in, the machine rocking 1,5–3°
+    const wz = (mt._loaderDims().hb - 0.2);
+    pose(-1); { const u = unit(-1.4, wz, [0.25, 0.065, 0.12], {}, 'brick'), r = run(), v = tc.objects.get(u.id);
+      out.brick = v ? { whole: true, moved: +Math.hypot(v.p[0] * SC + 1.4, v.p[2] * SC - wz).toFixed(3), topMm: Math.round((v.p[1] * SC + 0.0325 - g(v.p[0] * SC, v.p[2] * SC) * SC) * 1000), roll: +r.roll.toFixed(2) } : { whole: false }; clear(); }
+    // E: the bucket lifted, a block under the wheels pinned against a block on set mortar: crushed — 2…5 pieces, the volume kept (± 3 %)
+    pose(-1); { const a = unit(-1.4, wz, GB), b2 = unit(-1.4 + 0.6 + 0.005, wz, GB, { bedT: 0.01 * M, t: tc.clock - 1e4 }); const r = run(), C = (mt.shove?.log || []).find((c) => c.id === a.id);
+      const P = C ? C.pieces.map((q) => q.s[0] * q.s[1] * q.s[2]) : [];
+      out.crushW = C ? { gone: !tc.objects.get(a.id), n: C.n, vol: +((P.reduce((x, y) => x + y, 0) / C.V) + C.crumb).toFixed(3), crumb: +C.crumb.toFixed(3), maxShare: +(Math.max(...P) / C.V).toFixed(2), topH: +Math.max(...C.pieces.map((q) => (q.p[1] + q.s[1] / 2 - C.g) / C.h)).toFixed(2) } : null;
+      clear(); }
+    // F: the excavator driving over a block with its track: crushed — 4…10 pieces, 10–20 % crumbs, pressed in (tops ≤ 0,4 of it)
+    mt.exit?.(); frames(2);
+    mt.enter('excavator'); for (let i = 0; i < 400 && !(mt.driving && mt.drv === 'excavator'); i++) await new Promise((r) => setTimeout(r, 50));
+    mt.loader?.place?.(t, 12 * M, 9 * M, 0);
+    { const E = mt.exc, ET = E.track; E.place(t, -4 * M, 0, 0); mt.setExcMode('drive'); frames(3); const tz = (ET ? ET.w * SC / 2 : 1.2) - 0.35;
+      const u = unit(-4 + (ET ? ET.x1 * SC : 0.5) + 1.0, tz, GB); frames(1); mt.joystick('l', 0, -1); frames(220); mt.joystick('l', 0, 0); frames(10);
+      const C = (mt.shove?.log || []).find((c) => c.id === u.id), P = C ? C.pieces.map((q) => q.s[0] * q.s[1] * q.s[2]) : [];
+      out.crushT = C ? { n: C.n, crumb: +C.crumb.toFixed(3), vol: +((P.reduce((x, y) => x + y, 0) / C.V) + C.crumb).toFixed(3), topH: +Math.max(...C.pieces.map((q) => (q.p[1] + q.s[1] / 2 - C.g) / C.h)).toFixed(2) } : { crushed: false, drove: +((E.x * SC) + 4).toFixed(2) }; }
+    return out;
+    } catch (e) { return { ...out, err: e.stack }; }
+  });
+  if (o.err) console.log('ERR', o.err);
+  check('a block lying loose before the loader\'s bucket (380, the realist): shoved along all the way — on ≥ 90 % of the drive after it is met, ≤ 0,3 m aside, in the ground ≤ 15 mm, the bucket ≤ 5 mm into it; no nod, the drive ≥ 95 % of the free one; its size kept', o.shove.moved >= 0.9 * (o.shove.trav - 2.0) && o.shove.side <= 0.3 && o.shove.sinkMm >= -15 && o.shove.intoMm <= 5 && o.shove.nod === 0 && o.shove.trav >= 0.95 * o.shove.free && o.shove.size.join() === '600,250,300', JSON.stringify(o.shove));
+  check('…a block on mortar that has set holds: the loader up to it (0–30 mm), it does not move; on fresh mortar it goes', Math.abs(o.held.moved) < 0.002 && o.held.gapMm >= 0 && o.held.gapMm <= 30 && o.fresh.moved > 0.5, JSON.stringify({ held: o.held, fresh: o.fresh }));
+  check('…a brick lying flat under a wheel: run over whole, ≤ 0,2 m off, its top ≤ 30 mm over the ground, the machine rocking 1,5–3°', o.brick.whole && o.brick.moved <= 0.2 && o.brick.topMm <= 30 && o.brick.roll >= 1.5 && o.brick.roll <= 3, JSON.stringify(o.brick));
+  check('…a block pinned under a wheel: crushed into 2–5 pieces, none over 0,65 of it, their tops ≤ 0,6 of it, the volume kept with the crumbs (± 3 %)', !!o.crushW && o.crushW.gone && o.crushW.n >= 2 && o.crushW.n <= 5 && o.crushW.maxShare <= 0.65 && o.crushW.topH <= 0.6 && Math.abs(o.crushW.vol - 1) <= 0.03, JSON.stringify(o.crushW));
+  check('…a block under the excavator\'s track: crushed into 4–10 pieces, 10–20 % crumbs, pressed in (tops ≤ 0,4 of it), the volume kept', !!o.crushT?.n && o.crushT.n >= 4 && o.crushT.n <= 10 && o.crushT.crumb >= 0.1 && o.crushT.crumb <= 0.2 && o.crushT.topH <= 0.4 && Math.abs(o.crushT.vol - 1) <= 0.03, JSON.stringify(o.crushT));
+  check('machines and loose units: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
 
@@ -2249,6 +2318,14 @@ if (want('2fc')) {
         let gap = Infinity; if (xr.length && up) for (const a0 of J(xr.at(-1))) for (const b0 of J(up)) gap = Math.min(gap, Math.abs(a0 - b0));
         const glue = sl0.filter((q) => FC.isXps(F, q)).map((q) => { const A = FC.cutPiece(F, q, OFF.eps).reduce((t, r) => t + (r[2] - r[0]) * (r[3] - r[1]), 0), G = FC.glueBack(F, q).reduce((t, r) => t + (r[2] - r[0]) * (r[3] - r[1]), 0); return A > 0 ? G / A : null; }).filter((v) => v != null);
         return { kind: F.ledge ? 'ledge' : F.cheek ? 'cheek' : 'wall', top: mm(F.xps - F.y0), whole: Math.abs(F.xps - F.y1) < 1 * S, under, gap: Number.isFinite(gap) ? mm(gap) : null, glue: glue.length ? +Math.min(...glue).toFixed(3) : null }; });
+      // (380-2) the plaster to the very edges of a finished face (the cells' last half cell was bare — a strip of insulation at every edge),
+      // no loose (orange) mesh left on a face pressed in all over
+      out.edges = faces.filter((F) => Object.values(FT._rec(F)?.pl || {}).some((r) => r.length)).map((F) => { const rec = FT._rec(F), set = new Set(Object.values(rec.pl).flatMap((r) => [...FC.cellsOf(r)])), R0 = FC.cellsCut(F, set, OFF.fin), e = ext(F, OFF.fin);
+        let n = 0, miss = 0; const st = 10 * S;
+        for (let y = e[1] + st / 2; y < e[3]; y += st) for (const a of [e[0] + 2 * S, e[0] + 12 * S, e[2] - 12 * S, e[2] - 2 * S]) { if (!FC.cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) continue; n++; if (!R0.some((r) => a >= r[0] - 1e-7 && a <= r[2] + 1e-7 && y >= r[1] - 1e-7 && y <= r[3] + 1e-7)) miss++; }
+        for (let a = e[0] + st / 2; a < e[2]; a += st) for (const y of [e[1] + 2 * S, e[3] - 2 * S]) { if (!FC.cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) continue; n++; if (!R0.some((r) => a >= r[0] - 1e-7 && a <= r[2] + 1e-7 && y >= r[1] - 1e-7 && y <= r[3] + 1e-7)) miss++; }
+        const g = FC.buildFacade(F, rec, null), loose = g.children.filter((m) => m.isMesh && m.material?.alphaTest > 0.1 && m.material?.side === 2).reduce((t, m) => t + (m.geometry.attributes.position?.count || 0), 0);
+        return { k: F.ceil ? 'ceil' : F.overOpen != null ? 'over' : F.cheek || 'wall', n, miss, loose }; });
       // the flashing on a terrace's free edge: over the strip [P − 120, P + 118] from above every 100 mm its top hit first; none where walls stand on it
       out.flash = faces.filter((F) => F.ledge).map((F) => { const g = FC.buildFacade(F, FT._rec(F) || {}, null); g.updateMatrixWorld(true); const fm = g.children.filter((m) => m.userData.flash), ray = new T3.Raycaster();
         let n = 0, hit = 0, lenF = (F.flash || []).reduce((t, q) => t + q[1] - q[0], 0), nose = [], lo = Infinity;
@@ -2264,6 +2341,7 @@ if (want('2fc')) {
   check('…the recess\'s ceiling: under the soffit, from the frame (glass + 13: on over its trim) to the front\'s plane; dowels ≥ 6 a m²', !!o.over?.ceil && o.over.ceil.y.every((v) => Math.abs(v - o.over.slabBot) <= 1) && Math.abs(o.over.ceil.q[0] - 13) <= 2 && Math.abs(o.over.ceil.q[1] - o.over.ceil.front) <= 2 && o.over.ceil.dowels >= 6, JSON.stringify(o.over?.ceil));
   check('…the edge fascia («Кант») refused on the edge with the facade on it — one package', /фасад/.test(o.kant.why || ''), JSON.stringify(o.kant));
   check('XPS in the splash zone: a slab\'s edge on piles all of it, a recess\'s cheeks to its floor + 325 (± 10); no EPS under the zone; the XPS\'s joints ≥ 200 off the EPS row over it; its glue ≥ 90 % of the board', o.xps.some((q) => q.kind === 'ledge') && o.xps.filter((q) => q.kind === 'ledge').every((q) => q.whole) && o.xps.filter((q) => q.kind === 'cheek').length >= 4 && o.xps.filter((q) => q.kind === 'cheek').every((q) => Math.abs(q.top - 300) <= 10 || Math.abs(q.top - 325) <= 10) && o.xps.every((q) => q.under === 0 && (q.gap == null || q.gap >= 199) && (q.glue == null || q.glue >= 0.9)), JSON.stringify(o.xps));
+  check('a finished face plastered to its very edges (sampled 2 and 12 mm in from each), no loose mesh left showing on it (380-2: bare strips and orange mesh on the edges)', o.edges.length >= 4 && o.edges.every((q) => q.n > 20 && q.miss === 0 && q.loose === 0), JSON.stringify(o.edges));
   check('the flashing on a terrace\'s free edge: every point of its insulation\'s top under it from above; its nose 118…128 out of the plane, 40+ below the slab\'s top; none where the walls stand on the edge', o.flash.some((q) => q.n > 20) && o.flash.every((q) => q.hit === q.n && (q.n === 0 || (q.noseMax >= 118 && q.noseMax <= 128 && q.drop >= 40))) && o.flash.some((q) => q.n === 0), JSON.stringify(o.flash));
   check('a box of walls insulated with EPS over every face: each face covered — none left at its ends', o.faces.length >= 8 && o.faces.every((f) => f.n > 20 && f.miss === 0), JSON.stringify(o.faces));
   check('the corners: the column 100 × 100 round each ≥ 99 % filled, the two walls\' boards round it in turn by the row (a corner one row high — one), never both at once, the rows one line', o.corners.length >= 6 && o.corners.every((c) => c.fill >= 0.99 && c.both === 0 && ((c.turns.includes('F') && c.turns.includes('G')) || c.h <= 500) && c.rowsOff === 0), JSON.stringify(o.corners));

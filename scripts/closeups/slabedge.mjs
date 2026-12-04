@@ -11,28 +11,18 @@ export async function setup() {
   // (the floor slab on piles: its cage only)
   const f0 = tc.objects.add(SL.findPileSlab(tc, new V(X[0] * S, g + 500 * S, Z[0] * S), null, null, undefined, 600).rec);
   tc.objects.add({ ...SL.slabCage(tc.objects.get(f0.id), tc.objects), tied: true });
-  // (a second set: a «П» of walls on the ground beside it, the slab over it — its cage only)
-  const OX = 7000, fy = g;
-  const blk = (x, z, r, qq, L = 600) => ({ type: 'unit', free: true, kind: 'block', p: [(x + OX) * S, fy + (10 + r * 250 + 125) * S, z * S], q: qq, s: [L * S, 248 * S, 300 * S], bedT: 10 * S });
-  for (let r = 0; r < 8; r++) {
-    const o = (r % 2) * 300;
-    for (let a = X[0] - 150 + o; a < X[1] + 150; a += 600) { const a1 = Math.min(a + 600, X[1] + 150), a0 = Math.max(a, X[0] - 150); if (a1 - a0 > 50) tc.objects.add(blk((a0 + a1) / 2, Z[0], r, q, a1 - a0 - 2)); }
-    for (const x of X) for (let a = Z[0] + 150 + o; a < Z[1]; a += 600) { const a1 = Math.min(a + 600, Z[1]), a0 = Math.max(a, Z[0] + 150); if (a1 - a0 > 50) tc.objects.add(blk(x, (a0 + a1) / 2, r, qz, a1 - a0 - 2)); }
-  }
-  for (let i = 0; i < 5; i++) tc.simulate(1 / 30);
-  const top = fy + (10 + 8 * 250) * S, F2 = SL.findSlab(tc, new V((X[0] + OX) * S, top, (Z[0] + 600) * S), null, null, 0);
-  if (F2) { const b = tc.objects.add(F2.rec); tc.objects.add({ ...SL.slabCage(tc.objects.get(b.id), tc.objects), tied: true }); }
   for (let i = 0; i < 10; i++) tc.simulate(1 / 30);
   // (the formwork of both off: the steel seen)
   tc.wallView.slabForm && (tc.wallView.slabForm.group.visible = false);
   const fT = f0.top + f0.H * 0.5;
-  window.__ubox = { pile: true, over: !!F2 };
-  return { pc: [X[1] * S, fT, Z[1] * S], pe: [0, fT, Z[1] * S], ue: [OX * S, top + 0.01, Z[1] * S], uc: [(X[1] + OX) * S, top + 0.01, Z[1] * S], all: [OX * 0.5 * S, top, -2000 * S] };
+  const r = tc.objects.all('cage').at(-1); window.__ubox = { ubars: r?.ubars?.length ?? 0, bars: r?.bars?.length ?? 0, top: Math.round((f0.top - g) / S) };
+  const ex = (X[1] + 600) * S, ez = (Z[1] + 600) * S;
+  return { pc: [ex, fT, ez], pe: [0, fT, ez], ps: [ex, fT, -2000 * S], all: [0, fT, -2000 * S] };
 }
 export const views = [
-  { name: 'all', at: 'all', yaw: 0.5, pitch: 0.5, dist: 14 },
-  { name: 'piles: the corner', at: 'pc', yaw: -0.7, pitch: 0.5, dist: 0.9 },
-  { name: 'piles: the edge from the side', at: 'pe', yaw: 0.15, pitch: 0.15, dist: 0.8 },
-  { name: '«П»: the open edge', at: 'ue', yaw: 0.2, pitch: 0.35, dist: 1.0 },
-  { name: '«П»: its corner at the wall', at: 'uc', yaw: -0.6, pitch: 0.55, dist: 1.0 },
+  { name: 'all', at: 'all', yaw: 0.5, pitch: 0.45, dist: 9 },
+  { name: 'the corner from above', at: 'pc', yaw: -0.7, pitch: 0.6, dist: 0.9 },
+  { name: 'the corner low', at: 'pc', yaw: -0.8, pitch: 0.12, dist: 0.7 },
+  { name: 'an edge, along it', at: 'pe', yaw: 1.35, pitch: 0.1, dist: 0.9 },
+  { name: 'an edge, across it', at: 'ps', yaw: -1.5, pitch: 0.08, dist: 0.6 },
 ];

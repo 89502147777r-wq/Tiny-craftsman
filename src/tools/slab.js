@@ -446,14 +446,19 @@ export function slabCage(b, objects = null) {
   const o0 = toWorld(b, 0, 0), sA = toWorld(b, 1, 0), tA = toWorld(b, 0, 1), us = [sA[0] - o0[0], sA[1] - o0[1]], ut = [tA[0] - o0[0], tA[1] - o0[1]];
   const nrm = (v) => { const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l]; }, Us = nrm(us), Ut = nrm(ut), side = d + MM(1.5), legW = Math.max(MM(400), 2 * H);
   const edges = new Map();   // (per side and face position: the free ends' along-positions — the edge bars over them)
-  for (const [alongS, Ls, yl, yh] of [[true, tL, yb1, yt1], [false, sL, yb2, yt2]]) for (const f of Ls) for (const [, , a2, e2, f0, f1] of runs(f, alongS)) {
+  for (const [alongS, Ls, Lp, yl, yh, up2] of [[true, tL, sL, yb1, yt1, 1], [false, sL, tL, yb2, yt2, -1]]) for (const f of Ls) for (const [, , a2, e2, f0, f1] of runs(f, alongS)) {
     for (const [end, fr, face, dir] of [[0, f0, a2, 1], [1, f1, e2, -1]]) {
       if (!fr) continue;
       const up = face + dir * (cov + d / 2), leg = Math.min(legW, e2 - a2 - 2 * cov - d), along = f + side;
       if (leg < MM(150)) continue;
       const [x, , z] = alongS ? W(up, along, 0) : W(along, up, 0), inw = alongS ? [Us[0] * dir, Us[1] * dir] : [Ut[0] * dir, Ut[1] * dir];
       ubars.push([x, +yl.toFixed(5), z, +inw[0].toFixed(5), +inw[1].toFixed(5), +(yh - yl).toFixed(6), +d.toFixed(6), +leg.toFixed(6)]);
-      for (const y of [yl, yh]) for (const k of [MM(30), leg - MM(30)]) { const p = up + dir * k, [tx, , tz] = alongS ? W(p, along, 0) : W(along, p, 0); ties.push([tx, +(y + d / 2).toFixed(5), tz, +(d * 0.9).toFixed(6), 0.785]); }
+      // (tied where the legs really cross bars (the realist 380-2): to the edge's bar in the U's corner (on the lower leg, under the upper),
+      // and to the nearest bar of the mesh across the leg — over it for a leg in the lower layer, under it for one in the upper)
+      const tie = (p, y) => { const [tx, , tz] = alongS ? W(p, along, 0) : W(along, p, 0); ties.push([tx, +y.toFixed(5), tz, +(d * 0.9).toFixed(6), 0.785]); };
+      tie(up + dir * d, yl + d / 2); tie(up + dir * d, yh - d / 2);
+      const mp = Lp.filter((p) => (p - up) * dir >= 1.5 * d && (p - up) * dir <= leg - MM(20)).sort((p, q) => (p - up) * dir - (q - up) * dir)[0];
+      if (mp != null) { tie(mp, yl + up2 * d / 2); tie(mp, yh + up2 * d / 2); }
       const key = (alongS ? 's' : 't') + end + ':' + Math.round(face / MM(5));
       (edges.get(key) || edges.set(key, { alongS, face, dir, yl, yh, at: [] }).get(key)).at.push(f);
     }
