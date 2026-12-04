@@ -18,7 +18,7 @@ function inside(kind) {
     for (let i = 0; i < 900; i++) { const v = rnd0(); g.fillStyle = v < 0.5 ? `rgba(120,46,28,${0.3 + rnd0() * 0.4})` : v < 0.8 ? `rgba(215,140,100,${0.3 + rnd0() * 0.4})` : 'rgba(60,40,30,0.5)'; g.fillRect(rnd0() * n, rnd0() * n, 1 + rnd0() * 2, 1 + rnd0() * 2); }
   } else {
     g.fillStyle = '#a9a69e'; g.fillRect(0, 0, n, n);   // (a break is darker than the block's sawn face)
-    for (let i = 0; i < 1400; i++) { const r = 0.5 + rnd0() * 2; const v = 90 + rnd0() * 40; g.fillStyle = `rgba(${v + 2},${v},${v - 3},${0.35 + rnd0() * 0.4})`;   // (grey pores: each channel apart read as a rainbow from afar) g.beginPath(); g.arc(rnd0() * n, rnd0() * n, r, 0, Math.PI * 2); g.fill(); }
+    for (let i = 0; i < 1400; i++) { const r = 0.5 + rnd0() * 2; const v = 90 + rnd0() * 40; g.fillStyle = `rgba(${v + 2},${v},${v - 3},${0.35 + rnd0() * 0.4})`; /* (grey pores: each channel apart read as a rainbow from afar) */ g.beginPath(); g.arc(rnd0() * n, rnd0() * n, r, 0, Math.PI * 2); g.fill(); }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
   return (INS[kind] = new THREE.MeshStandardMaterial({ map: t, roughness: 1, color: 0xffffff }));
