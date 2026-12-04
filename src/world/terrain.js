@@ -977,7 +977,7 @@ export class Terrain {
     const n = this.nx, attrs = [this.aPos, this.aNor, this.aSoil, this.aMat, this.aConc, this.aExtra];
     if (!this._rowLo) { this._rowLo = new Int32Array(this.nz).fill(1e9); this._rowHi = new Int32Array(this.nz).fill(-1); this._rowsUsed = false; }
     const lo = this._rowLo, hi = this._rowHi;
-    if (this._rowsUsed && !this.aPos.updateRanges.length) { lo.fill(1e9); hi.fill(-1); }   // uploaded: start over
+    if (this._rowsUsed && !this.aPos.updateRanges.length) { lo.fill(1e9); hi.fill(-1); this._sendMat = this._sendEx = false; }   // uploaded: start over
     this._rowsUsed = true;
     // (the tiles' margins overlap: a sample is computed once per update)
     this._pass = (this._pass + 1) >>> 0 || 1;
@@ -988,15 +988,18 @@ export class Terrain {
     }
     // (the pieces the new heights went out of: their bounds grown to them — heaped up, dug down)
     if (this._grown?.size) { const list = [...this._grown].map((k) => this.tiles[k]); this._grown.clear(); this._boundTiles(list); }
-    for (const a of attrs) { a.clearUpdateRanges(); a.needsUpdate = true; }
+    // (the owner: the phone heats while concrete flows — 6 arrays sent a row at a time, ~1500 calls a step: those unchanged are not sent)
+    const send = attrs.filter((a) => (a !== this.aMat || this._sendMat) && (a !== this.aExtra || this._sendEx));
+    for (const a of send) { a.clearUpdateRanges(); a.needsUpdate = true; }
+    this.cStat = { sent: send.length };   // (for the tests)
     // runs of rows: a full-width block when wide, else a range per row
     for (let z = 0; z < this.nz; z++) {
       if (hi[z] < 0) continue;
       if (hi[z] - lo[z] > n * 0.5) {
         let z1 = z; while (z1 + 1 < this.nz && hi[z1 + 1] >= 0 && hi[z1 + 1] - lo[z1 + 1] > n * 0.5) z1++;
-        for (const a of attrs) a.addUpdateRange(z * n * a.itemSize, (z1 - z + 1) * n * a.itemSize);
+        for (const a of send) a.addUpdateRange(z * n * a.itemSize, (z1 - z + 1) * n * a.itemSize);
         z = z1;
-      } else for (const a of attrs) a.addUpdateRange((z * n + lo[z]) * a.itemSize, (hi[z] - lo[z] + 1) * a.itemSize);
+      } else for (const a of send) a.addUpdateRange((z * n + lo[z]) * a.itemSize, (hi[z] - lo[z] + 1) * a.itemSize);
     }
     return true;
   }
@@ -1018,16 +1021,24 @@ export class Terrain {
       let hj = h; for (const k of [i - 1, i + 1, i - n, i + n]) { if (k < 0 || k >= wl.length || wl[k] > 0 || conc[k] <= 1e-6) continue; const hk = nat[k] + loose[k] + conc[k] + top[k]; if (hk > hj) hj = hk; }
       return Math.max(h, Math.min(hj, wl[i] - BOARD_SHOW));
     };
+    // (the heights of the rect and the probes' reach, once: each cell asked its neighbours 12 times — normals and cavity)
+    const hx0 = Math.max(0, ox0 - OR), hx1 = Math.min(rx, ox1 + OR), hz0 = Math.max(0, oz0 - OR), hz1 = Math.min(rz, oz1 + OR), hw = hx1 - hx0 + 1;
+    const need = hw * (hz1 - hz0 + 1);
+    if (!this._hb || this._hb.length < need) this._hb = new Float64Array(Math.max(need, 4096));
+    const hb = this._hb;
+    for (let iz = hz0; iz <= hz1; iz++) { const r = (iz - hz0) * hw - hx0, o = iz * n; for (let ix = hx0; ix <= hx1; ix++) hb[r + ix] = lifted(o + ix); }
     const H = (ix, iz) => {
       ix = ix < 0 ? 0 : ix > rx ? rx : ix;
       iz = iz < 0 ? 0 : iz > rz ? rz : iz;
-      return lifted(iz * n + ix);
+      return hb[(iz - hz0) * hw + ix - hx0];
     };
     const done = this._done, pass = this._pass, tiles = this.tiles, tnx = tiles ? Math.ceil(rx / TILE) : 0, tnz = tiles ? Math.ceil(rz / TILE) : 0;
+    const c4 = 4 * cell * cell;
     for (let iz = oz0; iz <= oz1; iz++) for (let ix = ox0; ix <= ox1; ix++) {
       const i = iz * n + ix;
       if (done && done[i] === pass) continue;
       if (done) done[i] = pass;
+      const m0 = mats[i * 4], m1 = mats[i * 4 + 1], m2 = mats[i * 4 + 2], m3 = mats[i * 4 + 3], e0 = ex[i * 2], e1 = ex[i * 2 + 1];
       let h = nat[i] + loose[i] + conc[i] + top[i];
       // (a board's cell by the concrete — the boards are walls with a margin of half a cell on its side, so the concrete stood
       // a cell short of the board and its surface fell into a dark gap there, the owner's photo: shown at the concrete's own
@@ -1055,7 +1066,7 @@ export class Terrain {
         if (h < T.ymin || h > T.ymax) { if (h < T.ymin) T.ymin = h; else T.ymax = h; (this._grown ||= new Set()).add(tk); }
       }
       const hx = H(ix + 1, iz) - H(ix - 1, iz), hz = H(ix, iz + 1) - H(ix, iz - 1);
-      const inv = 1 / Math.hypot(hx, 2 * cell, hz);
+      const inv = 1 / Math.sqrt(hx * hx + c4 + hz * hz);   // (not Math.hypot: slow in V8 — a third of a redraw of flowing concrete)
       nor[i * 3] = -hx * inv; nor[i * 3 + 1] = 2 * cell * inv; nor[i * 3 + 2] = -hz * inv;
       // cheap cavity term: how far this point sits below its surroundings
       let m = 0;
@@ -1096,6 +1107,9 @@ export class Terrain {
         for (const k of [i - 1, i + 1, i - n, i + n]) { const hk = nat[k] + loose[k] + conc[k] + top[k]; if (conc[k] > 1e-5 && hk > hj) { hj = hk; j = k; } }
         if (j >= 0) { cc[i * 4] = conc[j]; cc[i * 4 + 1] = cTime[j]; cc[i * 4 + 2] = cSm[j]; cc[i * 4 + 3] = nat[j] + loose[j]; ex[i * 2] = Math.max(bit[i], bit[j]); }
       }
+      // (what of the layers' materials and the coats changed: flowing concrete changes neither — they are not sent to the GPU then)
+      if (m0 !== mats[i * 4] || m1 !== mats[i * 4 + 1] || m2 !== mats[i * 4 + 2] || m3 !== mats[i * 4 + 3]) this._sendMat = true;
+      if (e0 !== ex[i * 2] || e1 !== ex[i * 2 + 1]) this._sendEx = true;
     }
     return { x0: ox0, z0: oz0, x1: ox1, z1: oz1 };
   }
@@ -1327,6 +1341,13 @@ export class Terrain {
       this._tList.length = 0;
       this._coarseFlow(list, h, clock, setT);
       const fwd = (this._csweep = !this._csweep), NB = fwd ? NB_FWD : NB_BWD;
+      // (the owner: the phone heats while pouring and vibrating — a big slab of fresh concrete flows everywhere, ~360 thousand pairs
+      // of cells a step: out of the loop what it read through objects, and the law written with 3 divisions a pair instead of 11 —
+      // the same flow: kk = h·ρg·F / (μ·dx²) with its constant part per neighbour, the yield as the shear stress at the bottom)
+      const jolt = this.jolt, cSpill = this.cSpill, rhoG = C.rho * G, tauVib = C.tauVib, tau0 = C.tau, rgS = rhoG * S, a3 = 3 / setT, third = 1 / 3;
+      const nbx = [NB[0][0], NB[1][0], NB[2][0], NB[3][0]], nbz = [NB[0][1], NB[1][1], NB[2][1], NB[3][1]], nbd = [NB[0][2], NB[1][2], NB[2][2], NB[3][2]];
+      const dxOf = (dg) => (dg ? 1.41421356 : 1) * cell, idx = nbd.map((dg) => 1 / dxOf(dg)), w = nbd.map((dg) => (dg ? 0.5 : 1));
+      const kv = nbd.map((dg) => h * rhoG / (C.muVib * dxOf(dg) * S * dxOf(dg) * S)), k0 = nbd.map((dg) => h * rhoG / (C.mu * dxOf(dg) * S * dxOf(dg) * S));
       for (const t of list) {
         const tx = t % tnx, tz = (t / tnx) | 0;
         const x0 = tx * TS, z0 = tz * TS, x1 = Math.min(rx, x0 + TS - 1), z1 = Math.min(rz, z0 + TS - 1);
@@ -1338,7 +1359,7 @@ export class Terrain {
             const i = iz * n + ix;
             if (wall[i]) continue;
             for (let k = 0; k < 4; k++) {
-              const jx = ix + NB[k][0], jz = iz + NB[k][1];
+              const jx = ix + nbx[k], jz = iz + nbz[k];
               if (jx < 0 || jx > rx || jz < 0 || jz > rz) continue;
               const j = jz * n + jx;
               if (wall[j]) {
@@ -1360,19 +1381,18 @@ export class Terrain {
               const src = d > 0 ? i : j, dst = d > 0 ? j : i;
               const hs = conc[src] - cBase[src];                  // the fresh part flows, not its set base
               if (hs <= 1e-6 || cTime[src] < stiffT) continue;   // nothing to flow, or already set
-              const ad = d < 0 ? -d : d, dx = (NB[k][2] ? 1.41421356 : 1) * cell;
-              const slope = ad / dx;
-              const vibr = vib[src] > clock || vib[dst] > clock, jolt = this.jolt[src] > clock || this.jolt[dst] > clock;
-              // older concrete is stiffer (it starts to set); a fallen lump is stiffer too
-              const age = Math.max(0, clock - cTime[src]);   // (never negative: a clock behind would turn the law round)
-              const tau = (vibr ? C.tauVib : jolt ? TAU_JOLT : C.tau) * (1 + 3 * age / setT) * (1 + cY[src]);
-              const mu = vibr ? C.muVib : C.mu;
-              const hr = hs * S, h0 = tau / (C.rho * G * slope);
-              if (hr <= h0) continue;                              // the yield stress holds it
-              const r = Math.max(0, h0 / hr), F = hr * hr * hr / 3 * (1 - 1.5 * r + 0.5 * r * r * r);
-              const D = C.rho * G * F / mu;                        // m²/s
-              const kk = h * D / (dx * S * dx * S);
-              let m = ad * kk / (1 + 2 * kk) * (NB[k][2] ? 0.5 : 1);
+              const ad = d < 0 ? -d : d;
+              const vibr = vib[src] > clock || vib[dst] > clock;
+              const base = vibr ? tauVib : jolt[src] > clock || jolt[dst] > clock ? TAU_JOLT : tau0;
+              const tb = hs * rgS * ad * idx[k];   // the shear stress at the bottom: ρg·h·slope
+              if (tb <= base) continue;            // (held even by fresh concrete's yield stress)
+              // older concrete is stiffer (it starts to set); a fallen lump is stiffer too (never younger than poured: a clock behind
+              // would turn the law round)
+              const age = clock - cTime[src], tau = base * (age > 0 ? 1 + age * a3 : 1) * (1 + cY[src]);
+              if (tb <= tau) continue;                             // the yield stress holds it
+              const hr = hs * S, r = tau / tb, F = hr * hr * hr * third * (1 - 1.5 * r + 0.5 * r * r * r);
+              const kk = F * (vibr ? kv[k] : k0[k]);               // h·D/dx², D = ρg·F/μ (m²/s)
+              let m = ad * kk / (1 + 2 * kk) * w[k];
               if (m > hs) m = hs;
               if (m < 2e-7) continue;   // (under ~2 µm of the real concrete: it has come to rest — the tile may sleep)
               const ts = cTime[src], ss = cSm[src], ys = cY[src];
@@ -1382,10 +1402,8 @@ export class Terrain {
                 // onto set concrete: a fresh layer on it
                 cBase[dst] = c; cTime[dst] = ts; cSm[dst] = ss * 0.8; cY[dst] = ys;
               } else {
-                if (c <= 0) { cBase[dst] = 0; this.cSpill[dst] = this._spillAt(dst); }   // (run over the boards onto the ground: a spill)
-                cTime[dst] = c > 0 ? (cTime[dst] * c + ts * m) / tt : ts;
-                cSm[dst] = c > 0 ? (cSm[dst] * c + ss * 0.8 * m) / tt : ss * 0.8;
-                cY[dst] = c > 0 ? (cY[dst] * c + ys * m) / tt : ys;
+                if (c <= 0) { cBase[dst] = 0; cSpill[dst] = this._spillAt(dst); cTime[dst] = ts; cSm[dst] = ss * 0.8; cY[dst] = ys; }   // (run over the boards onto the ground: a spill)
+                else { const it = 1 / tt; cTime[dst] = (cTime[dst] * c + ts * m) * it; cSm[dst] = (cSm[dst] * c + ss * 0.8 * m) * it; cY[dst] = (cY[dst] * c + ys * m) * it; }
               }
               conc[dst] = tt;
               moved = true;
