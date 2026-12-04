@@ -713,6 +713,8 @@ export default {
 "Клей": "Glue",
 "Клей нанесён шпателем — пока свежий, раскатайте сетку": "Glue applied with the trowel — while it is fresh, roll out the mesh",
 "Клей — по утеплителю: сначала листы ППС": "Glue goes on insulation: the EPS boards first",
+"Стена без утеплителя: базовый слой — прямо по кладке, дальше сетка и штукатурка": "A wall with no insulation: the base coat goes straight on the masonry, then the mesh and the plaster",
+"Эта стена штукатурится без утеплителя: сначала снимите слои («Удалить»)": "This wall is plastered without insulation: remove its coats first (Delete)",
 "Клей: ведите шпателем по утеплителю — базовый слой 3 мм": "Glue: drag the trowel over the insulation — a 3 mm base coat",
 "Клин 2 %": "2 % taper",
 "Клин 2 %: тяните плиту из лотка — толщина по месту, уклон к воронке в середине": "2 % taper: drag a board from the tray — its thickness to suit, falling to the outlet in the middle",

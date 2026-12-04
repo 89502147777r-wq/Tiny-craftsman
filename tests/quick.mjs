@@ -2062,26 +2062,84 @@ if (want('2us')) {
 }
 
 // ---- 2fc. EPS sheets at the corners of a box of walls (the owner, 2026-12-04: «посмотри как ложится утеплитель на углы, почему так?
-// там потом дыры — клей и всё остальное не ложится»): every face filled by «Фасад» (an area over the whole face) — no gap at its ends -----
+// там потом дыры — клей и всё остальное не ложится»; the realist's list, one pack): every face filled by «Фасад» (an area over the whole
+// face) — the faces covered, the corner columns 100 × 100 filled, the corners in turn by the row, no piece under 200, the rows one line at
+// a corner, the dowels off the cuts and the masonry's ends, the glue on everywhere, the end's boards on the masonry ------------------
 if (want('2fc')) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const o = await page.evaluate(async () => {
     const tc = window.__tc, U = await import('/scripts/closeups/ubox.mjs'); await U.setup();
-    const S = 1 / 1000 / 10.4651, FT = tc.wallTool.facade, FC = await import('/src/world/facade.js'), out = [];
-    for (const F of FT.faces()) {
-      const rec = FT._rec(F), rects = FC.epsOn(F, rec, (G) => FT._rec(G)), e = FC.ext(F, 0), st = 25 * S;
-      let n = 0, miss = 0, worst = null;
+    const S = 1 / 1000 / 10.4651, mm = (v) => Math.round(v / S), FT = tc.wallTool.facade, FC = await import('/src/world/facade.js'), { ext, OFF, CELL, cutPiece, ck, epsDowels, epsOn } = FC;
+    const faces = FT.faces(), out = { faces: [], corners: [], small: [], dowels: 0, dowelsBad: [], glue: 0, ends: [] }, recFor = (G) => FT._rec(G);
+    for (const F of faces) {
+      const rec = FT._rec(F), rects = epsOn(F, rec, recFor), e = ext(F, 0), st = 25 * S;
+      let n = 0, miss = 0;
       for (let y = e[1] + st / 2; y < e[3]; y += st) for (let a = e[0] + st / 2; a < e[2]; a += st) {
-        if ((F.holes || []).some((h) => a > h[0] && a < h[2] && y > h[1] && y < h[3])) continue;
-        if (!FC.cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], 0).length) continue;   // (not on the wall: an opening, past its end)
-        n++;
-        if (!rects.some((r) => a >= r[0] - 1e-7 && a <= r[2] + 1e-7 && y >= r[1] - 1e-7 && y <= r[3] + 1e-7)) { miss++; if (!worst) worst = [Math.round(a / S), Math.round(y / S)]; }
+        if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], 0).length) continue;
+        n++; if (!rects.some((r) => a >= r[0] - 1e-7 && a <= r[2] + 1e-7 && y >= r[1] - 1e-7 && y <= r[3] + 1e-7)) miss++;
       }
-      out.push({ cheek: F.cheek || null, a: [Math.round(F.a0 / S), Math.round(F.a1 / S)], n, miss, worst });
+      out.faces.push({ cheek: F.cheek || null, n, miss });
+      // (its own pieces: none under 200 mm either way — but a face narrower than that)
+      const w = F.a1 - F.a0;
+      for (const sl of rec?.eps || []) {
+        const parts = cutPiece(F, sl, OFF.eps); if (!parts.length) continue;
+        // (only this face's own boards: two ends of walls in one plane share a record)
+        const bx0 = Math.min(...parts.map((q) => q[0])), bx1 = Math.max(...parts.map((q) => q[2])), by0 = Math.min(...parts.map((q) => q[1])), by1 = Math.max(...parts.map((q) => q[3]));
+        if (bx1 < F.a0 - OFF.eps - 1e-6 || bx0 > F.a1 + OFF.eps + 1e-6) continue;
+        // (a board as cut — a corner's notch in it is one board)
+        if ((bx1 - bx0 < 199 * S && w > 210 * S) || by1 - by0 < 199 * S) out.small.push([mm(bx1 - bx0), mm(by1 - by0), F.cheek || 'wall']);
+        for (const q of parts) for (const [da, dy] of epsDowels(F, sl)) { if (da < q[0] || da > q[2] || dy < q[1] || dy > q[3]) continue; out.dowels++;
+          const dE = Math.min(da - q[0], q[2] - da, dy - q[1], q[3] - dy), dM = Math.min(da - F.a0, F.a1 - da);
+          if (dE < 49 * S || dM < 99 * S) out.dowelsBad.push([mm(dE), mm(dM)]); }
+      }
+      // the glue: every cell of the face that is on the wall takes it
+      const ok = FT._under(F, rec, 'glue'), eg = ext(F, OFF.fin);
+      for (let j = Math.floor(eg[1] / CELL); j * CELL < eg[3]; j++) for (let i = Math.floor(eg[0] / CELL); i * CELL < eg[2]; i++) {
+        const a = (i + 0.5) * CELL, y = (j + 0.5) * CELL; if (a < eg[0] || a > eg[2] || y < eg[1] || y > eg[3]) continue;
+        if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) continue;
+        if (!ok(ck(i, j))) out.glue++; }
+      if (F.cheek === 'end') out.ends.push(mm(Math.abs(F.P)));   // (the walls' ends at z = 0: its plane on them)
+    }
+    // the corners: the column 100 × 100 round each filled (by this face's boards running on, or the other's), the turn by the row, the rows
+    // one line
+    const seen = new Set();
+    for (const F of faces) for (const e of [0, 1]) {
+      const cn = e ? F.cn1 : F.cn0; if (!cn) continue; const G = cn.G, key = [F.key, G.key].sort().join('|'); if (seen.has(key + e)) continue; seen.add(key + e);
+      const ge = Math.abs(G.a0 - cn.aF) < Math.abs(G.a1 - cn.aF) ? 0 : 1, end = e ? F.a1 : F.a0, gEnd = ge ? G.a1 : G.a0;
+      const runs = (H, h, endH, y) => (FT._rec(H)?.eps || []).some((sl) => cutPiece(H, sl, OFF.eps).some((q) => y >= q[1] && y <= q[3] && (h ? q[2] >= endH + OFF.eps - 1e-6 : q[0] <= endH - OFF.eps + 1e-6)));
+      const y0 = Math.max(F.y0, G.y0), y1 = Math.min(F.y1, G.y1);
+      let n = 0, fill = 0, both = 0, turns = new Set(), rowsF = new Set(), rowsG = new Set();
+      for (let y = y0 + 12 * S; y < y1; y += 25 * S) { n++; const f = runs(F, e, end, y), g = runs(G, ge, gEnd, y); if (f || g) fill++; if (f && g) both++; turns.add(f ? 'F' : g ? 'G' : '-'); }
+      for (const [H, set] of [[F, rowsF], [G, rowsG]]) for (const sl of FT._rec(H)?.eps || []) if (sl[1] > y0 + 1e-6 && sl[1] < y1 - 1e-6) set.add(mm(sl[1]));
+      // (a step on the edge: a joint of one wall near one of the other's, not on it — 1…250 mm off)
+      const diff = [...rowsF].filter((v) => [...rowsG].some((w) => Math.abs(w - v) > 1 && Math.abs(w - v) < 250));
+      out.corners.push({ F: F.cheek || 'wall', G: G.cheek || 'wall', h: mm(y1 - y0), fill: +(fill / Math.max(1, n)).toFixed(3), both, turns: [...turns].join(''), rowsOff: diff.length });
     }
     return out;
   });
-  check('a box of walls insulated with EPS over every face: the corners closed — no gap at a face\'s end (the last board of a row cut to what is left)', o.length >= 4 && o.every((f) => f.n > 20 && f.miss === 0), JSON.stringify(o));
+  check('a box of walls insulated with EPS over every face: each face covered — none left at its ends', o.faces.length >= 8 && o.faces.every((f) => f.n > 20 && f.miss === 0), JSON.stringify(o.faces));
+  check('the corners: the column 100 × 100 round each ≥ 99 % filled, the two walls\' boards round it in turn by the row (a corner one row high — one), never both at once, the rows one line', o.corners.length >= 6 && o.corners.every((c) => c.fill >= 0.99 && c.both === 0 && ((c.turns.includes('F') && c.turns.includes('G')) || c.h <= 500) && c.rowsOff === 0), JSON.stringify(o.corners));
+  check('no piece of insulation under 200 mm either way (a face narrower than that — cut to it)', o.small.length === 0, JSON.stringify(o.small.slice(0, 8)));
+  check('the dowels: ≥ 50 mm from the piece\'s edges, ≥ 100 mm from the masonry\'s end', o.dowels > 100 && o.dowelsBad.length === 0, JSON.stringify({ n: o.dowels, bad: o.dowelsBad.slice(0, 6) }));
+  check('the glue goes on every cell of every face — the corners too; a wall\'s end insulated on the masonry (its plane at the end ± 2 mm)', o.glue === 0 && o.ends.length === 2 && o.ends.every((v) => v <= 2), JSON.stringify({ glue: o.glue, ends: o.ends }));
+  // (the owner: «сделай возможность наносить штукатурку без утеплителя»): the back wall's insulation taken off; the glue (the base coat)
+  // drawn over it with the finger — on the masonry itself, then no board of insulation over the coats
+  const b = await page.evaluate(async () => {
+    const tc = window.__tc, S = 1 / 1000 / 10.4651, FT = tc.wallTool.facade, FC = await import('/src/world/facade.js'), T3 = await import('three');
+    const F = FT.faces().find((q) => !q.cheek && !q.frame && Math.abs(q.ux) > 0.9 && q.y1 - q.y0 > 2000 * S);
+    FT._save(F, { eps: [] }, 'test'); tc.settings.facLayer = 'glue'; tc.settings.wallKind = 'facade';
+    const am = (F.a0 + F.a1) / 2, ym = (F.y0 + F.y1) / 2, P = new T3.Vector3(...FC.W(F, am, ym, FC.OFF.eps)), n = new T3.Vector3(F.nx * F.sg, 0, F.nz * F.sg);
+    const cam = tc.camera, rect = tc.renderer.domElement.getBoundingClientRect();
+    cam.position.copy(P).addScaledVector(n, 6 * 0.0955); cam.lookAt(P); cam.updateMatrixWorld(true);
+    const scr = (a, y) => { const v = new T3.Vector3(...FC.W(F, a, y, FC.OFF.eps)).project(cam); return { clientX: rect.left + (v.x + 1) / 2 * rect.width, clientY: rect.top + (1 - v.y) / 2 * rect.height }; };
+    FT.down(null, scr(am - 300 * S, ym)); for (let k = 1; k <= 12; k++) FT.move(null, scr(am - 300 * S + k * 50 * S, ym)); FT.up?.(null, scr(am + 300 * S, ym));
+    const rec = FT._rec(F), cells = [...FC.cellsOf(rec?.glue || [])].length;
+    const g = FC.buildFacade(F, rec, null), box = new T3.Box3(); let plane = null;
+    g.traverse((o) => { if (!o.isMesh) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const v = new T3.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); const d = (v.x * F.nx + v.z * F.nz - F.P) * F.sg; plane = plane == null ? d : Math.max(plane, d); } });
+    const why = FT._why(F, rec, 'eps', FC.slotAt(F, am, ym, 'eps'), FC.cutPiece(F, FC.slotAt(F, am, ym, 'eps'), FC.OFF.eps));
+    return { bare: !!rec?.bare, cells, coatMm: plane == null ? null : +(plane / S).toFixed(1), why };
+  });
+  check('plaster with no insulation: the base coat drawn on a bare wall goes on the masonry (its coats within 10 mm of it), no board of insulation over it after', b.bare && b.cells > 10 && b.coatMm != null && b.coatMm <= 10 && /без утеплителя/.test(b.why || ''), JSON.stringify(b));
   check('EPS at corners: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
