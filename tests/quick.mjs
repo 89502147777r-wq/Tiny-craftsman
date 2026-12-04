@@ -162,6 +162,50 @@ if (want("0p")) {
   await browser.close();
 }
 
+// ---- 0c. Chromium: flowing concrete — only what changed sent to the GPU, the GPU's copy the same as the game's (377) ---------
+if (want("0c")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, V = tc.camera.position.constructor, T = tc.terrain, THREE = tc.THREE || (await import('three')), S = (await import('/src/config.js')).MODEL_SCALE, out = {};
+    const R = tc.renderer, gl = R.getContext();
+    // the GL buffer of each of the ground's arrays: caught when three sends it (its source is the array itself)
+    const arrays = { pos: T.aPos, nor: T.aNor, soil: T.aSoil, mat: T.aMat, conc: T.aConc, extra: T.aExtra }, glBuf = new Map(), sent = {};
+    let bound = null; const ob = gl.bindBuffer.bind(gl), os = gl.bufferSubData.bind(gl), od = gl.bufferData.bind(gl);
+    const seen = (src) => { for (const [k, a] of Object.entries(arrays)) if (src && src.buffer === a.array.buffer) { glBuf.set(k, bound); sent[k] = (sent[k] || 0) + 1; } };
+    gl.bindBuffer = (t, b) => { if (t === gl.ARRAY_BUFFER) bound = b; return ob(t, b); };
+    gl.bufferSubData = (...a) => { seen(a[2]); return os(...a); };
+    gl.bufferData = (...a) => { seen(a[1]); return od(...a); };
+    // a small target and one piece of the ground: enough for three to send its arrays (all pieces share them)
+    const rt = new THREE.WebGLRenderTarget(8, 8), cam = tc.camera, piece = T.tiles[0].mesh;
+    const draw = () => { R.setRenderTarget(rt); R.render(piece, cam); R.setRenderTarget(null); };
+    const back = (k) => { const a = arrays[k].array, b = new Float32Array(a.length); ob(gl.ARRAY_BUFFER, glBuf.get(k)); gl.getBufferSubData(gl.ARRAY_BUFFER, 0, b); ob(gl.ARRAY_BUFFER, null); let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };
+    // everything once (the buffers found)
+    T._sendMat = T._sendEx = true; T.meshDirty = { x0: 0, z0: 0, x1: T.rx, z1: T.rz }; T.updateMesh(); draw();
+    out.found = [...glBuf.keys()].sort().join(',');
+    // a 9 × 9 m slab: boards round the outline, the hose over it for 20 s, then the poker in the middle — each concrete step drawn
+    const r = tc.objects.all('outline').find((x) => x.kind === 'rect'), cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    tc.setTool('form'); tc.formTool.setMode('outline'); tc.formTool.down(new V(cx, 0.1, r.z0), { clientX: 0, clientY: 0 }); for (let i = 0; i < 200 && tc.busy(); i++) tc.simulate(1 / 15);
+    tc.setTool('hose'); tc.settings.pump = 0; let tool = tc.activeTool(); tool.down(new V(cx, 0.1, r.z0 + 0.1));
+    for (let k = 0; k < 100; k++) { tool.move(new V(cx + (k % 10 - 4.5) * 0.08, 0.1, r.z0 + 0.1 + ((k / 10 | 0) % 8) * 0.08)); tc.simulate(0.2); draw(); }
+    tool.up(); tc.setTool('vibro'); tool = tc.activeTool(); tool.down(new V(cx, 0.1, cz));
+    const counts = []; let ticks = 0;
+    for (let i = 0; i < 60; i++) { tool.move(new V(cx, 0.1, cz)); const a = T.cStat; tc.simulate(1 / 60, 1 / 60); if (T.cStat && T.cStat !== a) { ticks++; counts.push(T.cStat.sent); } draw(); }
+    tool.up();
+    out.flow = { ticks, sent: [...new Set(counts)], active: T._tList.length, differ: Object.fromEntries(Object.keys(arrays).map((k) => [k, back(k)])) };
+    // sand poured by it: the layers' materials change — sent too, the GPU's copy the same
+    T.deposit(cx + 0.3, cz, 0.0004, 0.05, 0, (await import('/src/config.js')).M_SAND); T.updateMesh(); const sand = T.cStat?.sent; draw();
+    out.sand = { sent: sand, differ: Object.fromEntries(Object.keys(arrays).map((k) => [k, back(k)])) };
+    gl.bindBuffer = ob; gl.bufferSubData = os; gl.bufferData = od; rt.dispose();
+    return out;
+  });
+  const zero = (d) => Object.values(d).every((v) => v === 0);
+  check('the ground\'s 6 arrays found in the GPU', o.found === 'conc,extra,mat,nor,pos,soil', JSON.stringify(o.found));
+  check('concrete flowing under the poker: 4 of the 6 arrays sent a step (the layers\' materials and the coats do not change), the GPU\'s copy the same as the game\'s', o.flow.ticks > 20 && o.flow.active > 100 && o.flow.sent.length === 1 && o.flow.sent[0] === 4 && zero(o.flow.differ), JSON.stringify(o.flow));
+  check('sand poured on it: the materials sent too, the GPU\'s copy the same', o.sand.sent >= 5 && zero(o.sand.differ), JSON.stringify(o.sand));
+  check('concrete sending: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2mk. Chromium: setting-out — a trench closed round, joined, continued (361) -----------------
 if (want("2mk")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
