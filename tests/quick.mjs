@@ -2070,7 +2070,7 @@ if (want('2fc')) {
   const o = await page.evaluate(async () => {
     const tc = window.__tc, U = await import('/scripts/closeups/ubox.mjs'); await U.setup();
     const S = 1 / 1000 / 10.4651, mm = (v) => Math.round(v / S), FT = tc.wallTool.facade, FC = await import('/src/world/facade.js'), { ext, OFF, CELL, cutPiece, ck, epsDowels, epsOn } = FC;
-    const faces = FT.faces(), out = { faces: [], corners: [], small: [], dowels: 0, dowelsBad: [], glue: 0, ends: [] }, recFor = (G) => FT._rec(G);
+    const faces = FT.faces(), out = { faces: [], corners: [], small: [], dowels: 0, dowelsBad: [], glue: 0, ends: [], dField: { n: 0, a: 0 }, dNear: { n: 0, a: 0 }, seams: [], model: null, plinth: [] }, recFor = (G) => FT._rec(G);
     for (const F of faces) {
       const rec = FT._rec(F), rects = epsOn(F, rec, recFor), e = ext(F, 0), st = 25 * S;
       let n = 0, miss = 0;
@@ -2088,9 +2088,14 @@ if (want('2fc')) {
         if (bx1 < F.a0 - OFF.eps - 1e-6 || bx0 > F.a1 + OFF.eps + 1e-6) continue;
         // (a board as cut — a corner's notch in it is one board)
         if ((bx1 - bx0 < 199 * S && w > 210 * S) || by1 - by0 < 199 * S) out.small.push([mm(bx1 - bx0), mm(by1 - by0), F.cheek || 'wall']);
-        for (const q of parts) for (const [da, dy] of epsDowels(F, sl)) { if (da < q[0] || da > q[2] || dy < q[1] || dy > q[3]) continue; out.dowels++;
-          const dE = Math.min(da - q[0], q[2] - da, dy - q[1], q[3] - dy), dM = Math.min(da - F.a0, F.a1 - da);
-          if (dE < 49 * S || dM < 99 * S) out.dowelsBad.push([mm(dE), mm(dM)]); }
+        for (const q of parts) {
+          const near = (F.cn0 && q[0] < F.a0 + 1000 * S) || (F.cn1 && q[2] > F.a1 - 1000 * S), ar = (q[2] - q[0]) * (q[3] - q[1]) / (1000 * S) ** 2;
+          if (q[2] - q[0] >= 600 * S && q[3] - q[1] >= 400 * S) { const D = near ? out.dNear : out.dField; D.a += ar; }
+          for (const [da, dy, joint] of epsDowels(F, sl)) { if (da < q[0] - 1e-7 || da > q[2] + 1e-7 || dy < q[1] - 1e-7 || dy > q[3] + 1e-7) continue; out.dowels++;
+            if (q[2] - q[0] >= 600 * S && q[3] - q[1] >= 400 * S) (near ? out.dNear : out.dField).n++;
+            // (a joint's plate: on this piece's start, on its row line — it holds the boards round it)
+            const dE = joint ? (Math.abs(da - q[0]) < 1e-7 && (Math.abs(dy - q[1]) < 1e-7 || Math.abs(dy - q[3]) < 1e-7) ? 1e9 : 0) : Math.min(da - q[0], q[2] - da, dy - q[1], q[3] - dy), dM = Math.min(da - F.a0, F.a1 - da);
+            if (dE < 49 * S || dM < 99 * S) out.dowelsBad.push([mm(Math.min(dE, 1e6 * S)), mm(dM)]); } }
       }
       // the glue: every cell of the face that is on the wall takes it
       const ok = FT._under(F, rec, 'glue'), eg = ext(F, OFF.fin);
@@ -2115,12 +2120,30 @@ if (want('2fc')) {
       const diff = [...rowsF].filter((v) => [...rowsG].some((w) => Math.abs(w - v) > 1 && Math.abs(w - v) < 250));
       out.corners.push({ F: F.cheek || 'wall', G: G.cheek || 'wall', h: mm(y1 - y0), fill: +(fill / Math.max(1, n)).toFixed(3), both, turns: [...turns].join(''), rowsOff: diff.length });
     }
+    // the joints of rows next to each other ≥ 200 mm apart (the realist, 379): in the scene, and over faces 2…8 m every 10 mm, both corners'
+    // ways round (a model face: corners at both ends)
+    const joints = (F) => FC.epsRows(F).map((r) => FC.epsRow(F, r).slice(1).map((p) => p[0]));
+    const worst = (F) => { const J = joints(F); let w = Infinity; for (let i = 0; i + 1 < J.length; i++) for (const a of J[i]) for (const b of J[i + 1]) w = Math.min(w, Math.abs(a - b)); return w; };
+    for (const F of faces) out.seams.push(mm(Math.min(worst(F), 1e6 * S)));
+    let bad = 0, n = 0, wmin = Infinity;
+    for (const Hf of [3000, 2870, 2640]) for (const ax of [[1, 0], [0, 1]]) for (const ru of [1, -1]) for (let L = 2000; L <= 8000; L += 10) {
+      const G = { ux: ax[1], uz: ax[0] }, F = { a0: 0, a1: L * S, y0: 0, y1: Hf * S, base: 0, ux: ax[0], uz: ax[1], ru, holes: [], cn0: { G, run: OFF.eps }, cn1: { G, run: OFF.eps } };
+      const w = worst(F); n++; wmin = Math.min(wmin, w); if (w < 199 * S) { bad++; if (!out.ex) out.ex = { L, Hf, ru, ax, J: joints(F).map((r) => r.map(mm)) }; }
+    }
+    out.model = { n, bad, min: mm(wmin) };
+    // (a slab's edge out of the walls by the boards' thickness: its boards' face in front of the concrete, not in it — the concrete flickered
+    // through, the realist)
+    for (const F of faces) if (F.frame && F.ledge) {   // (the concrete's face: the wall's plane + the edge's stand-out)
+      const W = faces.find((G) => !G.frame && G.sg === F.sg && G.ux * F.ux + G.uz * F.uz > 0.999 && Math.abs(G.y0 - F.y1) < 60 * S);
+      out.plinth.push({ flush: F.flush == null ? null : mm(F.flush), front: F.flush == null || !W ? 100 : mm((F.P - W.P) * F.sg + OFF.eps - F.flush) }); }
     return out;
   });
   check('a box of walls insulated with EPS over every face: each face covered — none left at its ends', o.faces.length >= 8 && o.faces.every((f) => f.n > 20 && f.miss === 0), JSON.stringify(o.faces));
   check('the corners: the column 100 × 100 round each ≥ 99 % filled, the two walls\' boards round it in turn by the row (a corner one row high — one), never both at once, the rows one line', o.corners.length >= 6 && o.corners.every((c) => c.fill >= 0.99 && c.both === 0 && ((c.turns.includes('F') && c.turns.includes('G')) || c.h <= 500) && c.rowsOff === 0), JSON.stringify(o.corners));
   check('no piece of insulation under 200 mm either way (a face narrower than that — cut to it)', o.small.length === 0, JSON.stringify(o.small.slice(0, 8)));
-  check('the dowels: ≥ 50 mm from the piece\'s edges, ≥ 100 mm from the masonry\'s end', o.dowels > 100 && o.dowelsBad.length === 0, JSON.stringify({ n: o.dowels, bad: o.dowelsBad.slice(0, 6) }));
+  check('the dowels: ≥ 50 mm from the piece\'s edges or on a joint (the «T»), ≥ 100 mm from the masonry\'s end; ~6 a m² on the field, 8…10 within a metre of a corner (the realist, 379)', o.dowels > 100 && o.dowelsBad.length === 0 && o.dField.a > 2 && o.dNear.a > 2 && o.dField.n / o.dField.a >= 5 && o.dField.n / o.dField.a <= 7 && o.dNear.n / o.dNear.a >= 7.5 && o.dNear.n / o.dNear.a <= 10, JSON.stringify({ n: o.dowels, bad: o.dowelsBad.slice(0, 6), field: +(o.dField.n / o.dField.a).toFixed(2), near: +(o.dNear.n / o.dNear.a).toFixed(2) }));
+  check('a slab\'s edge under the walls (its boards in their plane when it stands out less than the boards): the boards\' face ≥ 25 mm in front of its concrete — not in it (the realist, 379: the concrete flickered through the plinth)', o.plinth.length > 0 && o.plinth.every((q) => q.front >= 25), JSON.stringify(o.plinth));
+  check('the joints of rows next to each other ≥ 200 mm apart — in the box and on model faces 2…8 m every 10 mm, 3 heights (the realist, 379: the ends cut row by row put them 5 mm apart)', o.seams.every((v) => v >= 199) && o.model.bad === 0, JSON.stringify({ seams: o.seams, model: o.model, ex: o.ex }));
   check('the glue goes on every cell of every face — the corners too; a wall\'s end insulated on the masonry (its plane at the end ± 2 mm)', o.glue === 0 && o.ends.length === 2 && o.ends.every((v) => v <= 2), JSON.stringify({ glue: o.glue, ends: o.ends }));
   // (the owner: «сделай возможность наносить штукатурку без утеплителя»): the back wall's insulation taken off; the glue (the base coat)
   // drawn over it with the finger — on the masonry itself, then no board of insulation over the coats

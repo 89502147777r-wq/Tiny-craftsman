@@ -621,7 +621,9 @@ export function facadeFaces(objects) {
     if (!F.frame || !F.ledge) continue;
     const W = faces.find((G) => !G.frame && G.sg === F.sg && G.ux * F.ux + G.uz * F.uz > 0.999 && Math.abs(G.y0 - F.y1) < MM(60) && Math.min(G.a1, F.a1) - Math.max(G.a0, F.a0) > MM(300));
     const d = W ? (F.P - W.P) * F.sg : 0;
-    if (W && d > MM(1) && d <= OFF.eps + MM(1)) { F.P = W.P; F.flush = d; }
+    // (the boards never in the concrete's face: an edge out by nearly the boards' thickness keeps 30 of them in front of it — a step of ≤ 30
+    // at the starter track, not the concrete flickering through the boards' face, 379)
+    if (W && d > MM(1) && d <= OFF.eps + MM(1)) { F.edge = F.P; F.P = W.P + F.sg * Math.max(0, d + MM(30) - OFF.eps); F.flush = d; }
   }
 
   const orig = faces.map((F) => [F.a0, F.a1]);
@@ -781,23 +783,29 @@ function cellRects(set) {
 // cut in two equal, so the last row and the one under it
 const MINP = MM(200);
 const runOn = (F, e, k) => !!(e ? F.cn1 : F.cn0) && ((k + (Math.abs(F.ux) >= Math.abs(F.uz) ? 0 : 1)) % 2 === 0);
-function pieces(lo, hi, first, B) {
+function pieces(lo, hi, first, B, avoid = []) {
   if (hi - lo <= B + 1e-9) return [[lo, hi]];
   const out = []; let x = lo, w = first;
   while (x < hi - 1e-9) { const x1 = Math.min(hi, x + w); out.push([x, x1]); x = x1; w = B; }
-  for (const end of [1, 0]) {
-    if (out.length < 2) break;
-    const i = end ? out.length - 1 : 0, j = end ? i - 1 : 1, p = out[i], q = out[j];
-    if (p[1] - p[0] >= MINP - 1e-9) continue;
-    const a = Math.min(p[0], q[0]), b = Math.max(p[1], q[1]), m = (a + b) / 2;
-    out.splice(Math.min(i, j), 2, [a, m], [m, b]);
+  // (the end: the last joint where it is if its piece is ≥ 200 and it is ≥ 200 off the rows' next to it; else the last two pieces cut
+  // anew — each ≥ 200 and ≤ a board — the joint as far as it can be off theirs, up to half a board (the realist, 379: two rows' end
+  // cuts each on its own put the joints 5 mm apart — a crack through two rows in the plaster))
+  const n = out.length, d = (x) => avoid.reduce((m, a) => Math.min(m, Math.abs(a - x)), Infinity);
+  if (n >= 2) {
+    const a = out[n - 2][0], j = out[n - 1][0];
+    if (out[n - 1][1] - j < MINP - 1e-9 || d(j) < MINP - 1e-9) {
+      const x0 = Math.max(a + MINP, hi - B), x1 = Math.min(hi - MINP, a + B), mid = (a + hi) / 2;
+      let m = mid;
+      if (x1 >= x0) { let bs = -Infinity; for (let x = x0; x <= x1 + 1e-9; x += MM(10)) { const sc = Math.min(d(x), MM(400)) - 1e-3 * Math.abs(x - mid); if (sc > bs) { bs = sc; m = x; } } }
+      out.splice(n - 2, 2, [a, m], [m, hi]);
+    }
   }
   return out;
 }
 export function epsRows(F) {
   const H = MM(FACADE.epsW), base = F.base ?? F.y0, top = F.top ? Math.max(F.y1, ...F.top.map((q) => q[1])) : F.y1;
   const rows = [];
-  for (let k = Math.max(0, Math.floor((F.y0 - base) / H + 1e-9)); base + k * H < top - 1e-9; k++) rows.push([Math.max(F.y0, base + k * H), Math.min(top, base + (k + 1) * H), k]);
+  for (let k = Math.max(0, Math.floor((F.y0 - base) / H + 1e-9)); base + k * H < top - MM(1); k++) rows.push([Math.max(F.y0, base + k * H), Math.min(top, base + (k + 1) * H), k]);
   // (a face narrower than a board's height — a wall's end, a cheek: the short piece and the one next to it one board stood on end, ≤ 1000 —
   // not two halves with a joint of their own off the walls' rows)
   const narrow = F.a1 - F.a0 + 2 * OFF.eps <= H + MM(1);
@@ -815,16 +823,33 @@ export function epsRows(F) {
 // a row's boards [x0, x1, notch?]: laid by the turn of the band of the base line's grid most of the row is in; a row over two bands
 // (merged at a face's top under the other face's rows) — its end board notched at the grid line: round the corner only in its own band,
 // the other wall's board in the other (notch: { g, x0, x1 } — its ends above g)
+// a band of the face's rows (k from its base): the ends (run on round a corner in turn) and the pieces — the joints off the band's under
+// it as laid and the joints of the one over it as they would be laid (that one's end is then laid off these): bottom up, kept per face
+const _bands = new WeakMap();
+function bandEnds(F, k) { return [F.a0 - (runOn(F, 0, k) ? F.cn0.run ?? OFF.eps : 0), F.a1 + (runOn(F, 1, k) ? F.cn1.run ?? OFF.eps : 0)]; }
+function bandPieces(F, k) {
+  const B = MM(FACADE.epsL), key = [F.a0, F.a1, F.ru, F.cn0?.run, F.cn1?.run, !!F.cn0, !!F.cn1, F.base ?? F.y0].join();
+  let m = _bands.get(F); if (!m || m.key !== key) _bands.set(F, m = { key, k: new Map() });
+  if (m.k.has(k)) return m.k.get(k);
+  const fw = (kk) => { const [lo, hi] = bandEnds(F, kk); return F.ru > 0 ? [lo, hi] : [-hi, -lo]; }, inner = (ps) => ps.slice(1).map((p) => p[0]);
+  const k0 = Math.max(0, Math.floor((F.y0 - (F.base ?? F.y0)) / MM(FACADE.epsW) + 1e-9));
+  const below = k > k0 ? inner(bandPieces(F, k - 1)).map((x) => (F.ru > 0 ? x : -x)) : [];
+  const [ul, uh] = fw(k + 1), up = inner(pieces(ul, uh, (k + 1) % 2 ? B / 2 : B, B)).slice(0, -1);
+  const [lo, hi] = fw(k), ps = pieces(lo, hi, k % 2 ? B / 2 : B, B, [...below, ...up]);
+  const out = F.ru > 0 ? ps : ps.map(([p, q]) => [-q, -p]).reverse();
+  m.k.set(k, out); return out;
+}
 export function epsRow(F, row) {
   const [t0, t1, k0] = Array.isArray(row) ? row : [null, null, row], H = MM(FACADE.epsW), base = F.base ?? F.y0;
   const band = (y) => Math.floor((y - base) / H + 1e-6);
   let k = k0, g = null, kb = null;
   if (t0 != null) {
     const b0 = band(t0), b1 = band(t1 - 1e-6);
-    if (b1 > b0) { g = base + b1 * H; const lowBig = g - t0 >= t1 - g; k = lowBig ? b0 : b1; kb = lowBig ? b1 : b0; } else k = b0;
+    // (the row's own band as epsRows gave it — two halves of the last two rows are two bands of the bond, not one: their joints apart (379))
+    if (b1 > b0) { g = base + b1 * H; const own = k0 === b0 || k0 === b1 ? k0 : (g - t0 >= t1 - g ? b0 : b1); k = own; kb = own === b0 ? b1 : b0; } else k = b0;
   }
-  const B = MM(FACADE.epsL), ends = (kk) => [F.a0 - (runOn(F, 0, kk) ? F.cn0.run ?? OFF.eps : 0), F.a1 + (runOn(F, 1, kk) ? F.cn1.run ?? OFF.eps : 0)], [lo, hi] = ends(k), first = k % 2 ? B / 2 : B;
-  let ps = F.ru > 0 ? pieces(lo, hi, first, B) : pieces(-hi, -lo, first, B).map(([p, q]) => [-q, -p]).reverse();
+  const ends = (kk) => bandEnds(F, kk), [lo, hi] = ends(k);
+  let ps = bandPieces(F, k).map((p) => [...p]);
   if (g != null) {
     const [lo2, hi2] = ends(kb), lowMain = kb > k;
     ps = ps.map((p, i) => {
@@ -1007,15 +1032,23 @@ function cellsCut(F, set, off) { let out = []; for (const r of cellRects(set)) o
 // them 49 mm from a cut, its heads cut by the edge) — an envelope 100 mm in from its edges and one in the middle; a piece under 600 —
 // one column in its middle, under 300 high — one row; never within 100 mm of the masonry's end (a corner of aerated block spalls)
 export function epsDowels(F, s) {
-  const out = [], P = cutPiece(F, s, OFF.eps), m = MM(100), lo = F.a0 + m, hi = F.a1 - m;
+  // (a «T» as on a site (the realist, 379): a plate on each joint where a board's end meets the row line — it holds two or three boards —
+  // and one in the board's middle: ~6 a m²; within a metre of a corner three across its middle: ~9; all ≥ 100 off the masonry's edges and the
+  // openings, ≥ 50 off a piece's cut edge)
+  const out = [], P = cutPiece(F, s, OFF.eps), m = MM(100), lo = F.a0 + m, hi = F.a1 - m, M1 = MM(1000);
+  const nearHole = (a, y, r) => F.holes.some((hh) => a > hh[0] - r && a < hh[2] + r && y > hh[1] - r && y < hh[3] + r);
+  const ok = (a, y) => a >= lo - 1e-9 && a <= hi + 1e-9 && y >= F.y0 + m - 1e-9 && y <= F.y1 - m + 1e-9 && !(F.topAt && y > F.topAt(a) - MM(40));
   for (const q of P) {
-    const w = q[2] - q[0], h = q[3] - q[1], ys = h >= MM(300) ? [q[1] + m, q[3] - m] : [(q[1] + q[3]) / 2];
-    const pts = w >= MM(600) ? [...ys.flatMap((y) => [[q[0] + m, y], [q[2] - m, y]]), ...(h >= MM(300) ? [[(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]] : [])] : ys.map((y) => [(q[0] + q[2]) / 2, y]);
-    for (let [a, y] of pts) {
+    const w = q[2] - q[0], h = q[3] - q[1], my = (q[1] + q[3]) / 2, corner = (F.cn0 && q[0] < F.a0 + M1) || (F.cn1 && q[2] > F.a1 - M1);
+    const mid = corner && w >= MM(600) ? [[q[0] + w / 6, my], [q[0] + w / 2, my], [q[0] + 5 * w / 6, my]] : [[(q[0] + q[2]) / 2, my]];
+    for (let [a, y] of mid) {
       if (a < lo) a = lo; if (a > hi) a = hi;
-      if (a < q[0] + MM(50) || a > q[2] - MM(50) || (F.topAt && y > F.topAt(a) - MM(40)) || F.holes.some((hh) => inR(hh, a, y))) continue;
+      if (a < q[0] + MM(50) || a > q[2] - MM(50) || !ok(a, y) || nearHole(a, y, 0)) continue;
       out.push([a, y]);
     }
+    // (the joints on this piece's start: its other end is the next piece's start, or the masonry's end)
+    if (h < MM(300) || q[0] < lo) continue;
+    for (const y of [q[1], q[3]]) if (ok(q[0], y) && !nearHole(q[0], y, m)) out.push([q[0], y, 1]);
   }
   return out;
 }
@@ -1065,7 +1098,7 @@ export function buildFacade(F, rec, live, recG = null) {
     for (const [q, d] of deepOf(F, cutPiece(F, s, OFF.eps))) board(ge, F, [q], -d, 0, [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0] + MM(250), s[1] + MM(250)] : [s[2] - MM(250), s[1] + MM(250)]);   // (the first layer, its joints off the second's)
     for (const [a, y] of epsDowels(F, s)) {
       if (glue.has(ck(Math.floor(a / CELL), Math.floor(y / CELL)))) continue;
-      if (!rec._piece) gd.push(W(F, a, y, OFF.eps + MM(2)));
+      if (!rec._piece) gd.push(W(F, a, y, OFF.eps + MM(0.5)));   // (the plate flush with the board: 1 mm proud, the realist)
     }
   }
   const add = (m) => { if (m) group.add(m); return m; };
@@ -1079,7 +1112,7 @@ export function buildFacade(F, rec, live, recG = null) {
     }
   }
   if (gd.length) {
-    const dm = new THREE.InstancedMesh(new THREE.CylinderGeometry(MM(30), MM(32), MM(4), 16), mat('dowel', () => new THREE.MeshStandardMaterial({ color: '#d8d8d2', roughness: 0.55 })), gd.length);
+    const dm = new THREE.InstancedMesh(new THREE.CylinderGeometry(MM(30), MM(32), MM(1), 16), mat('dowel', () => new THREE.MeshStandardMaterial({ color: '#d8d8d2', roughness: 0.55 })), gd.length);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(F.sg * F.nx, 0, F.sg * F.nz)), m4 = new THREE.Matrix4();
     gd.forEach((p, i) => dm.setMatrixAt(i, m4.compose(new THREE.Vector3(...p), q, new THREE.Vector3(1, 1, 1))));
     dm.castShadow = true; group.add(dm);
