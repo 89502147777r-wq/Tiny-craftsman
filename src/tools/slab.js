@@ -21,7 +21,7 @@ import { boxOf } from './freeBrick.js';
 //   belt { kind: 'slab', … , deck (run lengths: the cells over the open, on the props),
 //          cant: [ds, dt, mm] (the side of the cantilever in the frame, its length) }
 const S = 1 / 1000 / MODEL_SCALE, MM = (v) => v * S;
-export const SLAB = { cell: 100, H: 200, cover: 25, bar: 12, step: 200, cantBar: 14, deck: 18, sec: 500, prim: 1500, prop: 1200, beamH: 200, beamW: 80, Hc: 350, cap: 500 };   // (cap: the capital under a slab on one or two columns — walls.js)
+export const SLAB = { open: 6000, cell: 100, H: 200, cover: 25, bar: 12, step: 200, cantBar: 14, deck: 18, sec: 500, prim: 1500, prop: 1200, beamH: 200, beamW: 80, Hc: 350, cap: 500 };   // (cap: the capital under a slab on one or two columns — walls.js)
 // the cantilevers of a slab: one side ([ds, dt, mm]) or all round (a slab on one column)
 export const cantsOf = (b) => b?.cants || (b?.cant ? [b.cant] : []);
 export const isSlab = (b) => b?.kind === 'slab';
@@ -85,6 +85,31 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     while (dj <= 2 * R && !sup[(cj + sj * dj) * ni + ci]) dj++;
     if (di > 2 * R || dj > 2 * R) continue;
     for (let a = 0; a < di; a++) for (let d = 0; d < dj; d++) blk[(cj + sj * d) * ni + ci + si * a] = 1;
+  }
+  // an open side (the owner: a box of three walls — the slab lay on the walls' tops only, the inside was «outside»): a side of the
+  // walls' outline with walls at both ends of it and none between — a U — is closed over, up to SLAB.open (a slab's span; wider —
+  // the house's own shape: a courtyard). Looked for on the outline's edge row and up to 2R in (walls of unequal length: at the
+  // shorter one's end); an L — walls at one end only — is not
+  const open = Math.round(MM(SLAB.open) / c);
+  for (const rows of [true, false]) {
+    // (lines a: rows (a = j) or columns (a = i); lo/hi — the outline's first and last line, b0/b1 — its ends along a line)
+    const at = rows ? (a, b) => a * ni + b : (a, b) => b * ni + a, [lo, hi, b0, b1] = rows ? [j0, j1, i0, i1] : [i0, i1, j0, j1];
+    for (const [a0, da] of [[lo, 1], [hi, -1]]) {
+      for (let k = 0; k <= 2 * R; k++) {
+        const a = a0 + da * k;
+        if (a < lo || a > hi) break;
+        let first = -1, last = -1;
+        for (let b = b0; b <= b1; b++) if (sup[at(a, b)]) { if (first < 0) first = b; last = b; }
+        if (first < 0 || first - b0 > 2 * R || b1 - last > 2 * R) continue;
+        let done = false, prev = -1;
+        for (let b = first; b <= last; b++) {
+          if (!sup[at(a, b)]) continue;
+          if (prev >= 0 && b - prev > 1 && b - prev - 1 <= open) { for (let q = prev + 1; q < b; q++) blk[at(a, q)] = 1; done = true; }
+          prev = b;
+        }
+        if (done) break;
+      }
+    }
   }
   const out = new Uint8Array(ni * nj), st = [];
   for (let i = 0; i < ni; i++) for (const j of [0, nj - 1]) if (!blk[j * ni + i] && !out[j * ni + i]) { out[j * ni + i] = 1; st.push(j * ni + i); }
