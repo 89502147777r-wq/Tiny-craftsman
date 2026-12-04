@@ -456,11 +456,11 @@ export function slabCage(b, objects = null) {
       // (tied where the legs really cross bars (the realist 380-2): to the edge's bar in the U's corner (on the lower leg, under the upper),
       // and to the nearest bar of the mesh across the leg — over it for a leg in the lower layer, under it for one in the upper)
       const tie = (p, y) => { const [tx, , tz] = alongS ? W(p, along, 0) : W(along, p, 0); ties.push([tx, +y.toFixed(5), tz, +(d * 0.9).toFixed(6), 0.785]); };
-      tie(up + dir * d, yl + d / 2); tie(up + dir * d, yh - d / 2);
       const mp = Lp.filter((p) => (p - up) * dir >= 1.5 * d && (p - up) * dir <= leg - MM(20)).sort((p, q) => (p - up) * dir - (q - up) * dir)[0];
       if (mp != null) { tie(mp, yl + up2 * d / 2); tie(mp, yh + up2 * d / 2); }
       const key = (alongS ? 's' : 't') + end + ':' + Math.round(face / MM(5));
-      (edges.get(key) || edges.set(key, { alongS, face, dir, yl, yh, at: [] }).get(key)).at.push(f);
+      (edges.get(key) || edges.set(key, { alongS, face, dir, yl, yh, at: [], tie: [] }).get(key)).at.push(f);
+      edges.get(key).tie.push([along, up + dir * d]);   // (to the edge's bars — tied where they are laid)
     }
   }
   for (const E of edges.values()) {
@@ -472,7 +472,8 @@ export function slabCage(b, objects = null) {
       const lo = r0 - MM(150), hi = E.at[k] + MM(150), pos = E.face + E.dir * (cov + d / 2 + d);
       const span = E.alongS ? runs(pos, false) : runs(pos, true), seg = span.find(([a, e]) => a <= r0 + MM(1) && e >= E.at[k] - MM(1));
       if (seg) { const f = Math.max(lo, seg[0]), g = Math.min(hi, seg[1]);
-        for (const y of [E.yl + d, E.yh - d]) bars.push(E.alongS ? [...W(pos, f, y), ...W(pos, g, y), +d.toFixed(6)] : [...W(f, pos, y), ...W(g, pos, y), +d.toFixed(6)]); }
+        for (const y of [E.yl + d, E.yh - d]) bars.push(E.alongS ? [...W(pos, f, y), ...W(pos, g, y), +d.toFixed(6)] : [...W(f, pos, y), ...W(g, pos, y), +d.toFixed(6)]);
+        for (const [al, p] of E.tie) if (al >= f && al <= g) for (const y of [E.yl + d / 2, E.yh - d / 2]) { const [tx, , tz] = E.alongS ? W(p, al, 0) : W(al, p, 0); ties.push([tx, +y.toFixed(5), tz, +(d * 0.9).toFixed(6), 0.785]); } }
       r0 = E.at[k + 1];
     }
   }

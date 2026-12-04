@@ -148,22 +148,24 @@ export class Shove {
     let fr = Array.from({ length: n }, () => 0.4 + rnd());
     const sum = fr.reduce((a, c) => a + c, 0); fr = fr.map((f) => f / sum);
     for (let guard = 0; guard < 20 && Math.max(...fr) > 0.6; guard++) { const k = fr.indexOf(Math.max(...fr)); fr.splice(k, 1, fr[k] * 0.55, fr[k] * 0.45); }
-    const V = 2 * b.hl * 2 * b.hw * h, hp = (track ? 0.3 + rnd() * 0.07 : 0.45 + rnd() * 0.08) * h, placed = [];
+    // (chunks, not tiles: as thick as 0,45–0,7 of their width, tilted 5–20°, pressed into the ground so their tops are ≤ 0,38 of the unit's
+    // height over it under a track (0,55 under a wheel) — the realist: rubble, not a paving)
+    const V = 2 * b.hl * 2 * b.hw * h, topMax = (track ? 0.36 : 0.52) * h, placed = [];
     for (const f of fr) {
-      const vol = f * V * (1 - crumb), hi = hp * (0.9 + rnd() * 0.15), area = vol / hi, asp = 0.6 + rnd() * 0.9, len = Math.sqrt(area * asp), w = area / len;
+      const vol = f * V * (1 - crumb), asp = 0.6 + rnd() * 0.9, th = 0.45 + rnd() * 0.25, side = Math.cbrt(vol / th), len = side * Math.sqrt(asp), w = side / Math.sqrt(asp), hi = vol / (len * w);
       let x = b.x, z = b.z; const yaw = b.yaw + (rnd() - 0.5) * 0.8;
       for (let tr = 0; tr < 30; tr++) {
         const r = Math.sqrt(rnd()) * (Math.hypot(b.hl, b.hw) + R(0.05) * tr / 10), a = rnd() * Math.PI * 2; x = b.x + Math.cos(a) * r; z = b.z + Math.sin(a) * r;
         if (!placed.some((q) => Math.hypot(q[0] - x, q[1] - z) < (q[2] + Math.hypot(len, w) / 2) * 0.8)) break;
       }
       placed.push([x, z, Math.hypot(len, w) / 2]);
-      const gg = app.terrain.inside(x, z) ? app.terrain.heightAt(x, z) : g, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      const gg = app.terrain.inside(x, z) ? app.terrain.heightAt(x, z) : g, tilt = (0.09 + rnd() * 0.26) * (rnd() < 0.5 ? -1 : 1), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt * (rnd() < 0.5 ? 1 : 0.4), yaw, tilt * 0.6, 'YXZ'));
       pieces.push({ type: 'unit', free: true, kind: u.kind, piece: true, ...(u.face ? { face: u.face } : {}), row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT: 0, t: +app.clock.toFixed(2),
-        s: [+len.toFixed(6), +hi.toFixed(6), +w.toFixed(6)], p: [+x.toFixed(6), +(gg + hi / 2 - MM(track ? 12 : 5)).toFixed(6), +z.toFixed(6)], q: q.toArray().map((v) => +v.toFixed(6)) });
+        s: [+len.toFixed(6), +hi.toFixed(6), +w.toFixed(6)], p: [+x.toFixed(6), +(gg + Math.min(hi / 2, topMax - hi / 2 - Math.max(len, w) / 2 * Math.abs(Math.sin(tilt)))).toFixed(6), +z.toFixed(6)], q: q.toArray().map((v) => +v.toFixed(6)) });
     }
     // (the crumbs: matt grains of the break's colour)
     const col = new THREE.Color(brick ? 0xa5583f : u.kind === 'cinder' ? 0x7d7a75 : 0xd9d6cf).toArray(), Vc = V * crumb, k = 14;   // (the grit's colour: [r, g, b])
-    for (let i = 0; i < k; i++) app.particles?.emit?.(new THREE.Vector3(b.x + (rnd() - 0.5) * 2 * b.hl, g + MM(20), b.z + (rnd() - 0.5) * 2 * b.hw), new THREE.Vector3((rnd() - 0.5) * R(0.4), R(0.3) * rnd(), (rnd() - 0.5) * R(0.4)), Vc / k, MM(10 + rnd() * 20), 0.9, 0, 0, true, col);
+    for (let i = 0; i < k; i++) app.particles?.emit?.(new THREE.Vector3(b.x + (rnd() - 0.5) * 2 * b.hl, g + MM(20), b.z + (rnd() - 0.5) * 2 * b.hw), new THREE.Vector3((rnd() - 0.5) * R(0.4), R(0.3) * rnd(), (rnd() - 0.5) * R(0.4)), Vc / k, MM(10 + rnd() * 20), 1, 0, 0, true, col);   // (all kept as grains: none turned to soil)
     this.moved.delete(u.id);
     app.journal.act('crush', {}, app.clock, () => { app.objects.remove(u.id); for (const p of pieces) app.objects.add(p); });
     app.sfx?.play?.('debris', { at: new THREE.Vector3(b.x, g, b.z), vol: 0.55, gap: 0.15 });
