@@ -262,9 +262,10 @@ if (want("2mc")) {
     const st = { ...tc.settings, rebarD: 12, rebarStep: 200, cover: 40, slab: 250 };
     tc.setTool('machine'); mt.enter('loader');
     for (let i = 0; i < 400 && !mt.loader?.loaded; i++) await new Promise((r) => setTimeout(r, 50));
-    const L = mt.loader;
+    const L = mt.loader, LD = mt._loaderDims();
+    out.LD = LD && { a0: +LD.a0.toFixed(2), a1: +LD.a1.toFixed(2), hb: +LD.hb.toFixed(2), bucketA: +LD.bucketA.toFixed(2) };
     // the loader driven 10 m towards a thing whose near face is at x = `face` (m): the gap left (mm), the nod, the knocks
-    const drive = (make, face, front = 2.0) => {
+    const drive = (make, face, front = LD.a1) => {
       L.place(t, -4 * M, 0, 0); frames(2);
       const g = t.heightAt(1 * M, 0), rec = make ? tc.objects.add(make(g)) : null; frames(1);
       const x0 = L.x, n0 = sounds.length; let nod = 0; mt.joystick('l', 0, -1);
@@ -280,8 +281,26 @@ if (want("2mc")) {
     out.column = drive((g) => ({ type: 'column', sec: 'sq', a: 300, n: 10, course: 'block', tilt: [0, 0], x: 1.15 * M, z: 0.3 * M, y0: g, h: 2.5 * M, dep: 0, stage: 0, cage: true, fill: 0 }), 1.0);
     out.bar = drive((g) => ({ type: 'bar', a: [1 * M, g + 0.5 * M, -2 * M], b: [1 * M, g + 0.5 * M, 2 * M], d: 0.012 * M }), 1 - 0.006);
     // (a low cage: the lifted bucket over it, the body up to it — its front metre is the bucket)
-    out.cage = drive(() => RB.cageForRect({ id: 777, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st), 1 + 0.04 + 0.006 - 0.011, 0.95);   /* (its U-bars: the cage 40 mm in from the outline, Ø12 + 5 mm) */
+    out.cage = drive(() => RB.cageForRect({ id: 777, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st), 1 + 0.04 + 0.006 - 0.011, LD.bucketA);   /* (its U-bars: the cage 40 mm in from the outline, Ø12 + 5 mm) */
     out.buried = drive((g) => { const c = RB.cageForRect({ id: 778, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st); c.bars = c.bars.map((b) => [b[0], g - 0.3 * M, b[2], b[3], g - 0.3 * M, b[5], b[6]]); c.chairs = []; c.frogs = []; c.ubars = []; c.ties = []; return c; }, null);
+    // (the owner, 2026-12-04: «не может проехать даже один ряд, останавливается сильно заранее и ковшом, и колёсами; ковш опускается сквозь
+    // них»): a row of cinder blocks lying on the ground across its way, 390 × 190 × 188 — the bucket on the ground comes up to it
+    const row = (g, x) => [-0.8, -0.4, 0, 0.4, 0.8].map((z) => ({ type: 'unit', kind: 'block', free: true, p: [x * M, g + 0.094 * M, z * M], s: [0.39 * M, 0.188 * M, 0.19 * M], q: [0, Math.SQRT1_2, 0, Math.SQRT1_2] }));
+    { L.place(t, -4 * M, 0, 0); frames(2); mt.joystick('r', 0, 1); frames(90); mt.joystick('r', 0, 0); frames(10);   /* (the bucket down on the ground first, as in the owner's picture) */
+      const g = t.heightAt(1 * M, 0), recs = row(g, 1 + 0.095).map((q) => tc.objects.add(q)); frames(1); const x0 = L.x, by = L.lowWorld(new V()).y - g;
+      mt.joystick('l', 0, -1); frames(150); mt.joystick('l', 0, 0); frames(5);
+      out.blocks = { moved: +((L.x - x0) * SC).toFixed(2), gapMm: Math.round((1 - (L.x * SC + LD.a1)) * 1000), bucketMm: Math.round(by * SC * 1000) }; for (const q of recs) tc.objects.remove(q.id); }
+    // backing into it: its back end (the rear wheels' tyres) up to it
+    { L.place(t, 4 * M, 0, 0); frames(2); const g = t.heightAt(1 * M, 0), recs = row(g, 1 - 0.095).map((q) => tc.objects.add(q)); frames(1); const x0 = L.x;
+      mt.joystick('l', 0, 1); frames(150); mt.joystick('l', 0, 0); frames(5);
+      out.blocksBack = { moved: +((L.x - x0) * SC).toFixed(2), gapMm: Math.round(((L.x * SC + LD.a0) - 1) * 1000) }; for (const q of recs) tc.objects.remove(q.id); }
+    // the bucket lowered onto the row: it rests on the blocks' tops, nothing of it goes into them
+    { L.place(t, (1.0 - 1.27) * M, 0, 0); frames(2); const g = t.heightAt(1 * M, 0), recs = row(g, 1.0).map((q) => tc.objects.add(q)); frames(1);
+      mt.joystick('r', 0, -1); frames(30); mt.joystick('r', 0, 1); frames(90); mt.joystick('r', 0, 0); frames(10);
+      L.root.updateMatrixWorld(true);
+      const T3 = await import('three'), v = new T3.Vector3(), bk = []; L.bucketP.traverse((o) => { if (!o.isMesh || o === L.soil) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); bk.push(v.clone()); } });
+      const top = g + 0.188 * M; let into = 0; for (const p of bk) if (Math.abs(p.x - 1.0 * M) < 0.09 * M && Math.abs(p.z) < 0.98 * M) into = Math.max(into, top - p.y);
+      out.blocksLower = { intoMm: Math.round(into * SC * 1000), lowAboveTopMm: Math.round((L.lowWorld(v).y - top) * SC * 1000) }; for (const q of recs) tc.objects.remove(q.id); }
     { const c = tc.objects.add(RB.cageForRect({ id: 779, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st)); frames(1);
       const b = c.bars[Math.floor(c.bars.length / 2)]; out.bucketIn = +(mt._inObst(new V((b[0] + b[3]) / 2, b[1] + 0.002 * M, (b[2] + b[5]) / 2)) * SC).toFixed(3); tc.objects.remove(c.id); }
     mt.exit?.(); frames(2);
@@ -311,6 +330,8 @@ if (want("2mc")) {
   const gap = (q) => q && q.gapMm >= 0 && q.gapMm <= 30;
   check('a machine comes up to formwork, a column, a single Ø12 bar, a cage — 0–30 mm short, not through, not a stop in the air (the loader; free it drives on)', o.free.moved > 8 && gap(o.form) && gap(o.column) && gap(o.bar) && gap(o.cage), JSON.stringify({ free: o.free, form: o.form, column: o.column, bar: o.bar, cage: o.cage }));
   check('hit on the way: the body nods 0,5–1,5° and settles in ≤ 0,4 s, one knock a touch', o.form.nodDeg >= 0.5 && o.form.nodDeg <= 1.6 && o.form.settled && o.form.knocks === 1 && o.column.knocks === 1, JSON.stringify({ form: o.form, column: o.column }));
+  check('the loader\'s outline from its model (bucket front ≈ 1,75 m, half width ≈ 0,84): a row of blocks on the ground — the lowered bucket up to it and backing the rear up to it, 0–30 mm short', o.LD && Math.abs(o.LD.a1 - 1.75) < 0.1 && Math.abs(o.LD.hb - 0.84) < 0.06 && gap(o.blocks) && o.blocks.bucketMm < 100 && o.blocksBack.gapMm >= 0 && o.blocksBack.gapMm <= 30, JSON.stringify({ LD: o.LD, blocks: o.blocks, back: o.blocksBack }));
+  check('the bucket lowered over a row of blocks: rests on their tops — nothing of it ≥ 5 mm into them', o.blocksLower.intoMm <= 5 && o.blocksLower.lowAboveTopMm > -200, JSON.stringify(o.blocksLower));
   check('the truck backing onto a board and the excavator on its tracks: up to it, 0–30 mm short', gap(o.truck) && gap(o.tracks), JSON.stringify({ truck: o.truck, tracks: o.tracks }));
   check('the excavator slewed into a column: its tail stops at it (not through), turns back free', Math.abs(o.tail.turned) < 300 && Math.abs(o.tail.turned) > 5 && o.tail.clear && Math.sign(o.tail.back2 - o.tail.turned) === -Math.sign(o.tail.turned), JSON.stringify(o.tail));
   check('a cage under the ground (concrete over it) is not in a machine\'s way; the bucket is held in a standing cage', o.buried.moved > 8 && o.bucketIn > 0, JSON.stringify({ buried: o.buried, bucketIn: o.bucketIn }));
