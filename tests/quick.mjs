@@ -206,6 +206,37 @@ if (want("0c")) {
   await browser.close();
 }
 
+// ---- 0w. Chromium: the concrete's fine flow in WebAssembly — bit for bit the JS loop, and faster (380) ---------------------------
+if (want("0w")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, V = tc.camera.position.constructor, T = tc.terrain, out = { wasm: !!T._cw };
+    // a 9 × 9 m slab in its boards, the hose over it for 20 s, the poker in the middle — then the flow alone, from one state twice
+    const r = tc.objects.all('outline').find((x) => x.kind === 'rect'), cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    tc.setTool('form'); tc.formTool.setMode('outline'); tc.formTool.down(new V(cx, 0.1, r.z0), { clientX: 0, clientY: 0 }); for (let i = 0; i < 200 && tc.busy(); i++) tc.simulate(1 / 15);
+    tc.setTool('hose'); tc.settings.pump = 0; let tool = tc.activeTool(); tool.down(new V(cx, 0.1, r.z0 + 0.1));
+    for (let k = 0; k < 100; k++) { tool.move(new V(cx + (k % 10 - 4.5) * 0.08, 0.1, r.z0 + 0.1 + ((k / 10 | 0) % 8) * 0.08)); tc.simulate(0.2); }
+    tool.up(); tc.setTool('vibro'); tool = tc.activeTool(); tool.down(new V(cx, 0.1, cz)); for (let i = 0; i < 10; i++) { tool.move(new V(cx, 0.1, cz)); tc.simulate(1 / 60, 1 / 60); } tool.up();
+    const arrs = Object.entries(T).filter(([, v]) => ArrayBuffer.isView(v) && !(v instanceof DataView));
+    const snap = () => ({ a: arrs.map(([, v]) => v.slice()), list: T._tList.slice(), sweep: T._csweep, tiles: new Set(T.meshTiles) });
+    const back = (s) => { arrs.forEach(([, v], q) => v.set(s.a[q])); T._tList.length = 0; T._tList.push(...s.list); T._csweep = s.sweep; T.meshTiles = new Set(s.tiles); };
+    const run = (w) => { T.useWasm = w; const t0 = performance.now(); let n = 0; for (let k = 0; k < 90 && T._tList.length; k++) { T.concStep(1 / 30); n++; } return { ms: (performance.now() - t0) / Math.max(1, n), n, tiles: T._tList.length };   };
+    const hash = () => arrs.map(([k, v]) => { const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let h = 2166136261; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619); return k + ':' + (h >>> 0).toString(16); }).join(' ');
+    const s0 = snap();
+    out.js = run(false); const hJ = hash(), lJ = T._tList.slice().sort().join(), oJ = T.overBoards; back(s0);
+    out.ws = run(true); const hW = hash(), lW = T._tList.slice().sort().join(), oW = T.overBoards; back(s0);
+    // (once more each way: the timings warm)
+    out.js2 = run(false); back(s0); out.ws2 = run(true);
+    out.same = hJ === hW && lJ === lW && oJ === oW; out.diff = hJ.split(' ').filter((x, q) => x !== hW.split(' ')[q]).map((x) => x.split(':')[0]);
+    out.active = s0.list.length;
+    return out;
+  });
+  check('the concrete\'s fine flow in WebAssembly: 90 steps of a 9 × 9 m slab flowing under the poker, from one state — every array, the active tiles the same bit for bit as the JS loop', o.wasm && o.active > 50 && o.js.n > 20 && o.same, JSON.stringify(o));
+  check('…and faster than the JS loop', o.ws2.ms < o.js2.ms, JSON.stringify({ js: o.js2, wasm: o.ws2 }));
+  check('concrete flow in WebAssembly: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2mk. Chromium: setting-out — a trench closed round, joined, continued (361) -----------------
 if (want("2mk")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

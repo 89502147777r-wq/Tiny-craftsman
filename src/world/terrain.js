@@ -8,6 +8,7 @@ const REPOSE_MIN = Math.min(...REPOSE);
 // (a fin of ground 1–2 cells thick standing more than this over both its sides crumbles: 5 cm)
 const SPIKE = 0.05 / MODEL_SCALE, SPIKE3 = 0.08 / MODEL_SCALE;   // (three cells thick: over 8 cm)
 import { makeNoise2 } from '../core/rand.js';
+import { CONCFLOW_WASM } from './concflow.wasm.js';
 
 // Soil heightfield inside the tray:
 //   nat   – top of undisturbed (cohesive) ground, absolute Y
@@ -35,8 +36,11 @@ export class Terrain {
     this.cellArea = this.cell * this.cell;
     this.floorY = TRAY.floor;
     const N = this.nx * this.nz;
-    this.nat = new Float32Array(N);
-    this.loose = new Float32Array(N);
+    // (the arrays the concrete's flow reads and writes live in a WebAssembly memory: the fine pass runs there — scripts/wasm/concflow.c,
+    // bit for bit the JS loop; no WebAssembly — plain arrays and the JS loop)
+    const F32 = this._flowArrays(N);
+    this.nat = F32('nat');
+    this.loose = F32('loose');
     this.orig = new Float32Array(N);
     // for loose soil: the mean depth (m below the original surface) it was dug
     // from — the spoil heap shows the colour of the layer it came out of
@@ -46,16 +50,16 @@ export class Terrain {
     this.lN = new Uint8Array(N);
     // concrete on top of everything: thickness, pour time (project clock, s) and
     // how smooth its surface was finished (0 as poured … 1 trowelled)
-    this.conc = new Float32Array(N);
-    this.cTime = new Float32Array(N);
-    this.cSpill = new Uint8Array(N);   // (1: concrete that came off the formwork, onto the open ground — a spill: world/lumps.js)
-    this.cSm = new Float32Array(N);
+    this.conc = F32('conc');
+    this.cTime = F32('cTime');
+    this.cSpill = F32('cSpill');   // (1: concrete that came off the formwork, onto the open ground — a spill: world/lumps.js)
+    this.cSm = F32('cSm');
     // extra stiffness (slope) of concrete that fell off as a lump: it stays a lump
     // (only affects flow inside one action; not kept in the journal)
-    this.cY = new Float32Array(N);
+    this.cY = F32('cY');
     // formwork boards: top height of the board standing on a cell (0 = none);
     // concrete cannot flow into these cells
-    this.wall = new Float32Array(N);
+    this.wall = F32('wall');
     // zones the loose material keeps to: 0 the plot, 1 inside the boards of a blind area (what is
     // poured there does not run out under the boards, nor in from outside)
     this.zone = new Uint8Array(N);
@@ -67,11 +71,11 @@ export class Terrain {
     this.TS = 16; this.tnx = Math.ceil(this.nx / 16); this.tnz = Math.ceil(this.nz / 16);
     this._tAct = new Uint8Array(this.tnx * this.tnz); this._tList = [];
     this.meshTiles = new Set();
-    this.vib = new Float32Array(N);   // vibrated until (project clock)
-    this.jolt = new Float32Array(N);  // shaken by the pump's strokes and the stream's fall until (project clock): a softer, local vibration
-    this.cBase = new Float32Array(N);   // set concrete under a fresh layer (that part does not flow)
+    this.vib = F32('vib');   // vibrated until (project clock)
+    this.jolt = F32('jolt');  // shaken by the pump's strokes and the stream's fall until (project clock): a softer, local vibration
+    this.cBase = F32('cBase');   // set concrete under a fresh layer (that part does not flow)
     // loose material lying ON the concrete (sand or stone poured onto a slab): thickness, material
-    this.top = new Float32Array(N);
+    this.top = F32('top');
     this.topM = new Uint8Array(N);
     // bitumen coat on the faces of the concrete (0…1) and how well the loose material
     // on top is compacted (0 = as tipped … 1 = done with the plate compactor)
@@ -1328,6 +1332,36 @@ export class Terrain {
   // It is applied pairwise and implicitly (stable for any step, exactly conserving).
   // Units: real ones (MODEL_SCALE). Only the tiles where something moves are
   // computed; a tile wakes its neighbours when concrete crosses into them.
+  // the flow's arrays: views into one WebAssembly memory (from 1 MB on — under it the module's stack), or plain arrays
+  _flowArrays(N) {
+    const names = ['nat', 'loose', 'conc', 'cTime', 'cSm', 'cY', 'wall', 'vib', 'jolt', 'cBase', 'top'], at = {};
+    let mem = null, inst = null;
+    try {
+      if (typeof WebAssembly === 'object' && !globalThis.__noConcWasm) {
+        const bytes = Uint8Array.from(atob(CONCFLOW_WASM), (ch) => ch.charCodeAt(0)), base = 1 << 20, need = base + N * 4 * names.length + N + 64;
+        mem = new WebAssembly.Memory({ initial: Math.ceil(need / 65536), maximum: Math.ceil(need / 65536) });
+        inst = new WebAssembly.Instance(new WebAssembly.Module(bytes), { env: { memory: mem, over: (ix, iz, k) => this._wOver(ix, iz, k), spill: (i) => this._spillAt(i), wake: (tj) => { this._tileOn(tj); this.meshTiles.add(tj); } } });
+        names.forEach((nm, q) => { at[nm] = base + q * N * 4; }); at.cSpill = base + names.length * N * 4;
+      }
+    } catch (e) { console.warn('concrete flow: no WebAssembly', e); mem = inst = null; }
+    this._cw = inst ? inst.exports : null;
+    const made = {};
+    const F = (nm) => (made[nm] = nm === 'cSpill' ? (mem ? new Uint8Array(mem.buffer, at[nm], N) : new Uint8Array(N)) : mem ? new Float32Array(mem.buffer, at[nm], N) : new Float32Array(N));
+    if (this._cw) this._cwSetup = () => this._cw.setup(...['nat', 'loose', 'conc', 'wall', 'cTime', 'cSm', 'cY', 'vib', 'jolt', 'cBase', 'top', 'cSpill'].map((nm) => at[nm]), this.nx, this.rx, this.rz, this.TS, this.tnx);
+    return F;
+  }
+  // (the module meets a board's cell with concrete over its top: the overflow, as the JS loop does it — bit 1 moved, bit 2 ran over)
+  _wOver(ix, iz, k) {
+    const { nx: n, nat, loose, conc, wall, top, rx, rz } = this, NB = this._nb, i = iz * n + ix, jx = ix + NB[k][0], jz = iz + NB[k][1], j = jz * n + jx;
+    const si = nat[i] + loose[i] + conc[i] + top[i];
+    let kx = jx, kz = jz;
+    for (let q = 0; q < 8 && kx >= 0 && kx <= rx && kz >= 0 && kz <= rz && wall[kz * n + kx]; q++) { kx += NB[k][0]; kz += NB[k][1]; }
+    if (kx < 0 || kx > rx || kz < 0 || kz > rz) return 0;
+    const m = Math.min((si - wall[j] - OVER_BOARD * 0.6) * 0.3, conc[i] - this.cBase[i]);
+    if (m > 1e-9) { const back = this._overflow(kx, kz, m * this.cellArea, NB[k][0], NB[k][1]) || 0; conc[i] -= m - back / this.cellArea; if (back < m * this.cellArea * 0.9) return 3; }
+    return 0;
+  }
+
   concStep(dt, substeps = 2) {
     if (!this._tList.length) return false;
     const { nx: n, cell, nat, loose, conc, wall, cTime, cSm, cY, vib, cBase, top, rx, rz, TS, tnx } = this;
@@ -1348,6 +1382,21 @@ export class Terrain {
       const nbx = [NB[0][0], NB[1][0], NB[2][0], NB[3][0]], nbz = [NB[0][1], NB[1][1], NB[2][1], NB[3][1]], nbd = [NB[0][2], NB[1][2], NB[2][2], NB[3][2]];
       const dxOf = (dg) => (dg ? 1.41421356 : 1) * cell, idx = nbd.map((dg) => 1 / dxOf(dg)), w = nbd.map((dg) => (dg ? 0.5 : 1));
       const kv = nbd.map((dg) => h * rhoG / (C.muVib * dxOf(dg) * S * dxOf(dg) * S)), k0 = nbd.map((dg) => h * rhoG / (C.mu * dxOf(dg) * S * dxOf(dg) * S));
+      const W = this.useWasm !== false && this._cw;
+      if (W) {
+        if (this._cwSetup) { this._cwSetup(); this._cwSetup = null; }
+        W.params(clock, stiffT, tauVib, TAU_JOLT, tau0, rgS, a3, third, OVER_BOARD, S);
+        for (let k = 0; k < 4; k++) W.nb(k, nbx[k], nbz[k], kv[k], k0[k], idx[k], w[k]);
+        this._nb = NB;
+        for (const t of list) {
+          const tx = t % tnx, tz = (t / tnx) | 0, x0 = tx * TS, z0 = tz * TS;
+          const r = W.tile(t, x0, z0, Math.min(rx, x0 + TS - 1), Math.min(rz, z0 + TS - 1), fwd ? 1 : 0);
+          if (r & 2) this.overBoards = true;
+          if (r & 1) { this._tileOn(t); this.meshTiles.add(t); }
+        }
+        if (!this._tList.length) break;
+        continue;
+      }
       for (const t of list) {
         const tx = t % tnx, tz = (t / tnx) | 0;
         const x0 = tx * TS, z0 = tz * TS, x1 = Math.min(rx, x0 + TS - 1), z1 = Math.min(rz, z0 + TS - 1);
