@@ -26,6 +26,7 @@ await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 600000 });
 await page.addStyleTag({ content: '#ui, #hint, .toast, #netload { display: none !important; }' });
 const targets = await page.evaluate(S.setup);
 console.log('targets', Object.keys(targets).join(', '));
+console.log('scene', JSON.stringify(await page.evaluate(() => window.__ubox || null)));
 const shots = [];
 for (const v of S.views) {
   const t = targets[v.at];

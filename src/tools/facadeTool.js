@@ -336,9 +336,16 @@ export class FacadeWork {
   _areaSlots(F, rect) {
     const L = this.layer, V = L === 'mw' || L === 'vp', key = L === 'vp' ? this.ventKey : this.app.settings.facPanel || 'stone:sandstone', md = L === 'eps' ? [FACADE.epsL, FACADE.epsW] : L === 'mw' ? [VENT_SUB.mwL, VENT_SUB.mwW] : panelMod(key);
     const off = L === 'eps' ? OFF.eps : L === 'mw' ? OFF.mw : L === 'vp' ? OFF.vent : OFF.pan, rec = this._rec(F), out = [];
-    const [a0, y0, a1, y1] = rect, sa = MM(md[0]) / 4, sy = MM(md[1]) / 2;
-    for (let y = y0 + sy / 2; y <= y1; y += sy) for (let a = a0 + sa / 2; a <= a1; a += sa) {
+    const [a0, y0, a1, y1] = rect, sa = MM(md[0]) / 4, sy = MM(md[1]) / 2, fe = ext(F, L === 'eps' || L === 'mw' ? 0 : OFF.eps);
+    // (looked for every quarter board and half a row — and at the area's very edges: the last piece of a row past the last step, the top
+    // row under a slab 92 mm high, were never looked at)
+    const steps = (lo, hi, st) => { const l = []; for (let v = lo + st / 2; v <= hi; v += st) l.push(v); l.push(lo + MM(1), hi - MM(1)); return l; };
+    const As = steps(a0, a1, sa);
+    for (const y of steps(y0, y1, sy)) for (const a of As) {
       let slot = V ? ventSlot(F, a, y, L, md) : slotAt(F, a, y, L, md);
+      // (a face narrower than a board — a wall's end, a cheek by the glass: one board a row, cut to its width — the bond's joint in it
+      // left a 15 mm sliver every other row, too thin to stick, a gap up the edge)
+      if ((L === 'eps' || L === 'mw') && fe[2] - fe[0] <= MM(md[0]) + MM(1)) slot = [fe[0], slot[1], fe[0] + MM(md[0]), slot[3]];
       if (L === 'eps') slot = [...slot, ...epsTrim(F, slot, (G) => this._rec(G))];
       if (L === 'pan') slot = this._panTrim(F, rec, slot, a) || slot;
       const ca = (slot[0] + slot[2]) / 2, cy = (slot[1] + slot[3]) / 2;
@@ -346,7 +353,12 @@ export class FacadeWork {
       // every other row of the bond, its boards' middles off the face, was left out — the end in pieces, the realist)
       const narrowA = a1 - a0 < slot[2] - slot[0] - MM(1) && slot[0] < a0 + MM(1) && slot[2] > a1 - MM(1);
       const narrowY = y1 - y0 < slot[3] - slot[1] - MM(1) && slot[1] < y0 + MM(1) && slot[3] > y1 - MM(1);   // (a band lower than a panel — a slab's edge)
-      if ((!narrowA && (ca < a0 - MM(40) || ca > a1 + MM(40))) || (!narrowY && (cy < y0 - MM(40) || cy > y1 + MM(40)))) continue;
+      // (at the face's own end — a corner, the end of a wall: the last board of a row cut to what is left, however little: by its middle
+      // only, the piece left by the bond at a corner (a 149 mm end of a 4,15 m wall) was dropped every other row — a hole up the corner,
+      // the glue and the mesh had nothing to go on: the owner)
+      const endA = (slot[0] < a0 && a0 <= fe[0] + MM(1) && slot[2] - a0 > MM(20)) || (slot[2] > a1 && a1 >= fe[2] - MM(1) && a1 - slot[0] > MM(20));
+      const endY = (slot[1] < y0 && y0 <= fe[1] + MM(1) && slot[3] - y0 > MM(20)) || (slot[3] > y1 && y1 >= fe[3] - MM(1) && y1 - slot[1] > MM(20));
+      if ((!narrowA && !endA && (ca < a0 - MM(40) || ca > a1 + MM(40))) || (!narrowY && !endY && (cy < y0 - MM(40) || cy > y1 + MM(40)))) continue;
       if (out.some((q) => sameSlot(q, slot))) continue;
       const piece = cutPiece(F, slot, off);
       if (!this._why(F, rec, L, slot, piece, out)) out.push(slot);

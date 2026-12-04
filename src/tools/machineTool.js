@@ -848,24 +848,42 @@ export class MachineTool {
   }
   // the loader's own size (m, in its frame: a0 back … a1 front, hb half width; bucketA — where its bucket begins), read once from the
   // model (the owner: «останавливается сильно заранее» — it was a box 0,3 m longer than the bucket and 0,16 m wider on each side)
+  // the arms and the bucket moving (raised, lowered, curled, tipped) into a thing standing there — a column, a block, a board: they stop
+  // where they were (the realist: the bucket swung 172 mm into a column standing still — only the machine's going was looked at)
+  _armGuard(f) {
+    const L = this.loader, was = [L.arm, L.tilt], ok0 = this._fits('loader', L.x, L.z, L.yaw, true);
+    f();
+    if (ok0 && !this._fits('loader', L.x, L.z, L.yaw, true)) { L.arm = L.armGoal = this.armSet = was[0]; L.tilt = L.tiltGoal = was[1]; L.update(0); }
+  }
+  // the body and the wheels read once; the bucket's reach from its own box at its pose now — curled back it is shorter, tipped forward
+  // its teeth further on (the realist: read once in one pose, «early» or «through» in another)
   _loaderDims() {
     const L = this.loader;
     if (!L?.loaded) return null;
-    if (this._ld?.L === L) return this._ld;
     L.root.updateMatrixWorld(true);
-    const fx = Math.cos(L.yaw), fz = -Math.sin(L.yaw), v = new THREE.Vector3(), lim = { a0: Infinity, a1: -Infinity, hb: 0, bucketA: Infinity };
-    const inBucket = (o) => { for (let p = o; p; p = p.parent) if (p === L.bucketP) return true; return false; };
-    L.root.traverse((o) => {
-      if (!o.isMesh || !o.visible || o === L.soil) return;
-      const a = o.geometry.attributes.position, bk = inBucket(o);
-      for (let i = 0; i < a.count; i += 2) {
-        v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld);
-        const dx = (v.x - L.x) * MODEL_SCALE, dz = (v.z - L.z) * MODEL_SCALE, u = dx * fx + dz * fz, w = -dx * fz + dz * fx;
-        lim.a0 = Math.min(lim.a0, u); lim.a1 = Math.max(lim.a1, u); lim.hb = Math.max(lim.hb, Math.abs(w)); if (bk) lim.bucketA = Math.min(lim.bucketA, u);
-      }
-    });
-    if (!isFinite(lim.a0)) return null;
-    return (this._ld = { L, a0: lim.a0, a1: lim.a1, hb: lim.hb, bucketA: isFinite(lim.bucketA) ? lim.bucketA : 0.95 });
+    if (this._ld?.L !== L) {
+      const fx = Math.cos(L.yaw), fz = -Math.sin(L.yaw), v = new THREE.Vector3(), lim = { a0: Infinity, a1: -Infinity, hb: 0 }, inv = new THREE.Matrix4().copy(L.bucketP.matrixWorld).invert(), bb = new THREE.Box3();
+      const inBucket = (o) => { for (let p = o; p; p = p.parent) if (p === L.bucketP) return true; return false; };
+      L.root.traverse((o) => {
+        if (!o.isMesh || !o.visible || o === L.soil) return;
+        const a = o.geometry.attributes.position, bk = inBucket(o);
+        for (let i = 0; i < a.count; i += 2) {
+          v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld);
+          if (bk) { bb.expandByPoint(v.clone().applyMatrix4(inv)); continue; }
+          const dx = (v.x - L.x) * MODEL_SCALE, dz = (v.z - L.z) * MODEL_SCALE, u = dx * fx + dz * fz, w = -dx * fz + dz * fx;
+          lim.a0 = Math.min(lim.a0, u); lim.a1 = Math.max(lim.a1, u); lim.hb = Math.max(lim.hb, Math.abs(w));
+        }
+      });
+      if (!isFinite(lim.a0) || bb.isEmpty()) return null;
+      this._ld = { L, a0: lim.a0, body1: lim.a1, hb: lim.hb, box: bb, corners: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => new THREE.Vector3(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z)) };
+    }
+    const D = this._ld, fx = Math.cos(L.yaw), fz = -Math.sin(L.yaw), v = new THREE.Vector3();
+    // (while the body nods from a knock: the reach it had — the nod swung the bucket out and back, the machine crept on after it)
+    if (this._bump?.M === L && D.a1 != null) return D;
+    let b0 = Infinity, b1 = -Infinity, w = 0;
+    for (const c of D.corners) { v.copy(c).applyMatrix4(L.bucketP.matrixWorld); const dx = (v.x - L.x) * MODEL_SCALE, dz = (v.z - L.z) * MODEL_SCALE, u = dx * fx + dz * fz; b0 = Math.min(b0, u); b1 = Math.max(b1, u); w = Math.max(w, Math.abs(-dx * fz + dz * fx)); }
+    D.a1 = Math.max(D.body1, b1); D.bucketA = b0; D.hbB = w;
+    return D;
   }
   // the machine's outline there clear of houses, of the other machine and of the plot's edge
   _fits(kind, x, z, yaw, noOther = false) {
@@ -903,15 +921,19 @@ export class MachineTool {
     const g0 = t.heightAt(x, z), tall = R(kind === 'truck' ? 3.3 : 3.0);
     const rects = bucketY != null ? [[a0, bA, null], [bA, a1, bucketY]] : [[a0, a1, null]];
     for (const [r0, r1, over] of rects) {
-      const ca = (r0 + r1) / 2, ha = R((r1 - r0) / 2), hb2 = R(hb);
-      if (this._hitBoxes(x + fx * R(ca), z + fz * R(ca), fx, fz, ha, hb2, (b) => b.bot < g0 + tall && (over == null || b.top > over))) { this._hitMat = this._hitB?.mat; return false; }
+      const ca = (r0 + r1) / 2, ha = R((r1 - r0) / 2), hb2 = R(hb), ok = (b) => b.bot < g0 + tall && (over == null || b.top > over);
+      if (this._hitBoxes(x + fx * R(ca), z + fz * R(ca), fx, fz, ha, hb2, ok)) { this._hitMat = this._hitB?.mat; return false; }
+      // (masonry, blocks lying about, pallets: the same rectangle, 2 cm out, exactly — the outline's points every 0,2 m let a block's
+      // corner in between them by 60–70 mm coming at it at 30–45°: the realist)
+      this._obstTop(x, z, false);
+      if (this._wg && this._hitBoxes(x + fx * R(ca), z + fz * R(ca), fx, fz, ha + R(0.02), hb2 + R(0.02), ok, this._wg)) { this._hitMat = 'concrete'; return false; }
     }
     return true;
   }
   // a rectangle (centre, its long axis (fx, fz), half sizes) against the boxes of formwork, rebar… standing over the ground: any
   // overlapping (separating axes)? `ok(b)` — which count
-  _hitBoxes(cx, cz, fx, fz, ha, hb, ok) {
-    const g = this._xBoxes(), C = R(2), r = Math.hypot(ha, hb), t = this.app.terrain, seen = new Set();
+  _hitBoxes(cx, cz, fx, fz, ha, hb, ok, grid = null) {
+    const g = grid || this._xBoxes(), C = R(2), r = Math.hypot(ha, hb), t = this.app.terrain, seen = new Set();
     this._hitB = null;
     for (let i = Math.floor((cx - r) / C); i <= Math.floor((cx + r) / C); i++) for (let j = Math.floor((cz - r) / C); j <= Math.floor((cz + r) / C); j++) {
       for (const b of g.get(i * 65536 + j) || []) {
@@ -1396,7 +1418,7 @@ export class MachineTool {
         if (this._slip > 0.6 && ly < 0) {
           // (spinning on the spot: the wheels turn, dig into the ground under them, throw it back)
           const spinD = -ly * SPEED * dt * this._slip;
-          L.update(dt, moved + spinD * 0.8);
+          this._armGuard(() => L.update(dt, moved + spinD * 0.8));
           if (app.journal.pending) for (const w of L.wheels.slice(2)) {
             const p = L.body.localToWorld(w.at.clone()), i = t.index(p.x, p.z);
             if (!g.free(i, p.x, p.z)) continue;
@@ -1408,7 +1430,7 @@ export class MachineTool {
             t._touch(Math.max(0, Math.floor(t.toCellX(p.x)) - 12), Math.max(0, Math.floor(t.toCellZ(p.z)) - 12), Math.min(t.rx, Math.ceil(t.toCellX(p.x)) + 12), Math.min(t.rz, Math.ceil(t.toCellZ(p.z)) + 12));
           }
           if (!this._slipSaid) { this._slipSaid = true; app.ui?.toast('Колёса буксуют — слишком много перед ковшом. Отъедьте и возьмите меньше'); setTimeout(() => (this._slipSaid = false), 6000); }
-        } else L.update(dt, moved);
+        } else this._armGuard(() => L.update(dt, moved));
       }
     }
     const M = this.drv === 'truck' ? T : this.drv === 'excavator' ? this.exc : L, rig = app.rig, ex = this.drv === 'excavator', yawV = M.yaw + (ex ? this.exc.swing : 0);
@@ -1886,7 +1908,7 @@ export class MachineTool {
         const n = Math.max(1, Math.ceil(W[s].distanceTo(W[s + 1]) / R(0.05)));
         for (let q = 0; q <= n; q++) {
           v.lerpVectors(W[s], W[s + 1], q / n);
-          for (const k of [-0.95, -0.5, 0, 0.5, 0.95]) { const x = v.x - fz * hw * k, z = v.z + fx * hw * k, top = this._obstTop(x, z, true, R(0.01)); if (top > -Infinity) bed = Math.max(bed, top + (b.y - v.y)); }
+          for (const k of [-1, -0.5, 0, 0.5, 1]) { const x = v.x - fz * hw * k, z = v.z + fx * hw * k, top = this._obstTop(x, z, true, R(0.01)); if (top > -Infinity && top <= v.y + R(0.03)) bed = Math.max(bed, top + (b.y - v.y)); }   // (only what is under it: a bar, a board beside it and higher — not something to lie on)
         }
       }
     }

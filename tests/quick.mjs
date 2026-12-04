@@ -265,13 +265,14 @@ if (want("2mc")) {
     const L = mt.loader, LD = mt._loaderDims();
     out.LD = LD && { a0: +LD.a0.toFixed(2), a1: +LD.a1.toFixed(2), hb: +LD.hb.toFixed(2), bucketA: +LD.bucketA.toFixed(2) };
     // the loader driven 10 m towards a thing whose near face is at x = `face` (m): the gap left (mm), the nod, the knocks
-    const drive = (make, face, front = LD.a1) => {
+    const drive = (make, face, front0 = null) => {
       L.place(t, -4 * M, 0, 0); frames(2);
       const g = t.heightAt(1 * M, 0), rec = make ? tc.objects.add(make(g)) : null; frames(1);
       const x0 = L.x, n0 = sounds.length; let nod = 0; mt.joystick('l', 0, -1);
       for (let i = 0; i < 150; i++) { tc.simulate(1 / 30, 1 / 30); if (mt._bump?.M === L) nod = Math.max(nod, Math.abs(mt._bump.ang || 0)); }
       mt.joystick('l', 0, 0); for (let i = 0; i < 15; i++) { tc.simulate(1 / 30, 1 / 30); if (mt._bump?.M === L) nod = Math.max(nod, Math.abs(mt._bump.ang || 0)); }
       const knocks = sounds.slice(n0).filter((n) => ['plank', 'thud', 'metal_hit'].includes(n)).length;
+      const D = mt._loaderDims(), front = front0 === 'bucket' ? D.bucketA : front0 ?? D.a1;   // (its reach in the pose it ended in)
       const res = { moved: +((L.x - x0) * SC).toFixed(2), gapMm: face != null ? Math.round((face - (L.x * SC + front)) * 1000) : null, nodDeg: +(nod * 180 / Math.PI).toFixed(2), knocks, settled: !mt._bump };
       if (rec) tc.objects.remove(rec.id);
       return res;
@@ -281,7 +282,7 @@ if (want("2mc")) {
     out.column = drive((g) => ({ type: 'column', sec: 'sq', a: 300, n: 10, course: 'block', tilt: [0, 0], x: 1.15 * M, z: 0.3 * M, y0: g, h: 2.5 * M, dep: 0, stage: 0, cage: true, fill: 0 }), 1.0);
     out.bar = drive((g) => ({ type: 'bar', a: [1 * M, g + 0.5 * M, -2 * M], b: [1 * M, g + 0.5 * M, 2 * M], d: 0.012 * M }), 1 - 0.006);
     // (a low cage: the lifted bucket over it, the body up to it — its front metre is the bucket)
-    out.cage = drive(() => RB.cageForRect({ id: 777, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st), 1 + 0.04 + 0.006 - 0.011, LD.bucketA);   /* (its U-bars: the cage 40 mm in from the outline, Ø12 + 5 mm) */
+    out.cage = drive(() => RB.cageForRect({ id: 777, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st), 1 + 0.04 + 0.006 - 0.011, 'bucket');   /* (its U-bars: the cage 40 mm in from the outline, Ø12 + 5 mm) */
     out.buried = drive((g) => { const c = RB.cageForRect({ id: 778, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st); c.bars = c.bars.map((b) => [b[0], g - 0.3 * M, b[2], b[3], g - 0.3 * M, b[5], b[6]]); c.chairs = []; c.frogs = []; c.ubars = []; c.ties = []; return c; }, null);
     // (the owner, 2026-12-04: «не может проехать даже один ряд, останавливается сильно заранее и ковшом, и колёсами; ковш опускается сквозь
     // них»): a row of cinder blocks lying on the ground across its way, 390 × 190 × 188 — the bucket on the ground comes up to it
@@ -300,7 +301,51 @@ if (want("2mc")) {
       L.root.updateMatrixWorld(true);
       const T3 = await import('three'), v = new T3.Vector3(), bk = []; L.bucketP.traverse((o) => { if (!o.isMesh || o === L.soil) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); bk.push(v.clone()); } });
       const top = g + 0.188 * M; let into = 0; for (const p of bk) if (Math.abs(p.x - 1.0 * M) < 0.09 * M && Math.abs(p.z) < 0.98 * M) into = Math.max(into, top - p.y);
-      out.blocksLower = { intoMm: Math.round(into * SC * 1000), lowAboveTopMm: Math.round((L.lowWorld(v).y - top) * SC * 1000) }; for (const q of recs) tc.objects.remove(q.id); }
+      out.blocksLower = { intoMm: Math.round(into * SC * 1000), lowAboveTopMm: Math.round((L.lowWorld(v).y - top) * SC * 1000), lift: +(L.lift || 0).toFixed(3) }; for (const q of recs) tc.objects.remove(q.id); }
+    // (the realist on 379, one pack): a single block and a half block met at 0 / 30 / 45 / 60°, the bucket in three poses, a row under
+    // the bucket's very cheek, curling and tipping at a row — nothing of the loader in a block, stopped ≤ 30 mm short
+    { const T3 = await import('three'), vv = new T3.Vector3();
+      // (the bucket's own box at its pose now (its 8 corners from the model, low-poly faces have no vertices mid-edge) and the body's
+      // outline, in plan, against each block's box: the separation along the best axis — > 0 a gap, < 0 into it, mm)
+      const meet = (boxes) => {
+        const D = mt._loaderDims(), fx = Math.cos(L.yaw), fz = -Math.sin(L.yaw); L.root.updateMatrixWorld(true);
+        const cs = D.corners.map((c) => c.clone().applyMatrix4(L.bucketP.matrixWorld)), low = Math.min(...cs.map((c) => c.y));
+        const rect = (a0, a1, hb) => { const ca = (a0 + a1) / 2; return { x: L.x + fx * ca * M, z: L.z + fz * ca * M, ux: fx, uz: fz, hl: (a1 - a0) / 2 * M, hw: hb * M }; };
+        const parts = [{ r: rect(D.a0, D.bucketA, D.hb), y: L.y }, { r: rect(D.bucketA, D.a1, D.hbB), y: low }];
+        let sep = Infinity;
+        for (const b of boxes) for (const { r, y } of parts) {
+          if (y > b.top) continue;
+          let s1 = -Infinity; const dx = b.x - r.x, dz = b.z - r.z;
+          for (const [ax, az] of [[r.ux, r.uz], [-r.uz, r.ux], [b.ux, b.uz], [-b.uz, b.ux]]) {
+            const ra = r.hl * Math.abs(r.ux * ax + r.uz * az) + r.hw * Math.abs(-r.uz * ax + r.ux * az), rb = b.hl * Math.abs(b.ux * ax + b.uz * az) + b.hw * Math.abs(-b.uz * ax + b.ux * az);
+            s1 = Math.max(s1, Math.abs(dx * ax + dz * az) - ra - rb); }
+          sep = Math.min(sep, s1); }
+        const mm = Math.round(sep * SC * 1000); return { into: Math.max(0, -mm), gap: Math.max(0, mm) }; };
+      const FB = await import('/src/tools/freeBrick.js'), boxesOf = (recs) => recs.map((r) => FB.boxOf(r));
+      const lower = () => { mt.joystick('r', 0, 1); frames(90); mt.joystick('r', 0, 0); frames(10); };
+      out.angled = [];
+      for (const [deg, len] of [[0, 390], [30, 390], [45, 390], [60, 190], [45, 190]]) {
+        const a = deg * Math.PI / 180, bx = 1, bz = 0, d = 3.2; L.place(t, (bx - Math.cos(a) * d) * M, (bz + Math.sin(a) * d) * M, a); frames(2); lower();
+        const g = t.heightAt(bx * M, bz * M), rec = tc.objects.add({ type: 'unit', kind: 'block', free: true, p: [bx * M, g + 0.094 * M, bz * M], s: [len / 1000 * M, 0.188 * M, 0.19 * M], q: [0, 0, 0, 1] }); frames(1);
+        mt.joystick('l', 0, -1); frames(120); mt.joystick('l', 0, 0); frames(5);
+        out.angled.push({ deg, len, ...meet(boxesOf([rec])), ex: +(L.edgeWorld(vv).x * SC).toFixed(3), lx: +(L.x * SC).toFixed(3), low: Math.round((L.lowWorld(vv).y - g) * SC * 1000), lift: +(L.lift || 0).toFixed(3), arm: +L.arm.toFixed(2) }); tc.objects.remove(rec.id); }
+      out.poses = [];
+      for (const tilt of [-0.5, 0, 0.6]) {
+        L.place(t, -4 * M, 0, 0); frames(2); lower(); L.tiltGoal = tilt; L.tilt = tilt; frames(15); lower();
+        const g = t.heightAt(1 * M, 0), recs = row(g, 1 + 0.095).map((q) => tc.objects.add(q)); frames(1);
+        mt.joystick('l', 0, -1); frames(150); mt.joystick('l', 0, 0); frames(5);
+        out.poses.push({ tilt, ...meet(boxesOf(recs)) });
+        // (at the row: the bucket curled back and tipped forward all the way)
+        if (tilt === 0) { mt.joystick('r', 1, 0); frames(45); const c1 = meet(boxesOf(recs)); mt.joystick('r', -1, 0); frames(60); const c2 = meet(boxesOf(recs)); mt.joystick('r', 0, 0); frames(5); out.curl = { a: c1.into, b: c2.into, lift: +(L.lift || 0).toFixed(3) }; }
+        for (const q of recs) tc.objects.remove(q.id); }
+      // (a row under the bucket's very cheek, 0–40 mm in from it: lowered onto it, the cheek on top)
+      out.cheek = [];
+      for (const off of [0, 20, 40]) {
+        L.place(t, (1.0 - 1.27) * M, 0, 0); frames(2); mt.joystick('r', 0, -1); frames(30); mt.joystick('r', 0, 0); frames(3);
+        const g = t.heightAt(1 * M, 0), hw = L.bucketW / 2 * SC, z = hw - off / 1000 - 0.195, rec = tc.objects.add({ type: 'unit', kind: 'block', free: true, p: [1.0 * M, g + 0.094 * M, z * M], s: [0.19 * M, 0.188 * M, 0.39 * M], q: [0, 0, 0, 1] }); frames(1);
+        mt.joystick('r', 0, 1); frames(70); mt.joystick('r', 0, 0); frames(5);
+        out.cheek.push({ off, ...meet(boxesOf([rec])) }); tc.objects.remove(rec.id); }
+      out.liftOnRow = out.blocksLower?.lift; }
     { const c = tc.objects.add(RB.cageForRect({ id: 779, kind: 'rect', x0: 1 * M, x1: 3 * M, z0: -1.5 * M, z1: 1.5 * M, depth: 0 }, t, st)); frames(1);
       const b = c.bars[Math.floor(c.bars.length / 2)]; out.bucketIn = +(mt._inObst(new V((b[0] + b[3]) / 2, b[1] + 0.002 * M, (b[2] + b[5]) / 2)) * SC).toFixed(3); tc.objects.remove(c.id); }
     mt.exit?.(); frames(2);
@@ -327,10 +372,13 @@ if (want("2mc")) {
       tc.objects.remove(c.id); }
     return out;
   });
-  const gap = (q) => q && q.gapMm >= 0 && q.gapMm <= 30;
+  const gap = (q) => q && q.gapMm >= -3 && q.gapMm <= 30;   // (−3: the bucket's reach read again in the pose it settled in after the nod)
   check('a machine comes up to formwork, a column, a single Ø12 bar, a cage — 0–30 mm short, not through, not a stop in the air (the loader; free it drives on)', o.free.moved > 8 && gap(o.form) && gap(o.column) && gap(o.bar) && gap(o.cage), JSON.stringify({ free: o.free, form: o.form, column: o.column, bar: o.bar, cage: o.cage }));
   check('hit on the way: the body nods 0,5–1,5° and settles in ≤ 0,4 s, one knock a touch', o.form.nodDeg >= 0.5 && o.form.nodDeg <= 1.6 && o.form.settled && o.form.knocks === 1 && o.column.knocks === 1, JSON.stringify({ form: o.form, column: o.column }));
   check('the loader\'s outline from its model (bucket front ≈ 1,75 m, half width ≈ 0,84): a row of blocks on the ground — the lowered bucket up to it and backing the rear up to it, 0–30 mm short', o.LD && Math.abs(o.LD.a1 - 1.75) < 0.1 && Math.abs(o.LD.hb - 0.84) < 0.06 && gap(o.blocks) && o.blocks.bucketMm < 100 && o.blocksBack.gapMm >= 0 && o.blocksBack.gapMm <= 30, JSON.stringify({ LD: o.LD, blocks: o.blocks, back: o.blocksBack }));
+  check('a single block and a half block met at 0–60°: nothing of the loader in them, stopped ≤ 30 mm short', o.angled.length === 5 && o.angled.every((q) => q.into <= 3 && q.gap <= 30), JSON.stringify(o.angled));
+  check('the bucket in three poses (tipped forward, level, curled back) up to a row: nothing in it, ≤ 30 mm short; curled and tipped at the row — ≤ 3 mm in', o.poses.every((q) => q.into <= 3 && q.gap <= 30) && o.curl.a <= 3 && o.curl.b <= 3, JSON.stringify({ poses: o.poses, curl: o.curl }));
+  check('a row under the bucket\'s very cheek (0–40 mm in): lowered, the cheek on it — ≤ 3 mm in', o.cheek.every((q) => q.into <= 3), JSON.stringify(o.cheek));
   check('the bucket lowered over a row of blocks: rests on their tops — nothing of it ≥ 5 mm into them', o.blocksLower.intoMm <= 5 && o.blocksLower.lowAboveTopMm > -200, JSON.stringify(o.blocksLower));
   check('the truck backing onto a board and the excavator on its tracks: up to it, 0–30 mm short', gap(o.truck) && gap(o.tracks), JSON.stringify({ truck: o.truck, tracks: o.tracks }));
   check('the excavator slewed into a column: its tail stops at it (not through), turns back free', Math.abs(o.tail.turned) < 300 && Math.abs(o.tail.turned) > 5 && o.tail.clear && Math.sign(o.tail.back2 - o.tail.turned) === -Math.sign(o.tail.turned), JSON.stringify(o.tail));
@@ -2010,6 +2058,31 @@ if (want('2us')) {
   check('side walls of unequal length: closed at the shorter one\'s end (> 14 m²)', o.Uuneven > 14, JSON.stringify(o));
   check('an L (walls at one end of the open sides), an L-shaped house, a U wider than 6 m: not closed over (as before: 2,4 / 52,9 / 4,5 m²)', o.L < 3 && Math.abs(o.Lhouse - 52.9) < 1 && o.Uwide < 6, JSON.stringify(o));
   check('slab over three walls: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
+// ---- 2fc. EPS sheets at the corners of a box of walls (the owner, 2026-12-04: «посмотри как ложится утеплитель на углы, почему так?
+// там потом дыры — клей и всё остальное не ложится»): every face filled by «Фасад» (an area over the whole face) — no gap at its ends -----
+if (want('2fc')) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, U = await import('/scripts/closeups/ubox.mjs'); await U.setup();
+    const S = 1 / 1000 / 10.4651, FT = tc.wallTool.facade, FC = await import('/src/world/facade.js'), out = [];
+    for (const F of FT.faces()) {
+      const rec = FT._rec(F), rects = FC.epsOn(F, rec, (G) => FT._rec(G)), e = FC.ext(F, 0), st = 25 * S;
+      let n = 0, miss = 0, worst = null;
+      for (let y = e[1] + st / 2; y < e[3]; y += st) for (let a = e[0] + st / 2; a < e[2]; a += st) {
+        if ((F.holes || []).some((h) => a > h[0] && a < h[2] && y > h[1] && y < h[3])) continue;
+        if (!FC.cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], 0).length) continue;   // (not on the wall: an opening, past its end)
+        n++;
+        if (!rects.some((r) => a >= r[0] - 1e-7 && a <= r[2] + 1e-7 && y >= r[1] - 1e-7 && y <= r[3] + 1e-7)) { miss++; if (!worst) worst = [Math.round(a / S), Math.round(y / S)]; }
+      }
+      out.push({ cheek: F.cheek || null, a: [Math.round(F.a0 / S), Math.round(F.a1 / S)], n, miss, worst });
+    }
+    return out;
+  });
+  check('a box of walls insulated with EPS over every face: the corners closed — no gap at a face\'s end (the last board of a row cut to what is left)', o.length >= 4 && o.every((f) => f.n > 20 && f.miss === 0), JSON.stringify(o));
+  check('EPS at corners: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
 
