@@ -8,7 +8,7 @@ import { placeLintel, placeProp, placeLintelForm, uRun, cageRec, uStrength } fro
 import { Squeeze, FAT } from './mortarSqueeze.js';
 import { findBelt, beltContains, beltCage, beltsOverlap, toWorld, beltStuds, rle } from './belt.js';
 import { COL_SECS, secOf, castDone } from '../world/columns.js';
-import { findSlab, slabCage, isSlab, cantText, SLAB, slabHole } from './slab.js';
+import { findSlab, slabCage, isSlab, cantText, cantsOf, SLAB, slabHole } from './slab.js';
 import { findUpstand, UPSTAND } from './upstand.js';
 import { PALLETS } from '../core/budget.js';
 import { findOpenings, findCorners, openingAt, recessAt, bayRejects } from './windowFit.js';
@@ -155,6 +155,30 @@ export class WallTool {
   // a brick laid now: the facing one's colour (the filler brick has none — «Кирпич» → «Забутовочный» / «Облицовочный»)
   _face(kind) { const f = this.app.settings.brickFace; return /^brick/.test(kind || '') && FACING[f] ? { face: f } : {}; }
   _held(w) { return w === this.land ? !!(w.drag || w.pw.drag || w.lw.drag) : !!w.drag; }
+  // The slab under the finger with the overhang of the menu (the owner, 2026-12-04: «заподлицо к стенам / с небольшим регулируемым
+  // выступом с некоторых сторон / со всех сторон»): settings.slabCant — the overhang (mm, 0 — flush with the walls' outer faces),
+  // slabSides 'one' — on the side nearest the finger (a touch on a slab's formwork not yet with its cage or concrete changes that
+  // side only: the others stay as they were), 'all' — all round, the corners filled
+  _slabAt(p, scr, fing) {
+    const app = this.app, mm = app.settings.slabCant || 0, all = app.settings.slabSides === 'all';
+    const B0 = findSlab(app, p, scr, fing, 0);
+    if (!B0 || B0.rec.piles) return B0 && mm > 0 ? findSlab(app, p, scr, fing, mm) : B0;   // (on columns: its cantilever as before)
+    const four = (q) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, q(a, b)]);
+    const old = B0.exists ? app.objects.all('belt').find((b) => isSlab(b) && !b.piles && Math.abs(b.top - B0.rec.top) < MM(30) && beltContains(b, p.x, p.z)) : null;
+    if (old) {
+      // (only a formwork with nothing in it yet; in the same frame — the same walls)
+      if (old.fill > 0 || app.objects.all('cage').some((r) => r.beltId === old.id)) return B0;
+      if (Math.abs(old.u[0] - B0.rec.u[0]) > 1e-6 || Math.abs(old.u[1] - B0.rec.u[1]) > 1e-6) return B0;
+      const C = cantsOf(old), had = (a, b) => (C.find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2];
+      const f = all ? four(() => mm) : four((a, b) => (a === B0.side[0] && b === B0.side[1] ? mm : had(a, b)));
+      if (f.every(([a, b, v]) => v === had(a, b))) return { ...B0, why: all ? (mm ? `Здесь опалубка перекрытия уже стоит, ${cantText(old)}` : 'Здесь опалубка перекрытия уже стоит, без свеса') : 'Здесь опалубка перекрытия уже стоит — свес меняется касанием у той стороны (ползунок «Свес»)' };
+      const B = findSlab(app, p, scr, fing, 0, { fcants: f });
+      return B ? { ...B, exists: false, replace: old.id } : B0;
+    }
+    if (!mm) return B0;
+    return all ? findSlab(app, p, scr, fing, 0, { fcants: four(() => mm) }) : findSlab(app, p, scr, fing, mm);
+  }
+
   _holding() { for (const w of Object.values(this.works)) if (w !== this.rwin && this._held(w)) return w; return null; }
   // one finger works on the wall in every mode (the camera: two fingers)
   blocksOrbit() { return true; }
@@ -1035,7 +1059,7 @@ export class WallTool {
       return;
     } else if (c.kind === 'slab') {
       // the formwork of a floor slab: over the whole house under the finger
-      const B = findSlab(app, p, scr, fing, app.settings.slabCant || 0);
+      const B = this._slabAt(p, scr, fing);
       c.belt = B; c.free = undefined; c.snap = null;
       v.live = null; v.hl = null; v.liveBed = null;
       v.liveBelt = B && !B.exists ? B.rec : null; v.dirty = true;
@@ -1333,7 +1357,14 @@ export class WallTool {
     }
     if (ck === 'slab') {
       if (!belt) { app.ui.toast('Перекрытие — на верх стен, армопояс или залитые колонны и сваи (от трёх, верх на одной отметке): коснитесь верха стены или колонны'); return; }
-      if (belt.exists) { app.ui.toast('Здесь опалубка перекрытия уже стоит'); return; }
+      if (belt.exists) { app.ui.toast(belt.why || 'Здесь опалубка перекрытия уже стоит'); return; }
+      if (belt.replace) {
+        // (the overhang of a slab's formwork changed — on the side touched, or all round: the record replaced in one step of the journal)
+        const old = app.objects.get(belt.replace);
+        app.sfx?.seq?.(['plank', 'plank', 'hammer_nail']); app.journal.act('slab-form', {}, app.clock, () => { if (old) app.objects.remove(old.id); app.objects.add(belt.rec); });
+        app.ui.toast(`Свес перекрытия изменён: ${belt.area.toFixed(1).replace('.', ',')} м², ${cantText(belt.rec)}`);
+        return;
+      }
       app.sfx?.seq?.(['pipe','pipe','plank','plank','hammer_nail']); app.journal.act('slab-form', {}, app.clock, () => app.objects.add(belt.rec));
       app.ui.toast(`Опалубка перекрытия${belt.rec.piles ? ` на ${belt.rec.piles} колоннах/сваях` : ''}: ${belt.area.toFixed(1).replace('.', ',')} м², ${cantText(belt.rec)}; фанера на балках и стойках, по краю доски, толщина плиты ${Math.round(belt.rec.H / MM(1))} мм — теперь каркас («Каркас»), потом бетон шлангом`);
       return;
@@ -1407,7 +1438,7 @@ export class WallTool {
     if (['roof', 'facade', 'blind', 'proof', 'rwin'].includes(c?.kind)) return this.works[c.kind].status(true);
     if (c?.kind === 'window' || c?.kind === 'door') { const door = c.kind === 'door', key = door ? this.app.settings.doorKey || 'door1' : this.app.settings.windowKey || 'pvc2'; return c.win ? (c.win.why2 ? 'Красный — ' + c.win.why2 : `${winName(key)}: ${c.win.w} × ${c.win.h} мм — отпустите${c.win.note ? (LANG === 'en' ? ' (narrow behind the glass: < 0.9 m)' : ' (за стеклом узко: < 0,9 м)') : ''}`) : door ? 'Поднесите дверь к проёму до пола — она встанет по его размеру' : key === 'corner' ? 'Угловое окно: 1) обе стены кладите, не доводя до угла (в каждую сторону проём от 350 мм, по всей высоте этажа); 2) над углом — монолитный пояс или перекрытие (его консоль держит угол без стойки); 3) поднесите окно к углу' : 'Поднесите окно к проёму в кладке — оно встанет по его размеру; утопленный витраж или портал — к полу ниши под плитой, между стенами или колоннами: встанет на этой глубине'; }
     if (c?.kind === 'upstand') return c.belt ? (c.belt.exists ? 'Здесь опалубка парапета уже стоит' : 'Парапет по свободному краю плиты — отпустите') : c.why || 'Поднесите к залитому перекрытию';
-    if (c?.kind === 'slab') return c.belt ? (c.belt.exists ? 'Здесь опалубка перекрытия уже стоит' : `Перекрытие ${c.belt.area.toFixed(1).replace('.', ',')} м², ${cantText(c.belt.rec)} — отпустите`) : 'Поднесите к верху стен, армопояса или залитых колонн — перекрытие встанет на весь дом' + ((this.app.settings.slabCant || 0) ? ', консоль — с той стороны, где коснулись' : '');
+    if (c?.kind === 'slab') return c.belt ? (c.belt.exists ? (c.belt.why || 'Здесь опалубка перекрытия уже стоит') : c.belt.replace ? `Свес перекрытия: ${cantText(c.belt.rec)} — отпустите` : `Перекрытие ${c.belt.area.toFixed(1).replace('.', ',')} м², ${cantText(c.belt.rec)} — отпустите`) : 'Поднесите к верху стен, армопояса или залитых колонн — перекрытие встанет на весь дом' + ((this.app.settings.slabCant || 0) ? (this.app.settings.slabSides === 'all' ? ', свес — со всех сторон' : ', свес — с той стороны, где коснулись') : '');
     if (c?.kind === 'ucage') return c.cage ? (c.cage.has ? 'В этих U-блоках каркас уже есть' : `Каркас в ${c.cage.run.length} U-блок(а) — отпустите`) : c.beltCage ? (isSlab(c.beltCage) ? 'Арматура перекрытия — отпустите' : 'Каркас пояса — отпустите') : 'Поднесите каркас к ряду U-блоков, в опалубку пояса или перекрытия';
     if (c && (c.kind === 'lintel' || c.kind === 'prop') && !c.free) return c.kind === 'lintel' ? 'Поднесите перемычку к проёму в кладке' : 'Поднесите подпорку к проёму в кладке';
     if (c?.free && c.kind === 'lintel') return c.free.ok ? `Перемычка ${c.free.lenMm} мм над проёмом ${c.free.gapMm} мм. Отпустите` : 'Красный — ' + lintelWhy(c.free);

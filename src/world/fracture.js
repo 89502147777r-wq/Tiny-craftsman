@@ -6,7 +6,7 @@ import * as THREE from 'three';
 // box clipped by every cell it lies in. A piece: all the bits of units in one cell — their faces with the units'
 // own texture (as laid: a joint where a joint is), the new faces where they broke with the inside of the material
 // (aerated concrete: grey, porous; brick: its fired red, specks), one convex hull for its body.
-const rnd = (() => { let s = 424243; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
+const rnd0 = (() => { let s = 424243; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
 
 // the broken insides: drawn once
 const INS = {};
@@ -15,10 +15,10 @@ function inside(kind) {
   const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
   if (kind === 'brick') {
     g.fillStyle = '#b4573a'; g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 900; i++) { const v = rnd(); g.fillStyle = v < 0.5 ? `rgba(120,46,28,${0.3 + rnd() * 0.4})` : v < 0.8 ? `rgba(215,140,100,${0.3 + rnd() * 0.4})` : 'rgba(60,40,30,0.5)'; g.fillRect(rnd() * n, rnd() * n, 1 + rnd() * 2, 1 + rnd() * 2); }
+    for (let i = 0; i < 900; i++) { const v = rnd0(); g.fillStyle = v < 0.5 ? `rgba(120,46,28,${0.3 + rnd0() * 0.4})` : v < 0.8 ? `rgba(215,140,100,${0.3 + rnd0() * 0.4})` : 'rgba(60,40,30,0.5)'; g.fillRect(rnd0() * n, rnd0() * n, 1 + rnd0() * 2, 1 + rnd0() * 2); }
   } else {
     g.fillStyle = '#a9a69e'; g.fillRect(0, 0, n, n);   // (a break is darker than the block's sawn face)
-    for (let i = 0; i < 1400; i++) { const r = 0.5 + rnd() * 2; g.fillStyle = `rgba(${90 + rnd() * 40},${90 + rnd() * 40},${88 + rnd() * 40},${0.35 + rnd() * 0.4})`; g.beginPath(); g.arc(rnd() * n, rnd() * n, r, 0, Math.PI * 2); g.fill(); }
+    for (let i = 0; i < 1400; i++) { const r = 0.5 + rnd0() * 2; g.fillStyle = `rgba(${90 + rnd0() * 40},${90 + rnd0() * 40},${88 + rnd0() * 40},${0.35 + rnd0() * 0.4})`; g.beginPath(); g.arc(rnd0() * n, rnd0() * n, r, 0, Math.PI * 2); g.fill(); }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
   return (INS[kind] = new THREE.MeshStandardMaterial({ map: t, roughness: 1, color: 0xffffff }));
@@ -81,6 +81,7 @@ const BOX = () => {
 // the origin of `c`), c (Vector3), hull ([x, y, z] world), vol (in units), dens }
 export function fracture(units, hit, opt = {}) {
   if (!units.length) return [];
+  const rnd = opt.rnd || rnd0;   // (opt.rnd: a seeded one — the same pieces every time it is drawn again (a crushed unit's rubble))
   const centres = units.map((u) => new THREE.Vector3().setFromMatrixPosition(u.m));
   const vols = units.map((u) => { const s = new THREE.Vector3().setFromMatrixScale(u.m); return s.x * s.y * s.z; }), uv = vols.reduce((a, v) => a + v, 0) / vols.length;
   const unitL = Math.cbrt(uv), max = opt.max || 600;
@@ -88,7 +89,8 @@ export function fracture(units, hit, opt = {}) {
   const total = vols.reduce((a, v) => a + v, 0), seeds = [];
   let filled = 0;
   const want = Math.max(150, Math.min(max, Math.round(units.length * 2.4)));   // (hundreds: about two pieces a unit, sizes by their weights)
-  while (seeds.length < want) {
+  if (opt.seeds) seeds.push(...opt.seeds);   // (opt.seeds: [{ p (world), w }] — the cells given)
+  while (!opt.seeds && seeds.length < want) {
     const j = Math.floor(rnd() * units.length), c = centres[j], near = Math.min(1, c.distanceTo(hit) / (unitL * 14));
     // (most pieces small and middling — a tenth of a unit to three; one in twelve a big slab of wall, three to twenty;
     // by the blow nothing big)

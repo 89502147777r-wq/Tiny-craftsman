@@ -1770,6 +1770,27 @@ export class Terrain {
   // denser: each pass brings it closer to fully compacted, and the layer shrinks by
   // what that material loses (soil ~17 %, sand ~12 %, crushed stone ~10 %).
   // Returns the settlement it caused (model m, the deepest cell).
+  // pressed down under what was crushed or run over (shove.js: a block under a track, a brick under a wheel) — a rectangle (centre, its
+  // long axis (ux, uz), half sizes) sunk by `depth` (world), its edge eased over 30 mm: the loose layers squeezed, firm ground pressed;
+  // no concrete. → the deepest it went
+  pressRect(x, z, ux, uz, hl, hw, depth) {
+    const { nx: n, conc, lH, lN } = this, b = this.cellBox(x, z, Math.hypot(hl, hw) + 0.03 / MODEL_SCALE), ease = 0.03 / MODEL_SCALE;
+    let most = 0;
+    for (let iz = b.z0; iz <= b.z1; iz++) for (let ix = b.x0; ix <= b.x1; ix++) {
+      const i = iz * n + ix;
+      if (conc[i] > 1e-6) continue;
+      const rx = this.toWorldX(ix) - x, rz = this.toWorldZ(iz) - z, out = Math.max(Math.abs(rx * ux + rz * uz) - hl, Math.abs(-rx * uz + rz * ux) - hw);
+      if (out > ease) continue;
+      let d = depth * Math.min(1, Math.max(0, 1 - out / ease));
+      if (d <= 0) continue;
+      // (the loose layers first, from the top)
+      for (let k = lN[i] - 1, base = i * LAYERS; k >= 0 && d > 0; k--) { const take = Math.min(lH[base + k] * 0.5, d); lH[base + k] -= take; d -= take; if (take > most) most = take; }
+      if (d > 0) { this.nat[i] -= d; most = Math.max(most, d); }
+      this._sumLoose(i);
+    }
+    if (most > 0) this._touch(b.x0, b.z0, b.x1, b.z1);
+    return most;
+  }
   compactStep(x, z, dx, dz, w, len, gain = 0.06) {
     const { nx: n, conc, loose, comp, lH, lM, lN } = this;
     const ax = -dz, az = dx, b = this.cellBox(x, z, Math.hypot(w, len) / 2);

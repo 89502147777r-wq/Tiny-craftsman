@@ -1359,7 +1359,7 @@ export function buildFacade(F, rec, live, recG = null) {
   const gm = new Geo(); sheet(gm, F, cellsCut(F, meshCells, OFF.emb), OFF.emb, [500, 500]); add(gm.mesh(mat('emb', () => stdMat(meshTex(), {}, 2))));
   // the plaster: wet (smooth, the colour) → floated (its texture, the way the float went)
   // (a recess's ceiling: lit by the ground's warm bounce only — its white a shade cooler, read white not khaki, the realist 380)
-  const cK = F.ceil ? 'C' : '', cX = F.ceil ? { color: new THREE.Color(0.92, 0.98, 1.12) } : {};
+  const cK = F.ceil ? 'C' : '', cX = F.ceil ? { color: new THREE.Color(1.12, 1.24, 1.62) } : {};
   for (const [variant, set] of Object.entries(pl)) {
     const [tex, col] = variant.split(':');
     const wet = new Set([...set].filter((k) => !fl.v.has(k) && !fl.h.has(k)));

@@ -2019,4 +2019,13 @@ export default {
 "Сначала залейте перекрытие": "Cast the slab first",
 "Нет свободного края": "No free edge",
 "Парапет террасы: тяните из лотка к залитому перекрытию — по его свободному краю (не под стенами) встанет опалубка бетонного бортика 200 × 450 мм на выпусках из плиты; потом каркас («Каркас» из лотка) и бетон шлангом": "A terrace upstand: drag from the tray to a cast slab — the formwork of a concrete upstand 200 × 450 mm goes up along its free edge (not under the walls), on the bars left out of the slab; then the cage («Cage» from the tray) and the concrete by the hose",
+"Свес с одной стороны": "Overhang on one side",
+"Свес со всех сторон": "Overhang all round",
+"Свес перекрытия изменён: {0} м², {1}": "Slab overhang changed: {0} m², {1}",
+"Свес перекрытия: {0} — отпустите": "Slab overhang: {0} — let go",
+"Здесь опалубка перекрытия уже стоит, {0}": "The slab formwork is already here, {0}",
+"Здесь опалубка перекрытия уже стоит, без свеса": "The slab formwork is already here, no overhang",
+"Здесь опалубка перекрытия уже стоит — свес меняется касанием у той стороны (ползунок «Свес»)": "The slab formwork is already here — touch near a side to change its overhang (the “Overhang” slider)",
+", свес — со всех сторон": ", the overhang all round",
+", свес — с той стороны, где коснулись": ", the overhang on the side you touched",
 };

@@ -15,6 +15,7 @@ const KIND = {
   rubble: { color: 0xb8a58a, opacity: 0.55, size0: 2, size1: 10, rise: 0.5, life: 6 },
   // (the air pushed out from under a falling slab: a ring of dust running out along the ground — fast, stopping in a second)
   // (concrete cracked by a bucket: a little grey dust, low, gone in a second — damp ground hardly dusts: the realist)
+  crush: { color: 0xcfcac0, opacity: 0.4, size0: 0.12, size1: 0.5, rise: 0.06, life: 1.5 },   // (a unit crushed under a machine: 0,3–0,5 m, 1–2 s)
   chip: { color: 0xa8a49c, opacity: 0.35, size0: 0.15, size1: 0.9, rise: 0.08, life: 0.9 },
   ring: { color: 0xb8a58a, opacity: 0.8, size0: 1.2, size1: 6, rise: 0.08, life: 3.5, damp: 2.6 },
 };

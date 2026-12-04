@@ -932,7 +932,7 @@ export class MachineTool {
     const g0 = t.heightAt(x, z), tall = R(kind === 'truck' ? 3.3 : 3.0);
     const rects = bucketY != null ? [[a0, bA, null], [bA, a1, bucketY]] : [[a0, a1, null]];
     for (const [r0, r1, over] of rects) {
-      const ca = (r0 + r1) / 2, ha = R((r1 - r0) / 2), hb2 = R(hb), ok = (b) => !b.flat && b.bot < g0 + tall && (over == null || b.top > over);
+      const ca = (r0 + r1) / 2, ha = R((r1 - r0) / 2), hb2 = R(hb), ok = (b) => !b.flat && !(b._free && b._free === this._pushId) && b.bot < g0 + tall && (over == null || b.top > over);   // (_free: shoved out of the way this very step (shove.js) — clear of the outline already, by 2 mm)
       if (this._hitBoxes(x + fx * R(ca), z + fz * R(ca), fx, fz, ha, hb2, ok)) { this._hitMat = this._hitB?.mat; return false; }
       // (masonry, blocks lying about, pallets: the same rectangle, 2 cm out, exactly — the outline's points every 0,2 m let a block's
       // corner in between them by 60–70 mm coming at it at 30–45°: the realist)
@@ -1084,7 +1084,7 @@ export class MachineTool {
     const g = t.heightAt(x, z);
     let top = -Infinity;
     // (formwork, rebar, columns… — only what stands over the ground there: a cage under the concrete poured over it is not in the way)
-    for (const b of l) { if (b.flat) continue; const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m && b.bot < g + R(2.5) && b.top > top && (!b.over || b.top > g + R(0.02))) top = b.top; }
+    for (const b of l) { if (b.flat || (b._free && b._free === this._pushId)) continue; const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m && b.bot < g + R(2.5) && b.top > top && (!b.over || b.top > g + R(0.02))) top = b.top; }
     return top;
   }
   // the rest that stands on the plot and a machine must not go through (the owner, 362: «техника не видит ни опалубку, ни арматуру,

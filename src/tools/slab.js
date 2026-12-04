@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
+import { LANG } from '../i18n/i18n.js';
 import { COL_SECS, secOf, axisAt, colTop, castDone } from '../world/columns.js';
 import { findBelt, plan, toWorld, toFrame, beltContains, rle, unrle, snapS } from './belt.js';
-import { boxOf } from './freeBrick.js';
+import { boxOf, unitBoxes } from './freeBrick.js';
 
 // The floor slab (монолитное перекрытие) cast on the top of the walls (or on a cast ring
 // beam), as on site: the formwork deck — film-faced plywood on timber beams (secondary
@@ -47,8 +48,18 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     base = B.rec; T = base.top;
     // a ring beam already on these walls: the slab goes on it, not under it
     if (belts.some((b) => !isSlab(b) && Math.abs(b.top - T) < MM(20) && beltContains(b, p.x, p.z))) return null;
+    // separate pieces of masonry at this level (the owner, 2026-12-04: an L-corner, a wall, two piers — «хотел сделать перекрытие, но
+    // не смог»): the ring under the finger is only its own piece; the slab goes over all of them — the rectangle of their outer faces —
+    // when what the walls close round (as before) is under 60 % of it and no point of it is further than SLAB.open / 2 from the masonry
+    if (!opts._raw) {
+      const H = rawPieces(app, base, T);
+      if (H) {
+        const old = findSlab(app, p, screen, finger, 0, { ...opts, cants: null, fcants: null, _raw: true });
+        if (!old || old.inside < 0.6 * H.cells) { base = H.base; opts = { ...opts, _hull: true }; }
+      }
+    }
   }
-  const cmax = Math.max(cantMm, ...(opts.cants || []).map((q) => q[2]));
+  const cmax = Math.max(cantMm, ...(opts.cants || opts.fcants || []).map((q) => q[2]));
   const c = MM(SLAB.cell), R = Math.round(MM(opts.bridge ? opts.bridge / 2 : 1600) / c), pad = Math.ceil(MM(cmax) / c) + 1;   // (opts.bridge: the widest gap in the walls the slab closes over — a ring beam bridging glass 2 × 2,5 m round a pier)   // (R: openings up to 3,2 m in the top course are bridged)
   const W = Math.ceil(base.ni * base.c / c), Hh = Math.ceil(base.nj * base.c / c), ni = W + 2 * pad, nj = Hh + 2 * pad;
   const at = (i, j) => toWorld(base, (i - pad + 0.5) * c, (j - pad + 0.5) * c);
@@ -120,12 +131,20 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   }
   const m = new Uint8Array(ni * nj);
   for (let k = 0; k < m.length; k++) m[k] = out[k] ? 0 : 1;
+  // separate pieces of masonry (the owner, 2026-12-04: an L-corner, a wall, two piers — «хотел сделать перекрытие, но не смог»): no
+  // ring closes round anything, the slab is over all of them — the rectangle of their outer faces. Taken when the walls are two pieces
+  // or more and what they close round is under 60 % of that rectangle (a house of one ring, an L-shaped one, a U: as before), and no
+  // point of it is further than SLAB.open / 2 from the masonry (a slab's span)
+  let inside = 0; for (let k = 0; k < m.length; k++) inside += m[k];
+  const hull = !!opts._hull;
+  if (hull) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m[j * ni + i] = 1;
+  // the side nearest the finger (a cantilever goes there; a tap on a slab's formwork changes that side's overhang)
+  const [ps, pt] = toFrame(base, p.x, p.z), fi = ps / c + pad - 0.5, fj = pt / c + pad - 0.5;
+  const side = [[1, 0, i1 - fi], [-1, 0, fi - i0], [0, 1, j1 - fj], [0, -1, fj - j0]].reduce((a, b) => (Math.abs(b[2]) < Math.abs(a[2]) ? b : a)).slice(0, 2);
   // the cantilever: past the wall on the side of the house nearest the finger, the whole width
   let cant = null;
-  if (cantMm > 0) {
-    const [ps, pt] = toFrame(base, p.x, p.z), fi = ps / c + pad - 0.5, fj = pt / c + pad - 0.5;
-    const sides = [[1, 0, i1 - fi], [-1, 0, fi - i0], [0, 1, j1 - fj], [0, -1, fj - j0]];
-    const [ds, dt] = sides.reduce((a, b) => (Math.abs(b[2]) < Math.abs(a[2]) ? b : a));
+  if (cantMm > 0 && !opts.fcants) {
+    const [ds, dt] = side;
     const n = Math.round(MM(cantMm) / c);
     for (let k = 1; k <= n; k++) {
       if (ds) { const i = ds > 0 ? i1 + k : i0 - k; for (let j = j0; j <= j1; j++) m[j * ni + i] = 1; }
@@ -134,9 +153,9 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     cant = [ds, dt, cantMm];
   }
   let cants = null;
-  if (opts.cants?.length) {
-    // (each given way in the frame of the walls: the side it points to most)
-    const fr = opts.cants.map(([dx, dz, mm]) => { const [a, b] = toFrame(base, base.o[0] + dx, base.o[1] + dz), [a0, b0] = toFrame(base, base.o[0], base.o[1]), s1 = a - a0, t1 = b - b0; return Math.abs(s1) >= Math.abs(t1) ? [Math.sign(s1), 0, mm] : [0, Math.sign(t1), mm]; });
+  if (opts.cants?.length || opts.fcants) {
+    // (each given way in the frame of the walls: the side it points to most; opts.fcants — given in the frame already: [ds, dt, mm])
+    const fr = opts.fcants ? opts.fcants.filter((q) => q[2] > 0) : opts.cants.map(([dx, dz, mm]) => { const [a, b] = toFrame(base, base.o[0] + dx, base.o[1] + dz), [a0, b0] = toFrame(base, base.o[0], base.o[1]), s1 = a - a0, t1 = b - b0; return Math.abs(s1) >= Math.abs(t1) ? [Math.sign(s1), 0, mm] : [0, Math.sign(t1), mm]; });
     for (const [ds, dt, mm] of fr) {
       const n = Math.round(MM(mm) / c);
       for (let k = 1; k <= n; k++) {
@@ -150,7 +169,7 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
       const na = Math.round(MM(A[2]) / c), nb = Math.round(MM(B[2]) / c);
       for (let a = 1; a <= na; a++) for (let b2 = 1; b2 <= nb; b2++) { const i = A[0] > 0 ? i1 + a : i0 - a, j = B[1] > 0 ? j1 + b2 : j0 - b2; m[j * ni + i] = 1; }
     }
-    cants = fr; cant = null;
+    cants = fr.length ? fr : null; cant = null;
   }
   // cropped to what is in it
   let a0 = ni, a1 = -1, b0 = nj, b1 = -1;
@@ -172,7 +191,45 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   rec.clip = slabClip(rec, app.objects.all('unit'), belts);
   liftHoles(app, rec);
   const exists = belts.some((b) => isSlab(b) && Math.abs(b.top - rec.top) < MM(30) && beltContains(b, p.x, p.z));
-  return { rec, n, area: n * (SLAB.cell / 1000) ** 2, exists };
+  return { rec, n, area: n * (SLAB.cell / 1000) ** 2, exists, side, hull, inside: inside * (c / MM(SLAB.cell)) ** 2 };
+}
+
+// (separate pieces of masonry under one slab: the units with their tops at T and square to the walls' frame, in a grid of the slab's
+// cells over their bounds — ≥ 2 pieces (touching across a joint is one), every cell of the bounds within SLAB.open / 2 of them →
+// { base: a ring-like plan of them (o, u, c, ni, nj, mask — what findSlab reads), cells: the bounds' count of cells } — or null)
+function rawPieces(app, ref, T) {
+  // (one frame whichever piece is under the finger: of the walls' four ways the one nearest +x — a wall along z and a pier along x give
+  // the same slab, its sides the same; an overhang set on one side is found again from another piece)
+  let [ux, uz] = ref.u; while (!(ux > Math.abs(uz) - 1e-9)) [ux, uz] = [uz, -ux];
+  const c = MM(SLAB.cell), yaw0 = Math.atan2(-uz, ux);
+  const boxes = unitBoxes(app).filter((b) => b.u.kind !== 'prop' && Math.abs(b.top - T) < MM(15) && Math.abs(Math.sin(2 * (b.yaw - yaw0))) < 0.05);
+  if (boxes.length < 2) return null;
+  const F = boxes.map((b) => { const s = b.x * ux + b.z * uz, t = -b.x * uz + b.z * ux, par = Math.abs(Math.cos(b.yaw - yaw0)) > 0.7; return { s, t, hs: par ? b.hl : b.hw, ht: par ? b.hw : b.hl }; });
+  const s0 = Math.min(...F.map((f) => f.s - f.hs)), t0 = Math.min(...F.map((f) => f.t - f.ht)), s1 = Math.max(...F.map((f) => f.s + f.hs)), t1 = Math.max(...F.map((f) => f.t + f.ht));
+  const ni = Math.ceil((s1 - s0) / c - 1e-6), nj = Math.ceil((t1 - t0) / c - 1e-6);
+  if (ni * nj > 250000 || ni < 2 || nj < 2) return null;
+  const m = new Uint8Array(ni * nj), e = MM(4);
+  for (const f of F) {
+    const i0 = Math.max(0, Math.ceil((f.s - f.hs - e - s0) / c - 0.5)), i1 = Math.min(ni - 1, Math.floor((f.s + f.hs + e - s0) / c - 0.5));
+    const j0 = Math.max(0, Math.ceil((f.t - f.ht - e - t0) / c - 0.5)), j1 = Math.min(nj - 1, Math.floor((f.t + f.ht + e - t0) / c - 0.5));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m[j * ni + i] = 1;
+  }
+  // the pieces (8 ways round)
+  const lab = new Uint8Array(ni * nj); let n = 0;
+  for (let k0 = 0; k0 < ni * nj && n < 2; k0++) {
+    if (!m[k0] || lab[k0]) continue;
+    n++; const st = [k0]; lab[k0] = 1;
+    while (st.length) { const k = st.pop(), i = k % ni, j = (k / ni) | 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= ni || b >= nj) continue; const q = b * ni + a; if (m[q] && !lab[q]) { lab[q] = 1; st.push(q); } } }
+  }
+  if (n < 2) return null;
+  // (every cell of the bounds within reach of the masonry: two passes of the chamfer distance)
+  const d = new Float32Array(ni * nj), reach = MM(SLAB.open / 2) / c;
+  for (let k = 0; k < d.length; k++) d[k] = m[k] ? 0 : 1e9;
+  for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) { const k = j * ni + i; let v = d[k]; if (i) v = Math.min(v, d[k - 1] + 1); if (j) v = Math.min(v, d[k - ni] + 1); if (i && j) v = Math.min(v, d[k - ni - 1] + 1.4142); if (j && i < ni - 1) v = Math.min(v, d[k - ni + 1] + 1.4142); d[k] = v; }
+  for (let j = nj - 1; j >= 0; j--) for (let i = ni - 1; i >= 0; i--) { const k = j * ni + i; let v = d[k]; if (i < ni - 1) v = Math.min(v, d[k + 1] + 1); if (j < nj - 1) v = Math.min(v, d[k + ni] + 1); if (i < ni - 1 && j < nj - 1) v = Math.min(v, d[k + ni + 1] + 1.4142); if (j < nj - 1 && i) v = Math.min(v, d[k + ni - 1] + 1.4142); d[k] = v; }
+  for (let k = 0; k < d.length; k++) if (d[k] > reach) return null;
+  const o = [ux * s0 - uz * t0, uz * s0 + ux * t0];
+  return { base: { id: `pieces:${o[0].toFixed(5)}:${o[1].toFixed(5)}:${ni}x${nj}`, o, u: [ux, uz], c, ni, nj, mask: rle(m), top: T }, cells: ni * nj };
 }
 
 // The slab on cast columns / piles (a slab on piles, a terrace on columns): the column under the
@@ -229,6 +286,7 @@ export function findPileSlab(app, p, screen, finger, belts = app.objects.all('be
   const exists = belts.some((b) => isSlab(b) && Math.abs(b.top - rec.top) < MM(30) && beltContains(b, tops[0].x, tops[0].z));
   return { rec, n, area: n * (SLAB.cell / 1000) ** 2, exists };
 }
+
 
 // the openings over the lifts under a slab being set out (the shaft inside its posts, + 20 mm all round):
 // in the formwork before the concrete, as on site; flagged [.., 1] — a lift's (no skylight on a roof there)
@@ -520,4 +578,13 @@ export function slabHole(b, x0, z0, x1, z1, notch = false) {
 }
 
 // the cantilever as words: «консоль 1,5 м»
-export const cantText = (b) => (b?.cants ? (b.cants.length === 4 && b.cants.every((q) => q[2] === b.cants[0][2]) ? `консоль ${(b.cants[0][2] / 1000).toFixed(1).replace('.', ',')} м кругом` : `консоли ${b.cants.map((q) => (q[2] / 1000).toFixed(1).replace('.', ',')).join(' и ')} м`) : b?.cant ? `консоль ${(b.cant[2] / 1000).toFixed(1).replace('.', ',')} м` : 'без консоли');
+// (an overhang under 1 m reads as «свес … мм», a longer one — «консоль … м»; the numbers change — written in the language itself)
+const EN_ = () => LANG === 'en';
+const cantLen = (mm) => (mm < 1000 ? `${mm} ${EN_() ? 'mm' : 'мм'}` : `${(mm / 1000).toFixed(1).replace('.', EN_() ? '.' : ',')} ${EN_() ? 'm' : 'м'}`);
+const cantWord = (mm) => (mm < 1000 ? (EN_() ? 'overhang' : 'свес') : (EN_() ? 'cantilever' : 'консоль'));
+export const cantText = (b) => {
+  const C = cantsOf(b);
+  if (!C.length) return EN_() ? 'no overhang' : 'без свеса';
+  if (C.length === 4 && C.every((q) => q[2] === C[0][2])) return `${cantWord(C[0][2])} ${cantLen(C[0][2])} ${EN_() ? 'all round' : 'кругом'}`;
+  return C.map((q) => `${cantWord(q[2])} ${cantLen(q[2])}`).join(', ');
+};

@@ -714,7 +714,7 @@ export class UI {
         dpcG,
         G('masonry', 'Кладка', masonry, null, C('', has('block', 'brick', 'ublock', 'cinder'))),
         G('lintel', 'Перемычки', [K('lintel', 'Готовая перемычка'), K('lform', 'Опалубка перемычки'), K('prop', 'Подпорка'), K('ucage', 'Каркас')], null, C('', has('lintel', 'lform', 'prop', 'ucage'))),
-        G('mono', 'Монолит', [K('belt', 'Опалубка пояса'), K('studs', 'Шпильки'), G('slab', 'Перекрытие', [[0, 'Без консоли'], [1500, 'Консоль 1,5 м'], [3000, 'Консоль 3 м'], [3500, 'Консоль 3,5 м']].map(([v, l]) => C(l, has('slab') && (s.slabCant || 0) === v, () => lay({ wallKind: 'slab', slabCant: v }))), null, K('slab', 'Перекрытие')), K('upstand', 'Парапет')], null, C('', has('belt', 'studs', 'slab', 'upstand'))),
+        G('mono', 'Монолит', [K('belt', 'Опалубка пояса'), K('studs', 'Шпильки'), G('slab', 'Перекрытие', [C('Свес с одной стороны', has('slab') && s.slabSides !== 'all', () => lay({ wallKind: 'slab', slabSides: 'one' })), C('Свес со всех сторон', has('slab') && s.slabSides === 'all', () => lay({ wallKind: 'slab', slabSides: 'all' }))], null, K('slab', 'Перекрытие')), K('upstand', 'Парапет')], null, C('', has('belt', 'studs', 'slab', 'upstand'))),
         del(),
       ];
     }
@@ -785,6 +785,7 @@ export class UI {
     if (this._fenceSlider(el)) return;
     if (this._pathSliders(el)) return;
     if (this._colSliders(el)) return;
+    if (this._slabSlider(el)) return;
     const o = app.tool === 'mark' ? app.markTool.rec : null;
     el.hidden = !o;
     if (!o) { this._paramKey = null; return; }
@@ -808,6 +809,25 @@ export class UI {
     $('p-depth').textContent = `${o.depth} мм · ${real(o.depth).toFixed(0)} см`;
     const w = $('p-width-r');
     if (w) { if (document.activeElement !== w) w.value = Math.round(o.width * 1000); $('p-width').textContent = `${(o.width * 1000).toFixed(0)} мм · ${(o.width * MODEL_SCALE * 100).toFixed(0)} см`; }
+  }
+
+  // «Монолит → Перекрытие»: the overhang past the walls' outer faces (0 — flush; under 1 m a «свес», longer — a cantilever)
+  _slabSlider(el) {
+    const app = this.app, on = app.tool === 'wall' && app.settings.wallKind === 'slab' && this.navLevel === 'chips' && this.navPath.includes('slab');
+    if (!on) { if (this._paramKey === 'slab') { this._paramKey = null; el.hidden = true; } return false; }
+    const en = LANG === 'en', out = (v) => (v ? (v < 1000 ? `${v} ${en ? 'mm' : 'мм'}` : `${(v / 1000).toFixed(2).replace(/0$/, '').replace('.', en ? '.' : ',')} ${en ? 'm' : 'м'}`) : (en ? '0 — flush with the walls' : '0 — заподлицо со стенами'));
+    el.hidden = false;
+    if (this._paramKey !== 'slab') {
+      this._paramKey = 'slab';
+      el.innerHTML = `<label data-notr><span>${en ? 'Overhang' : 'Свес'}</span> <output id="p-sc"></output><input id="p-sc-r" type="range" min="0" max="3500" step="50"></label>`;
+      const r = $('p-sc-r');
+      r.addEventListener('input', () => { app.settings.slabCant = +r.value; $('p-sc').textContent = out(+r.value); });
+      r.addEventListener('change', () => { app.settings.slabCant = +r.value; app.applySettings?.(); this.refresh(); });
+    }
+    const r = $('p-sc-r'), v = app.settings.slabCant || 0;
+    if (document.activeElement !== r && +r.value !== v) r.value = v;
+    $('p-sc').textContent = out(v);
+    return true;
   }
 
   // «Колонны и сваи → Размеры»: the sliders — the section, the height (courses), the slope, its side —

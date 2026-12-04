@@ -2074,6 +2074,10 @@ if (want('2us')) {
       L: [[-2150, -2000, 2150, -2000], [-2000, -1850, -2000, 2000]],
       Lhouse: [[-4150, -4000, 4150, -4000], [4000, -3850, 4000, 150], [3850, 0, -150, 0], [0, 150, 0, 4150], [-150, 4000, -3850, 4000], [-4000, 4150, -4000, -3850]],
       Uwide: [[-3650, -2000, 3650, -2000], [3500, -1850, 3500, 2000], [-3500, -1850, -3500, 2000]],
+      // (the owner's screenshots, 2026-12-04: an L-corner, a wall with a short return, a pier, a short wall — separate pieces)
+      pieces: [[-2150, -2000, -950, -2000], [-2000, -1850, -2000, -650], [2150, -2000, 1250, -2000], [2000, -1850, 2000, -150], [-650, 2000, 50, 2000], [2000, 750, 2000, 2150]],
+      // (two walls far apart, 8 m: no slab between — over 6 m of span)
+      far: [[-4150, -4000, 4150, -4000], [-4150, 4000, 4150, 4000]],
     };
     const out = {};
     for (const [k, segs] of Object.entries(shapes)) {
@@ -2082,12 +2086,29 @@ if (want('2us')) {
       if (k === 'U') { const C = SL.findSlab(tc, new THREE.Vector3(MM(x0 + 300), top, MM(z0)), null, null, 1500); out.Ucant = C ? +C.area.toFixed(1) : null;
         // (the middle of the U under the slab)
         const b = F.rec, B = await import('/src/tools/belt.js'); out.Umiddle = B.beltContains(b, 0, MM(1500)); }
+      if (k === 'pieces') {
+        // from every piece the same slab; the three ways of the owner: flush, an overhang on the side touched (then another), all round
+        out.fromEach = [[-1500, -2000], [2000, -1000], [-300, 2000], [2000, 1500]].map(([x, z]) => { const G = SL.findSlab(tc, new THREE.Vector3(MM(x), top, MM(z)), null, null, 0); return G ? +G.area.toFixed(2) : null; });
+        out.clip = F && F.rec.clip.map((v) => Math.round(v / S));
+        const wt = tc.wallTool, st = tc.settings, at = (x, z) => new THREE.Vector3(MM(x), top, MM(z)), put = (G) => { if (G?.replace) tc.objects.remove(G.replace); if (G) tc.objects.add(G.rec); };
+        st.slabSides = 'one'; st.slabCant = 0; const F0 = wt._slabAt(at(-1500, -2000), null, null); put(F0);
+        st.slabCant = 300; const F1 = wt._slabAt(at(2000, 1500), null, null); put(F1);
+        const F2 = wt._slabAt(at(-1500, -2000), null, null); put(F2);
+        st.slabCant = 0; const F3 = wt._slabAt(at(2000, 1500), null, null); put(F3);
+        st.slabSides = 'all'; st.slabCant = 300; const F4 = wt._slabAt(at(-300, 2000), null, null); put(F4);
+        st.slabSides = 'one'; st.slabCant = 0;
+        out.ways = { flush: F0 && +F0.area.toFixed(2), side: F1 && [F1.replace != null, +F1.area.toFixed(2), F1.rec.cants, F1.why || null, F1.side, F1.exists], two: F2 && [F2.replace != null, +F2.area.toFixed(2), (F2.rec.cants || []).length], back: F3 && [F3.replace != null, +F3.area.toFixed(2), (F3.rec.cants || []).length], all: F4 && [+F4.area.toFixed(2), (F4.rec.cants || []).length], slabs: tc.objects.all('belt').length };
+      }
     }
     return out;
   });
   check('a U of walls 4 × 4 m (open on one side): the slab over all of it — within 1 m² of the closed box, its middle under the slab; with a 1,5 m cantilever + 6,4 m²', o.U >= o.box - 1 && o.Umiddle && Math.abs(o.Ucant - o.U - 6.45) < 0.6, JSON.stringify(o));
   check('side walls of unequal length: closed at the shorter one\'s end (> 14 m²)', o.Uuneven > 14, JSON.stringify(o));
   check('an L (walls at one end of the open sides), an L-shaped house, a U wider than 6 m: not closed over (as before: 2,4 / 52,9 / 4,5 m²)', o.L < 3 && Math.abs(o.Lhouse - 52.9) < 1 && o.Uwide < 6, JSON.stringify(o));
+  // (the owner, 2026-12-04: «хотел сделать перекрытие, но не смог» — separate pieces: 1 flush, 2 an overhang on some sides, 3 all round)
+  check('separate pieces of masonry (an L, a wall, a pier, a short wall): from any of them one slab over all, flush with their outer faces (4,3 × 4,3 m = 18,5 m²)', o.fromEach.every((a) => a != null && Math.abs(a - 18.49) < 0.5) && Math.abs(o.clip[0] - o.clip[2]) > 0, JSON.stringify({ fromEach: o.fromEach, clip: o.clip }));
+  check('…an overhang of 300 on the side touched — then on another, then taken off the first; 300 all round = 4,9 × 4,9 m (one formwork, replaced)', o.ways.flush && Math.abs(o.ways.side[1] - 18.49 - 1.29) < 0.3 && o.ways.side[0] && o.ways.two[0] && o.ways.two[2] === 2 && o.ways.back[2] === 1 && Math.abs(o.ways.all[0] - 24.01) < 0.6 && o.ways.all[1] === 4 && o.ways.slabs === 1, JSON.stringify(o.ways));
+  check('…two walls 8 m apart: no slab between them (a span over 6 m)', (o.far || 0) < 8, JSON.stringify({ far: o.far }));
   check('slab over three walls: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
@@ -2201,29 +2222,54 @@ if (want('2bk')) {
     // D: the bucket lifted, a brick lying flat under the left wheels — run over whole, pressed in, the machine rocking 1,5–3°
     const wz = (mt._loaderDims().hb - 0.2);
     pose(-1); { const u = unit(-1.4, wz, [0.25, 0.065, 0.12], {}, 'brick'), r = run(), v = tc.objects.get(u.id);
-      out.brick = v ? { whole: true, moved: +Math.hypot(v.p[0] * SC + 1.4, v.p[2] * SC - wz).toFixed(3), topMm: Math.round((v.p[1] * SC + 0.0325 - g(v.p[0] * SC, v.p[2] * SC) * SC) * 1000), roll: +r.roll.toFixed(2) } : { whole: false }; clear(); }
+      out.brick = v ? { whole: true, moved: +Math.hypot(v.p[0] * SC + 1.4, v.p[2] * SC - wz).toFixed(3), topMm: Math.round((v.p[1] * SC + 0.0325 - g(v.p[0] * SC + 0.4, v.p[2] * SC) * SC) * 1000), roll: +r.roll.toFixed(2) } : { whole: false }; clear(); }
+    // the rubble of a crush (world/rubble.js, as drawn): its pieces — count, volume with the crumbs, shares, tops over the ground before,
+    // the break faces' share of their area, right-angled or not, where they lie in the strip, the ground pressed under them
+    const rubble = (C) => {
+      frames(2); const r = tc.objects.all('rubble').find((q) => q.seed === C.rec.seed), L = r && tc.rubbleView.lays.get(r.id); if (!L) return null;
+      const cl = (await0.cl(r.kind)).material, V = L.pieces.map((q) => q.vol), sum = V.reduce((x, y) => x + y, 0);
+      let brk = 0, all = 0, square = 0;
+      for (const pc of L.pieces) {
+        let b1 = 0, a1 = 0;
+        pc.g.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, A = new (o.geometry.attributes.position.array.constructor)(0); void A; for (let i = 0; i < P.count; i += 3) { const v0 = [P.getX(i), P.getY(i), P.getZ(i)], v1 = [P.getX(i + 1), P.getY(i + 1), P.getZ(i + 1)], v2 = [P.getX(i + 2), P.getY(i + 2), P.getZ(i + 2)], e1 = v1.map((x, k) => x - v0[k]), e2 = v2.map((x, k) => x - v0[k]), c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], ar = Math.hypot(...c) / 2; a1 += ar; if (o.material !== cl) b1 += ar; } });
+        brk += b1; all += a1;
+        // (all its faces the unit's own, none broken: a box — right-angled)
+        if (b1 < a1 * 0.02) square++;
+      }
+      const tops = L.pieces.map((q) => (q.top - C.g) / C.h), inStrip = L.pieces.every((q) => q.box[0] >= -L.la - 0.05 * M - 1e-6 && q.box[2] <= L.la + 0.25 * M + 1e-6 && q.box[1] >= -L.wc - 0.05 * M - 1e-6 && q.box[3] <= L.wc + 0.05 * M + 1e-6);
+      const dents = L.pieces.map((q) => { const [x, z] = q.c, here = t.heightAt(x, z), around = t.heightAt(x + 0.6 * M * r.dir[1], z - 0.6 * M * r.dir[0]); return Math.round((around - here) * SC * 1000); });
+      const bottoms = L.pieces.map((q) => Math.round((q.bot - t.heightAt(...q.c)) * SC * 1000));
+      const over = L.pieces.map((q) => Math.round(Math.max(-L.la - q.box[0], q.box[2] - L.la - 0.2 * M, -L.wc - q.box[1], q.box[3] - L.wc) * SC * 1000));
+      return { over, grown: L.grown, needM2: +(L.need * SC * SC).toFixed(3), ry: Math.round((r.y - r.g) * SC * 1000), atC: Math.round((t.heightAt(r.p[0], r.p[2]) - r.g) * SC * 1000), dims: L.pieces.map((q) => [Math.round((q.box[2] - q.box[0]) * SC * 1000), Math.round((q.box[3] - q.box[1]) * SC * 1000), Math.round(q.h * SC * 1000)]), la: Math.round(L.la * SC * 1000), wc: Math.round(L.wc * SC * 1000), n: L.pieces.length, vol: +(sum + r.crumb).toFixed(3), crumb: r.crumb, maxShare: +Math.max(...V).toFixed(2), spread: +(Math.max(...V) / Math.min(...V)).toFixed(1), topH: +Math.max(...tops).toFixed(2), breakShare: +(brk / all).toFixed(2), square, inStrip, dents, bottoms, grains: L.grains.length, units: tc.objects.all('unit').length };
+    };
+    const await0 = { cl: (k) => (/^brick/.test(k) ? tc.wallView.bricks : k === 'cinder' ? tc.wallView.cinders : tc.wallView.blocks) };
     // E: the bucket lifted, a block under the wheels pinned against a block on set mortar: crushed — 2…5 pieces, the volume kept (± 3 %)
     pose(-1); { const a = unit(-1.4, wz, GB), b2 = unit(-1.4 + 0.6 + 0.005, wz, GB, { bedT: 0.01 * M, t: tc.clock - 1e4 }); const r = run(), C = (mt.shove?.log || []).find((c) => c.id === a.id);
-      const P = C ? C.pieces.map((q) => q.s[0] * q.s[1] * q.s[2]) : [];
-      out.crushW = C ? { gone: !tc.objects.get(a.id), n: C.n, vol: +((P.reduce((x, y) => x + y, 0) / C.V) + C.crumb).toFixed(3), crumb: +C.crumb.toFixed(3), maxShare: +(Math.max(...P) / C.V).toFixed(2), topH: +Math.max(...C.pieces.map((q) => (q.p[1] + q.s[1] / 2 - C.g) / C.h)).toFixed(2) } : null;
-      clear(); }
+      out.crushW = C ? { gone: !tc.objects.get(a.id), ...rubble(C) } : null;
+      clear(); for (const q of tc.objects.all('rubble')) tc.objects.remove(q.id); }
     // F: the excavator driving over a block with its track: crushed — 4…10 pieces, 10–20 % crumbs, pressed in (tops ≤ 0,4 of it)
     mt.exit?.(); frames(2);
     mt.enter('excavator'); for (let i = 0; i < 400 && !(mt.driving && mt.drv === 'excavator'); i++) await new Promise((r) => setTimeout(r, 50));
     mt.loader?.place?.(t, 12 * M, 9 * M, 0);
-    { const E = mt.exc, ET = E.track; E.place(t, -4 * M, 0, 0); mt.setExcMode('drive'); frames(3); const tz = (ET ? ET.w * SC / 2 : 1.2) - 0.35;
-      const u = unit(-4 + (ET ? ET.x1 * SC : 0.5) + 1.0, tz, GB); frames(1); mt.joystick('l', 0, -1); frames(220); mt.joystick('l', 0, 0); frames(10);
-      const C = (mt.shove?.log || []).find((c) => c.id === u.id), P = C ? C.pieces.map((q) => q.s[0] * q.s[1] * q.s[2]) : [];
-      out.crushT = C ? { n: C.n, crumb: +C.crumb.toFixed(3), vol: +((P.reduce((x, y) => x + y, 0) / C.V) + C.crumb).toFixed(3), topH: +Math.max(...C.pieces.map((q) => (q.p[1] + q.s[1] / 2 - C.g) / C.h)).toFixed(2) } : { crushed: false, drove: +((E.x * SC) + 4).toFixed(2) }; }
+    { const E = mt.exc, ET = E.track; E.place(t, -4 * M, 0, 0); mt.setExcMode('drive'); frames(3); const tz = (ET ? ET.w * SC / 2 : 1.2) - 0.3;
+      const u = unit(-4 + (ET ? ET.x1 * SC : 0.5) + 1.0, tz, GB), mid = unit(-4 + (ET ? ET.x1 * SC : 0.5) + 1.0, 0, GB); frames(1); mt.joystick('l', 0, -1); frames(220); mt.joystick('l', 0, 0); frames(10);
+      const C = (mt.shove?.log || []).find((c) => c.id === u.id), m2 = tc.objects.get(mid.id);
+      out.crushT = C ? rubble(C) : { crushed: false, drove: +((E.x * SC) + 4).toFixed(2) };
+      // G: a block on the excavator's axis, between its tracks — under its frame: whole, where it was
+      out.between = { whole: !!m2, movedMm: m2 ? Math.round(Math.hypot(m2.p[0] * SC - mid.p[0] * SC, m2.p[2] * SC - mid.p[2] * SC) * 1000) : null, drove: +((E.x * SC) + 4).toFixed(2) }; }
     return out;
     } catch (e) { return { ...out, err: e.stack }; }
   });
   if (o.err) console.log('ERR', o.err);
-  check('a block lying loose before the loader\'s bucket (380, the realist): shoved along all the way — on ≥ 90 % of the drive after it is met, ≤ 0,3 m aside, in the ground ≤ 15 mm, the bucket ≤ 5 mm into it; no nod, the drive ≥ 95 % of the free one; its size kept', o.shove.moved >= 0.9 * (o.shove.trav - 2.0) && o.shove.side <= 0.3 && o.shove.sinkMm >= -15 && o.shove.intoMm <= 5 && o.shove.nod === 0 && o.shove.trav >= 0.95 * o.shove.free && o.shove.size.join() === '600,250,300', JSON.stringify(o.shove));
+  check('a block lying loose before the loader\'s bucket (380, the realist): shoved along all the way — on ≥ 90 % of the drive after it is met, ≤ 0,3 m aside, in the ground ≤ 15 mm, the bucket against it (0–5 mm of air, ≤ 5 mm into it); no nod, the drive ≥ 95 % of the free one; its size kept', o.shove.moved >= 0.9 * (o.shove.trav - 2.0) && o.shove.side <= 0.3 && o.shove.sinkMm >= -15 && o.shove.intoMm <= 5 && o.shove.intoMm >= -5 && o.shove.nod === 0 && o.shove.trav >= 0.95 * o.shove.free && o.shove.size.join() === '600,250,300', JSON.stringify(o.shove));
   check('…a block on mortar that has set holds: the loader up to it (0–30 mm), it does not move; on fresh mortar it goes', Math.abs(o.held.moved) < 0.002 && o.held.gapMm >= 0 && o.held.gapMm <= 30 && o.fresh.moved > 0.5, JSON.stringify({ held: o.held, fresh: o.fresh }));
   check('…a brick lying flat under a wheel: run over whole, ≤ 0,2 m off, pressed in 10–40 mm (its top 25–55 of its 65 over the ground), the machine rocking 1,5–3°', o.brick.whole && o.brick.moved <= 0.2 && o.brick.topMm >= 65 - 40 && o.brick.topMm <= 65 - 10 && o.brick.roll >= 1.5 && o.brick.roll <= 3, JSON.stringify(o.brick));
   check('…a block pinned under a wheel: crushed into 2–5 pieces, none over 0,65 of it, their tops ≤ 0,6 of it, the volume kept with the crumbs (± 3 %)', !!o.crushW && o.crushW.gone && o.crushW.n >= 2 && o.crushW.n <= 5 && o.crushW.maxShare <= 0.65 && o.crushW.topH <= 0.6 && Math.abs(o.crushW.vol - 1) <= 0.03, JSON.stringify(o.crushW));
   check('…a block under the excavator\'s track: crushed into 4–10 pieces, 10–20 % crumbs, pressed in (tops ≤ 0,4 of it), the volume kept', !!o.crushT?.n && o.crushT.n >= 4 && o.crushT.n <= 10 && o.crushT.crumb >= 0.1 && o.crushT.crumb <= 0.2 && o.crushT.topH <= 0.4 && Math.abs(o.crushT.vol - 1) <= 0.03, JSON.stringify(o.crushT));
+  // (the realist, 380-3: rubble, not Lego — broken faces, pieces of unequal size, in the track's strip, the ground pressed under them, the crumbs grains)
+  check('…the pieces broken, not boxes: break faces ≥ 30 % of their area, none a right-angled box, sizes ×3 and more apart', [o.crushW, o.crushT].every((q) => q && q.breakShare >= 0.3 && q.square === 0) && o.crushT.spread >= 3, JSON.stringify([o.crushW, o.crushT].map((q) => q && { breakShare: q.breakShare, square: q.square, spread: q.spread })));
+  check('…packed where they were pressed: within the unit + 50 mm across (the strip) and + 0,25 m on along the way; the ground under it pressed 10–40 mm (under the middle, before and after), their bottoms on it (± 6 mm)', [o.crushW, o.crushT].every((q) => q && q.inStrip && q.ry <= -8 && q.ry >= -45 && q.bottoms.every((d) => Math.abs(d) <= 6)), JSON.stringify([o.crushW, o.crushT].map((q) => q && { inStrip: q.inStrip, pressed: q.ry, bottoms: q.bottoms })));
+  check('…the crumbs as grains of the material (≥ 100), not heaps of soil; a block between the excavator\'s tracks (under its frame): whole, not moved', o.crushT?.grains >= 100 && o.between.whole && o.between.movedMm === 0 && o.between.drove > 2, JSON.stringify({ grains: o.crushT?.grains, between: o.between }));
   check('machines and loose units: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
