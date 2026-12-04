@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { FitJob, bring, wait, drill, drive, hammer, part, at } from './fitJob.js';
-import { buildFacade, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, onSolid, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
+import { buildFacade, nOf, isXps, glueBack, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, onSolid, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
 // what each layer of the facade sounds like going on
 const FACADE_SND = { eps: 'plank', mw: 'plank', glue: 'trowel_tap', mesh: 'tap', emb: 'trowel_tap', pl: 'trowel_tap', fl: 'trowel_tap', pan: 'sheet', vp: 'sheet', mb: 'fabric', br: 'metal_hit', rl: 'metal_hit' };
 
@@ -16,6 +16,7 @@ const FACADE_SND = { eps: 'plank', mw: 'plank', glue: 'trowel_tap', mesh: 'tap',
 //   pan  – the facade panels carried from the tray onto the insulation.
 const S = 1 / 1000 / MODEL_SCALE, MM = (v) => v * S;
 const _ray = new THREE.Raycaster();
+let _glueMat = null;
 const NAME = Object.fromEntries([...LAYERS, ...VLAYERS]);
 const BRUSH = { glue: MM(170), emb: MM(170), pl: MM(170), fl: MM(140) };
 const UNDER = { glue: 'eps', emb: 'glue', pl: 'emb', fl: 'pl' };
@@ -52,9 +53,11 @@ export class FacadeWork {
   _hit(e, off, only) {
     if (!e || e.clientX === undefined) return null;
     _ray.setFromCamera(this.app.gestures.ndc(e.clientX, e.clientY), this.app.camera);
-    const o = _ray.ray.origin, d = _ray.ray.direction;
+    const o0 = _ray.ray.origin, d0 = _ray.ray.direction;
     let best = null;
     for (const F of only ? [only] : this.faces()) {
+      // (a recess's ceiling: the ray in its own upright frame)
+      const o = F.Mi ? o0.clone().applyMatrix4(F.Mi) : o0, d = F.Mi ? d0.clone().transformDirection(F.Mi) : d0;
       const nd = d.x * F.nx + d.z * F.nz, c = F.P + F.sg * (off - (this._rec(F)?.bare && off > 0 ? OFF.eps : 0));   // (a bare wall: its coats on the masonry)
       if (Math.abs(nd) < 1e-6 || (only ? false : nd * F.sg > 0)) continue;   // (from the outside)
       const t = (c - (o.x * F.nx + o.z * F.nz)) / nd;
@@ -67,7 +70,7 @@ export class FacadeWork {
   }
   _save(F, patch, label) {
     const app = this.app, r = this._rec(F);
-    const rec = { ux: F.ux, uz: F.uz, sg: F.sg, P: F.P, y0: F.y0, ...(r || {}), ...patch };
+    const rec = { ux: F.ux, uz: F.uz, sg: F.sg, P: F.P, y0: F.y0, ...(F.ceil ? { ceil: F.ceil } : {}), ...(r || {}), ...patch };
     delete rec.id;
     app.journal.act(label, {}, app.clock, () => { if (r) app.objects.update(r.id, rec); else app.objects.add({ type: 'facade', ...rec }); });
   }
@@ -80,6 +83,7 @@ export class FacadeWork {
     return (k) => {
       const [i, j] = cij(k), a = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
       if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) return false;   // (an opening, off the face)
+      if (layer === 'glue' && F.epsY && (y < F.epsY[0] || y > F.epsY[1])) return true;   // (a recess's ceiling past its boards: under the front's boards — 380)
       if (pan.some((p) => inR(p, a, y))) return false;
       if (layer === 'glue') return !!rec?.bare || under.some((r) => inR(r, a, y));   // (a bare wall: anywhere on the masonry)
       if (layer === 'emb') return glue.has(k) && mesh.some((r) => inR(r, a, y));
@@ -438,14 +442,19 @@ export class FacadeWork {
   // of the hammer; a wool slab: pushed over the brackets, two plate dowels; a panel: set on
   // (onto the rails), screwed at its corners
   _fit(P, L, key, save) {
-    const app = this.app, F = P.F, s = P.slot, n = new THREE.Vector3(F.sg * F.nx, 0, F.sg * F.nz);
+    const app = this.app, F = P.F, s = P.slot, n = nOf(F);
     const V = (a, y, off) => new THREE.Vector3(...W(F, a, y, off));
     const g = buildFacade(F, { _piece: true, [L]: [key ? [...s, key] : s] }, null);
     const parts = [g], steps = [];
     const pc = cutPiece(F, s, L === 'eps' ? OFF.eps : L === 'mw' ? OFF.mw : L === 'vp' ? OFF.vent : OFF.pan);
     if (L === 'eps') {
       // (the glue on its back: a strip 40 in from the edge, three dabs in the middle)
-      for (const r of pc) {
+      // (XPS: stuck all over, combed — the realist 380)
+      if (isXps(F, s)) for (const r of glueBack(F, s)) {
+        const gm = new THREE.Mesh(new THREE.BoxGeometry(r[2] - r[0], r[3] - r[1], MM(6)), _glueMat || (_glueMat = new THREE.MeshStandardMaterial({ color: 0x9a9b96, roughness: 0.8 })));
+        gm.position.copy(V((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, MM(3))); gm.lookAt(gm.position.clone().add(n)); g.add(gm);
+      }
+      for (const r of isXps(F, s) ? [] : pc) {
         const i = MM(50), st = MM(150);
         for (let a = r[0] + i; a <= r[2] - i + 1e-6; a += st) for (const y of [r[1] + i, r[3] - i]) { const b = at(part('blob'), V(a, y, MM(1)), n); b.userData.obj.visible = true; b.userData.obj.scale.set(0.7, 0.7, 1.2); g.add(b); }
         for (let y = r[1] + i + st; y < r[3] - i - 1e-6; y += st) for (const a of [r[0] + i, r[2] - i]) { const b = at(part('blob'), V(a, y, MM(1)), n); b.userData.obj.visible = true; b.userData.obj.scale.set(0.7, 0.7, 1.2); g.add(b); }
@@ -475,7 +484,7 @@ export class FacadeWork {
   // the brackets: one by hand — two holes, the anchor dowels driven, the level against it;
   // a row of them along the finger's way — each quickly (a hole, an anchor)
   _fitBrackets(F, pts, save) {
-    const app = this.app, n = new THREE.Vector3(F.sg * F.nx, 0, F.sg * F.nz), V = (a, y, off) => new THREE.Vector3(...W(F, a, y, off));
+    const app = this.app, n = nOf(F), V = (a, y, off) => new THREE.Vector3(...W(F, a, y, off));
     const parts = [], steps = [], one = pts.length === 1, k = one ? 1 : Math.min(1, 3.5 / (pts.length * 0.42));
     for (const [a, y] of pts) {
       const g = buildFacade(F, { _piece: true, br: [[a, y]] }, null);

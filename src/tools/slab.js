@@ -341,10 +341,34 @@ export function slabForm(b, floor, below = null) {
 // The cage: two mats Ø12 every 200 mm both ways (bottom: 25 mm cover on plastic chairs,
 // top: 25 mm under the top on frogs), wire at every other crossing; over a cantilever extra
 // top bars Ø14 between the top mat's bars, back into the slab 1,5 × the cantilever
-export function slabCage(b) {
-  const P = plan(b), { ni, nj, c } = b, bars = [], ties = [], chairs = [], frogs = [];
+// the cells of a slab over what carries it (the masonry or a cast column with its top at the slab's soffit, ± 60): the rest of its edge
+// is free — the deck of a slab set on a ring beam takes the ring's bridging over an opening as carried, the cage must not (the realist 380)
+export function carried(b, objects) {
+  const { ni, nj, c } = b, out = new Uint8Array(ni * nj), tol = MM(60);
+  for (const u of objects.all('unit')) {
+    if (!(u.p && u.s && u.q) || u.kind === 'prop') continue;
+    const B = boxOf(u);
+    if (Math.abs(B.top - b.top) > tol) continue;
+    const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => toFrame(b, B.x + B.ux * B.hl * p - B.uz * B.hw * q, B.z + B.uz * B.hl * p + B.ux * B.hw * q));
+    const i0 = Math.max(0, Math.floor(Math.min(...pts.map((q) => q[0])) / c)), i1 = Math.min(ni - 1, Math.floor(Math.max(...pts.map((q) => q[0])) / c));
+    const j0 = Math.max(0, Math.floor(Math.min(...pts.map((q) => q[1])) / c)), j1 = Math.min(nj - 1, Math.floor(Math.max(...pts.map((q) => q[1])) / c));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const [x, z] = toWorld(b, (i + 0.5) * c, (j + 0.5) * c), dx = x - B.x, dz = z - B.z;
+      if (Math.abs(dx * B.ux + dz * B.uz) <= B.hl && Math.abs(-dx * B.uz + dz * B.ux) <= B.hw) out[j * ni + i] = 1;   // (the cell's middle on it)
+    }
+  }
+  // (a column or a shaft under it carries a slab on piles at a point — its edges are free all the same: the realist)
+  return out;
+}
+export function slabCage(b, objects = null) {
+  const P = plan(b), { ni, nj, c } = b, bars = [], ties = [], chairs = [], frogs = [], ubars = [];
   const d = MM(SLAB.bar), cov = MM(SLAB.cover), st = MM(SLAB.step), y0 = b.top, H = b.H;
   const inside = (s, t) => { const i = Math.floor(s / c), j = Math.floor(t / c); return i >= 0 && j >= 0 && i < ni && j < nj && P.mask[j * ni + i]; };
+  // (380, the realist: a free edge — no wall under it: the open side of a «П», a cantilever, a notch, an opening's; a slab on piles — all its
+  // edges): the mesh's bars end 45 from it (the U-bar's upright in the cover — cover + d + a gap), a U-bar beside each, two bars along it
+  // in the U's inner corners; over a wall — as it was)
+  const D = deckOf(b), CR = objects ? carried(b, objects) : null, free = (s, t) => { const i = Math.floor(s / c), j = Math.floor(t / c); return i >= 0 && j >= 0 && i < ni && j < nj && P.mask[j * ni + i] && (CR ? !CR[j * ni + i] : b.piles > 0 || D[j * ni + i] === 1); };
+  const endF = cov + d + MM(8);
   const W = (s, t, y) => { const [x, z] = toWorld(b, s, t); return [+x.toFixed(5), +y.toFixed(5), +z.toFixed(5)]; };
   // the runs of the plan along a line, less the cover at the ends
   const runs = (fixed, alongS) => {
@@ -356,7 +380,8 @@ export function slabCage(b) {
       if (inn && a == null) a = x - q / 2;
       if (!inn && a != null) {
         const ax = (v) => (alongS ? snapS(b, v, fixed)[0] : snapS(b, fixed, v)[1]), a2 = ax(a), e2 = ax(x - q / 2);   // (to the true faces)
-        if (e2 - a2 > 2 * cov + MM(100)) out.push([a2 + cov, e2 - cov]);
+        const at = (v) => (alongS ? free(v, fixed) : free(fixed, v)), f0 = at(Math.max(a2, a - q / 2) + c / 2), f1 = at(Math.min(e2, x - q / 2) - c / 2);   // (half a cell in: the true face may lie past the cells' edge)
+        if (e2 - a2 > 2 * cov + MM(100)) out.push([a2 + (f0 ? endF : cov), e2 - (f1 ? endF : cov), a2, e2, f0, f1]);
         a = null;
       }
     }
@@ -364,7 +389,8 @@ export function slabCage(b) {
   };
   const yb1 = y0 + cov + d / 2, yb2 = yb1 + d, yt2 = y0 + H - cov - d / 2, yt1 = yt2 - d;
   const [S0, T0, S1, T1] = b.clip || [0, 0, ni * c, nj * c];
-  const lines = (lo, hi) => { const n = Math.floor((hi - lo - 2 * cov) / st); const off = lo + (hi - lo - n * st) / 2; return Array.from({ length: n + 1 }, (_, k) => off + k * st); };
+  const mg = cov + 2 * d + MM(11);   // (the outer bars ≥ 60 off a face: beside the bar in the U's corner — the realist)
+  const lines = (lo, hi) => { const n = Math.floor((hi - lo - 2 * mg) / st); const off = lo + (hi - lo - n * st) / 2; return Array.from({ length: n + 1 }, (_, k) => off + k * st); };
   const tL = lines(T0, T1), sL = lines(S0, S1);
   for (const [y, yx] of [[yb1, yb2], [yt1, yt2]]) {
     for (const t of tL) for (const [a, e] of runs(t, true)) bars.push([...W(a, t, y), ...W(e, t, y), +d.toFixed(6)]);
@@ -404,18 +430,60 @@ export function slabCage(b) {
   }
   // the cantilever: the bars that carry it — on top, between the top mat's
   for (const [ds, dt, mm] of cantsOf(b)) {
-    const dc = MM(SLAB.cantBar), back = MM(mm) * 1.5 + MM(mm), y = ds ? yt1 : yt2;   // (beside the top mat's bars that run the same way)
+    const dc = MM(SLAB.cantBar), back = MM(mm) * 1.5 + MM(mm), y = ds ? yt2 - (d + dc) / 2 : yt1 + (d + dc) / 2;   // (Ø14 against the Ø12 across it — not 1 mm into them)   // (beside the top mat's bars that run the same way)
     if (ds) {
-      const iEdge = ds > 0 ? S1 - cov : S0 + cov, iIn = iEdge - ds * back;
+      const iEdge = ds > 0 ? S1 - endF : S0 + endF, iIn = iEdge - ds * back;
       const lo = Math.min(iIn, iEdge), hi = Math.max(iIn, iEdge);
       for (const t of tL.slice(0, -1).map((v) => v + st / 2)) if (inside(iEdge - ds * MM(50), t)) for (const [a, e] of runs(t, true)) { const f = Math.max(a, lo), g = Math.min(e, hi); if (g - f > MM(300)) bars.push([...W(f, t, y), ...W(g, t, y), +dc.toFixed(6)]); }
     } else {
-      const jEdge = dt > 0 ? T1 - cov : T0 + cov, jIn = jEdge - dt * back;
+      const jEdge = dt > 0 ? T1 - endF : T0 + endF, jIn = jEdge - dt * back;
       const lo = Math.min(jIn, jEdge), hi = Math.max(jIn, jEdge);
       for (const s of sL.slice(0, -1).map((v) => v + st / 2)) if (inside(s, jEdge - dt * MM(50))) for (const [a, e] of runs(s, false)) { const f = Math.max(a, lo), g = Math.min(e, hi); if (g - f > MM(300)) bars.push([...W(s, f, y), ...W(s, g, y), +dc.toFixed(6)]); }
     }
   }
-  return { type: 'cage', outlineId: null, beltId: b.id, bars, chairs, frogs, ties, tied: true, stars: [], d };
+  // the U-bars at the free ends: one beside each line's bars (the bottom and top mats' along the same way), its upright on the cover
+  // (axis cover + d/2 off the face), legs ≥ 2H (400; a cantilever's 700) cut to the run; two ties a leg; the edge's two bars in its corners
+  const o0 = toWorld(b, 0, 0), sA = toWorld(b, 1, 0), tA = toWorld(b, 0, 1), us = [sA[0] - o0[0], sA[1] - o0[1]], ut = [tA[0] - o0[0], tA[1] - o0[1]];
+  const nrm = (v) => { const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l]; }, Us = nrm(us), Ut = nrm(ut), side = d + MM(1.5), legW = Math.max(MM(400), 2 * H);
+  const edges = new Map();   // (per side and face position: the free ends' along-positions — the edge bars over them)
+  for (const [alongS, Ls, yl, yh] of [[true, tL, yb1, yt1], [false, sL, yb2, yt2]]) for (const f of Ls) for (const [, , a2, e2, f0, f1] of runs(f, alongS)) {
+    for (const [end, fr, face, dir] of [[0, f0, a2, 1], [1, f1, e2, -1]]) {
+      if (!fr) continue;
+      const up = face + dir * (cov + d / 2), leg = Math.min(legW, e2 - a2 - 2 * cov - d), along = f + side;
+      if (leg < MM(150)) continue;
+      const [x, , z] = alongS ? W(up, along, 0) : W(along, up, 0), inw = alongS ? [Us[0] * dir, Us[1] * dir] : [Ut[0] * dir, Ut[1] * dir];
+      ubars.push([x, +yl.toFixed(5), z, +inw[0].toFixed(5), +inw[1].toFixed(5), +(yh - yl).toFixed(6), +d.toFixed(6), +leg.toFixed(6)]);
+      for (const y of [yl, yh]) for (const k of [MM(30), leg - MM(30)]) { const p = up + dir * k, [tx, , tz] = alongS ? W(p, along, 0) : W(along, p, 0); ties.push([tx, +(y + d / 2).toFixed(5), tz, +(d * 0.9).toFixed(6), 0.785]); }
+      const key = (alongS ? 's' : 't') + end + ':' + Math.round(face / MM(5));
+      (edges.get(key) || edges.set(key, { alongS, face, dir, yl, yh, at: [] }).get(key)).at.push(f);
+    }
+  }
+  for (const E of edges.values()) {
+    // (the edge's bars: in the U's inner corners — on its lower leg, under its upper — from the first U to the last, + 150 each way, in the slab)
+    E.at.sort((p, q) => p - q);
+    let r0 = E.at[0];
+    for (let k = 0; k < E.at.length; k++) {
+      if (k + 1 < E.at.length && E.at[k + 1] - E.at[k] < st * 1.6) continue;
+      const lo = r0 - MM(150), hi = E.at[k] + MM(150), pos = E.face + E.dir * (cov + d / 2 + d);
+      const span = E.alongS ? runs(pos, false) : runs(pos, true), seg = span.find(([a, e]) => a <= r0 + MM(1) && e >= E.at[k] - MM(1));
+      if (seg) { const f = Math.max(lo, seg[0]), g = Math.min(hi, seg[1]);
+        for (const y of [E.yl + d, E.yh - d]) bars.push(E.alongS ? [...W(pos, f, y), ...W(pos, g, y), +d.toFixed(6)] : [...W(f, pos, y), ...W(g, pos, y), +d.toFixed(6)]); }
+      r0 = E.at[k + 1];
+    }
+  }
+  // an inside corner of the outline (a «П»'s corner, a notch's bottom) between free edges: two diagonals Ø12 800 at 45°, 150 out from it
+  // (top and bottom — the crack starts there, as at an opening's corners)
+  for (let j = 1; j < nj; j++) for (let i = 1; i < ni; i++) {
+    const m = (a, q) => !!P.mask[q * ni + a], cs = [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]], inn = cs.filter(([a, q]) => m(a, q));
+    if (inn.length !== 3) continue;
+    const [mi, mj] = cs.find(([a, q]) => !m(a, q)), gs = mi < i ? 1 : -1, gt = mj < j ? 1 : -1;
+    if (!free((i + gs * 0.5) * c, (j - gt * 0.5) * c) || !free((i - gs * 0.5) * c, (j + gt * 0.5) * c)) continue;
+    const [cs0, ct0] = [i * c, j * c], ms = cs0 + gs * MM(150) / Math.SQRT2, mt = ct0 + gt * MM(150) / Math.SQRT2, h = MM(400) / Math.SQRT2;
+    const e0 = [ms - gt * h, mt + gs * h], e1 = [ms + gt * h, mt - gs * h], ok = ([a, q]) => [[0, 0], [cov, 0], [-cov, 0], [0, cov], [0, -cov]].every(([u, v]) => inside(a + u, q + v));
+    if (!ok(e0) || !ok(e1)) continue;
+    for (const y of [yb2 + d, yt1 - d]) bars.push([...W(...e0, y), ...W(...e1, y), +d.toFixed(6)]);
+  }
+  return { type: 'cage', outlineId: null, beltId: b.id, bars, chairs, frogs, ties, ubars, tied: true, stars: [], d };
 }
 
 // An opening (a stair well) set out in the formwork before the concrete, as on site: a box

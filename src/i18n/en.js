@@ -659,6 +659,7 @@ export default {
 "Здесь проём — лист не нужен": "This is an opening — no board needed",
 "Здесь ряд не встаёт: ведите линию от кирпича-ориентира по верху кладки или по плите": "The course does not go here: draw the line from the guide brick along the top of the masonry or over the slab",
 "Здесь слишком короткий свободный край": "The free edge here is too short",
+"Здесь на торце уже фасад — сначала снимите его слои («Удалить»)": "The facade is already on this edge — take its layers off first («Remove»)",
 "Здесь стена полна — ведите шланг дальше по периметру": "The wall is full here — move the hose on round the perimeter",
 "Здесь уже 200 мм — ведите шланг дальше по перекрытию": "200 mm here already — move the hose on over the slab",
 "Здесь уже {0} — продолжайте им (или снимите «Удалить»)": "There is {0} here already — go on with it (or remove it with “Remove”)",

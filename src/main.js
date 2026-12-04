@@ -739,7 +739,7 @@ function applyProject(p) {
   for (const b of app.objects.all('belt')) if (isSlab(b) && !b.clip) { const clip = slabClip(b, app.objects.all('unit'), app.objects.all('belt')); if (clip) app.objects.update(b.id, { clip }); }
   for (const c of app.objects.all('cage')) {
     const b = c.beltId != null && app.objects.get(c.beltId);
-    if (isSlab(b)) Object.assign(c, (({ bars, chairs, frogs, ties, stars }) => ({ bars, chairs, frogs, ties, stars }))(slabCage(b)));
+    if (isSlab(b)) Object.assign(c, (({ bars, chairs, frogs, ties, stars, ubars }) => ({ bars, chairs, frogs, ties, stars, ubars }))(slabCage(b, app.objects)));
   }
   if (rescaled) {
     if (p.settings) Object.assign(app.settings, p.settings, { bite: DEFAULT_SETTINGS.bite, trenchWidth: DEFAULT_SETTINGS.trenchWidth, trenchDepth: DEFAULT_SETTINGS.trenchDepth, backdrop: p.settings.backdrop });

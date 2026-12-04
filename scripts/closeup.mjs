@@ -28,6 +28,7 @@ const targets = await page.evaluate(S.setup);
 console.log('targets', Object.keys(targets).join(', '));
 console.log('scene', JSON.stringify(await page.evaluate(() => window.__ubox || null)));
 const shots = [];
+if (process.env.NOSHOT) { await br.close(); srv.close(); process.exit(0); }   // (the scene's log only: numbers before pictures)
 for (const v of S.views) {
   const t = targets[v.at];
   if (!t) { console.log('no target', v.at); continue; }

@@ -2045,7 +2045,7 @@ if (want('2cw')) {
   check('window between columns: a second storey on the frame (the owner\'s screenshot, build 370) — four columns on the slab over the lower ones, a slab on them: four bays upstairs, four still below, no «tops differ» said of a lower and an upper column', o.frameF2 && o.frameF2.cols === 4 && o.frameF2.slab && o.frameF2.n === 4 && o.frameF2.ok === 4 && o.frameF2.lowerStill === 4 && !o.frameF2.rejTops.length, J(o.frameF2));
   check('window between columns: the owner\'s frame — four columns set by a finger (200–250 mm off square) on a slab cast in boards on the ground and not ruled (±25 mm between) — set by «Колонны» their tops one level, the slab on them: four bays; before the slab — the toast says why (no slab on the columns), every one a window\'s opening (the owner\'s screenshot)', o.colTops?.length === 4 && Math.max(...o.colTops) - Math.min(...o.colTops) <= 2 && o.frameF?.slab && o.frameF.n === 4 && o.frameF.ok === 4 && o.rejNoSlab?.length >= 4 && o.rejNoSlab.every((w) => /перекрыти/.test(w)), J({ f: o.frameF, tops: o.tops, colTops: o.colTops, rej: o.rejNoSlab }));
   check('recess finish: the insulation\'s boards cover each cheek and each end face whole, every row of the bond (the end 300 wide was in pieces — the realist)', o.cover?.length === 4 && o.cover.every((c) => c.n > 0 && c.share >= 1) && o.cover.filter((c) => c.k === 'end').every((c) => c.n === 6), J(o.cover?.map((c) => ({ k: c.k, n: c.n, share: c.share }))));
-  check('recess finish: the facade sees both cheeks — their faces toward the glass, from the frame (glass + 35) on over the column at the front to its corner (its boards and those of the end face run round it in turn, 379), 25 over the floor (the plinth profile) to 8 under the soffit\'s cladding; their end faces too (the realist); the edge fascia over it gets the soffit (the window\'s width, back to the frame: 2750 − 35), 150 under the concrete with the drip (the owner: «делай»)', o.cheeks?.length === 2 && o.cheeks.every((c) => Math.abs(c.a0 + 8965) <= 5 && Math.abs(c.a1 + 7850) <= 5 && c.y0 === 25 && Math.abs(c.y1 - (3000 - 142)) <= 5) && o.ends?.length === 2 && o.ends.every((e) => e.P === -7850 && e.sg === 1 && e.a1 - e.a0 === 300) && Math.abs(Math.abs(o.cheeks[0].P - o.cheeks[1].P) - 5210) <= 5 && o.cheeks[0].sg !== o.cheeks[1].sg && o.soffit?.length === 1 && Math.abs(o.soffit[0][1] - o.soffit[0][0] - 5210) <= 20 && Math.abs(o.soffit[0][2] - 2715) <= 30 && o.soffitLow >= 140 && o.soffitLow <= 160, J({ cover: o.cover, cheeks: o.cheeks, ends: o.ends, soffit: o.soffit, len: o.soffitLen, low: o.soffitLow }));
+  check('recess finish: the facade sees both cheeks — their faces toward the glass, from the frame (glass + 35) on over the column at the front to its corner (its boards and those of the end face run round it in turn, 379), 25 over the floor (the plinth profile) up to the recess\'s ceiling package (soffit − 108: its boards over the cheeks\' tops, 380); their end faces too (the realist); the edge fascia over it gets the soffit (the window\'s width, back to the frame: 2750 − 35), 150 under the concrete with the drip (the owner: «делай»)', o.cheeks?.length === 2 && o.cheeks.every((c) => Math.abs(c.a0 + 8965) <= 5 && Math.abs(c.a1 + 7850) <= 5 && c.y0 === 25 && Math.abs(c.y1 - (3000 - 108)) <= 5) && o.ends?.length === 2 && o.ends.every((e) => e.P === -7850 && e.sg === 1 && e.a1 - e.a0 === 300) && Math.abs(Math.abs(o.cheeks[0].P - o.cheeks[1].P) - 5210) <= 5 && o.cheeks[0].sg !== o.cheeks[1].sg && o.soffit?.length === 1 && Math.abs(o.soffit[0][1] - o.soffit[0][0] - 5210) <= 20 && Math.abs(o.soffit[0][2] - 2715) <= 30 && o.soffitLow >= 140 && o.soffitLow <= 160, J({ cover: o.cover, cheeks: o.cheeks, ends: o.ends, soffit: o.soffit, len: o.soffitLen, low: o.soffitLow }));
   check('recessed glazing: a corner in a recess under a slab open on two sides — corner glazing, its legs to the side wall and the back wall, ≥ 200 mm in from the slab\'s edge (the finger 80 mm from it); the frame on a warm profile 60 over the slab, narrower by the finish lapping 25 on it (75 each side, 109 at the top: extension profiles, the sliding joint 25 under the soffit), a drain grate outside between the cheeks\' finish (w − 236); 10 m — two frames on a coupling mullion, 4 m high — a transom (the realist)', o.corner?.corner && o.corner.ok && o.corner.fromEdge >= 200 && o.corner.fromEdge <= 250 && o.corner.wA > 3000 && o.corner.wB > 3000 && o.frame.y0 === 60 && o.frame.top === 109 && o.frame.x0 === -2530 && Math.abs(o.frame.grateL - 4974) <= 2 && o.frame.grate && o.frame.grateTop > 0 && o.frame.grateTop <= 3 && o.frame.rows1 === 1 && o.frame.frames === 2 && o.frame.rows === 2 && o.frame.plain.y0 === -40 && o.frame.plain.top === 18 && !o.frame.plain.grate, J({ corner: o.corner, frame: o.frame }));
   check('window between columns: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
@@ -2096,6 +2096,69 @@ if (want('2us')) {
 // там потом дыры — клей и всё остальное не ложится»; the realist's list, one pack): every face filled by «Фасад» (an area over the whole
 // face) — the faces covered, the corner columns 100 × 100 filled, the corners in turn by the row, no piece under 200, the rows one line at
 // a corner, the dowels off the cuts and the masonry's ends, the glue on everywhere, the end's boards on the masonry ------------------
+// ---- 2ub. Chromium: U-bars at a slab's free edges (380, the realist) — a slab on piles (all edges free) and a slab over a «П» (its open side) --
+if (want('2ub')) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, U = await import('/scripts/closeups/ubox.mjs'); await U.setup();
+    const SL = await import('/src/tools/slab.js'), RB = await import('/src/world/rebar.js'), B = await import('/src/tools/belt.js'), S = 1 / 1000 / (await import('/src/config.js')).MODEL_SCALE, mm = (v) => Math.round(v / S * 10) / 10;
+    const out = [];
+    for (const b of tc.objects.all('belt').filter(SL.isSlab)) {
+      const r = SL.slabCage(b, tc.objects), D = SL.deckOf(b), P = B.plan(b), F = SL.SLAB;
+      // (free: in the slab, no masonry under it with its top at the soffit, no column's top — what carries the slab)
+      const FB = await import('/src/tools/freeBrick.js'), boxes = tc.objects.all('unit').filter((u) => u.p && u.s && u.q).map(FB.boxOf).filter((q) => Math.abs(q.top - b.top) < 60 * S);
+      const freeAt = (x, z) => inS(x, z) && !boxes.some((q) => Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) <= q.hl && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) <= q.hw);
+      // (how far to the slab's face from a point, along a way)
+      // (the slab's concrete: its cells, out to its true outline (b.clip — the walls' faces) where that lies past the cells' edge)
+      const inS = (x, z) => { let [s0, t0] = B.toFrame(b, x, z); const C = b.clip; if (C && (s0 < C[0] || s0 > C[2] || t0 < C[1] || t0 > C[3])) return false;
+        const i = Math.min(b.ni - 1, Math.max(0, Math.floor(s0 / b.c))), j = Math.min(b.nj - 1, Math.max(0, Math.floor(t0 / b.c))); return !!P.mask[j * b.ni + i]; };
+      const toFace = (x, z, ux, uz) => { let k = 0; while (k < 3000 && inS(x + ux * (k + 1) * S, z + uz * (k + 1) * S)) k++; return k; };
+      let inner = 0; for (let j = 1; j < b.nj; j++) for (let i = 1; i < b.ni; i++) if ([[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]].filter(([a, q]) => P.mask[q * b.ni + a]).length === 3) inner++;
+      const o1 = { inner, piles: b.piles || 0, ub: r.ubars.length, upright: [], legsY: new Set(), Hs: new Set(), legShort: 0, legOut: 0, ends: { free: 0, near: [], unmatched: 0 }, clash: [], diag: 0 };
+      for (const [x, y, z, ix, iz, Hh, d, leg] of r.ubars) {
+        o1.upright.push(toFace(x, z, -ix, -iz)); o1.legsY.add(mm(y - b.top)); o1.legsY.add(mm(y + Hh - b.top)); o1.Hs.add(mm(Hh));
+        if (leg < 2 * b.H - 1e-6 && leg < 0.9 * toFace(x, z, ix, iz) * S) o1.legShort++;
+        const ex = x + ix * leg, ez = z + iz * leg; if (!inS(ex, ez) || toFace(ex, ez, ix, iz) < 25 - 1) o1.legOut++;
+      }
+      // the mesh's bars that end at a free face: ≥ 45 off it, a U-bar beside each (its upright on the same line, within 15 of the bar's axis + d + 1,5)
+      const yb1 = b.top + (F.cover + F.bar / 2) * S;
+      for (const q of r.bars) {
+        const dx = q[3] - q[0], dz = q[5] - q[2], L = Math.hypot(dx, dz); if (L < 1e-9 || Math.abs(q[1] - q[4]) > 1e-6) continue;
+        const ux = dx / L, uz = dz / L;
+        for (const [x, z, sx] of [[q[3], q[5], 1], [q[0], q[2], -1]]) {
+          const f = toFace(x, z, ux * sx, uz * sx), fx = x + ux * sx * (f + 3) * S, fz = z + uz * sx * (f + 3) * S;
+          if (f > 120 || !freeAt(x + ux * sx * (f - 3) * S, z + uz * sx * (f - 3) * S)) continue;
+          o1.ends.free++; if (f < 44.5) o1.ends.near.push(f);
+          if (Math.abs(q[1] - yb1) > 1e-6 && Math.abs(q[1] - (yb1 + F.bar * S)) > 1e-6) continue;   // (the bottom mat's: one U a line)
+          const m = r.ubars.some(([X, Y, Z, ix, iz]) => ix * -sx * ux + iz * -sx * uz > 0.99 && Math.abs((X - x) * -uz + (Z - z) * ux) < (F.bar + 1.5 + 15) * S && Math.abs(Y - q[1]) < 1e-6 && Math.hypot(X - x, Z - z) < 80 * S);
+          if (!m) o1.ends.unmatched++;
+        }
+        if (Math.abs(Math.abs(ux) - Math.SQRT1_2) < 0.02 && L > 700 * S) o1.diag++;
+      }
+      // every pair of the steel: axes ≥ (d1 + d2)/2 − 0,5 mm apart (a U's own legs and upright share their bends)
+      const segs = RB.rodsOf(r).map((q, i) => [...q, i < r.bars.length ? -1 : Math.floor((i - r.bars.length) / 3)]);
+      const V = (a) => ({ x: a[0], y: a[1], z: a[2] }), sub = (a, c) => [a[0] - c[0], a[1] - c[1], a[2] - c[2]], dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+      const segD = (p1, q1, p2, q2) => { const d1 = sub(q1, p1), d2 = sub(q2, p2), r0 = sub(p1, p2), a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r0); let s0, t0; const c0 = dot(d1, r0), bb = dot(d1, d2), den = a * e - bb * bb;
+        s0 = den > 1e-18 ? Math.min(1, Math.max(0, (bb * f - c0 * e) / den)) : 0; t0 = (bb * s0 + f) / e; if (t0 < 0) { t0 = 0; s0 = Math.min(1, Math.max(0, -c0 / a)); } else if (t0 > 1) { t0 = 1; s0 = Math.min(1, Math.max(0, (bb - c0) / a)); }
+        const c1 = [p1[0] + d1[0] * s0, p1[1] + d1[1] * s0, p1[2] + d1[2] * s0], c2 = [p2[0] + d2[0] * t0, p2[1] + d2[1] * t0, p2[2] + d2[2] * t0]; return Math.hypot(...sub(c1, c2)); };
+      for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+        const A = segs[i], C = segs[j]; if (A[7] >= 0 && A[7] === C[7]) continue;
+        const need = (A[6] + C[6]) / 2 - 0.5 * S, dd = segD(A.slice(0, 3), A.slice(3, 6), C.slice(0, 3), C.slice(3, 6));
+        if (dd < need && o1.clash.length < 8) o1.clash.push([i, j, mm(dd), mm(need)]);
+      }
+      o1.upright = [Math.min(...o1.upright), Math.max(...o1.upright)]; o1.legsY = [...o1.legsY].sort((p, q) => p - q); o1.Hs = [...o1.Hs];
+      out.push(o1);
+    }
+    return out;
+  });
+  check('U-bars at a slab\'s free edges (380, the realist): the slab on piles and the slab over the «П» — U-bars there, none where a wall is under the edge; their uprights 31 ± 2 off the face; legs on the mats\' layers (31/157, 43/169), H 126; a leg ≥ 2H or cut to the slab, inside it by the cover', o.length === 2 && o.every((q) => q.ub > 10 && Math.abs(q.upright[0] - 31) <= 2 && Math.abs(q.upright[1] - 31) <= 2 && q.Hs.length === 1 && Math.abs(q.Hs[0] - 126) <= 1 && q.legShort === 0 && q.legOut === 0), JSON.stringify(o.map((q) => ({ ...q, clash: undefined, ends: undefined }))));
+  check('…the mesh\'s bars end ≥ 45 off a free face, a U-bar beside each line of them', o.every((q) => q.ends.free > 10 && q.ends.near.length === 0 && q.ends.unmatched === 0), JSON.stringify(o.map((q) => q.ends)));
+  check('…every pair of the steel apart by their radii (− 0,5 mm): no bar\'s end in a U\'s upright, none through another at a corner', o.every((q) => q.clash.length === 0), JSON.stringify(o.map((q) => q.clash)));
+  check('…an inside corner of a slab\'s outline: two diagonal bars at it', o.every((q) => q.diag >= 2 * q.inner), JSON.stringify(o.map((q) => [q.diag, q.inner])));
+  check('U-bars: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 if (want('2fc')) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const o = await page.evaluate(async () => {
@@ -2106,7 +2169,7 @@ if (want('2fc')) {
       const rec = FT._rec(F), rects = epsOn(F, rec, recFor), e = ext(F, 0), st = 25 * S;
       let n = 0, miss = 0;
       for (let y = e[1] + st / 2; y < e[3]; y += st) for (let a = e[0] + st / 2; a < e[2]; a += st) {
-        if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], 0).length) continue;
+        if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], 0).length || (F.epsY && (y < F.epsY[0] || y > F.epsY[1]))) continue;   // (a recess's ceiling: its boards to the front's plane — the front's over the rest)
         n++; if (!rects.some((r) => a >= r[0] - 1e-7 && a <= r[2] + 1e-7 && y >= r[1] - 1e-7 && y <= r[3] + 1e-7)) miss++;
       }
       out.faces.push({ cheek: F.cheek || null, n, miss });
@@ -2133,7 +2196,7 @@ if (want('2fc')) {
       for (let j = Math.floor(eg[1] / CELL); j * CELL < eg[3]; j++) for (let i = Math.floor(eg[0] / CELL); i * CELL < eg[2]; i++) {
         const a = (i + 0.5) * CELL, y = (j + 0.5) * CELL; if (a < eg[0] || a > eg[2] || y < eg[1] || y > eg[3]) continue;
         if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) continue;
-        if (!ok(ck(i, j))) out.glue++; }
+        if (!ok(ck(i, j))) { out.glue++; if ((out.glueAt ||= []).length < 6) out.glueAt.push([F.cheek || (F.ceil ? 'ceil' : F.overOpen != null ? 'over' : F.ledge ? 'ledge' : 'wall'), mm(a), mm(y)]); } }
       if (F.cheek === 'end') out.ends.push(mm(Math.abs(F.P)));   // (the walls' ends at z = 0: its plane on them)
     }
     // the corners: the column 100 × 100 round each filled (by this face's boards running on, or the other's), the turn by the row, the rows
@@ -2167,15 +2230,48 @@ if (want('2fc')) {
     for (const F of faces) if (F.frame && F.ledge) {   // (the concrete's face: the wall's plane + the edge's stand-out)
       const W = faces.find((G) => !G.frame && G.sg === F.sg && G.ux * F.ux + G.uz * F.uz > 0.999 && Math.abs(G.y0 - F.y1) < 60 * S);
       out.plinth.push({ flush: F.flush == null ? null : mm(F.flush), front: F.flush == null || !W ? 100 : mm((F.P - W.P) * F.sg + OFF.eps - F.flush) }); }
+    // (380) over the recess: the face over it (the slab's edge and the ends' tops) from where the ends stop to the slab's top, in their plane,
+    // as wide as both ends; the recess's ceiling from the frame to the front, its dowels ≥ 6 a m²; no edge fascia with the facade on it
+    { const ov = faces.find((F) => F.overOpen != null), ends = faces.filter((F) => F.cheek === 'end'), ce = faces.find((F) => F.ceil), sl = tc.objects.get(ov?.overOpen);
+      const T3 = await import('three'), dw = ce ? (FT._rec(ce)?.eps || []).flatMap((q) => epsDowels(ce, q)).length : 0, ar = ce ? (ce.a1 - ce.a0) * (ce.epsY[1] - ce.epsY[0]) / (1000 * S) ** 2 : 0;
+      // (the ceiling in the world: its two far corners under the soffit — from the frame (glass + 13) to the front's plane)
+      const w = tc.objects.all('window').find((q) => q.recess), out3 = [Math.sin(w.yaw), Math.cos(w.yaw)], q = (p) => p[0] * out3[0] + p[2] * out3[1], gq = w.x * out3[0] + w.z * out3[1];
+      const cw = ce ? [FC.W(ce, ce.a0, ce.epsY[0], 0), FC.W(ce, ce.a1, ce.epsY[1], 0)] : [];
+      out.over = ov && { y0: mm(ov.y0), y1: mm(ov.y1), endsY1: ends.map((F) => mm(F.y1)), slabBot: mm(sl.top), slabTop: mm(sl.top + sl.H), a: [mm(ov.a0), mm(ov.a1)], endsA: [mm(Math.min(...ends.map((F) => F.a0))), mm(Math.max(...ends.map((F) => F.a1)))],
+        plane: Math.max(...ends.map((F) => mm(Math.abs(F.P - ov.P)))), ceil: ce && { y: cw.map((p) => mm(p[1])), q: cw.map((p) => mm(q(p) - gq)).sort((x, y) => x - y), front: mm(ov.P * ov.sg - gq), dowels: +(dw / ar).toFixed(2) } };
+      // (the edge fascia over the recess refused while the facade is on its edge)
+      const RL = await import('/src/world/railing.js'), V = tc.camera.position.constructor, sl2 = sl;
+      const ed = FC.W(ov, (ov.a0 + ov.a1) / 2, (sl2.top + sl2.top + sl2.H) / 2, 0), fr = RL.findRail(tc, new V(ed[0] + out3[0] * 0.01, ed[1], ed[2] + out3[1] * 0.01), 'ral9003');
+      out.kant = { why: fr?.why || null };
+      // the XPS: a slab's edge on piles all of it; a recess's cheeks to the floor + 325; no EPS under the zone; its joints ≥ 200 off the EPS's over it
+      out.xps = faces.filter((F) => F.xps != null).map((F) => { const sl0 = FT._rec(F)?.eps || [], under = sl0.filter((q) => q[1] < F.xps - 1 * S && !FC.isXps(F, q)).length;
+        const rows = FC.epsRows(F), xr = rows.filter((r) => r[3] === 'x'), up = rows.find((r) => r[3] !== 'x'), J = (r) => FC.epsRow(F, r).slice(1).map((p) => p[0]);
+        let gap = Infinity; if (xr.length && up) for (const a0 of J(xr.at(-1))) for (const b0 of J(up)) gap = Math.min(gap, Math.abs(a0 - b0));
+        const glue = sl0.filter((q) => FC.isXps(F, q)).map((q) => { const A = FC.cutPiece(F, q, OFF.eps).reduce((t, r) => t + (r[2] - r[0]) * (r[3] - r[1]), 0), G = FC.glueBack(F, q).reduce((t, r) => t + (r[2] - r[0]) * (r[3] - r[1]), 0); return A > 0 ? G / A : null; }).filter((v) => v != null);
+        return { kind: F.ledge ? 'ledge' : F.cheek ? 'cheek' : 'wall', top: mm(F.xps - F.y0), whole: Math.abs(F.xps - F.y1) < 1 * S, under, gap: Number.isFinite(gap) ? mm(gap) : null, glue: glue.length ? +Math.min(...glue).toFixed(3) : null }; });
+      // the flashing on a terrace's free edge: over the strip [P − 120, P + 118] from above every 100 mm its top hit first; none where walls stand on it
+      out.flash = faces.filter((F) => F.ledge).map((F) => { const g = FC.buildFacade(F, FT._rec(F) || {}, null); g.updateMatrixWorld(true); const fm = g.children.filter((m) => m.userData.flash), ray = new T3.Raycaster();
+        let n = 0, hit = 0, lenF = (F.flash || []).reduce((t, q) => t + q[1] - q[0], 0), nose = [], lo = Infinity;
+        for (const [p0, p1, c0, c1] of F.flash || []) for (let a = p0 + 50 * S; a < p1 - 50 * S; a += 100 * S) for (const off of [0, 50, 100]) {
+          if ((c0 && a < p0 + (108 - off) * S) || (c1 && a > p1 - (108 - off) * S)) continue;   // (past the mitre: the other face's flashing)
+          const p = FC.W(F, a, F.y1 + 0.5, off * S); ray.set(new T3.Vector3(...p), new T3.Vector3(0, -1, 0)); const h = ray.intersectObjects(g.children, true)[0]; n++; if (h && h.object.userData.flash) hit++; }
+        for (const m of fm) { const pa = m.geometry.attributes.position.array; for (let i = 0; i < pa.length; i += 3) { const o2 = ((pa[i] * F.nx + pa[i + 2] * F.nz) - F.P) * F.sg; nose.push(o2); lo = Math.min(lo, pa[i + 1]); } }
+        return { n, hit, len: mm(lenF), noseMax: nose.length ? mm(Math.max(...nose)) : null, drop: Number.isFinite(lo) ? mm(F.y1 - lo) : null }; });
+    }
     return out;
   });
+  check('over a recessed window (380, the realist): the face over it from where the walls\' ends stop (under the ceiling\'s package, the soffit − 108) to the slab\'s top, as wide as both ends, in their plane (≤ 2 mm)', !!o.over && o.over.endsY1.every((v) => Math.abs(v - o.over.y0) <= 1) && Math.abs(o.over.y0 - (o.over.slabBot - 108)) <= 2 && Math.abs(o.over.y1 - o.over.slabTop) <= 5 && o.over.a[0] <= o.over.endsA[0] + 1 && o.over.a[1] >= o.over.endsA[1] - 1 && o.over.plane <= 2, JSON.stringify(o.over));
+  check('…the recess\'s ceiling: under the soffit, from the frame (glass + 13: on over its trim) to the front\'s plane; dowels ≥ 6 a m²', !!o.over?.ceil && o.over.ceil.y.every((v) => Math.abs(v - o.over.slabBot) <= 1) && Math.abs(o.over.ceil.q[0] - 13) <= 2 && Math.abs(o.over.ceil.q[1] - o.over.ceil.front) <= 2 && o.over.ceil.dowels >= 6, JSON.stringify(o.over?.ceil));
+  check('…the edge fascia («Кант») refused on the edge with the facade on it — one package', /фасад/.test(o.kant.why || ''), JSON.stringify(o.kant));
+  check('XPS in the splash zone: a slab\'s edge on piles all of it, a recess\'s cheeks to its floor + 325 (± 10); no EPS under the zone; the XPS\'s joints ≥ 200 off the EPS row over it; its glue ≥ 90 % of the board', o.xps.some((q) => q.kind === 'ledge') && o.xps.filter((q) => q.kind === 'ledge').every((q) => q.whole) && o.xps.filter((q) => q.kind === 'cheek').length >= 4 && o.xps.filter((q) => q.kind === 'cheek').every((q) => Math.abs(q.top - 300) <= 10 || Math.abs(q.top - 325) <= 10) && o.xps.every((q) => q.under === 0 && (q.gap == null || q.gap >= 199) && (q.glue == null || q.glue >= 0.9)), JSON.stringify(o.xps));
+  check('the flashing on a terrace\'s free edge: every point of its insulation\'s top under it from above; its nose 118…128 out of the plane, 40+ below the slab\'s top; none where the walls stand on the edge', o.flash.some((q) => q.n > 20) && o.flash.every((q) => q.hit === q.n && (q.n === 0 || (q.noseMax >= 118 && q.noseMax <= 128 && q.drop >= 40))) && o.flash.some((q) => q.n === 0), JSON.stringify(o.flash));
   check('a box of walls insulated with EPS over every face: each face covered — none left at its ends', o.faces.length >= 8 && o.faces.every((f) => f.n > 20 && f.miss === 0), JSON.stringify(o.faces));
   check('the corners: the column 100 × 100 round each ≥ 99 % filled, the two walls\' boards round it in turn by the row (a corner one row high — one), never both at once, the rows one line', o.corners.length >= 6 && o.corners.every((c) => c.fill >= 0.99 && c.both === 0 && ((c.turns.includes('F') && c.turns.includes('G')) || c.h <= 500) && c.rowsOff === 0), JSON.stringify(o.corners));
   check('no piece of insulation under 200 mm either way (a face narrower than that — cut to it)', o.small.length === 0, JSON.stringify(o.small.slice(0, 8)));
   check('the dowels: ≥ 50 mm from the piece\'s edges or on a joint (the «T»), ≥ 100 mm from the masonry\'s end; ~6 a m² on the field, 8…10 within a metre of a corner (the realist, 379)', o.dowels > 100 && o.dowelsBad.length === 0 && o.dField.a > 2 && o.dNear.a > 2 && o.dField.n / o.dField.a >= 5 && o.dField.n / o.dField.a <= 7 && o.dNear.n / o.dNear.a >= 7.5 && o.dNear.n / o.dNear.a <= 10, JSON.stringify({ n: o.dowels, bad: o.dowelsBad.slice(0, 6), field: +(o.dField.n / o.dField.a).toFixed(2), near: +(o.dNear.n / o.dNear.a).toFixed(2) }));
   check('a slab\'s edge under the walls (its boards in their plane when it stands out less than the boards): the boards\' face ≥ 25 mm in front of its concrete — not in it (the realist, 379: the concrete flickered through the plinth)', o.plinth.length > 0 && o.plinth.every((q) => q.front >= 25), JSON.stringify(o.plinth));
   check('the joints of rows next to each other ≥ 200 mm apart — in the box and on model faces 2…8 m every 10 mm, 3 heights (the realist, 379: the ends cut row by row put them 5 mm apart)', o.seams.every((v) => v >= 199) && o.model.bad === 0, JSON.stringify({ seams: o.seams, model: o.model, ex: o.ex }));
-  check('the glue goes on every cell of every face — the corners too; a wall\'s end insulated on the masonry (its plane at the end ± 2 mm)', o.glue === 0 && o.ends.length === 2 && o.ends.every((v) => v <= 2), JSON.stringify({ glue: o.glue, ends: o.ends }));
+  check('the glue goes on every cell of every face — the corners too; a wall\'s end insulated on the masonry (its plane at the end ± 2 mm)', o.glue === 0 && o.ends.length === 2 && o.ends.every((v) => v <= 2), JSON.stringify({ glue: o.glue, at: o.glueAt, ends: o.ends }));
   // (the owner: «сделай возможность наносить штукатурку без утеплителя»): the back wall's insulation taken off; the glue (the base coat)
   // drawn over it with the finger — on the masonry itself, then no board of insulation over the coats
   const b = await page.evaluate(async () => {

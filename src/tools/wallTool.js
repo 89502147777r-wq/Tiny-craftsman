@@ -338,7 +338,7 @@ export class WallTool {
       app.sfx?.seq?.(['jackhammer','debris']); app.journal.act('slab-hole', {}, app.clock, () => {
         app.objects.update(b.id, H.patch);
         // the bars laid already: laid again round the opening
-        if (cage) { app.objects.remove(cage.id); app.objects.add(slabCage(app.objects.get(b.id))); }
+        if (cage) { app.objects.remove(cage.id); app.objects.add(slabCage(app.objects.get(b.id), app.objects)); }
       });
       app.ui.toast(`Проём в перекрытии ${(H.w / 1000).toFixed(1)} × ${(H.l / 1000).toFixed(1)} м: коробка из досок, фанера и стойки там убраны; арматура обойдёт его, по краям — по 2 прутка Ø${SLAB.bar} в каждой сетке, на углах — диагональные`.replace(/(\d)\.(\d)/g, '$1,$2'));
     } else if (this.mode === 'opening') {
@@ -1066,7 +1066,7 @@ export class WallTool {
       if (c.cageKey !== key) {
         c.cageKey = key;
         let bars = null;
-        try { bars = R ? cageRec(R, app).bars : bc ? (isSlab(bc) ? slabCage(bc).bars : beltCage(bc).bars) : null; } catch { bars = null; }
+        try { bars = R ? cageRec(R, app).bars : bc ? (isSlab(bc) ? slabCage(bc, app.objects).bars : beltCage(bc).bars) : null; } catch { bars = null; }
         if (!bars) {
           // a cage 1,2 m long in the hand, across the screen
           const cam = app.camera.position, dx = p.x - cam.x, dz = p.z - cam.z, l = Math.hypot(dx, dz) || 1, ux = -dz / l, uz = dx / l, L = MM(1200), W = MM(300), cc = MM(50);
@@ -1343,7 +1343,7 @@ export class WallTool {
       if (app.objects.all('cage').some((r) => r.beltId === bc.id)) { app.ui.toast('В этой опалубке каркас уже есть'); return; }
       if (bc.fill > 0.05) { app.ui.toast(sl ? 'Перекрытие уже залито — арматуру кладут до бетона' : 'Пояс уже залит — каркас кладут до бетона'); return; }
       if (sl) {
-        const rec = slabCage(bc);
+        const rec = slabCage(bc, app.objects);
         app.sfx?.seq?.(['rebar','rebar','wire','wire']); app.journal.act('slab-cage', {}, app.clock, () => app.objects.add(rec));
         app.ui.toast(`Арматура перекрытия: две сетки Ø${SLAB.bar} с шагом ${SLAB.step} мм в обе стороны, нижняя на стульчиках (защитный слой ${SLAB.cover} мм), верхняя на «лягушках»${bc.cant ? `; над консолью — дополнительные верхние прутки Ø${SLAB.cantBar}: консоль работает на растяжение по верху` : ''} — теперь бетон (шланг)`);
         return;
