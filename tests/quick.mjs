@@ -1951,6 +1951,47 @@ if (want('2cw')) {
   await browser.close();
 }
 
+// ---- 2us. A slab over three walls (the owner, 2026-12-04: «почему перекрытие не перекрывает?» — a box of walls on three sides, the slab
+// lay on their tops only): a U closed over up to SLAB.open; an L (walls at one end of a side) and a courtyard wider than that — not -----
+if (want('2us')) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, THREE = await import('three'), SL = await import('/src/tools/slab.js'), S = 1 / 1000 / 10.4651, MM = (v) => v * S;
+    const lay = (segs) => {
+      for (const u of tc.objects.all('unit')) tc.objects.remove(u.id);
+      for (const b of tc.objects.all('belt')) tc.objects.remove(b.id);
+      const L = 600, H = 250, W = 300;
+      for (const [x0, z0, x1, z1] of segs) {
+        const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len, n = Math.round(len / L), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-uz, ux));
+        for (let r = 0; r < 4; r++) for (let k = 0; k < n; k++) { const s = (k + 0.5) * len / n; tc.objects.add({ type: 'unit', kind: 'block', free: true, p: [MM(x0 + ux * s), MM(2000 + H / 2 + r * H), MM(z0 + uz * s)], s: [MM(len / n - 2), MM(H - 2), MM(W)], q: q.toArray() }); }
+      }
+      return MM(3000);
+    };
+    const shapes = {
+      box: [[-2150, -2000, 2150, -2000], [2000, -1850, 2000, 1850], [2150, 2000, -2150, 2000], [-2000, 1850, -2000, -1850]],
+      U: [[-2150, -2000, 2150, -2000], [2000, -1850, 2000, 2000], [-2000, -1850, -2000, 2000]],
+      Uuneven: [[-2150, -2000, 2150, -2000], [2000, -1850, 2000, 2600], [-2000, -1850, -2000, 1400]],
+      L: [[-2150, -2000, 2150, -2000], [-2000, -1850, -2000, 2000]],
+      Lhouse: [[-4150, -4000, 4150, -4000], [4000, -3850, 4000, 150], [3850, 0, -150, 0], [0, 150, 0, 4150], [-150, 4000, -3850, 4000], [-4000, 4150, -4000, -3850]],
+      Uwide: [[-3650, -2000, 3650, -2000], [3500, -1850, 3500, 2000], [-3500, -1850, -3500, 2000]],
+    };
+    const out = {};
+    for (const [k, segs] of Object.entries(shapes)) {
+      const top = lay(segs), [x0, z0] = segs[0], F = SL.findSlab(tc, new THREE.Vector3(MM(x0 + 300), top, MM(z0)), null, null, k === 'U' ? 0 : 0);
+      out[k] = F ? +F.area.toFixed(1) : null;
+      if (k === 'U') { const C = SL.findSlab(tc, new THREE.Vector3(MM(x0 + 300), top, MM(z0)), null, null, 1500); out.Ucant = C ? +C.area.toFixed(1) : null;
+        // (the middle of the U under the slab)
+        const b = F.rec, B = await import('/src/tools/belt.js'); out.Umiddle = B.beltContains(b, 0, MM(1500)); }
+    }
+    return out;
+  });
+  check('a U of walls 4 × 4 m (open on one side): the slab over all of it — within 1 m² of the closed box, its middle under the slab; with a 1,5 m cantilever + 6,4 m²', o.U >= o.box - 1 && o.Umiddle && Math.abs(o.Ucant - o.U - 6.45) < 0.6, JSON.stringify(o));
+  check('side walls of unequal length: closed at the shorter one\'s end (> 14 m²)', o.Uuneven > 14, JSON.stringify(o));
+  check('an L (walls at one end of the open sides), an L-shaped house, a U wider than 6 m: not closed over (as before: 2,4 / 52,9 / 4,5 m²)', o.L < 3 && Math.abs(o.Lhouse - 52.9) < 1 && o.Uwide < 6, JSON.stringify(o));
+  check('slab over three walls: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2gl. Glass with transmission (the owner, 2026-12-02: «игра виснет и перезагружается, особенно при смене вида в технике»): the
 // skid steer's windows were MeshPhysicalMaterial with transmission — while on the screen three.js drew the whole scene again each frame
 // into a mipmapped buffer (5× the frame, 227 draws against 120); its view from behind hung the phone. No model keeps it ----
