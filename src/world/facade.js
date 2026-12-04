@@ -640,8 +640,11 @@ export function facadeFaces(objects) {
     });
     const wrap = Math.abs(F.ux) >= Math.abs(F.uz);
     // (cn: the face round the corner, and where this one's plane is along it)
-    if (best[1]) { F.a1 = best[1].aG; F.wrap1 = wrap; F.cn1 = { G: best[1].G, aF: best[1].bF }; }
-    if (best[0]) { F.a0 = best[0].aG; F.wrap0 = wrap; F.cn0 = { G: best[0].G, aF: best[0].bF }; }
+    // (a wall's end round to a recess's cheek whose plane is behind the end's own edge — a column at the front standing proud of the wall
+    // into the recess: the end keeps its edge (the column's corner), its boards run on past it only to the cheek's insulation's face)
+    const keep = (e) => F.cheek === 'end' && best[e].G.cheek === true && (e ? best[e].aG < orig[fi][1] - MM(5) : best[e].aG > orig[fi][0] + MM(5));
+    if (best[1]) { const k = keep(1), d = k ? orig[fi][1] - best[1].aG : 0; F.a1 = k ? orig[fi][1] : best[1].aG; F.wrap1 = wrap; F.cn1 = { G: best[1].G, aF: best[1].bF, run: Math.max(0, OFF.eps - d) }; }
+    if (best[0]) { const k = keep(0), d = k ? best[0].aG - orig[fi][0] : 0; F.a0 = k ? orig[fi][0] : best[0].aG; F.wrap0 = wrap; F.cn0 = { G: best[0].G, aF: best[0].bF, run: Math.max(0, OFF.eps - d) }; }
   });
   // the rows of the boards from one line for the faces that meet round corners (the lowest foot of them — the starter track): their
   // joints meet at the corners, the boards round them in turn by the row (the realist: 14 mm steps between a wall's rows and its end's)
@@ -716,7 +719,9 @@ export function cutPiece(F, r, off) {
   }
   if (own) r = [Math.max(r[0], r[4]), r[1], Math.min(r[2], r[5]), r[3]];
   const q = clip(r, own && Math.abs(off - OFF.eps) < 1e-9 ? [F.a0 - (F.cn0 ? OFF.eps : 0), F.y0, F.a1 + (F.cn1 ? OFF.eps : 0), F.y1] : ext(F, off)); if (!q) return [];
-  let out = [q]; for (const h of F.holes) out = minus(out, h);
+  // (a hole that reaches the face's end — glass or air at an open corner — takes the run-on past that end too: no board over nothing, 379)
+  const run = own && Math.abs(off - OFF.eps) < 1e-9, e0 = F.a0 + MM(1), e1 = F.a1 - MM(1);
+  let out = [q]; for (const h of F.holes) out = minus(out, run && (h[0] <= e0 || h[2] >= e1) ? [h[0] <= e0 ? Math.min(h[0], F.a0 - OFF.eps - MM(1)) : h[0], h[1], h[2] >= e1 ? Math.max(h[2], F.a1 + OFF.eps + MM(1)) : h[2], h[3], ...h.slice(4)] : h);
   // a gable: what is over its slopes is off (the rest is cut along them when it is drawn)
   if (F.topAt) out = out.filter((p) => Math.max(F.topAt(p[0]), F.topAt(p[2]), ...F.top.filter(([a]) => a > p[0] && a < p[2]).map(([, y]) => y)) > p[1] + MM(5));
   return out;
@@ -818,7 +823,7 @@ export function epsRow(F, row) {
     const b0 = band(t0), b1 = band(t1 - 1e-6);
     if (b1 > b0) { g = base + b1 * H; const lowBig = g - t0 >= t1 - g; k = lowBig ? b0 : b1; kb = lowBig ? b1 : b0; } else k = b0;
   }
-  const B = MM(FACADE.epsL), ends = (kk) => [F.a0 - (runOn(F, 0, kk) ? OFF.eps : 0), F.a1 + (runOn(F, 1, kk) ? OFF.eps : 0)], [lo, hi] = ends(k), first = k % 2 ? B / 2 : B;
+  const B = MM(FACADE.epsL), ends = (kk) => [F.a0 - (runOn(F, 0, kk) ? F.cn0.run ?? OFF.eps : 0), F.a1 + (runOn(F, 1, kk) ? F.cn1.run ?? OFF.eps : 0)], [lo, hi] = ends(k), first = k % 2 ? B / 2 : B;
   let ps = F.ru > 0 ? pieces(lo, hi, first, B) : pieces(-hi, -lo, first, B).map(([p, q]) => [-q, -p]).reverse();
   if (g != null) {
     const [lo2, hi2] = ends(kb), lowMain = kb > k;
