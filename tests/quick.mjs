@@ -2227,11 +2227,11 @@ if (want('2bk')) {
     // the break faces' share of their area, right-angled or not, where they lie in the strip, the ground pressed under them
     const rubble = (C) => {
       frames(2); const r = tc.objects.all('rubble').find((q) => q.seed === C.rec.seed), L = r && tc.rubbleView.lays.get(r.id); if (!L) return null;
-      const cl = (await0.cl(r.kind)).material, V = L.pieces.map((q) => q.vol), sum = V.reduce((x, y) => x + y, 0);
+      const CL = await0.cl(r.kind), cl = CL.material, own = tc.rubbleView._own?.get(CL), V = L.pieces.map((q) => q.vol), sum = V.reduce((x, y) => x + y, 0);
       let brk = 0, all = 0, square = 0;
       for (const pc of L.pieces) {
         let b1 = 0, a1 = 0;
-        pc.g.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, A = new (o.geometry.attributes.position.array.constructor)(0); void A; for (let i = 0; i < P.count; i += 3) { const v0 = [P.getX(i), P.getY(i), P.getZ(i)], v1 = [P.getX(i + 1), P.getY(i + 1), P.getZ(i + 1)], v2 = [P.getX(i + 2), P.getY(i + 2), P.getZ(i + 2)], e1 = v1.map((x, k) => x - v0[k]), e2 = v2.map((x, k) => x - v0[k]), c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], ar = Math.hypot(...c) / 2; a1 += ar; if (o.material !== cl) b1 += ar; } });
+        pc.g.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, A = new (o.geometry.attributes.position.array.constructor)(0); void A; for (let i = 0; i < P.count; i += 3) { const v0 = [P.getX(i), P.getY(i), P.getZ(i)], v1 = [P.getX(i + 1), P.getY(i + 1), P.getZ(i + 1)], v2 = [P.getX(i + 2), P.getY(i + 2), P.getZ(i + 2)], e1 = v1.map((x, k) => x - v0[k]), e2 = v2.map((x, k) => x - v0[k]), c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], ar = Math.hypot(...c) / 2; a1 += ar; if (o.material !== cl && o.material !== own) b1 += ar; } });
         brk += b1; all += a1;
         // (all its faces the unit's own, none broken: a box — right-angled)
         if (b1 < a1 * 0.02) square++;

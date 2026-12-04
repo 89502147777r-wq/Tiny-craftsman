@@ -149,7 +149,9 @@ export class RubbleView {
       live.add(r.id);
       if (this.meshes.has(r.id)) continue;
       const L = rubbleLay(app, r), g = new THREE.Group();
-      for (const pc of L.pieces) { const o = pc.g; o.matrix.copy(pc.m); o.matrixAutoUpdate = false; g.add(o); }
+      // (the unit's own faces: its material without the relief — on a plain mesh the instanced block's bump read as a rainbow ripple — in its tint)
+      const cl = clOf(app, r.kind), own = (this._own ||= new Map()).get(cl) || (() => { const m = cl.material.clone(); m.bumpMap = null; m.color.setRGB(...(/^brick/.test(r.kind || '') ? [0.95, 0.9, 0.88] : r.kind === 'cinder' ? [0.92, 0.91, 0.9] : [0.85, 0.845, 0.82])); this._own.set(cl, m); return m; })();
+      for (const pc of L.pieces) { const o = pc.g; o.traverse((q) => { if (q.isMesh && q.material === cl.material) q.material = own; }); o.matrix.copy(pc.m); o.matrixAutoUpdate = false; g.add(o); }
       const geo = new THREE.DodecahedronGeometry(0.5, 0), mat = new THREE.MeshStandardMaterial({ color: colOf(r.kind), roughness: 1 });
       const im = new THREE.InstancedMesh(geo, mat, L.grains.length), M = new THREE.Matrix4(), rq = mulberry(r.seed + 1);
       L.grains.forEach(([x, y, z, s], i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rq() * 6, rq() * 6, rq() * 6)), new THREE.Vector3(s, s * (0.5 + rq() * 0.4), s * (0.7 + rq() * 0.3)))));
