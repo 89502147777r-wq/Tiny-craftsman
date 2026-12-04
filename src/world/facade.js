@@ -437,7 +437,7 @@ function frameFaces(app, units, opens, faces) {
       // (masonry along it: the walls' own faces — not this one)
       if (units.some((u) => { const d = dIn(u.x, u.z), a = al(u.x, u.z); return d > -MM(50) && d < MM(700) && a > a0 && a < a1 && u.top > y0 && u.bot < y1; })) continue;
       const near = mine.filter((r) => { const d = dIn(r.x, r.z), h = MM(secOf(r).a) / 2; return d - h > -MM(20) && d - h < MM(400); });
-      if (!near.length) continue;
+      if (!near.length && !crawl) continue;   // (a slab on piles: its edge all round, the one past the piles too — the front under the glass was left bare)
       // (a column at the slab's corner, back from both edges by the overhang: the coats fill the corner — its first layer out to the face's
       // end, no strip of air between the column and the corner)
       const toEnd = (lo, hi) => [lo - a0 < MM(150) ? a0 : lo, a1 - hi < MM(150) ? a1 : hi];
@@ -540,7 +540,8 @@ export function facadeFaces(objects) {
     for (const T of big) {
       const mine = new Set(T.us.map((u) => u.b));
       let b0 = Infinity, b1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const u of T.us) { b0 = Math.min(b0, u.a0); b1 = Math.max(b1, u.a1); y0 = Math.min(y0, u.bot); y1 = Math.max(y1, u.top); }
+      // (from under the bed joint of the first course: the boards stand on the slab — an 11 mm slot was left open along the foot)
+      for (const u of T.us) { b0 = Math.min(b0, u.a0); b1 = Math.max(b1, u.a1); y0 = Math.min(y0, u.bot - (u.b.u?.bedT || 0)); y1 = Math.max(y1, u.top); }
       const P = sg > 0 ? T.f : -T.f;
       if (b1 - b0 < MM(400)) continue;   // (a column of bricks across a wall: no face)
       // the outside only: no masonry against it in front (another leaf, a wall built on to it)
@@ -563,10 +564,68 @@ export function facadeFaces(objects) {
       faces.push({ ux: L.ux, uz: L.uz, nx, nz, sg, P, a0: b0, a1: b1, y0, y1, holes, hw: L.hw, wrap0: false, wrap1: false, ledge, ru: Math.sign(L.ux * sg * nz - L.uz * sg * nx) || 1 });
     }
   }
+  // the cheeks of a recess (365): the walls either side of glazing set back under a slab — their faces toward the glass are
+  // outside from the frame's outer face (the glass line + 35) out to the cheek's front end; insulated and finished as the facade
+  // (the realist: the coats lap onto the frame), up to the soffit's cladding (the slab's edge fascia: 134 under the concrete)
+  for (const r of objects.all('window')) {
+    if (!r.recess) continue;
+    const legs = r.corner ? [[r.corner.dA, -1, r.corner.wA, r.corner.dB], [r.corner.dB, -1, r.corner.wB, r.corner.dA]].map(([d, , wl, o]) => {
+      // a leg of corner glazing: from the corner along d to its support; its glass 105 in from O across (toward o); out = −o
+      const Q = MM(105), O = r.corner.O, L = MM(wl);
+      return { e: [O[0] + d[0] * L + o[0] * Q, O[1] + d[1] * L + o[1] * Q], toWin: [-d[0], -d[1]], out: [-o[0], -o[1]] };
+    }) : (() => { const ux = Math.cos(r.yaw), uz = -Math.sin(r.yaw), out = [Math.sin(r.yaw), Math.cos(r.yaw)], hw = MM(r.w) / 2;
+      return [1, -1].map((sd) => ({ e: [r.x + ux * hw * sd, r.z + uz * hw * sd], toWin: [-ux * sd, -uz * sd], out })); })();
+    for (const { e, toWin, out } of legs) {
+      // the cheek: the units against the glass's end, beyond it (away from the window), reaching out past the glass line
+      const eu = e[0] * -toWin[0] + e[1] * -toWin[1], eo = e[0] * out[0] + e[1] * out[1];
+      let front = -Infinity, top = -Infinity, hw = 0, foot = Infinity;
+      for (const b of units) {
+        const bu = b.x * -toWin[0] + b.z * -toWin[1], xu = across(b, -toWin[0], -toWin[1]), bo = b.x * out[0] + b.z * out[1], xo = across(b, out[0], out[1]);
+        if (Math.abs(bu - xu - eu) > MM(25) || bo + xo < eo + MM(50) || b.bot > r.y + MM(400)) continue;
+        front = Math.max(front, bo + xo); top = Math.max(top, b.top); hw = Math.max(hw, xu); foot = Math.min(foot, b.bot - (b.u?.bedT || 0));
+      }
+      if (!Number.isFinite(front) || front - eo < MM(200)) continue;
+      let colU = null;
+      // a column the cheek runs into at its front (a frame's corner): the cheek goes on over its face to its front (its face up
+      // to 100 proud of the wall's — inside the insulation)
+      for (const c of objects.all('column')) {
+        const a = MM(secOf(c).a) / 2, cu = c.x * -toWin[0] + c.z * -toWin[1], co = c.x * out[0] + c.z * out[1];
+        if (!(fillOf(c) > 0.5) || cu - a > eu + 2 * hw || cu + a < eu || co - a - front > MM(150) || co + a < front) continue;
+        if (c.y0 > top - MM(100) || colTop(c) < r.y + MM(300)) continue;   // (beside the cheek, not a pile under the floor: the end's insulation stood 150 mm out in the air in front of the masonry — the realist)   // (the wall laid up to it, or a joint short of it — the coats bridge that)
+        if (co + a > front) { front = co + a; colU = [cu - a, cu + a]; }
+      }
+      // the cheek's end face, out across the wall's end (to its outer face): finished too, the cheek's coats round its corner
+      { let fu = [-toWin[0], -toWin[1]]; if (fu[0] < -1e-6 || (Math.abs(fu[0]) < 1e-6 && fu[1] < 0)) fu = [-fu[0], -fu[1]];
+        const nx = -fu[1], nz = fu[0], sg = out[0] * nx + out[1] * nz > 0 ? 1 : -1, ep = [e[0] + out[0] * (front - eo), e[1] + out[1] * (front - eo)];
+        // (across the wall's end — or across the column's front, its whole width)
+        const u0 = colU ? colU[0] : eu, u1 = colU ? colU[1] : eu + 2 * hw, sgU = -toWin[0] * fu[0] - toWin[1] * fu[1];
+        const P = ep[0] * nx + ep[1] * nz, a0 = u0 * sgU, a1 = u1 * sgU;
+        // (from the foot of the wall's masonry, as the walls' faces round it — not from the frame's sill 25 over the floor: a 24 mm strip of
+        // the corner was left bare)
+        faces.push({ ux: fu[0], uz: fu[1], nx, nz, sg, P, a0: Math.min(a0, a1), a1: Math.max(a0, a1), y0: Number.isFinite(foot) ? Math.min(foot, r.y + MM(25)) : r.y + MM(25), y1: Math.max(top, r.y + MM(r.h) - MM(142)), holes: [], hw, wrap0: false, wrap1: false, ledge: false, ru: Math.sign(fu[0] * sg * nz - fu[1] * sg * nx) || 1, cheek: 'end' }); }
+      // (its front end a corner with the end face — found below with the house's corners: the boards round it in turn)
+      // the face's own frame: along it u (canonical: ux ≥ 0), n = (−uz, ux), sg — toward the window
+      let fu = [out[0], out[1]]; if (fu[0] < -1e-6 || (Math.abs(fu[0]) < 1e-6 && fu[1] < 0)) fu = [-fu[0], -fu[1]];
+      const nx = -fu[1], nz = fu[0], sg = toWin[0] * nx + toWin[1] * nz > 0 ? 1 : -1, P = e[0] * nx + e[1] * nz;
+      const ga = (e[0] + out[0] * MM(35)) * fu[0] + (e[1] + out[1] * MM(35)) * fu[1], fa = (e[0] + out[0] * (front - eo)) * fu[0] + (e[1] + out[1] * (front - eo)) * fu[1];
+      faces.push({ ux: fu[0], uz: fu[1], nx, nz, sg, P, a0: Math.min(ga, fa), a1: Math.max(ga, fa), y0: r.y + MM(25), y1: Math.max(top, r.y + MM(r.h) - MM(142)), holes: [], hw, wrap0: false, wrap1: false, ledge: false, ru: Math.sign(fu[0] * sg * nz - fu[1] * sg * nx) || 1, cheek: true });
+    }
+  }
   // the corners: an end of a face meets an end of a face across it (a corner of the house —
   // not any wall the line of it crosses); the nearest such for each end, on the extents the
   // faces had before (the order they are met in does not matter)
   frameFaces(app, units, opens, faces);
+  // (a slab's edge under the walls standing out of their face by up to the insulation's thickness: its boards in the walls' plane — one
+  // plane down to the starter track, no shelf of insulation round the house for the water to stand on: the owner)
+  for (const F of faces) {
+    if (!F.frame || !F.ledge) continue;
+    const W = faces.find((G) => !G.frame && G.sg === F.sg && G.ux * F.ux + G.uz * F.uz > 0.999 && Math.abs(G.y0 - F.y1) < MM(60) && Math.min(G.a1, F.a1) - Math.max(G.a0, F.a0) > MM(300));
+    const d = W ? (F.P - W.P) * F.sg : 0;
+    // (the boards never in the concrete's face: an edge out by nearly the boards' thickness keeps 30 of them in front of it — a step of ≤ 30
+    // at the starter track, not the concrete flickering through the boards' face, 379)
+    if (W && d > MM(1) && d <= OFF.eps + MM(1)) { F.edge = F.P; F.P = W.P + F.sg * Math.max(0, d + MM(30) - OFF.eps); F.flush = d; }
+  }
+
   const orig = faces.map((F) => [F.a0, F.a1]);
   faces.forEach((F, fi) => {
     const best = [null, null];
@@ -583,53 +642,18 @@ export function facadeFaces(objects) {
     });
     const wrap = Math.abs(F.ux) >= Math.abs(F.uz);
     // (cn: the face round the corner, and where this one's plane is along it)
-    if (best[1]) { F.a1 = best[1].aG; F.wrap1 = wrap; F.cn1 = { G: best[1].G, aF: best[1].bF }; }
-    if (best[0]) { F.a0 = best[0].aG; F.wrap0 = wrap; F.cn0 = { G: best[0].G, aF: best[0].bF }; }
+    // (a wall's end round to a recess's cheek whose plane is behind the end's own edge — a column at the front standing proud of the wall
+    // into the recess: the end keeps its edge (the column's corner), its boards run on past it only to the cheek's insulation's face)
+    const keep = (e) => F.cheek === 'end' && best[e].G.cheek === true && (e ? best[e].aG < orig[fi][1] - MM(5) : best[e].aG > orig[fi][0] + MM(5));
+    if (best[1]) { const k = keep(1), d = k ? orig[fi][1] - best[1].aG : 0; F.a1 = k ? orig[fi][1] : best[1].aG; F.wrap1 = wrap; F.cn1 = { G: best[1].G, aF: best[1].bF, run: Math.max(0, OFF.eps - d) }; }
+    if (best[0]) { const k = keep(0), d = k ? best[0].aG - orig[fi][0] : 0; F.a0 = k ? orig[fi][0] : best[0].aG; F.wrap0 = wrap; F.cn0 = { G: best[0].G, aF: best[0].bF, run: Math.max(0, OFF.eps - d) }; }
   });
-  // the cheeks of a recess (365): the walls either side of glazing set back under a slab — their faces toward the glass are
-  // outside from the frame's outer face (the glass line + 35) out to the cheek's front end; insulated and finished as the facade
-  // (the realist: the coats lap onto the frame), up to the soffit's cladding (the slab's edge fascia: 134 under the concrete)
-  for (const r of objects.all('window')) {
-    if (!r.recess) continue;
-    const legs = r.corner ? [[r.corner.dA, -1, r.corner.wA, r.corner.dB], [r.corner.dB, -1, r.corner.wB, r.corner.dA]].map(([d, , wl, o]) => {
-      // a leg of corner glazing: from the corner along d to its support; its glass 105 in from O across (toward o); out = −o
-      const Q = MM(105), O = r.corner.O, L = MM(wl);
-      return { e: [O[0] + d[0] * L + o[0] * Q, O[1] + d[1] * L + o[1] * Q], toWin: [-d[0], -d[1]], out: [-o[0], -o[1]] };
-    }) : (() => { const ux = Math.cos(r.yaw), uz = -Math.sin(r.yaw), out = [Math.sin(r.yaw), Math.cos(r.yaw)], hw = MM(r.w) / 2;
-      return [1, -1].map((sd) => ({ e: [r.x + ux * hw * sd, r.z + uz * hw * sd], toWin: [-ux * sd, -uz * sd], out })); })();
-    for (const { e, toWin, out } of legs) {
-      // the cheek: the units against the glass's end, beyond it (away from the window), reaching out past the glass line
-      const eu = e[0] * -toWin[0] + e[1] * -toWin[1], eo = e[0] * out[0] + e[1] * out[1];
-      let front = -Infinity, top = -Infinity, hw = 0;
-      for (const b of units) {
-        const bu = b.x * -toWin[0] + b.z * -toWin[1], xu = across(b, -toWin[0], -toWin[1]), bo = b.x * out[0] + b.z * out[1], xo = across(b, out[0], out[1]);
-        if (Math.abs(bu - xu - eu) > MM(25) || bo + xo < eo + MM(50) || b.bot > r.y + MM(400)) continue;
-        front = Math.max(front, bo + xo); top = Math.max(top, b.top); hw = Math.max(hw, xu);
-      }
-      if (!Number.isFinite(front) || front - eo < MM(200)) continue;
-      let colU = null;
-      // a column the cheek runs into at its front (a frame's corner): the cheek goes on over its face to its front (its face up
-      // to 100 proud of the wall's — inside the insulation)
-      for (const c of objects.all('column')) {
-        const a = MM(secOf(c).a) / 2, cu = c.x * -toWin[0] + c.z * -toWin[1], co = c.x * out[0] + c.z * out[1];
-        if (!(fillOf(c) > 0.5) || cu - a > eu + 2 * hw || cu + a < eu || co - a - front > MM(150) || co + a < front) continue;   // (the wall laid up to it, or a joint short of it — the coats bridge that)
-        if (co + a > front) { front = co + a; colU = [cu - a, cu + a]; }
-      }
-      // the cheek's end face, out across the wall's end (to its outer face): finished too, the cheek's coats round its corner
-      { let fu = [-toWin[0], -toWin[1]]; if (fu[0] < -1e-6 || (Math.abs(fu[0]) < 1e-6 && fu[1] < 0)) fu = [-fu[0], -fu[1]];
-        const nx = -fu[1], nz = fu[0], sg = out[0] * nx + out[1] * nz > 0 ? 1 : -1, ep = [e[0] + out[0] * (front - eo), e[1] + out[1] * (front - eo)];
-        // (across the wall's end — or across the column's front, its whole width)
-        const u0 = colU ? colU[0] : eu, u1 = colU ? colU[1] : eu + 2 * hw, sgU = -toWin[0] * fu[0] - toWin[1] * fu[1];
-        const P = ep[0] * nx + ep[1] * nz, a0 = u0 * sgU, a1 = u1 * sgU;
-        faces.push({ ux: fu[0], uz: fu[1], nx, nz, sg, P, a0: Math.min(a0, a1), a1: Math.max(a0, a1), y0: r.y + MM(25), y1: Math.max(top, r.y + MM(r.h) - MM(142)), holes: [], hw, wrap0: false, wrap1: false, ledge: false, ru: Math.sign(fu[0] * sg * nz - fu[1] * sg * nx) || 1, cheek: 'end' }); }
-      front += MM(100);   // (the cheek's coats on past the corner by the end face's insulation)
-      // the face's own frame: along it u (canonical: ux ≥ 0), n = (−uz, ux), sg — toward the window
-      let fu = [out[0], out[1]]; if (fu[0] < -1e-6 || (Math.abs(fu[0]) < 1e-6 && fu[1] < 0)) fu = [-fu[0], -fu[1]];
-      const nx = -fu[1], nz = fu[0], sg = toWin[0] * nx + toWin[1] * nz > 0 ? 1 : -1, P = e[0] * nx + e[1] * nz;
-      const ga = (e[0] + out[0] * MM(35)) * fu[0] + (e[1] + out[1] * MM(35)) * fu[1], fa = (e[0] + out[0] * (front - eo)) * fu[0] + (e[1] + out[1] * (front - eo)) * fu[1];
-      faces.push({ ux: fu[0], uz: fu[1], nx, nz, sg, P, a0: Math.min(ga, fa), a1: Math.max(ga, fa), y0: r.y + MM(25), y1: Math.max(top, r.y + MM(r.h) - MM(142)), holes: [], hw, wrap0: false, wrap1: false, ledge: false, ru: Math.sign(fu[0] * sg * nz - fu[1] * sg * nx) || 1, cheek: true });
-    }
-  }
+  // the rows of the boards from one line for the faces that meet round corners (the lowest foot of them — the starter track): their
+  // joints meet at the corners, the boards round them in turn by the row (the realist: 14 mm steps between a wall's rows and its end's)
+  { const par = faces.map((_, i) => i), root = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, ix = new Map(faces.map((F, i) => [F, i]));
+    faces.forEach((F, i) => { for (const c of [F.cn0, F.cn1]) if (c && ix.has(c.G)) par[root(i)] = root(ix.get(c.G)); });
+    const base = new Map(); faces.forEach((F, i) => { const r = root(i); base.set(r, Math.min(base.get(r) ?? Infinity, F.y0)); });
+    faces.forEach((F, i) => { F.base = base.get(root(i)); }); }
   // up the ring beam cast on the wall (its band over the top course) and the gables of the
   // roof (built with it, not of units): the face goes up to the gable's slopes — the part
   // over them a hole in 100 mm steps
@@ -661,6 +685,7 @@ export function facadeFaces(objects) {
 const faceKey = (F) => `${Math.round(Math.atan2(F.uz, F.ux) * 1000)}:${F.sg}:${Math.round(F.P / CELL)}:${Math.round(F.y0 / CELL)}`;
 // the record of a face (by its plane: the walls may be re-laid)
 export const recOf = (recs, F) => recs.find((r) => r.ux * F.ux + r.uz * F.uz > 0.999 && r.sg === F.sg && Math.abs(r.P - F.P) < MM(20) && (r.y0 == null || Math.abs(r.y0 - F.y0) < MM(150)));
+export const bareFace = (F) => (F.bareOf === F ? F : Object.assign(Object.create(Object.getPrototypeOf(F)), F, { P: F.P - F.sg * OFF.eps, bareOf: F }));
 export const W = (F, a, y, off) => { const c = F.P + F.sg * off; return [F.ux * a + F.nx * c, y, F.uz * a + F.nz * c]; };
 // the face's extent at an offset (round the corner it wraps)
 // (the face that stops at a corner: its coats run on over the end of the other's insulation)
@@ -689,9 +714,16 @@ export function cutPiece(F, r, off) {
   // (a board cut at a corner when it went on: its ends along the face, r[4]…r[5])
   // (the board itself may run on round either end of a corner by its thickness, as epsTrim cut it)
   const own = typeof r[4] === 'number';
+  // (a board notched at a corner: its other ends above / below the line r[6])
+  if (own && typeof r[6] === 'number' && r[6] > r[1] && r[6] < r[3]) {
+    const g = r[6], up = r[9] ? [r[7], g, r[8], r[3]] : [r[4], g, r[5], r[3]], dn = r[9] ? [r[4], r[1], r[5], g] : [r[7], r[1], r[8], g];
+    return [...cutPiece(F, [dn[0], dn[1], dn[2], dn[3], dn[0], dn[2]], off), ...cutPiece(F, [up[0], up[1], up[2], up[3], up[0], up[2]], off)];
+  }
   if (own) r = [Math.max(r[0], r[4]), r[1], Math.min(r[2], r[5]), r[3]];
   const q = clip(r, own && Math.abs(off - OFF.eps) < 1e-9 ? [F.a0 - (F.cn0 ? OFF.eps : 0), F.y0, F.a1 + (F.cn1 ? OFF.eps : 0), F.y1] : ext(F, off)); if (!q) return [];
-  let out = [q]; for (const h of F.holes) out = minus(out, h);
+  // (a hole that reaches the face's end — glass or air at an open corner — takes the run-on past that end too: no board over nothing, 379)
+  const run = own && Math.abs(off - OFF.eps) < 1e-9, e0 = F.a0 + MM(1), e1 = F.a1 - MM(1);
+  let out = [q]; for (const h of F.holes) out = minus(out, run && (h[0] <= e0 || h[2] >= e1) ? [h[0] <= e0 ? Math.min(h[0], F.a0 - OFF.eps - MM(1)) : h[0], h[1], h[2] >= e1 ? Math.max(h[2], F.a1 + OFF.eps + MM(1)) : h[2], h[3], ...h.slice(4)] : h);
   // a gable: what is over its slopes is off (the rest is cut along them when it is drawn)
   if (F.topAt) out = out.filter((p) => Math.max(F.topAt(p[0]), F.topAt(p[2]), ...F.top.filter(([a]) => a > p[0] && a < p[2]).map(([, y]) => y)) > p[1] + MM(5));
   return out;
@@ -743,7 +775,98 @@ function cellRects(set) {
 }
 // the slots of the boards / the panels: from the corner and the bottom of the face, the
 // insulation staggered by half a board
+// THE BOARDS OF INSULATION ON A FACE, row by row, as they go up on site (the realist, 2026-12-04, the owner: «как ложится утеплитель на
+// углы, почему так? там потом дыры»): the rows from the face's base line (common to the faces round its corners); at a corner the boards
+// run on over it by their thickness every other row — one wall's in this row, the other's in the next («в зуб», by the row, not by which
+// went up first: a straight joint up the corner or a hole there were left); a row starts at its left end (as seen from outside) with a
+// whole board, half a board every other row (the joints staggered); no piece under 200 mm — the last board and the piece left after it
+// cut in two equal, so the last row and the one under it
+const MINP = MM(200);
+const runOn = (F, e, k) => !!(e ? F.cn1 : F.cn0) && ((k + (Math.abs(F.ux) >= Math.abs(F.uz) ? 0 : 1)) % 2 === 0);
+function pieces(lo, hi, first, B, avoid = []) {
+  if (hi - lo <= B + 1e-9) return [[lo, hi]];
+  const out = []; let x = lo, w = first;
+  while (x < hi - 1e-9) { const x1 = Math.min(hi, x + w); out.push([x, x1]); x = x1; w = B; }
+  // (the end: the last joint where it is if its piece is ≥ 200 and it is ≥ 200 off the rows' next to it; else the last two pieces cut
+  // anew — each ≥ 200 and ≤ a board — the joint as far as it can be off theirs, up to half a board (the realist, 379: two rows' end
+  // cuts each on its own put the joints 5 mm apart — a crack through two rows in the plaster))
+  const n = out.length, d = (x) => avoid.reduce((m, a) => Math.min(m, Math.abs(a - x)), Infinity);
+  if (n >= 2) {
+    const a = out[n - 2][0], j = out[n - 1][0];
+    if (out[n - 1][1] - j < MINP - 1e-9 || d(j) < MINP - 1e-9) {
+      const x0 = Math.max(a + MINP, hi - B), x1 = Math.min(hi - MINP, a + B), mid = (a + hi) / 2;
+      let m = mid;
+      if (x1 >= x0) { let bs = -Infinity; for (let x = x0; x <= x1 + 1e-9; x += MM(10)) { const sc = Math.min(d(x), MM(400)) - 1e-3 * Math.abs(x - mid); if (sc > bs) { bs = sc; m = x; } } }
+      out.splice(n - 2, 2, [a, m], [m, hi]);
+    }
+  }
+  return out;
+}
+export function epsRows(F) {
+  const H = MM(FACADE.epsW), base = F.base ?? F.y0, top = F.top ? Math.max(F.y1, ...F.top.map((q) => q[1])) : F.y1;
+  const rows = [];
+  for (let k = Math.max(0, Math.floor((F.y0 - base) / H + 1e-9)); base + k * H < top - MM(1); k++) rows.push([Math.max(F.y0, base + k * H), Math.min(top, base + (k + 1) * H), k]);
+  // (a face narrower than a board's height — a wall's end, a cheek: the short piece and the one next to it one board stood on end, ≤ 1000 —
+  // not two halves with a joint of their own off the walls' rows)
+  const narrow = F.a1 - F.a0 + 2 * OFF.eps <= H + MM(1);
+  if (rows.length >= 2) {
+    for (const end of [1, 0]) {
+      const i = end ? rows.length - 1 : 0, j = end ? i - 1 : 1, p = rows[i], q = rows[j];
+      if (!p || !q || p[1] - p[0] >= MINP - 1e-9) continue;
+      const a = Math.min(p[0], q[0]), b = Math.max(p[1], q[1]), m = (a + b) / 2;
+      if (narrow && b - a <= MM(FACADE.epsL) + MM(1)) rows.splice(Math.min(i, j), 2, [a, b, Math.min(p[2], q[2])]);
+      else rows.splice(Math.min(i, j), 2, [a, m, Math.min(p[2], q[2])], [m, b, Math.max(p[2], q[2])]);
+    }
+  }
+  return rows;
+}
+// a row's boards [x0, x1, notch?]: laid by the turn of the band of the base line's grid most of the row is in; a row over two bands
+// (merged at a face's top under the other face's rows) — its end board notched at the grid line: round the corner only in its own band,
+// the other wall's board in the other (notch: { g, x0, x1 } — its ends above g)
+// a band of the face's rows (k from its base): the ends (run on round a corner in turn) and the pieces — the joints off the band's under
+// it as laid and the joints of the one over it as they would be laid (that one's end is then laid off these): bottom up, kept per face
+const _bands = new WeakMap();
+function bandEnds(F, k) { return [F.a0 - (runOn(F, 0, k) ? F.cn0.run ?? OFF.eps : 0), F.a1 + (runOn(F, 1, k) ? F.cn1.run ?? OFF.eps : 0)]; }
+function bandPieces(F, k) {
+  const B = MM(FACADE.epsL), key = [F.a0, F.a1, F.ru, F.cn0?.run, F.cn1?.run, !!F.cn0, !!F.cn1, F.base ?? F.y0].join();
+  let m = _bands.get(F); if (!m || m.key !== key) _bands.set(F, m = { key, k: new Map() });
+  if (m.k.has(k)) return m.k.get(k);
+  const fw = (kk) => { const [lo, hi] = bandEnds(F, kk); return F.ru > 0 ? [lo, hi] : [-hi, -lo]; }, inner = (ps) => ps.slice(1).map((p) => p[0]);
+  const k0 = Math.max(0, Math.floor((F.y0 - (F.base ?? F.y0)) / MM(FACADE.epsW) + 1e-9));
+  const below = k > k0 ? inner(bandPieces(F, k - 1)).map((x) => (F.ru > 0 ? x : -x)) : [];
+  const [ul, uh] = fw(k + 1), up = inner(pieces(ul, uh, (k + 1) % 2 ? B / 2 : B, B)).slice(0, -1);
+  const [lo, hi] = fw(k), ps = pieces(lo, hi, k % 2 ? B / 2 : B, B, [...below, ...up]);
+  const out = F.ru > 0 ? ps : ps.map(([p, q]) => [-q, -p]).reverse();
+  m.k.set(k, out); return out;
+}
+export function epsRow(F, row) {
+  const [t0, t1, k0] = Array.isArray(row) ? row : [null, null, row], H = MM(FACADE.epsW), base = F.base ?? F.y0;
+  const band = (y) => Math.floor((y - base) / H + 1e-6);
+  let k = k0, g = null, kb = null;
+  if (t0 != null) {
+    const b0 = band(t0), b1 = band(t1 - 1e-6);
+    // (the row's own band as epsRows gave it — two halves of the last two rows are two bands of the bond, not one: their joints apart (379))
+    if (b1 > b0) { g = base + b1 * H; const own = k0 === b0 || k0 === b1 ? k0 : (g - t0 >= t1 - g ? b0 : b1); k = own; kb = own === b0 ? b1 : b0; } else k = b0;
+  }
+  const ends = (kk) => bandEnds(F, kk), [lo, hi] = ends(k);
+  let ps = bandPieces(F, k).map((p) => [...p]);
+  if (g != null) {
+    const [lo2, hi2] = ends(kb), lowMain = kb > k;
+    ps = ps.map((p, i) => {
+      const n0 = i === 0 && lo2 !== lo ? lo2 : p[0], n1 = i === ps.length - 1 && hi2 !== hi ? hi2 : p[1];
+      return n0 === p[0] && n1 === p[1] ? p : [p[0], p[1], { g, lowMain, x0: n0, x1: n1 }];
+    });
+  }
+  return ps;
+}
 export function slotAt(F, a, y, kind, mod = [1000, 500]) {
+  if (kind === 'eps') {
+    const rows = epsRows(F); if (!rows.length) return [a, y, a, y];
+    const r = rows.find((q) => y < q[1] - 1e-9) || rows.at(-1), ps = epsRow(F, r);
+    const p = ps.find((q) => a < q[1] - 1e-9) || ps.at(-1), n = p[2];
+    // ([6…8]: a notch — above (lowMain) or below the line g its ends are [7]…[8])
+    return [p[0], r[0], p[1], r[1], p[0], p[1], ...(n ? [n.g, n.x0, n.x1, n.lowMain ? 1 : 0] : [])].map((v) => +v.toFixed(6));
+  }
   const [L, H] = kind === 'pan' ? mod : [FACADE.epsL, FACADE.epsW], e = ext(F, kind === 'pan' ? OFF.pan : OFF.eps);
   const row = Math.floor((y - e[1]) / MM(H)), off = kind === 'eps' && row % 2 ? MM(L / 2) : 0;
   // (counted from the left end as seen from outside)
@@ -905,11 +1028,28 @@ function board(geo, F, rects, off0, off1, tile, o) {
 }
 // cells cut to the face and the openings
 function cellsCut(F, set, off) { let out = []; for (const r of cellRects(set)) out.push(...cutPiece(F, r, off)); return out; }
-const DOWELS = [[100, 100], [900, 100], [500, 250], [100, 400], [900, 400]];
-// where the dowels of a board / a wool slab go ([a, y] on the face)
+// where the dowels of a board go ([a, y] on the face): by the piece as it is on the wall (the realist: the whole board's pattern left
+// them 49 mm from a cut, its heads cut by the edge) — an envelope 100 mm in from its edges and one in the middle; a piece under 600 —
+// one column in its middle, under 300 high — one row; never within 100 mm of the masonry's end (a corner of aerated block spalls)
 export function epsDowels(F, s) {
-  const out = [], P = cutPiece(F, s, OFF.eps);
-  for (const [da, dy] of DOWELS) { const a = F.ru > 0 ? s[0] + MM(da) : s[2] - MM(da), y = s[1] + MM(dy); if (P.some((r) => inR(r, a, y)) && !(F.topAt && y > F.topAt(a) - MM(40))) out.push([a, y]); }
+  // (a «T» as on a site (the realist, 379): a plate on each joint where a board's end meets the row line — it holds two or three boards —
+  // and one in the board's middle: ~6 a m²; within a metre of a corner three across its middle: ~9; all ≥ 100 off the masonry's edges and the
+  // openings, ≥ 50 off a piece's cut edge)
+  const out = [], P = cutPiece(F, s, OFF.eps), m = MM(100), lo = F.a0 + m, hi = F.a1 - m, M1 = MM(1000);
+  const nearHole = (a, y, r) => F.holes.some((hh) => a > hh[0] - r && a < hh[2] + r && y > hh[1] - r && y < hh[3] + r);
+  const ok = (a, y) => a >= lo - 1e-9 && a <= hi + 1e-9 && y >= F.y0 + m - 1e-9 && y <= F.y1 - m + 1e-9 && !(F.topAt && y > F.topAt(a) - MM(40));
+  for (const q of P) {
+    const w = q[2] - q[0], h = q[3] - q[1], my = (q[1] + q[3]) / 2, corner = (F.cn0 && q[0] < F.a0 + M1) || (F.cn1 && q[2] > F.a1 - M1);
+    const mid = corner && w >= MM(600) ? [[q[0] + w / 6, my], [q[0] + w / 2, my], [q[0] + 5 * w / 6, my]] : [[(q[0] + q[2]) / 2, my]];
+    for (let [a, y] of mid) {
+      if (a < lo) a = lo; if (a > hi) a = hi;
+      if (a < q[0] + MM(50) || a > q[2] - MM(50) || !ok(a, y) || nearHole(a, y, 0)) continue;
+      out.push([a, y]);
+    }
+    // (the joints on this piece's start: its other end is the next piece's start, or the masonry's end)
+    if (h < MM(300) || q[0] < lo) continue;
+    for (const y of [q[1], q[3]]) if (ok(q[0], y) && !nearHole(q[0], y, m)) out.push([q[0], y, 1]);
+  }
   return out;
 }
 export function woolDowels(F, s) {
@@ -924,6 +1064,9 @@ export function woolDowels(F, s) {
 const deepAt = (F, a, y) => { for (const d of F.deep || []) if (a >= d[0] && a <= d[2] && y >= d[1] && y <= d[3]) return d[4]; return 0; };
 const deepOf = (F, rects) => { const out = []; for (const d of F.deep || []) for (const r of rects) { const q = [Math.max(d[0], r[0]), Math.max(d[1], r[1]), Math.min(d[2], r[2]), Math.min(d[3], r[3])]; if (q[2] - q[0] > 1e-7 && q[3] - q[1] > 1e-7) out.push([q, d[4]]); } return out; };
 export function buildFacade(F, rec, live, recG = null) {
+  // (a wall plastered with no insulation (the owner: «наносить штукатурку без утеплителя»): the same coats on the masonry itself — their
+  // plane the insulation's thickness nearer the wall)
+  if (rec?.bare) F = bareFace(F);
   const group = new THREE.Group();
   // (an area being laid: its pieces so far / to go, as if they were on)
   if (live?.extra?.length) rec = { ...rec, [live.layer]: [...(rec[live.layer] || []), ...live.extra] };
@@ -953,12 +1096,9 @@ export function buildFacade(F, rec, live, recG = null) {
   for (const s of eps) {
     board(ge, F, cutPiece(F, s, OFF.eps), 0, OFF.eps, [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0], s[1]] : [s[2], s[1]]);
     for (const [q, d] of deepOf(F, cutPiece(F, s, OFF.eps))) board(ge, F, [q], -d, 0, [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0] + MM(250), s[1] + MM(250)] : [s[2] - MM(250), s[1] + MM(250)]);   // (the first layer, its joints off the second's)
-    for (const [da, dy] of DOWELS) {
-      const a = F.ru > 0 ? s[0] + MM(da) : s[2] - MM(da), y = s[1] + MM(dy);
-      if (!cutPiece(F, s, OFF.eps).some((r) => inR(r, a, y))) continue;
-      if (F.topAt && y > F.topAt(a) - MM(40)) continue;   // (a board cut along a gable's slope: not in the part cut off)
+    for (const [a, y] of epsDowels(F, s)) {
       if (glue.has(ck(Math.floor(a / CELL), Math.floor(y / CELL)))) continue;
-      if (!rec._piece) gd.push(W(F, a, y, OFF.eps + MM(2)));
+      if (!rec._piece) gd.push(W(F, a, y, OFF.eps + MM(0.5)));   // (the plate flush with the board: 1 mm proud, the realist)
     }
   }
   const add = (m) => { if (m) group.add(m); return m; };
@@ -972,7 +1112,7 @@ export function buildFacade(F, rec, live, recG = null) {
     }
   }
   if (gd.length) {
-    const dm = new THREE.InstancedMesh(new THREE.CylinderGeometry(MM(30), MM(32), MM(4), 16), mat('dowel', () => new THREE.MeshStandardMaterial({ color: '#d8d8d2', roughness: 0.55 })), gd.length);
+    const dm = new THREE.InstancedMesh(new THREE.CylinderGeometry(MM(30), MM(32), MM(1), 16), mat('dowel', () => new THREE.MeshStandardMaterial({ color: '#d8d8d2', roughness: 0.55 })), gd.length);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(F.sg * F.nx, 0, F.sg * F.nz)), m4 = new THREE.Matrix4();
     gd.forEach((p, i) => dm.setMatrixAt(i, m4.compose(new THREE.Vector3(...p), q, new THREE.Vector3(1, 1, 1))));
     dm.castShadow = true; group.add(dm);

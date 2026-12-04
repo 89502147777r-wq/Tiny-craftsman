@@ -55,7 +55,7 @@ export class FacadeWork {
     const o = _ray.ray.origin, d = _ray.ray.direction;
     let best = null;
     for (const F of only ? [only] : this.faces()) {
-      const nd = d.x * F.nx + d.z * F.nz, c = F.P + F.sg * off;
+      const nd = d.x * F.nx + d.z * F.nz, c = F.P + F.sg * (off - (this._rec(F)?.bare && off > 0 ? OFF.eps : 0));   // (a bare wall: its coats on the masonry)
       if (Math.abs(nd) < 1e-6 || (only ? false : nd * F.sg > 0)) continue;   // (from the outside)
       const t = (c - (o.x * F.nx + o.z * F.nz)) / nd;
       if (t <= 0) continue;
@@ -81,7 +81,7 @@ export class FacadeWork {
       const [i, j] = cij(k), a = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
       if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) return false;   // (an opening, off the face)
       if (pan.some((p) => inR(p, a, y))) return false;
-      if (layer === 'glue') return under.some((r) => inR(r, a, y));
+      if (layer === 'glue') return !!rec?.bare || under.some((r) => inR(r, a, y));   // (a bare wall: anywhere on the masonry)
       if (layer === 'emb') return glue.has(k) && mesh.some((r) => inR(r, a, y));
       if (layer === 'pl') return emb.has(k) && mesh.some((r) => inR(r, a, y));
       if (layer === 'fl') return pl.some((s) => s.has(k)) || (live && live.has(k));
@@ -98,8 +98,13 @@ export class FacadeWork {
     const off = L === 'mesh' ? OFF.loose : L === 'mb' ? OFF.mb : L === 'glue' ? OFF.eps : OFF.glue;
     const h = this._hit(e, off);
     if (!h) { app.ui.toast(this.faces().length ? 'Ведите по наружной стороне стены' : 'Фасад — по наружным стенам: сначала кладка'); return true; }
-    const rec = this._rec(h.F);
-    const need = { glue: [this._eps(h.F, rec).length, 'Клей — по утеплителю: сначала листы ППС'], mesh: [rec?.glue?.length, 'Сетку кладут в свежий клей: сначала клей шпателем'], emb: [rec?.mesh?.length, 'Сначала раскатайте сетку по клею'], pl: [rec?.emb?.length, 'Штукатурка — по базовому слою: сетку вдавить в клей шпателем'], fl: [Object.keys(rec?.pl || {}).length, 'Затирают свежую штукатурку: сначала нанесите её шпателем'], mb: [rec?.mw?.length, 'Мембрану натягивают по минвате: сначала плиты утеплителя'] }[L];
+    let rec = this._rec(h.F);
+    // (no insulation on this wall at all: the base coat goes on the masonry itself — plastered without insulation, the owner)
+    if (L === 'glue' && !rec?.eps?.length && !rec?.bare) {   // (its own boards: the ends of the next wall's boards round the corner do not make it insulated)
+      this._save(h.F, { bare: true }, 'facade-bare'); rec = this._rec(h.F);
+      app.ui.toast('Стена без утеплителя: базовый слой — прямо по кладке, дальше сетка и штукатурка');
+    }
+    const need = { glue: [rec?.bare || this._eps(h.F, rec).length, 'Клей — по утеплителю: сначала листы ППС'], mesh: [rec?.glue?.length, 'Сетку кладут в свежий клей: сначала клей шпателем'], emb: [rec?.mesh?.length, 'Сначала раскатайте сетку по клею'], pl: [rec?.emb?.length, 'Штукатурка — по базовому слою: сетку вдавить в клей шпателем'], fl: [Object.keys(rec?.pl || {}).length, 'Затирают свежую штукатурку: сначала нанесите её шпателем'], mb: [rec?.mw?.length, 'Мембрану натягивают по минвате: сначала плиты утеплителя'] }[L];
     if (need && !need[0]) { app.ui.toast(need[1]); return true; }
     this.drag = { F: h.F, rec, off, a0: h.a, y0: h.y, a: h.a, y: h.y, cells: new Set(), da: 0, dy: 0 };
     if (L !== 'mesh' && L !== 'mb') { this.drag.ok = this._under(h.F, rec, L, this.drag.cells); this._dab(h.a, h.y); }
@@ -299,7 +304,6 @@ export class FacadeWork {
     const V = L === 'mw' || L === 'vp', key = L === 'vp' ? this.ventKey : this.app.settings.facPanel || 'stone:sandstone', md = L === 'mw' ? [VENT_SUB.mwL, VENT_SUB.mwW] : panelMod(key);
     const F = h.F, rec = this._rec(F), off = L === 'eps' ? OFF.eps : L === 'mw' ? OFF.mw : L === 'vp' ? OFF.vent : OFF.pan;
     let slot = V ? ventSlot(F, h.a, h.y, L, md) : slotAt(F, h.a, h.y, L, md);
-    if (L === 'eps') slot = [...slot, ...epsTrim(F, slot, (G) => this._rec(G))];   // (at a corner: cut to what is round it)
     if (L === 'pan') slot = this._panTrim(F, rec, slot, h.a) || slot;   // (cut to the insulation under it)
     const piece = cutPiece(F, slot, off), full = L === 'eps' ? MM(FACADE.epsL) * MM(FACADE.epsW) : MM(md[0]) * MM(md[1]);
     const why = this._why(F, rec, L, slot, piece);
@@ -314,6 +318,7 @@ export class FacadeWork {
     const over = (s) => sameSlot(s, slot) || Math.min(s[2], slot[2]) - Math.max(s[0], slot[0]) > MM(20) && Math.min(s[3], slot[3]) - Math.max(s[1], slot[1]) > MM(20) && (L === 'pan' || more.includes(s));
     if (!piece.length) why = 'Здесь проём — лист не нужен';
     else if ((rec?.[L] || []).some(over) || more.some(over)) why = 'Это место уже закрыто';
+    else if ((L === 'eps' || L === 'mw') && rec?.bare && (rec.glue?.length || rec.mesh?.length || Object.keys(rec.pl || {}).length)) why = 'Эта стена штукатурится без утеплителя: сначала снимите слои («Удалить»)';
     else if (L === 'mw' && (rec?.eps?.length || rec?.pan?.length)) why = 'Здесь мокрый фасад — вентфасад на него не делают';
     else if (L === 'mw' && !(rec?.br || []).some(([a, y]) => inR([slot[0] - MM(300), slot[1] - MM(800), slot[2] + MM(300), slot[3] + MM(800)], a, y))) why = 'Сначала кронштейны: минвату ставят между ними (они проходят сквозь плиту)';
     else if (L === 'vp' && !railsHold(rec, piece, F)) why = 'Панель крепят к направляющим: под ней нужно минимум две (на её краях — на стыках)';
@@ -336,17 +341,28 @@ export class FacadeWork {
   _areaSlots(F, rect) {
     const L = this.layer, V = L === 'mw' || L === 'vp', key = L === 'vp' ? this.ventKey : this.app.settings.facPanel || 'stone:sandstone', md = L === 'eps' ? [FACADE.epsL, FACADE.epsW] : L === 'mw' ? [VENT_SUB.mwL, VENT_SUB.mwW] : panelMod(key);
     const off = L === 'eps' ? OFF.eps : L === 'mw' ? OFF.mw : L === 'vp' ? OFF.vent : OFF.pan, rec = this._rec(F), out = [];
-    const [a0, y0, a1, y1] = rect, sa = MM(md[0]) / 4, sy = MM(md[1]) / 2;
-    for (let y = y0 + sy / 2; y <= y1; y += sy) for (let a = a0 + sa / 2; a <= a1; a += sa) {
+    const [a0, y0, a1, y1] = rect, sa = MM(md[0]) / 4, sy = MM(md[1]) / 2, fe = ext(F, L === 'eps' || L === 'mw' ? 0 : OFF.eps);
+    // (looked for every quarter board and half a row — and at the area's very edges: the last piece of a row past the last step, the top
+    // row under a slab 92 mm high, were never looked at)
+    const steps = (lo, hi, st) => { const l = []; for (let v = lo + st / 2; v <= hi; v += st) l.push(v); l.push(lo + MM(1), hi - MM(1)); return l; };
+    const As = steps(a0, a1, sa);
+    for (const y of steps(y0, y1, sy)) for (const a of As) {
       let slot = V ? ventSlot(F, a, y, L, md) : slotAt(F, a, y, L, md);
-      if (L === 'eps') slot = [...slot, ...epsTrim(F, slot, (G) => this._rec(G))];
+      // (the boards of insulation: as laid out for the face — the corners in turn, no piece under 200 mm (facade.js epsRow); a slab of wool
+      // narrower than the face: one a row, cut to its width)
+      if (L === 'mw' && fe[2] - fe[0] <= MM(md[0]) + MM(1)) slot = [fe[0], slot[1], fe[0] + MM(md[0]), slot[3]];
       if (L === 'pan') slot = this._panTrim(F, rec, slot, a) || slot;
       const ca = (slot[0] + slot[2]) / 2, cy = (slot[1] + slot[3]) / 2;
       // (its middle in the area — or, the area narrower than a board (a pier, a cheek's end, 300 wide), the board over it: else
       // every other row of the bond, its boards' middles off the face, was left out — the end in pieces, the realist)
       const narrowA = a1 - a0 < slot[2] - slot[0] - MM(1) && slot[0] < a0 + MM(1) && slot[2] > a1 - MM(1);
       const narrowY = y1 - y0 < slot[3] - slot[1] - MM(1) && slot[1] < y0 + MM(1) && slot[3] > y1 - MM(1);   // (a band lower than a panel — a slab's edge)
-      if ((!narrowA && (ca < a0 - MM(40) || ca > a1 + MM(40))) || (!narrowY && (cy < y0 - MM(40) || cy > y1 + MM(40)))) continue;
+      // (at the face's own end — a corner, the end of a wall: the last board of a row cut to what is left, however little: by its middle
+      // only, the piece left by the bond at a corner (a 149 mm end of a 4,15 m wall) was dropped every other row — a hole up the corner,
+      // the glue and the mesh had nothing to go on: the owner)
+      const endA = (slot[0] < a0 && a0 <= fe[0] + MM(1) && slot[2] - a0 > MM(20)) || (slot[2] > a1 && a1 >= fe[2] - MM(1) && a1 - slot[0] > MM(20));
+      const endY = (slot[1] < y0 && y0 <= fe[1] + MM(1) && slot[3] - y0 > MM(20)) || (slot[3] > y1 && y1 >= fe[3] - MM(1) && y1 - slot[1] > MM(20));
+      if ((!narrowA && !endA && (ca < a0 - MM(40) || ca > a1 + MM(40))) || (!narrowY && !endY && (cy < y0 - MM(40) || cy > y1 + MM(40)))) continue;
       if (out.some((q) => sameSlot(q, slot))) continue;
       const piece = cutPiece(F, slot, off);
       if (!this._why(F, rec, L, slot, piece, out)) out.push(slot);
@@ -380,7 +396,7 @@ export class FacadeWork {
       cleanup: () => this._live(null),
       commit: () => {
         const r = this._rec(F) || {};
-        this._save(F, { [L]: [...(r[L] || []), ...list] }, 'facade-area-' + L);
+        this._save(F, { [L]: [...(r[L] || []), ...list], ...(L === 'eps' || L === 'mw' ? { bare: false } : {}) }, 'facade-area-' + L);
         app.ui.toast(`${{ eps: 'Листов ППС', mw: 'Плит минваты', pan: 'Панелей', vp: 'Панелей' }[L]}: ${list.length} — по участку, швы вразбежку, у проёмов подрезаны${L === 'eps' ? '; на клей и по 5 дюбелей' : L === 'mw' ? '; по 2 тарельчатых дюбеля' : ''}`);
       },
     });
@@ -393,7 +409,7 @@ export class FacadeWork {
     const F = P.F, rec = () => this._rec(F) || {};
     if (L === 'mw') {
       this._fit(P, 'mw', null, () => {
-        this._save(F, { mw: [...(rec().mw || []), P.slot] }, 'facade-wool');
+        this._save(F, { mw: [...(rec().mw || []), P.slot], bare: false }, 'facade-wool');
         app.ui.toast(`Плита минваты ${P.size[0]} × ${P.size[1]} × 100${P.cut ? ' — подрезана по месту' : ''}: надрезана под кронштейны, 2 тарельчатых дюбеля`);
       });
     } else if (L === 'vp') {
@@ -404,7 +420,7 @@ export class FacadeWork {
       });
     } else if (L === 'eps') {
       this._fit(P, 'eps', null, () => {
-        this._save(F, { eps: [...(rec().eps || []), P.slot] }, 'facade-eps');
+        this._save(F, { eps: [...(rec().eps || []), P.slot], bare: false }, 'facade-eps');
         app.ui.toast(`Лист ППС ${P.size[0]} × ${P.size[1]} мм на клей${P.cut ? ' — подрезан по месту' : ''}, 5 дюбелей-грибков`);
       });
     } else {

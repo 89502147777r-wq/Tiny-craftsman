@@ -26,6 +26,7 @@ await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 600000 });
 await page.addStyleTag({ content: '#ui, #hint, .toast, #netload { display: none !important; }' });
 const targets = await page.evaluate(S.setup);
 console.log('targets', Object.keys(targets).join(', '));
+console.log('scene', JSON.stringify(await page.evaluate(() => window.__ubox || null)));
 const shots = [];
 for (const v of S.views) {
   const t = targets[v.at];
@@ -37,6 +38,7 @@ for (const v of S.views) {
     if (tc.camera.near > d * 0.2) { tc.camera.near = Math.max(1e-4, d * 0.05); tc.camera.updateProjectionMatrix(); }
     for (let k = 0; k < 6; k++) tc.simulate(0.05);
     tc.rebarView?.lod?.(d);
+    if (v.noShadow) { tc.renderer.shadowMap.enabled = false; tc.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); }   // (to tell a shadow's fault from the geometry's)
     tc.renderer.render(tc.scene, tc.camera);
   }, { t, v });
   await page.waitForTimeout(800);

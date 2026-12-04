@@ -846,14 +846,53 @@ export class MachineTool {
     if (this.truck?.root.visible && this.recOf('truck')) this._saveTruck({});
     app.journal.commit(app.clock);
   }
+  // the loader's own size (m, in its frame: a0 back … a1 front, hb half width; bucketA — where its bucket begins), read once from the
+  // model (the owner: «останавливается сильно заранее» — it was a box 0,3 m longer than the bucket and 0,16 m wider on each side)
+  // the arms and the bucket moving (raised, lowered, curled, tipped) into a thing standing there — a column, a block, a board: they stop
+  // where they were (the realist: the bucket swung 172 mm into a column standing still — only the machine's going was looked at)
+  _armGuard(f) {
+    const L = this.loader, was = [L.arm, L.tilt], ok0 = this._fits('loader', L.x, L.z, L.yaw, true);
+    f();
+    if (ok0 && !this._fits('loader', L.x, L.z, L.yaw, true)) { L.arm = L.armGoal = this.armSet = was[0]; L.tilt = L.tiltGoal = was[1]; L.update(0); }
+  }
+  // the body and the wheels read once; the bucket's reach from its own box at its pose now — curled back it is shorter, tipped forward
+  // its teeth further on (the realist: read once in one pose, «early» or «through» in another)
+  _loaderDims() {
+    const L = this.loader;
+    if (!L?.loaded) return null;
+    L.root.updateMatrixWorld(true);
+    if (this._ld?.L !== L) {
+      const fx = Math.cos(L.yaw), fz = -Math.sin(L.yaw), v = new THREE.Vector3(), lim = { a0: Infinity, a1: -Infinity, hb: 0 }, inv = new THREE.Matrix4().copy(L.bucketP.matrixWorld).invert(), bb = new THREE.Box3();
+      const inBucket = (o) => { for (let p = o; p; p = p.parent) if (p === L.bucketP) return true; return false; };
+      L.root.traverse((o) => {
+        if (!o.isMesh || !o.visible || o === L.soil) return;
+        const a = o.geometry.attributes.position, bk = inBucket(o);
+        for (let i = 0; i < a.count; i += 2) {
+          v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld);
+          if (bk) { bb.expandByPoint(v.clone().applyMatrix4(inv)); continue; }
+          const dx = (v.x - L.x) * MODEL_SCALE, dz = (v.z - L.z) * MODEL_SCALE, u = dx * fx + dz * fz, w = -dx * fz + dz * fx;
+          lim.a0 = Math.min(lim.a0, u); lim.a1 = Math.max(lim.a1, u); lim.hb = Math.max(lim.hb, Math.abs(w));
+        }
+      });
+      if (!isFinite(lim.a0) || bb.isEmpty()) return null;
+      this._ld = { L, a0: lim.a0, body1: lim.a1, hb: lim.hb, box: bb, corners: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => new THREE.Vector3(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z)) };
+    }
+    const D = this._ld, fx = Math.cos(L.yaw), fz = -Math.sin(L.yaw), v = new THREE.Vector3();
+    // (while the body nods from a knock: the reach it had — the nod swung the bucket out and back, the machine crept on after it)
+    if (this._bump?.M === L && D.a1 != null) return D;
+    let b0 = Infinity, b1 = -Infinity, w = 0;
+    for (const c of D.corners) { v.copy(c).applyMatrix4(L.bucketP.matrixWorld); const dx = (v.x - L.x) * MODEL_SCALE, dz = (v.z - L.z) * MODEL_SCALE, u = dx * fx + dz * fz; b0 = Math.min(b0, u); b1 = Math.max(b1, u); w = Math.max(w, Math.abs(-dx * fz + dz * fx)); }
+    D.a1 = Math.max(D.body1, b1); D.bucketA = b0; D.hbB = w;
+    return D;
+  }
   // the machine's outline there clear of houses, of the other machine and of the plot's edge
   _fits(kind, x, z, yaw, noOther = false) {
     // (its outline every 20 cm — a 30 cm wall, a gate's post, cannot slip between two points — and
     // its middle line. The loader's bucket and the arms' ends, its front 1 m, are stopped by what stands higher than its
     // bottom — lifted over the truck's side or a low wall it goes over it)
     const t = this.app.terrain, fx = Math.cos(yaw), fz = -Math.sin(yaw);
-    const ET = this.exc?.track, dims = (k) => (k === 'truck' ? [-2.35, 2.35, 0.9] : k === 'excavator' ? (ET ? [ET.x0 * MODEL_SCALE, ET.x1 * MODEL_SCALE, ET.w * MODEL_SCALE / 2] : [-2.3, 0.4, 0.8]) : [-1.5, 2.0, 1.0]);
-    const [a0, a1, hb] = dims(kind), st = 0.2, pts = [];
+    const ET = this.exc?.track, LD = this._loaderDims(), dims = (k) => (k === 'truck' ? [-2.35, 2.35, 0.9] : k === 'excavator' ? (ET ? [ET.x0 * MODEL_SCALE, ET.x1 * MODEL_SCALE, ET.w * MODEL_SCALE / 2] : [-2.3, 0.4, 0.8]) : LD ? [LD.a0, LD.a1, LD.hb] : [-1.5, 2.0, 1.0]);
+    const [a0, a1, hb] = dims(kind), st = 0.2, pts = [], bA = LD?.bucketA ?? 0.95;
     for (let a = a0; a <= a1 + 1e-6; a += st) pts.push([a, hb], [a, -hb], [a, 0]);
     for (let b = -hb + st; b < hb - 1e-6; b += st) pts.push([a0, b], [a1, b]);
     // (every other machine on the plot, each its own outline — the owner: the excavator drove through the loader while the
@@ -866,10 +905,10 @@ export class MachineTool {
     // the arm's underside is over the machine's top (the loader's cab 3,0 m, the truck's 3,3 m)
     const arm = !noOther && kind !== 'excavator' ? this._armSegs() : [], underArm = (px, pz) => this._armOver(kind, px, pz, arm);
     for (const [a, b] of pts) {
-      const px = x + fx * R(a) - fz * R(b), pz = z + fz * R(a) + fx * R(b), bucket = bucketY != null && a > 0.95;
+      const px = x + fx * R(a) - fz * R(b), pz = z + fz * R(a) + fx * R(b), bucket = bucketY != null && a > bA;
       if (kind === 'truck' ? Math.abs(px) > t.halfX + R(6) || Math.abs(pz) > t.halfZ + R(6) : !t.inside(px, pz)) return false;
       if (!bucket && this.out && this.out(px, pz) !== true) return false;
-      const top = this._obstTop(px, pz, false);
+      const top = this._obstTop(px, pz, false, R(0.02));   // (2 cm round a block: it comes right up to it — the owner: «останавливается сильно заранее»)
       if (bucket ? top > bucketY : top > -Infinity) return false;
       if (arm.length && underArm(px, pz)) return false;
       for (const O of others) {
@@ -880,17 +919,21 @@ export class MachineTool {
     // formwork, rebar, columns, shafts, fences: the machine's outline as a rectangle against their boxes, exactly (the loader's front
     // metre — its bucket — over what is under the bucket's bottom)
     const g0 = t.heightAt(x, z), tall = R(kind === 'truck' ? 3.3 : 3.0);
-    const rects = bucketY != null ? [[a0, 0.95, null], [0.95, a1, bucketY]] : [[a0, a1, null]];
+    const rects = bucketY != null ? [[a0, bA, null], [bA, a1, bucketY]] : [[a0, a1, null]];
     for (const [r0, r1, over] of rects) {
-      const ca = (r0 + r1) / 2, ha = R((r1 - r0) / 2), hb2 = R(hb);
-      if (this._hitBoxes(x + fx * R(ca), z + fz * R(ca), fx, fz, ha, hb2, (b) => b.bot < g0 + tall && (over == null || b.top > over))) { this._hitMat = this._hitB?.mat; return false; }
+      const ca = (r0 + r1) / 2, ha = R((r1 - r0) / 2), hb2 = R(hb), ok = (b) => b.bot < g0 + tall && (over == null || b.top > over);
+      if (this._hitBoxes(x + fx * R(ca), z + fz * R(ca), fx, fz, ha, hb2, ok)) { this._hitMat = this._hitB?.mat; return false; }
+      // (masonry, blocks lying about, pallets: the same rectangle, 2 cm out, exactly — the outline's points every 0,2 m let a block's
+      // corner in between them by 60–70 mm coming at it at 30–45°: the realist)
+      this._obstTop(x, z, false);
+      if (this._wg && this._hitBoxes(x + fx * R(ca), z + fz * R(ca), fx, fz, ha + R(0.02), hb2 + R(0.02), ok, this._wg)) { this._hitMat = 'concrete'; return false; }
     }
     return true;
   }
   // a rectangle (centre, its long axis (fx, fz), half sizes) against the boxes of formwork, rebar… standing over the ground: any
   // overlapping (separating axes)? `ok(b)` — which count
-  _hitBoxes(cx, cz, fx, fz, ha, hb, ok) {
-    const g = this._xBoxes(), C = R(2), r = Math.hypot(ha, hb), t = this.app.terrain, seen = new Set();
+  _hitBoxes(cx, cz, fx, fz, ha, hb, ok, grid = null) {
+    const g = grid || this._xBoxes(), C = R(2), r = Math.hypot(ha, hb), t = this.app.terrain, seen = new Set();
     this._hitB = null;
     for (let i = Math.floor((cx - r) / C); i <= Math.floor((cx + r) / C); i++) for (let j = Math.floor((cz - r) / C); j <= Math.floor((cz + r) / C); j++) {
       for (const b of g.get(i * 65536 + j) || []) {
@@ -1004,7 +1047,7 @@ export class MachineTool {
   // the top of what stands there that a machine cannot go through — a block of masonry (a house's, a
   // lone wall's, a gate's post), a pallet of blocks by a wall — 5 cm round it; −∞: nothing. In a grid
   // of 2 m cells, made again when the blocks or the walls change.
-  _obstTop(x, z, withX = true) {
+  _obstTop(x, z, withX = true, m = R(0.05)) {
     const C = R(2), t = this.app.terrain;
     // (looked at again only when the store has changed — this is asked for every point of the bucket and the arm, many a step)
     if (this._wver !== this.app.objects.ver || !this._wg) {
@@ -1027,7 +1070,7 @@ export class MachineTool {
     const ck = Math.floor(x / C) * 65536 + Math.floor(z / C), xg = withX ? this._xBoxes().get(ck) : null;
     const l = [...(this._wg.get(ck) || []), ...(xg || []), ...this._propBoxes()];
     if (!l.length) return -Infinity;
-    const m = R(0.05), g = t.heightAt(x, z);
+    const g = t.heightAt(x, z);
     let top = -Infinity;
     // (formwork, rebar, columns… — only what stands over the ground there: a cage under the concrete poured over it is not in the way)
     for (const b of l) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m && b.bot < g + R(2.5) && b.top > top && (!b.over || b.top > g + R(0.02))) top = b.top; }
@@ -1375,7 +1418,7 @@ export class MachineTool {
         if (this._slip > 0.6 && ly < 0) {
           // (spinning on the spot: the wheels turn, dig into the ground under them, throw it back)
           const spinD = -ly * SPEED * dt * this._slip;
-          L.update(dt, moved + spinD * 0.8);
+          this._armGuard(() => L.update(dt, moved + spinD * 0.8));
           if (app.journal.pending) for (const w of L.wheels.slice(2)) {
             const p = L.body.localToWorld(w.at.clone()), i = t.index(p.x, p.z);
             if (!g.free(i, p.x, p.z)) continue;
@@ -1387,7 +1430,7 @@ export class MachineTool {
             t._touch(Math.max(0, Math.floor(t.toCellX(p.x)) - 12), Math.max(0, Math.floor(t.toCellZ(p.z)) - 12), Math.min(t.rx, Math.ceil(t.toCellX(p.x)) + 12), Math.min(t.rz, Math.ceil(t.toCellZ(p.z)) + 12));
           }
           if (!this._slipSaid) { this._slipSaid = true; app.ui?.toast('Колёса буксуют — слишком много перед ковшом. Отъедьте и возьмите меньше'); setTimeout(() => (this._slipSaid = false), 6000); }
-        } else L.update(dt, moved);
+        } else this._armGuard(() => L.update(dt, moved));
       }
     }
     const M = this.drv === 'truck' ? T : this.drv === 'excavator' ? this.exc : L, rig = app.rig, ex = this.drv === 'excavator', yawV = M.yaw + (ex ? this.exc.swing : 0);
@@ -1852,8 +1895,23 @@ export class MachineTool {
       if (hs.length) bed = Math.min(bed, hs[Math.floor(hs.length * 0.6)]);
     }
     bed -= R(0.05) * Math.min(1, Math.max(0, -L.tilt / 0.3));
-    // (on a wall, a post, a pallet's stack: on its top)
+    // (on a wall, a post, a pallet's stack, a block lying there: on its top — under all of the bucket, not under its lowest point only:
+    // the owner, «ковш опускается сквозь них» — the lowest point was off the row of blocks, the rest of the bucket went into it)
     bed = Math.max(bed, this._obstTop(b.x, b.z));
+    if (L?.loaded && L.bottom) {
+      const fx = Math.cos(L.yaw), fz = -Math.sin(L.yaw), hw = L.bucketW / 2, v = new THREE.Vector3();
+      L.root.updateMatrixWorld(true);
+      // (along its bottom every 5 cm — its four points were ~0,45 m apart, a row of blocks 0,19 m wide went in between them — and across
+      // it at five places)
+      const W = L.bottom.map((p) => p.clone().applyMatrix4(L.bucketP.matrixWorld));
+      for (let s = 0; s < W.length - 1; s++) {
+        const n = Math.max(1, Math.ceil(W[s].distanceTo(W[s + 1]) / R(0.05)));
+        for (let q = 0; q <= n; q++) {
+          v.lerpVectors(W[s], W[s + 1], q / n);
+          for (const k of [-1, -0.5, 0, 0.5, 1]) { const x = v.x - fz * hw * k, z = v.z + fx * hw * k, top = this._obstTop(x, z, true, R(0.01)); if (top > -Infinity && top <= v.y + R(0.03)) bed = Math.max(bed, top + (b.y - v.y)); }   // (only what is under it: a bar, a board beside it and higher — not something to lie on)
+        }
+      }
+    }
     // (over the truck: on its side's top, or inside the body on its floor — on the load in it)
     if (T?.loaded && T.root.visible) {
       const q = T.root.worldToLocal(b.clone()), bb = T.bodyBox, w = R(0.12);
