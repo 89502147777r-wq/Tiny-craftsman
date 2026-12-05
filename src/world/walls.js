@@ -749,13 +749,14 @@ export class WallView {
         if (slabU && ov === 0 && nw < this.max.wood - 2) { const [fx, fz] = toWorld(b, cs + ns * (th + 25 * S), ct + nt * (th + 25 * S)); this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 20 * S, fz), Q, Sv.set(along ? L : 50 * S, 40 * S, along ? 50 * S : L))); this.owner.wood[nw++] = b.id ?? null; }
         const n = Math.max(1, Math.round(L / (600 * S)));
         // (on the deck — the realist 384-2: a cleat 50 × 50 along the board on the plywood, its axis 250 off the board's face, nailed down;
-        // a brace 50 × 50 from the board 200 up (≥ 0,6 of it) down to the cleat, about 45°, ~300 long, every 600 and 100 in from the ends)
+        // a brace 50 × 50 from the board 250 up (≥ 0,6 of it) down to the cleat, about 45°, ~300 long, every 600 and 100 in from the ends)
         if (onDeck && nw < this.max.wood - 2) {
           const [fx, fz] = toWorld(b, cs + ns * (th / 2 + 250 * S), ct + nt * (th / 2 + 250 * S));
           this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(along ? L : 50 * S, 50 * S, along ? 50 * S : L))); this.owner.wood[nw++] = b.id ?? null;
         }
         if (onDeck) for (let k = 0; k <= n && nw < this.max.wood - 2; k++) {
-          const ht = Math.min(200 * S, 0.8 * (b.H + up)), hz = 225 * S, vt = ht - 25 * S, f = k / n - 0.5, ofs = th / 2 + hz / 2;
+          const ht = Math.min(250 * S, 0.85 * (b.H + up)),   // (250 up: 225 out on 225 — 45°, the realist 384-3)
+           hz = 225 * S, vt = ht - 25 * S, f = k / n - 0.5, ofs = th / 2 + hz / 2;
           const ss = cs + (along ? f * (L - 200 * S) : 0) + ns * ofs, tt = ct + (along ? 0 : f * (L - 200 * S)) + nt * ofs, [sx, sz] = toWorld(b, ss, tt);
           // (its top against the board, its foot out: tilted from the board's local z, whichever way that is to the outward normal)
           const th0 = along ? yaw : yaw + Math.PI / 2, [nx0, nz0] = toWorld(b, cs + ns, ct + nt), [cx0, cz0] = toWorld(b, cs, ct), out = Math.sin(th0) * (nx0 - cx0) + Math.cos(th0) * (nz0 - cz0), ph = Math.atan2(hz, vt);
