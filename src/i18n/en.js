@@ -553,6 +553,7 @@ export default {
 "Гидроизоляция в 2 слоя": "Waterproofing in 2 coats",
 "Гидроизоляция в 2 слоя готова, ленты в углах вклеены — дальше «10 · Мозаика»": "Waterproofing in 2 coats done, the corner tapes bedded — next “10 · Mosaic”",
 "Гидроизоляция: 1-й слой {0} %, 2-й слой {1} %. Второй слой — новыми проходами": "Waterproofing: coat 1 {0} %, coat 2 {1} %. The second coat — with new passes",
+"Глубина": "Depth",
 "Глубина котлована": "Pit depth",
 "Глубина траншеи": "Trench depth",
 "Горы": "Mountains",
