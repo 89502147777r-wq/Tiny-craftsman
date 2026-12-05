@@ -10,7 +10,7 @@ import { PALLETS } from '../core/budget.js';
 import { buildWindow, buildCorner } from './windows.js';
 import { buildRail } from './railing.js';
 import { castDone, colTop, secOf, axisAt } from './columns.js';
-import { SLAB } from '../tools/slab.js';
+import { SLAB, deckOf } from '../tools/slab.js';
 import { buildLift, liftStops, ride, rideTime, rideEase } from './lift.js';
 import { buildDoor, isDoor } from './doors.js';
 import { kitsLoaded } from './openingKits.js';
@@ -730,22 +730,40 @@ export class WallView {
         if (shown >= lim) break;
         if (nw >= this.max.wood - 40 || nbb >= this.max.beltBoards - 4) break;
         if ((ns < 0 && cl[0]) || (ns > 0 && cl[1])) continue;
-        const ov = slabU && onSlab((s0 + s1) / 2 + ns * slabU.c * 0.5, (t0 + t1) / 2 + nt * slabU.c * 0.5) ? 0 : over, hh0 = ov + b.H, yc0 = b.top - ov + hh0 / 2;
+        // (a follow slab's free edge — the deck under it, no wall: the board stands ON the plywood, H + 10, braced to it (the realist 384);
+        // over a wall it laps 100 down its face as ever)
+        const onDeck = b.kind === 'slab' && b.follow && (() => { const D = deckOf(b), i = Math.floor(((s0 + s1) / 2 - ns * b.c * 0.5) / b.c), j = Math.floor(((t0 + t1) / 2 - nt * b.c * 0.5) / b.c); return i >= 0 && j >= 0 && i < b.ni && j < b.nj && !!D[j * b.ni + i]; })();
+        const up = onDeck ? 10 * S : 0, ov = (slabU && onSlab((s0 + s1) / 2 + ns * slabU.c * 0.5, (t0 + t1) / 2 + nt * slabU.c * 0.5)) || onDeck ? 0 : over, hh0 = ov + b.H + up, yc0 = b.top - ov + hh0 / 2;
         const along = ns === 0, L = Math.hypot(s1 - s0, t1 - t0) + (along ? (2 - c0 - c1) : 2) * th;
         const cs = (s0 + s1) / 2 + ns * th / 2 + (along ? (c0 - c1) * th / 2 : 0), ct = (t0 + t1) / 2 + nt * th / 2, [x, z] = toWorld(b, cs, ct);
         Q.setFromAxisAngle(_Y, along ? yaw : yaw + Math.PI / 2);
         // boards 150 mm tall from the bottom up, the top one ripped to what is left
         const bh = 150 * S, aB = this.beltBoards.geometry.attributes.aBoard;
-        for (let y0 = b.top - ov; y0 < b.top + b.H - 1e-5; y0 += bh + 0.4 * S) {
+        for (let y0 = b.top - ov; y0 < b.top + b.H + up - 1e-5; y0 += bh + 0.4 * S) {
           if (shown++ >= lim) break;
-          const hh = Math.min(bh, b.top + b.H - y0);
+          const hh = Math.min(bh, b.top + b.H + up - y0);
           this.beltBoards.setMatrixAt(nbb, m.compose(P.set(x, y0 + hh / 2, z), Q, Sv.set(L, hh, th)));
           aB.setXYZ(nbb, rnd(), Math.floor(rnd() * 8) / 8, (L * MODEL_SCALE) / 1.87);
           this.owner.beltBoards[nbb++] = b.id ?? null;
         }
         if (slabU && ov === 0 && nw < this.max.wood - 2) { const [fx, fz] = toWorld(b, cs + ns * (th + 25 * S), ct + nt * (th + 25 * S)); this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 20 * S, fz), Q, Sv.set(along ? L : 50 * S, 40 * S, along ? 50 * S : L))); this.owner.wood[nw++] = b.id ?? null; }
         const n = Math.max(1, Math.round(L / (600 * S)));
-        for (let k = 0; k <= n && !b.lform; k++) {
+        // (on the deck — the realist 384-2: a cleat 50 × 50 along the board on the plywood, its axis 250 off the board's face, nailed down;
+        // a brace 50 × 50 from the board 250 up (≥ 0,6 of it) down to the cleat, about 45°, ~300 long, every 600 and 100 in from the ends)
+        if (onDeck && nw < this.max.wood - 2) {
+          const [fx, fz] = toWorld(b, cs + ns * (th / 2 + 250 * S), ct + nt * (th / 2 + 250 * S));
+          this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(along ? L : 50 * S, 50 * S, along ? 50 * S : L))); this.owner.wood[nw++] = b.id ?? null;
+        }
+        if (onDeck) for (let k = 0; k <= n && nw < this.max.wood - 2; k++) {
+          const ht = Math.min(250 * S, 0.85 * (b.H + up)),   // (250 up: 225 out on 225 — 45°, the realist 384-3)
+           hz = 225 * S, vt = ht - 25 * S, f = k / n - 0.5, ofs = th / 2 + hz / 2;
+          const ss = cs + (along ? f * (L - 200 * S) : 0) + ns * ofs, tt = ct + (along ? 0 : f * (L - 200 * S)) + nt * ofs, [sx, sz] = toWorld(b, ss, tt);
+          // (its top against the board, its foot out: tilted from the board's local z, whichever way that is to the outward normal)
+          const th0 = along ? yaw : yaw + Math.PI / 2, [nx0, nz0] = toWorld(b, cs + ns, ct + nt), [cx0, cz0] = toWorld(b, cs, ct), out = Math.sin(th0) * (nx0 - cx0) + Math.cos(th0) * (nz0 - cz0), ph = Math.atan2(hz, vt);
+          const Qk = Q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), out > 0 ? -ph : ph));
+          this.wood.setMatrixAt(nw, m.compose(P.set(sx, b.top + (ht + 25 * S) / 2, sz), Qk, Sv.set(50 * S, Math.hypot(hz, vt), 50 * S))); this.owner.wood[nw++] = b.id ?? null;
+        }
+        for (let k = 0; k <= n && !b.lform && !onDeck; k++) {
           const f = k / n - 0.5, ss = cs + (along ? f * (L - 60 * S) : 0) + ns * (th / 2 + 20 * S), tt = ct + (along ? 0 : f * (L - 60 * S)) + nt * (th / 2 + 20 * S);
           const [sx, sz] = toWorld(b, ss, tt);
           this.wood.setMatrixAt(nw, m.compose(P.set(sx, yc0 + 15 * S, sz), Q, Sv.set(40 * S, hh0 + 30 * S, 40 * S))); this.owner.wood[nw++] = b.id ?? null;

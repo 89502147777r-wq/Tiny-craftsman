@@ -57,7 +57,7 @@ export function findUpstand(app, slab, { H = UPSTAND.H, w = UPSTAND.w, skip = []
     }
   }
   // the starter bars out of the slab (left in its cage before its concrete — the realist): U-bars Ø12 every 250 — they are the upstand's
-  // links: the two legs at its faces with a cover of 40 (±54 from its middle), up 400 over the slab, each with a foot 150 into the
+  // links: the two legs at its faces with a cover of 40 (±54 from its middle), up 400 over the slab, each with a foot 450 into the (the realist 384: 400–500, it was 150)
   // slab along the bottom mat (tied to it); no two closer than 100 (the corners where two runs meet): [x0, y0, z0, x1, y1, z1, d]
   const starters = [], d = MM(12), at = (s2, t2) => [b.o[0] + b.u[0] * s2 - b.u[1] * t2, b.o[1] + b.u[1] * s2 + b.u[0] * t2];
   const inSlab = (s2, t2) => { const i = Math.floor(s2 / c), j = Math.floor(t2 / c); return i >= 0 && j >= 0 && i < ni && j < nj && !!P.mask[j * ni + i] && !m[j * ni + i]; };
@@ -68,7 +68,7 @@ export function findUpstand(app, slab, { H = UPSTAND.H, w = UPSTAND.w, skip = []
     for (let q = 0; q <= n; q++) {
       const a = a0 + MM(50) + (a1 - a0 - MM(100)) * q / n;
       for (const o of [-MM(54), MM(54)]) {
-        const st2 = par ? [a, l + o] : [l + o, a], [x, z] = at(...st2), fo = inward * MM(150), [xf, zf] = at(...(par ? [a, l + o + fo] : [l + o + fo, a]));
+        const st2 = par ? [a, l + o] : [l + o, a], [x, z] = at(...st2), fo = inward * MM(450), [xf, zf] = at(...(par ? [a, l + o + fo] : [l + o + fo, a]));
         if (seen.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < MM(100))) continue;   // (where two runs meet at a corner: not twice)
         seen.push([x, z]);
         starters.push([+x.toFixed(5), +yFoot.toFixed(5), +z.toFixed(5), +x.toFixed(5), +yTop.toFixed(5), +z.toFixed(5), +d.toFixed(6)]);

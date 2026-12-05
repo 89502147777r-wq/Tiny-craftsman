@@ -2080,6 +2080,8 @@ if (want('2us')) {
       pieces: [[-2150, -2000, -950, -2000], [-2000, -1850, -2000, -650], [2150, -2000, 1250, -2000], [2000, -1850, 2000, -150], [-650, 2000, 50, 2000], [2000, 750, 2000, 2150]],
       // (two walls far apart, 8 m: no slab between — over 6 m of span)
       far: [[-4150, -4000, 4150, -4000], [-4150, 4000, 4150, 4000]],
+      // (the owner's picture, 2026-12-05: a house with its front part standing out — the roof's edge going round the step)
+      step: [[-4150, -3000, 4150, -3000], [4000, -2850, 4000, 2850], [4150, 3000, 1350, 3000], [1500, 3150, 1500, 3850], [1650, 4000, -1650, 4000], [-1500, 3850, -1500, 3150], [-1350, 3000, -4150, 3000], [-4000, 2850, -4000, -2850]],
     };
     const out = {};
     for (const [k, segs] of Object.entries(shapes)) {
@@ -2088,6 +2090,82 @@ if (want('2us')) {
       if (k === 'U') { const C = SL.findSlab(tc, new THREE.Vector3(MM(x0 + 300), top, MM(z0)), null, null, 1500); out.Ucant = C ? +C.area.toFixed(1) : null;
         // (the middle of the U under the slab)
         const b = F.rec, B = await import('/src/tools/belt.js'); out.Umiddle = B.beltContains(b, 0, MM(1500)); }
+      if (k === 'step') {
+        // by the walls / as a rectangle, flush; by the walls with 300 all round — round the step (over the recessed front walls, not in the air
+        // before them); the overhang on the front only — the projection's front and the recessed fronts both get it
+        const P0 = new THREE.Vector3(MM(-3800), top, MM(-3000)), B = await import('/src/tools/belt.js'), A = (o) => { const G = SL.findSlab(tc, P0, null, null, 0, o); return G ? { a: +G.area.toFixed(2), r: G.rec } : null; };
+        const W = A({ follow: true, shape: 'walls' }), R = A({ follow: true, shape: 'solid' }), four = [[1, 0, 300], [-1, 0, 300], [0, 1, 300], [0, -1, 300]], W3 = A({ follow: true, shape: 'walls', fcants: four }), O3 = A({ fcants: four });
+        const F1 = A({ follow: true, shape: 'walls', fcants: [[0, 1, 300]] });
+        const inS = (G, x, z) => !!G && B.beltContains(G.r, MM(x), MM(z));
+        out.step = { walls: W?.a, solid: R?.a, walls300: W3?.a, old300: O3?.a, front: F1?.a,
+          overRecess: inS(W3, 3000, 3300), airBefore: inS(W3, 3000, 4300), oldAir: inS(O3, 3000, 4300), frontProj: inS(F1, 0, 4300), frontRecess: inS(F1, 3000, 3300), frontBack: inS(F1, 0, -3300) };
+        // (the realist 384, in numbers — 300 and 1500 all round): every edge = the wall's outer face + the overhang (±5, both sides of it);
+        // the overhang's formwork: primaries parallel to the face they are by, each on ≥ 2 supports ≤ 1,2 m apart and ≤ 300 past the last;
+        // every secondary on ≥ 2 primaries; no yellow H20 under 1 m; no two beams of a level crossing; props ≥ 130 off any face of the
+        // masonry, their soles along their beam; brackets with the bolt through the wall; the cantilever bars ≥ max(1,5 × overhang, 560) past
+        // the wall's inner face
+        const FB = await import('/src/tools/freeBrick.js'), ub = FB.unitBoxes(tc).filter((q) => q.u.kind !== 'prop');
+        const dBox = (x, z, q) => { const dx = x - q.x, dz = z - q.z, a = Math.abs(dx * q.ux + dz * q.uz) - q.hl, c2 = Math.abs(-dx * q.uz + dz * q.ux) - q.hw; return Math.hypot(Math.max(a, 0), Math.max(c2, 0)) + Math.min(Math.max(a, c2), 0); };
+        // (the outer faces: [x or z, along x?, from, to] — the main house's back and sides, its recessed front, the projection's front and sides)
+        const faces = [[-3150, true, -4150, 4150], [-4150, false, -3150, 3150], [4150, false, -3150, 3150], [3150, true, -4150, -1650], [3150, true, 1650, 4150], [4150, true, -1650, 1650], [-1650, false, 3150, 4150], [1650, false, 3150, 4150]];
+        out.form384 = {};
+        for (const cm of [300, 1500]) {
+          const G = A({ follow: true, shape: 'walls', fcants: [[1, 0, cm], [-1, 0, cm], [0, 1, cm], [0, -1, cm]] }), b = G.r, r = { edgeBad: [], primBad: 0, supBad: [], secBad: 0, holes: 0, deckInWall: 0, near150: 0, props600: 0, lipBad: 0, yellowShort: 0, cross: 0, propIn: 0, soleBad: 0, brBolt: 0, brackets: 0, barsBad: [] };
+          // the edges: the face's middle third, out by the overhang ∓ 6 — in / out (not where another face's overhang reaches)
+          for (const [f, alX, f0, f1] of faces) {
+            const sg = alX ? Math.sign(f) : Math.sign(f), mid = (f0 + f1) / 2, w = (f1 - f0) / 6;
+            for (const v of [mid - w, mid, mid + w]) { const P = (o) => (alX ? [v, f + sg * o] : [f + sg * o, v]), i1 = B.beltContains(b, ...P(cm - 6).map(MM)), o1 = B.beltContains(b, ...P(cm + 6).map(MM));
+              // (an outer point inside another face's overhang — the step: the recessed front's edge runs into the projection's side overhang)
+              const other = faces.some(([g, alX2, g0, g1]) => (g !== f || alX2 !== alX) && (alX2 ? Math.abs(P(cm + 6)[1] - g) <= cm + 1 && P(cm + 6)[0] >= g0 - cm && P(cm + 6)[0] <= g1 + cm && Math.sign(P(cm + 6)[1] - g) === Math.sign(g) : Math.abs(P(cm + 6)[0] - g) <= cm + 1 && P(cm + 6)[1] >= g0 - cm && P(cm + 6)[1] <= g1 + cm && Math.sign(P(cm + 6)[0] - g) === Math.sign(g)));
+              if (!i1 || (o1 && !other)) r.edgeBad.push([f, alX, v, i1, o1]); }
+          }
+          const F = SL.slabForm(b, (x, z) => tc.terrain.heightAt(x, z), null, ub.filter((q) => Math.abs(q.top - b.top) < 60 * S)), W = (s, t) => B.toWorld(b, s, t);
+          const segW = (q) => { const [x0, z0] = W(q[0], q[1]), [x1, z1] = W(q[2], q[3]); return [x0 / S, z0 / S, x1 / S, z1 / S]; };
+          const inCore = (x, z) => x > -4150 && x < 4150 && z > -3150 && (z < 3150 || (x > -1650 && x < 1650 && z < 4150));
+          const P = F.prim.map(segW), Sc = F.sec.map(segW), sup = [...F.props.map(([x, z]) => [x / S, z / S]), ...F.brackets.map(([x, z, , dx, dz]) => [(x + dx) / S, (z + dz) / S])];
+          r.brackets = F.brackets.length; r.brBolt = F.brackets.filter((q) => q[5] > 50 * S).length;
+          for (const [k, q] of P.entries()) {
+            const [x0, z0, x1, z1] = q, L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+            if (!F.prim[k][4] && L < 999) r.yellowShort++;
+            if (!inCore(mx, mz)) {
+              // (by the nearest face: parallel to it)
+              let best = null, bd = Infinity; for (const fc of faces) { const [f, alX, f0, f1] = fc, d = alX ? Math.hypot(Math.max(0, f0 - mx, mx - f1), mz - f) : Math.hypot(Math.max(0, f0 - mz, mz - f1), mx - f); if (d < bd) { bd = d; best = fc; } }   // (to the face itself — at a corner the nearer one)
+              if (best && Math.abs(best[1] ? uz : ux) > 0.02) { r.primBad++; (r.primAt ||= []).push(q.map(Math.round)); }
+              // (Б5: no other overhang primary parallel within 150 over a common length)
+              for (const q2 of P) { if (q2 === q) continue; const L2 = Math.hypot(q2[2] - q2[0], q2[3] - q2[1]), par = Math.abs(((q2[2] - q2[0]) * uz - (q2[3] - q2[1]) * ux) / L2) < 0.02; if (!par || inCore((q2[0] + q2[2]) / 2, (q2[1] + q2[3]) / 2)) continue; const d = Math.abs(-(q2[0] - x0) * uz + (q2[1] - z0) * ux), a0q = (q2[0] - x0) * ux + (q2[1] - z0) * uz, a1q = (q2[2] - x0) * ux + (q2[3] - z0) * uz; if (d < 150 && Math.max(a0q, a1q) > 30 && Math.min(a0q, a1q) < L - 30) r.near150++; }
+              const on = sup.map(([x, z]) => [(x - x0) * ux + (z - z0) * uz, Math.abs(-(x - x0) * uz + (z - z0) * ux)]).filter(([a, d]) => d < 30 && a > -30 && a < L + 30).map(([a]) => a).sort((p2, q2) => p2 - q2);
+              const gaps = on.slice(1).map((v, i) => v - on[i]);
+              if (gaps.some((g) => g < 590) && F.props.length) { const onP = F.props.filter(([x, z]) => { const a = (x / S - x0) * ux + (z / S - z0) * uz, d = Math.abs(-(x / S - x0) * uz + (z / S - z0) * ux); return d < 30 && a > -30 && a < L + 30; }).map(([x, z]) => (x / S - x0) * ux + (z / S - z0) * uz).sort((p2, q2) => p2 - q2); if (onP.slice(1).some((v, i) => v - onP[i] < 590)) r.props600++; }
+              if (on.length < (L < 600 ? 1 : 2) || on[0] > 300 || L - on[on.length - 1] > 300 || gaps.some((g) => g > 1210)) r.supBad.push([Math.round(mx), Math.round(mz), Math.round(L), on.map(Math.round)]);
+            }
+          }
+          for (const [k, q] of Sc.entries()) {
+            const [x0, z0, x1, z1] = q, L = Math.hypot(x1 - x0, z1 - z0); if (!F.sec[k][4] && L < 999) r.yellowShort++;
+            if (inCore((x0 + x1) / 2, (z0 + z1) / 2)) continue;
+            const n = P.filter((p2) => { const d1 = (p2[2] - p2[0]) * (z1 - z0) - (p2[3] - p2[1]) * (x1 - x0); if (Math.abs(d1) < 1e-6) return false; const t = ((x0 - p2[0]) * (z1 - z0) - (z0 - p2[1]) * (x1 - x0)) / d1, u = ((x0 - p2[0]) * (p2[3] - p2[1]) - (z0 - p2[1]) * (p2[2] - p2[0])) / d1; return t >= -0.001 && t <= 1.001 && u >= 0.01 && u <= 0.99; }).length;
+            if (n < (cm <= 400 ? 1 : 2)) r.secBad++;   // (≤ 400: one primary a strip — the realist 384-2)
+          }
+          const crosses = (L) => { let n = 0; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p2 = L[i], q = L[j], d1 = (p2[2] - p2[0]) * (q[3] - q[1]) - (p2[3] - p2[1]) * (q[2] - q[0]); if (Math.abs(d1) < 1e-6) continue; const t = ((q[0] - p2[0]) * (q[3] - q[1]) - (q[1] - p2[1]) * (q[2] - q[0])) / d1, u = ((q[0] - p2[0]) * (p2[3] - p2[1]) - (q[1] - p2[1]) * (p2[2] - p2[0])) / d1; if (t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999) n++; } return n; };
+          r.cross = crosses(P) + crosses(Sc);
+          // the deck: under every cell of the slab with no masonry under it (the hole over the projection's opening — 384-2), none over masonry
+          // (А3: up to the wall's face); the plywood ≥ 280 past every free edge (Б7: the braces' cleat on it)
+          { const DK = SL.deckOf(b), MKc = B.plan(b).mask; for (let j = 0; j < b.nj; j++) for (let i = 0; i < b.ni; i++) { if (!MKc[j * b.ni + i]) continue; const [x, z] = W((i + 0.5) * b.c, (j + 0.5) * b.c), wl = ub.some((q) => dBox(x, z, q) < 20 * S); if (!wl && !DK[j * b.ni + i]) r.holes++; if (wl && DK[j * b.ni + i]) r.deckInWall++; } }
+          for (const [f, alX, f0, f1] of faces) { const sg = Math.sign(f), mid = (f0 + f1) / 2; const [ps, pt] = B.toFrame(b, ...(alX ? [mid, f + sg * (cm + 280)] : [f + sg * (cm + 280), mid]).map(MM)); if (!F.deck.some(([a0, b0, a1, b1]) => ps >= a0 - 1e-9 && ps <= a1 + 1e-9 && pt >= b0 - 1e-9 && pt <= b1 + 1e-9)) r.lipBad++; }
+          for (const [x, z, , , alongT] of F.props) {
+            if (Math.min(...ub.map((q) => dBox(x, z, q))) < 129 * S) r.propIn++;
+            // (its sole along the primary over it)
+            const q = P.find((p2) => { const L = Math.hypot(p2[2] - p2[0], p2[3] - p2[1]), ux = (p2[2] - p2[0]) / L, uz = (p2[3] - p2[1]) / L, a = (x / S - p2[0]) * ux + (z / S - p2[1]) * uz; return Math.abs(-(x / S - p2[0]) * uz + (z / S - p2[1]) * ux) < 30 && a > -30 && a < L + 30; });
+            if (q) { const [sx, sz] = W(alongT ? 0 : 1, alongT ? 1 : 0), [ox, oz] = W(0, 0), sl = Math.hypot(sx - ox, sz - oz); if (Math.abs(((q[2] - q[0]) * (sz - oz) - (q[3] - q[1]) * (sx - ox)) / Math.hypot(q[2] - q[0], q[3] - q[1]) / sl) > 0.02) r.soleBad++; }
+          }
+          // the cantilever bars over the fronts: their inner end ≥ max(1,5 × overhang, 560) past the inner face (the projection's 3850, the recess' 2850)
+          const cg = SL.slabCage(b, tc.objects), dc = 14 * S;
+          for (const q of cg.bars) { if (Math.abs(q[6] - dc) > 1e-7) continue; const x0 = q[0] / S, z0 = q[2] / S, x1 = q[3] / S, z1 = q[5] / S; if (Math.abs(x0 - x1) > 1 || Math.max(z0, z1) < 3150) continue;
+            const x = x0, zi = Math.min(z0, z1), here = Math.max(z0, z1) + 40 + 12 + 8 - (Math.abs(x) < 1650 ? 4150 : 3150), lim = (Math.abs(x) < 1350 ? 3850 : Math.abs(x) > 1650 && Math.abs(x) < 4150 ? 2850 : null);
+            if (lim != null && zi > lim - Math.max(1.5 * here, 560) + 10) r.barsBad.push([Math.round(x), Math.round(zi), Math.round(here)]); }
+          r.edgeBad = r.edgeBad.slice(0, 6); r.supBad = r.supBad.slice(0, 6); r.barsBad = r.barsBad.slice(0, 6); r.prims = P.length; r.props = F.props.length;
+          out.form384[cm] = r;
+        }
+      }
       if (k === 'pieces') {
         // from every piece the same slab; the three ways of the owner: flush, an overhang on the side touched (then another), all round
         out.fromEach = [[-1500, -2000], [2000, -1000], [-300, 2000], [2000, 1500]].map(([x, z]) => { const G = SL.findSlab(tc, new THREE.Vector3(MM(x), top, MM(z)), null, null, 0); return G ? +G.area.toFixed(2) : null; });
@@ -2107,7 +2185,8 @@ if (want('2us')) {
           const b = G.rec; out.lines ||= []; const f = SL.slabForm(b, (x, z) => tc.terrain.heightAt(x, z), null, ub.filter((q) => Math.abs(q.top - b.top) < 60 * S)), r = { props: f.props.length, propIn: 0, primIn: 0, secOne: 0, sec: f.sec.length };
           for (const [x, z] of f.props) if (Math.min(...ub.map((q) => dBox(x, z, q))) < 100 * S - 1e-9) r.propIn++;
           for (const [s0, t0, s1, t1] of f.prim) for (let k = 0; k <= 20; k++) { const [x, z] = BL.toWorld(b, s0 + (s1 - s0) * k / 20, t0 + (t1 - t0) * k / 20); const dd = Math.min(...ub.map((q) => dBox(x, z, q))); if (dd < 60 * S - 1e-9) { r.primIn++; (r.primAt ||= []).push([Math.round(s0 / S), Math.round(t0 / S), Math.round(t1 / S), Math.round(dd / S)]); break; } }
-          for (const [a, t, e] of f.sec) if (f.prim.filter(([s0, t0, s1b, t1]) => s0 >= Math.min(a, e) + 40 * S && s0 <= Math.max(a, e) - 40 * S && t >= Math.min(t0, t1) - 1e-9 && t <= Math.max(t0, t1) + 1e-9).length < 2) { r.secOne++; if ((r.secAt ||= []).length < 4) r.secAt.push([Math.round(a / S), Math.round(e / S), Math.round(t / S)]); }
+          // (any way the beams run — a strip of an overhang has its secondaries across it: on ≥ 2 primaries crossing it)
+          for (const q of f.sec) { const [a, t, e, t1q] = q, n = f.prim.filter((p2) => { const d1 = (p2[2] - p2[0]) * (t1q - t) - (p2[3] - p2[1]) * (e - a); if (Math.abs(d1) < 1e-12) return false; const u = ((a - p2[0]) * (t1q - t) - (t - p2[1]) * (e - a)) / d1, v = ((a - p2[0]) * (p2[3] - p2[1]) - (t - p2[1]) * (p2[2] - p2[0])) / d1; return u >= -0.001 && u <= 1.001 && v >= 0.01 && v <= 0.99; }).length; if (n < (Math.hypot(e - a, t1q - t) < 1000 * S ? 1 : 2)) { r.secOne++; if ((r.secAt ||= []).length < 4) r.secAt.push([a, t, e, t1q].map((v) => Math.round(v / S))); } }
           // (every beam on brackets has them: ≥ max(2, ⌈L / 1,2 m⌉ + 1), each its web on the masonry's face (≤ 2 mm off))
           r.brackets = f.brackets.length; r.brOff = f.brackets.length ? Math.max(...f.brackets.map(([x, z]) => Math.round(Math.min(...ub.map((q) => Math.abs(dBox(x, z, q)))) / S))) : 0;
           r.prims = [...new Set(f.prim.map((q) => Math.round(q[0] / S)))]; r.clip = b.clip.map((v) => Math.round(v / S));
@@ -2135,6 +2214,11 @@ if (want('2us')) {
   check('…an overhang of 300 on the side touched — then on another, then taken off the first; 300 all round = 4,9 × 4,9 m (one formwork, replaced)', o.ways.flush && Math.abs(o.ways.side[1] - 18.49 - 1.29) < 0.3 && o.ways.side[0] && o.ways.two[0] && o.ways.two[2] === 2 && o.ways.back[2] === 1 && Math.abs(o.ways.all[0] - 24.01) < 0.6 && o.ways.all[1] === 4 && o.ways.slabs === 1, JSON.stringify(o.ways));
   check('…its formwork (flush, a side, all round): no prop (its sole) or primary beam in the masonry, every piece of a secondary on two primaries, a beam by a wall on brackets on its face (≤ 2 mm)', o.form.every((r) => r.props > 0 && r.propIn === 0 && r.primIn === 0 && r.secOne === 0 && r.brOff <= 2) && o.form.slice(1).every((r) => r.brackets >= 2), JSON.stringify(o.form));
   check('…a touch on the formwork by a side (not the tray): the overhang there — 400 on the front, one formwork (18,5 + 1,7 m²)', o.tap.slabs === 1 && JSON.stringify(o.tap.cants) === '[[0,1,400]]' && Math.abs(o.tap.area - 20.21) < 0.3, JSON.stringify({ ...o.tap, dbg: o.tapDbg }));
+  check('a house with a part standing out (the owner\'s picture): the slab by the walls 55,6 m² (steps kept), as a rectangle 60,6 m²; 300 all round goes round the step — 65,3 m², over the recessed front walls, not in the air before them (the old way put it there)', Math.abs(o.step.walls - 55.59) < 1.5 && Math.abs(o.step.solid - 60.59) < 1.5 && Math.abs(o.step.walls300 - 65.31) < 1.8 && o.step.overRecess && !o.step.airBefore && o.step.oldAir, JSON.stringify(o.step));
+  for (const cm of [300, 1500]) { const r = o.form384?.[cm];
+    check(`…${cm} all round (the realist 384, 2 rounds): no hole in the deck, none over the masonry, the plywood ≥ 280 past the edge; one primary a strip ≤ 400 (none within 150), props on a line ≥ 600; every edge = the wall's outer face + ${cm} ± 6; the overhang's primaries parallel to their face, each on ≥ 2 supports ≤ 1,2 m apart, ≤ 300 past them; every secondary on ≥ 2 primaries; no H20 under 1 m; no beams of a level crossing; props ≥ 130 off the masonry, soles along their beam; brackets bolted through the wall; cantilever bars ≥ max(1,5 × ${cm}, 560) past the inner face`,
+      r && !r.edgeBad.length && !r.primBad && !r.holes && !r.deckInWall && !r.near150 && !r.props600 && !r.lipBad && (cm <= 400 || r.brackets > 0) && !r.supBad.length && !r.secBad && !r.yellowShort && !r.cross && !r.propIn && !r.soleBad && r.brBolt === r.brackets && !r.barsBad.length, JSON.stringify(r)); }
+  check('…300 on the front only: the projection\'s front and the recessed fronts get it, the back not', o.step.frontProj && o.step.frontRecess && !o.step.frontBack, JSON.stringify(o.step));
   check('…two walls 8 m apart: no slab between them (a span over 6 m)', (o.far || 0) < 8, JSON.stringify({ far: o.far }));
   check('slab over three walls: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

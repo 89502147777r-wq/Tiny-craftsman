@@ -52,6 +52,8 @@ export const toWorld = (b, s, t) => [b.o[0] + b.u[0] * s - b.u[1] * t, b.o[1] + 
 // the grid lines within 0,8 cell of it are moved onto it (the cells are 100 mm, the walls
 // are not on that grid — the concrete, the boards, the bars end at the faces)
 export function snapS(b, s, t) {
+  // (a game's slab: to its own lines — the walls' faces and «face + overhang» of each way (findSlab), a step's edges too)
+  if (b.lines) { const m = b.c * 0.8, near = (L, v) => { let best = v, bd = m; for (const x of L) { const d = Math.abs(x - v); if (d < bd) { bd = d; best = x; } } return best; }; return [near(b.lines[0], s), near(b.lines[1], t)]; }
   if (!b.clip) return [s, t];
   const [s0, t0, s1, t1] = b.clip, m = b.c * 0.8;
   return [Math.abs(s - s0) < m ? s0 : Math.abs(s - s1) < m ? s1 : s, Math.abs(t - t0) < m ? t0 : Math.abs(t - t1) < m ? t1 : t];
