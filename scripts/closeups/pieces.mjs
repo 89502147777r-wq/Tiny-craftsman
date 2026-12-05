@@ -35,6 +35,6 @@ export async function setup() {
   if (F3?.replace) { tc.objects.remove(F3.replace); tc.objects.add(F3.rec); }
   st.slabSides = 'one'; st.slabCant = 0;
   window.__ubox = out;
-  return { all: [0, top, 0] };
+  return { all: [0, top, 0], edge: [MM(2350), top - MM(600), MM(-1000)] };
 }
-export const views = [{ name: 'all', at: 'all', yaw: 0.7, pitch: 0.7, dist: 11 }];
+export const views = [{ name: 'all', at: 'all', yaw: 0.7, pitch: 0.7, dist: 11 }, { name: 'under the overhang, along a wall', at: 'edge', yaw: 1.57, pitch: 0.12, dist: 2.2, noShadow: true }];

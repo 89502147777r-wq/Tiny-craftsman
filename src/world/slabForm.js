@@ -3,6 +3,7 @@ import { MODEL_SCALE } from '../config.js';
 import { toWorld, toFrame, cellAt, plan, beltContains } from '../tools/belt.js';
 import { SLAB, isSlab, slabForm, deckOf } from '../tools/slab.js';
 import { variant } from './assets.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // The formwork under a floor slab (slab.js): the deck of film-faced plywood, the timber
 // beams (yellow, as the ones on every site), the telescopic steel props — the lower tube
@@ -164,6 +165,20 @@ export class SlabFormView {
         const mesh = new THREE.Mesh(g, this.deckMat);
         mesh.castShadow = mesh.receiveShadow = true; mesh.userData.uOwner = b.id ?? null;
         this.decks.add(mesh);
+      }
+      // the brackets a beam by a wall's face rests on (the realist 380): a galvanised steel angle — its web 180 on the face with two M12
+      // anchors and nuts, its shelf under the beam (the beam's bottom on it), a gusset under the shelf
+      if (F.brackets.length) {
+        const geos = [], put = (g, x, y, z, yaw) => { g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw)); g.translate(x, y, z); geos.push(g); };
+        for (const [x, z, y, dx, dz] of F.brackets) {
+          const L = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), ox = dx / L, oz = dz / L, sh = L + MM(60), W = MM(100), T = MM(6);
+          put(new THREE.BoxGeometry(T, MM(180), W), x + ox * T / 2, y - MM(90), z + oz * T / 2, yaw);   // (the web on the face)
+          put(new THREE.BoxGeometry(sh, T, W), x + ox * sh / 2, y - T / 2, z + oz * sh / 2, yaw);   // (the shelf)
+          const gs = new THREE.BoxGeometry(Math.hypot(sh * 0.7, MM(150)), T, T); gs.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.atan2(MM(150), sh * 0.7))); put(gs, x + ox * sh * 0.35, y - MM(80), z + oz * sh * 0.35, yaw);   // (the gusset)
+          for (const k of [-1, 1]) { const nut = new THREE.CylinderGeometry(MM(10), MM(10), MM(12), 6); nut.rotateZ(Math.PI / 2); put(nut, x + ox * MM(12), y - MM(90) + k * MM(50), z + oz * MM(12), yaw); }   // (the anchors' nuts)
+        }
+        const mesh = new THREE.Mesh(mergeGeometries(geos.map((g) => g.index ? g.toNonIndexed() : g)), this.bracketMat ||= new THREE.MeshStandardMaterial({ color: 0xb9bcbf, metalness: 0.5, roughness: 0.45 }));
+        mesh.castShadow = mesh.receiveShadow = true; mesh.userData.uOwner = b.id ?? null; this.decks.add(mesh);
       }
       // the beams: H20 timber (80 × 200 mm)
       for (const it of items) {

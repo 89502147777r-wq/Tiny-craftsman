@@ -366,7 +366,7 @@ export function slabForm(b, floor, below = null, boxes = null) {
     }
     return out;
   };
-  const sec = [], prim = [], props = [];
+  const sec = [], prim = [], props = [], brackets = [];
   // (the masonry under the slab: its cells — in the slab, not the deck (the realist 380: the beams, the props off its faces))
   const M0 = unrle(b.mask, ni * nj), wall = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && M0[j * ni + i] && !D[j * ni + i];
   // secondary beams along s, every 500 mm across — and one ≤ 150 mm off a face of the masonry the deck runs along (its edge not hanging)
@@ -411,13 +411,26 @@ export function slabForm(b, floor, below = null, boxes = null) {
         if (wall(k, Math.ceil(e / c)) || (B2 && B2.some((q) => s > q[0] && s < q[2] && Math.abs(q[1] - e) < MM(60)))) e -= MM(70);
         if (e - a < MM(200)) continue;
         prim.push([s, a, s, e]);
-        if (bracket) continue;   // (on brackets anchored in the masonry, every 1,0–1,2 m — no props: the realist 380)
-        const ts = under1 ? under1.filter((t) => t > a + MM(100) && t < e - MM(100)).sort((p, q) => p - q) : [];
-        const m = Math.max(1, Math.round((e - a - MM(400)) / MM(SLAB.prop)));
-        const list = ts.length ? ts : Array.from({ length: m + 1 }, (_, q) => a + MM(200) + (e - a - MM(400)) * (q + (stagger && m > 1 ? 0.5 : 0)) / m).filter((t) => t <= e - MM(150));
+        let free = [[a, e]];
+        if (bracket && B2) {
+          // (on brackets anchored in the masonry, every ≤ 1,2 m, two at least, where a face is beside it (within 150 mm) — the rest of it on
+          // props: the realist 380): [x, z (on the face), y (the shelf's top = the beam's bottom), dx, dz (from the face to the beam's axis)]
+          const by = B2.map((q) => [q, Math.abs(q[0] - s) < Math.abs(q[2] - s) ? q[0] : q[2]]).filter(([q, f]) => Math.abs(f - s) < MM(150) && q[3] > a && q[1] < e).sort((p, q) => p[0][1] - q[0][1]);
+          for (const [q, f] of by) {
+            const t0 = Math.max(a, q[1]), t1 = Math.min(e, q[3]); if (t1 - t0 < MM(100)) continue;
+            const m = Math.max(2, Math.ceil((t1 - t0) / MM(1200)) + 1), in0 = Math.min(MM(100), (t1 - t0) / 4);
+            for (let k = 0; k < m; k++) { const t = t0 + in0 + (t1 - t0 - 2 * in0) * k / (m - 1), [x0, z0] = toWorld(b, f, t), [x1, z1] = toWorld(b, s, t); brackets.push([x0, z0, yPrim, x1 - x0, z1 - z0]); }
+            free = free.flatMap(([u, v]) => [[u, Math.min(v, t0)], [Math.max(u, t1), v]]).filter(([u, v]) => v - u > MM(250));
+          }
+        }
+        for (const [a2, e2] of free) {
+        const ts = under1 ? under1.filter((t) => t > a2 + MM(100) && t < e2 - MM(100)).sort((p, q) => p - q) : [];
+        const m = Math.max(1, Math.round((e2 - a2 - MM(400)) / MM(SLAB.prop)));
+        const list = ts.length ? ts : Array.from({ length: m + 1 }, (_, q) => a2 + MM(200) + (e2 - a2 - MM(400)) * (q + (stagger && m > 1 ? 0.5 : 0)) / m).filter((t) => t <= e2 - MM(150) && t >= a2 + MM(100));
         for (const t of list) {
           const [x, z] = toWorld(b, s, t), f = floor(x, z);
           if (yPrim - f > MM(300)) props.push([x, z, f, yPrim]);
+        }
         }
       }
       lineAt.set(s, true);
@@ -448,7 +461,7 @@ export function slabForm(b, floor, below = null, boxes = null) {
     }
   }
   const sn = (r) => [...snapS(b, r[0], r[1]), ...snapS(b, r[2], r[3])];
-  return { deck: deck.map(sn), sec: sec.map(sn), prim: prim.map(sn), props, yDeck, ySec, yPrim };
+  return { deck: deck.map(sn), sec: sec.map(sn), prim: prim.map(sn), props, brackets, yDeck, ySec, yPrim };
 }
 
 // The cage: two mats Ø12 every 200 mm both ways (bottom: 25 mm cover on plastic chairs,

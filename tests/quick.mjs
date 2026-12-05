@@ -2106,6 +2106,8 @@ if (want('2us')) {
           for (const [x, z] of f.props) if (Math.min(...ub.map((q) => dBox(x, z, q))) < 100 * S - 1e-9) r.propIn++;
           for (const [s0, t0, s1, t1] of f.prim) for (let k = 0; k <= 20; k++) { const [x, z] = BL.toWorld(b, s0 + (s1 - s0) * k / 20, t0 + (t1 - t0) * k / 20); const dd = Math.min(...ub.map((q) => dBox(x, z, q))); if (dd < 60 * S - 1e-9) { r.primIn++; (r.primAt ||= []).push([Math.round(s0 / S), Math.round(t0 / S), Math.round(t1 / S), Math.round(dd / S)]); break; } }
           for (const [a, t, e] of f.sec) if (f.prim.filter(([s0, t0, s1b, t1]) => s0 >= Math.min(a, e) + 40 * S && s0 <= Math.max(a, e) - 40 * S && t >= Math.min(t0, t1) - 1e-9 && t <= Math.max(t0, t1) + 1e-9).length < 2) { r.secOne++; if ((r.secAt ||= []).length < 4) r.secAt.push([Math.round(a / S), Math.round(e / S), Math.round(t / S)]); }
+          // (every beam on brackets has them: ≥ max(2, ⌈L / 1,2 m⌉ + 1), each its web on the masonry's face (≤ 2 mm off))
+          r.brackets = f.brackets.length; r.brOff = f.brackets.length ? Math.max(...f.brackets.map(([x, z]) => Math.round(Math.min(...ub.map((q) => Math.abs(dBox(x, z, q)))) / S))) : 0;
           r.prims = [...new Set(f.prim.map((q) => Math.round(q[0] / S)))]; r.clip = b.clip.map((v) => Math.round(v / S));
           return r;
         });
@@ -2120,7 +2122,7 @@ if (want('2us')) {
   // (the owner, 2026-12-04: «хотел сделать перекрытие, но не смог» — separate pieces: 1 flush, 2 an overhang on some sides, 3 all round)
   check('separate pieces of masonry (an L, a wall, a pier, a short wall): from any of them one slab over all, flush with their outer faces (4,3 × 4,3 m = 18,5 m²)', o.fromEach.every((a) => a != null && Math.abs(a - 18.49) < 0.5) && Math.abs(o.clip[0] - o.clip[2]) > 0, JSON.stringify({ fromEach: o.fromEach, clip: o.clip }));
   check('…an overhang of 300 on the side touched — then on another, then taken off the first; 300 all round = 4,9 × 4,9 m (one formwork, replaced)', o.ways.flush && Math.abs(o.ways.side[1] - 18.49 - 1.29) < 0.3 && o.ways.side[0] && o.ways.two[0] && o.ways.two[2] === 2 && o.ways.back[2] === 1 && Math.abs(o.ways.all[0] - 24.01) < 0.6 && o.ways.all[1] === 4 && o.ways.slabs === 1, JSON.stringify(o.ways));
-  check('…its formwork (flush, a side, all round): no prop (its sole) or primary beam in the masonry, every piece of a secondary on two primaries', o.form.every((r) => r.props > 0 && r.propIn === 0 && r.primIn === 0 && r.secOne === 0), JSON.stringify(o.form));
+  check('…its formwork (flush, a side, all round): no prop (its sole) or primary beam in the masonry, every piece of a secondary on two primaries, a beam by a wall on brackets on its face (≤ 2 mm)', o.form.every((r) => r.props > 0 && r.propIn === 0 && r.primIn === 0 && r.secOne === 0 && r.brOff <= 2) && o.form.slice(1).every((r) => r.brackets >= 2), JSON.stringify(o.form));
   check('…two walls 8 m apart: no slab between them (a span over 6 m)', (o.far || 0) < 8, JSON.stringify({ far: o.far }));
   check('slab over three walls: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
