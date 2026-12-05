@@ -14,15 +14,17 @@ export async function setup() {
   tc.simulate(0.05);
   const st = tc.settings; Object.assign(st, { slabShape: 'walls', slabSides: 'all', slabCant: 300 });
   const B = tc.wallTool._slabAt(new THREE.Vector3(MM(-3800), top, MM(-3000)), null, null);
-  if (B) tc.objects.add(B.rec);
+  if (B) { tc.objects.add(B.rec); const SL = await import('/src/tools/slab.js'), cg = SL.slabCage(tc.objects.get(B.rec.id) || B.rec, tc.objects); cg.tied = true; tc.objects.add(cg); }
   Object.assign(st, { slabShape: 'walls', slabSides: 'one', slabCant: 0 });
   for (let k = 0; k < 4; k++) tc.simulate(0.05);
   window.__ubox = { area: B?.area, cants: B?.rec.cants };
-  return { all: [0, top, MM(500)], step: [MM(1650), top - MM(400), MM(3150)], front: [MM(0), top - MM(300), MM(4150)] };
+  return { all: [0, top, MM(500)], step: [MM(1650), top - MM(400), MM(3150)], front: [MM(0), top - MM(300), MM(4150)], cage: [MM(1650), top + MM(200), MM(3500)], corner: [MM(-4150), top - MM(300), MM(-3150)] };
 }
 export const views = [
   { name: 'all, from the front corner', at: 'all', yaw: 0.6, pitch: 0.65, dist: 13 },
   { name: 'the step: overhang round it', at: 'step', yaw: 0.9, pitch: 0.35, dist: 4 },
   { name: 'under the overhang at the step', at: 'step', yaw: 0.6, pitch: 0.05, dist: 3, noShadow: true },
   { name: 'the front of the projection', at: 'front', yaw: 0.1, pitch: 0.2, dist: 4 },
+  { name: 'the cage at the step, from above', at: 'cage', yaw: 0.5, pitch: 1.15, dist: 3.2 },
+  { name: 'under the back corner', at: 'corner', yaw: 3.9, pitch: 0.05, dist: 2.6, noShadow: true },
 ];

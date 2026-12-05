@@ -786,6 +786,7 @@ export class UI {
     if (this._pathSliders(el)) return;
     if (this._colSliders(el)) return;
     if (this._slabSlider(el)) return;
+    if (this._upSlider(el)) return;
     const o = app.tool === 'mark' ? app.markTool.rec : null;
     el.hidden = !o;
     if (!o) { this._paramKey = null; return; }
@@ -827,6 +828,25 @@ export class UI {
     const r = $('p-sc-r'), v = app.settings.slabCant || 0;
     if (document.activeElement !== r && +r.value !== v) r.value = v;
     $('p-sc').textContent = out(v);
+    return true;
+  }
+
+  // «Монолит → Парапет»: its height over the slab, 300–1100 (600 by default — a flat roof's: the realist 384)
+  _upSlider(el) {
+    const app = this.app, on = app.tool === 'wall' && app.settings.wallKind === 'upstand';
+    if (!on) { if (this._paramKey === 'up') { this._paramKey = null; el.hidden = true; } return false; }
+    const en = LANG === 'en', out = (v) => `${v} ${en ? 'mm' : 'мм'}`;
+    el.hidden = false;
+    if (this._paramKey !== 'up') {
+      this._paramKey = 'up';
+      el.innerHTML = `<label data-notr><span>${en ? 'Parapet height' : 'Высота парапета'}</span> <output id="p-up"></output><input id="p-up-r" type="range" min="300" max="1100" step="50"></label>`;
+      const r = $('p-up-r');
+      r.addEventListener('input', () => { app.settings.upstandH = +r.value; $('p-up').textContent = out(+r.value); });
+      r.addEventListener('change', () => { app.settings.upstandH = +r.value; app.applySettings?.(); this.refresh(); });
+    }
+    const r = $('p-up-r'), v = app.settings.upstandH || 600;
+    if (document.activeElement !== r && +r.value !== v) r.value = v;
+    $('p-up').textContent = out(v);
     return true;
   }
 

@@ -1101,7 +1101,7 @@ export class WallTool {
     } else if (c.kind === 'upstand') {
       // the formwork of a terrace's upstand: on the free edges of the cast slab under the finger
       const sl = app.objects.all('belt').filter((b) => isSlab(b) && b.fill > 0.9 && beltContains(b, p.x, p.z) && p.y > b.top + b.H - MM(300)).sort((a, b) => b.top - a.top)[0];
-      const U = sl ? findUpstand(app, sl) : null, exists = !!sl && app.objects.all('belt').some((q) => q.kind === 'upstand' && q.slab === sl.id);
+      const U = sl ? findUpstand(app, sl, { H: app.settings.upstandH || 600 }) : null, exists = !!sl && app.objects.all('belt').some((q) => q.kind === 'upstand' && q.slab === sl.id);
       c.belt = U?.rec ? { rec: U.rec, exists, n: U.n } : null; c.why = U?.why; c.free = undefined; c.snap = null;
       v.live = null; v.hl = null; v.liveBed = null;
       v.liveBelt = c.belt && !exists ? c.belt.rec : null; v.dirty = true;

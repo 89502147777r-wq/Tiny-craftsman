@@ -31,13 +31,15 @@ export class SlabFormView {
     this.plates = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x7d8186, roughness: 0.45, metalness: 0.8 }), this.max.props * 7);
     // (each prop's foot on a timber sole 50 × 200 × 600 — on the ground it would sink in; the realist)
     this.soles = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x9a7448, roughness: 0.85 }), this.max.props);
-    for (const m of [this.beams, this.tubeLo, this.tubeHi, this.plates, this.soles]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; group.add(m); }
-    this.owner = { beams: [], tubeLo: [], tubeHi: [], plates: [], soles: [] };
+    // (a short piece — under 1 m, an overhang's strip: sawn timber 100 × 200, not a yellow H20 cut to stubs — the realist 384)
+    this.timber = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0xb08a5c, roughness: 0.85 }), this.max.beams);
+    for (const m of [this.beams, this.tubeLo, this.tubeHi, this.plates, this.soles, this.timber]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; group.add(m); }
+    this.owner = { beams: [], tubeLo: [], tubeHi: [], plates: [], soles: [], timber: [] };
     this.stripping = false; this.done = [];
   }
 
   ownerOf(hit) {
-    for (const k of ['beams', 'tubeLo', 'tubeHi', 'plates', 'soles']) if (hit.object === this[k]) return this.owner[k][hit.instanceId] ?? null;
+    for (const k of ['beams', 'tubeLo', 'tubeHi', 'plates', 'soles', 'timber']) if (hit.object === this[k]) return this.owner[k][hit.instanceId] ?? null;
     return null;
   }
 
@@ -52,8 +54,8 @@ export class SlabFormView {
   build(belts, floor, now = 0, terrain = null, reveal = null) {
     for (const c of [...this.decks.children]) { c.geometry.dispose(); this.decks.remove(c); }
     const m = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sv = new THREE.Vector3();
-    let nb = 0, np = 0, nq = 0;
-    const own = (this.owner = { beams: [], tubeLo: [], tubeHi: [], plates: [], soles: [] });
+    let nb = 0, np = 0, nq = 0, nt = 0;
+    const own = (this.owner = { beams: [], tubeLo: [], tubeHi: [], plates: [], soles: [], timber: [] });
     this.stripping = false; this.done = [];
     for (const b of belts) {
       if (!isSlab(b) || b.stripped) continue;
@@ -64,9 +66,9 @@ export class SlabFormView {
       // the pieces: plywood sheets 1220 × 2440, beams cut to their stock lengths (2,45 / 3,9 m), the props
       const items = [], SH = [MM(1220), MM(2440)];
       for (const [s0, t0, s1, t1] of F.deck) for (let s = s0; s < s1 - MM(1); s += SH[0]) for (let t = t0; t < t1 - MM(1); t += SH[1]) items.push({ k: 'deck', r: [s, t, Math.min(s1, s + SH[0]), Math.min(t1, t + SH[1])] });
-      const cut = (list, yTop, L) => { for (const [s0, t0, s1, t1] of list) { const len = Math.hypot(s1 - s0, t1 - t0), n = Math.max(1, Math.ceil(len / L)); for (let q = 0; q < n; q++) items.push({ k: 'beam', r: [s0 + (s1 - s0) * q / n, t0 + (t1 - t0) * q / n, s0 + (s1 - s0) * (q + 1) / n, t0 + (t1 - t0) * (q + 1) / n], yTop }); } };
+      const cut = (list, yTop, L) => { for (const [s0, t0, s1, t1, tim] of list) { const len = Math.hypot(s1 - s0, t1 - t0), n = Math.max(1, Math.ceil(len / L)); for (let q = 0; q < n; q++) items.push({ k: 'beam', r: [s0 + (s1 - s0) * q / n, t0 + (t1 - t0) * q / n, s0 + (s1 - s0) * (q + 1) / n, t0 + (t1 - t0) * (q + 1) / n], yTop, tim: !!tim }); } };
       cut(F.sec, F.yDeck, MM(2450)); cut(F.prim, F.ySec, MM(3900));
-      for (const [x, z, f0, top] of F.props) items.push({ k: 'prop', x, z, f0, top });
+      for (const [x, z, f0, top, alongT] of F.props) items.push({ k: 'prop', x, z, f0, top, sy: alongT ? Math.PI / 2 : 0 });
       // a piece at rest where it stands: its place [x, y, z] (the deck sheet's / beam's middle, the prop's foot)
       for (const it of items) {
         if (it.k === 'prop') { it.at = [it.x, it.f0, it.z]; continue; }
@@ -170,23 +172,29 @@ export class SlabFormView {
       // anchors and nuts, its shelf under the beam (the beam's bottom on it), a gusset under the shelf
       if (F.brackets.length) {
         const geos = [], put = (g, x, y, z, yaw) => { g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw)); g.translate(x, y, z); geos.push(g); };
-        for (const [x, z, y, dx, dz] of F.brackets) {
+        for (const [x, z, y, dx, dz, depth] of F.brackets) {
           const L = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), ox = dx / L, oz = dz / L, sh = L + MM(60), W = MM(100), T = MM(6);
           put(new THREE.BoxGeometry(T, MM(180), W), x + ox * T / 2, y - MM(90), z + oz * T / 2, yaw);   // (the web on the face)
           put(new THREE.BoxGeometry(sh, T, W), x + ox * sh / 2, y - T / 2, z + oz * sh / 2, yaw);   // (the shelf)
           const gs = new THREE.BoxGeometry(Math.hypot(sh * 0.7, MM(150)), T, T); gs.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.atan2(MM(150), sh * 0.7))); put(gs, x + ox * sh * 0.35, y - MM(80), z + oz * sh * 0.35, yaw);   // (the gusset)
           for (const k of [-1, 1]) { const nut = new THREE.CylinderGeometry(MM(10), MM(10), MM(12), 6); nut.rotateZ(Math.PI / 2); put(nut, x + ox * MM(12), y - MM(90) + k * MM(50), z + oz * MM(12), yaw); }   // (the anchors' nuts)
+          // (through the wall — the realist 384: a bolt M16 right through the masonry, a plate 100 × 100 × 8 and a nut on its inner face)
+          if (depth > MM(50)) for (const k of [-1, 1]) {
+            const yy = y - MM(90) + k * MM(50), rod = new THREE.CylinderGeometry(MM(8), MM(8), depth + MM(30), 8); rod.rotateZ(Math.PI / 2); put(rod, x - ox * (depth / 2 - MM(15)), yy, z - oz * (depth / 2 - MM(15)), yaw);
+            put(new THREE.BoxGeometry(T + MM(2), MM(100), MM(100)), x - ox * (depth + MM(4)), yy, z - oz * (depth + MM(4)), yaw);
+            const nut = new THREE.CylinderGeometry(MM(13), MM(13), MM(14), 6); nut.rotateZ(Math.PI / 2); put(nut, x - ox * (depth + MM(14)), yy, z - oz * (depth + MM(14)), yaw);
+          }
         }
         const mesh = new THREE.Mesh(mergeGeometries(geos.map((g) => g.index ? g.toNonIndexed() : g)), this.bracketMat ||= new THREE.MeshStandardMaterial({ color: 0xb9bcbf, metalness: 0.5, roughness: 0.45 }));
         mesh.castShadow = mesh.receiveShadow = true; mesh.userData.uOwner = b.id ?? null; this.decks.add(mesh);
       }
       // the beams: H20 timber (80 × 200 mm)
       for (const it of items) {
-        if (it.k !== 'beam' || nb >= this.max.beams) continue;
+        if (it.k !== 'beam' || nb >= this.max.beams || nt >= this.max.beams) continue;
         const [s0, t0, s1, t1] = it.r, [x0, z0] = toWorld(b, s0, t0), [x1, z1] = toWorld(b, s1, t1), L = Math.hypot(x1 - x0, z1 - z0), ps = pose(it);
         Q.setFromAxisAngle(_Y, ps?.lie ? yaw : Math.atan2(-(z1 - z0), x1 - x0));   // (on the stack: all one way)
-        this.beams.setMatrixAt(nb, m.compose(ps ? P.fromArray(ps.p) : P.fromArray(it.at), Q, Sv.set(L, MM(SLAB.beamH), MM(SLAB.beamW))));
-        own.beams[nb++] = b.id ?? null;
+        m.compose(ps ? P.fromArray(ps.p) : P.fromArray(it.at), Q, Sv.set(L, MM(SLAB.beamH), MM(it.tim ? 100 : SLAB.beamW)));
+        if (it.tim) { this.timber.setMatrixAt(nt, m); own.timber[nt++] = b.id ?? null; } else { this.beams.setMatrixAt(nb, m); own.beams[nb++] = b.id ?? null; }
       }
       // the props: a plate on the floor, the painted tube, the galvanised one out of it, the head plate; carried — wound in
       // short and laid down, its sole taken with it
@@ -197,7 +205,7 @@ export class SlabFormView {
         if (!ps || it.down != null) {
           // (a prop being set up: stood on its sole, its inner tube run up to the head — it.down of the way)
           const hh = it.down != null ? lo + (h0 - lo) * it.down : h0;
-          Q.setFromAxisAngle(_Y, yaw); this.soles.setMatrixAt(np, m.compose(P.set(x, f0 + sole / 2, z), Q, Sv.set(MM(600), sole, MM(200)))); own.soles[np] = b.id ?? null;
+          Q.setFromAxisAngle(_Y, yaw + (it.sy || 0)); this.soles.setMatrixAt(np, m.compose(P.set(x, f0 + sole / 2, z), Q, Sv.set(MM(600), sole, MM(200)))); own.soles[np] = b.id ?? null;   // (along its beam: the realist 384)
           Q.identity();
           this.tubeLo.setMatrixAt(np, m.compose(P.set(x, f + pl + lo / 2, z), Q, Sv.set(MM(30), lo, MM(30))));
           this.tubeHi.setMatrixAt(np, m.compose(P.set(x, f + pl + lo + (hh - lo) / 2, z), Q, Sv.set(MM(24), hh - lo + MM(60), MM(24))));
@@ -212,9 +220,9 @@ export class SlabFormView {
             // (its middle: half way from the clamp to the foot, the foot r out along the leg's own direction)
             const dx = Math.cos(a) * r, dz = -Math.sin(a) * r; m.setPosition(x + dx / 2, (yC + f0) / 2, z + dz / 2); this.plates.setMatrixAt(nq, m); own.plates[nq++] = b.id ?? null;
           }
-          { const y = f + pl + hh + pl / 2, Qf = new THREE.Quaternion().setFromAxisAngle(_Y, yaw + Math.PI / 2);
+          { const yb = yaw + (it.sy ?? Math.PI / 2) - Math.PI / 2, y = f + pl + hh + pl / 2, Qf = new THREE.Quaternion().setFromAxisAngle(_Y, yb + Math.PI / 2);   // (the fork across its beam)
             this.plates.setMatrixAt(nq, m.compose(P.set(x, y, z), Qf, Sv.set(MM(160), pl, MM(110)))); own.plates[nq++] = b.id ?? null;
-            for (const sd of [-1, 1]) { const ox = -Math.sin(yaw + Math.PI / 2) * 0, oc = MM(SLAB.beamW / 2 + 5) * sd, dx = Math.cos(yaw) * oc, dz = -Math.sin(yaw) * oc;
+            for (const sd of [-1, 1]) { const ox = -Math.sin(yaw + Math.PI / 2) * 0, oc = MM(SLAB.beamW / 2 + 5) * sd, dx = Math.cos(yb) * oc, dz = -Math.sin(yb) * oc;
               this.plates.setMatrixAt(nq, m.compose(P.set(x + dx + ox, y + MM(55), z + dz), Qf, Sv.set(MM(160), MM(100), MM(8)))); own.plates[nq++] = b.id ?? null; } }
           continue;
         }
@@ -228,8 +236,8 @@ export class SlabFormView {
         own.tubeLo[np] = own.tubeHi[np] = own.soles[np] = b.id ?? null; np++;
       }
     }
-    this.beams.count = nb; this.tubeLo.count = this.tubeHi.count = this.soles.count = np; this.plates.count = nq;
-    for (const im of [this.beams, this.tubeLo, this.tubeHi, this.plates, this.soles]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
+    this.beams.count = nb; this.timber.count = nt; this.tubeLo.count = this.tubeHi.count = this.soles.count = np; this.plates.count = nq;
+    for (const im of [this.beams, this.tubeLo, this.tubeHi, this.plates, this.soles, this.timber]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
   }
   // the stack's spot: 2,5 m out past the slab's sides (the one toward the plot's middle first), on the ground (no concrete there)
   _pileSpot(b, items, terrain, floor) {
