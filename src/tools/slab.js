@@ -62,7 +62,17 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   const cmax = Math.max(cantMm, ...(opts.cants || opts.fcants || []).map((q) => q[2]));
   const c = MM(SLAB.cell), R = Math.round(MM(opts.bridge ? opts.bridge / 2 : 1600) / c), pad = Math.ceil(MM(cmax) / c) + 1;   // (opts.bridge: the widest gap in the walls the slab closes over — a ring beam bridging glass 2 × 2,5 m round a pier)   // (R: openings up to 3,2 m in the top course are bridged)
   const W = Math.ceil(base.ni * base.c / c), Hh = Math.ceil(base.nj * base.c / c), ni = W + 2 * pad, nj = Hh + 2 * pad;
-  const at = (i, j) => toWorld(base, (i - pad + 0.5) * c, (j - pad + 0.5) * c);
+  // (a game's slab: its cells' edges on the walls' faces — the outermost faces of each way at a cell edge, the realist 384: a grid off the
+  // faces by half a cell made the overhang round a step 250 / 350 instead of 300; the rest of the faces snapped to (rec.lines))
+  let offS = 0, offT = 0, faceS = null, faceT = null;
+  if (opts.follow) {
+    const yaw0 = Math.atan2(-base.u[1], base.u[0]);
+    const bx = unitBoxes(app).filter((q) => q.u.kind !== 'prop' && Math.abs(q.top - T) < MM(15) && Math.abs(Math.sin(2 * (q.yaw - yaw0))) < 0.05);
+    faceS = []; faceT = [];
+    for (const q of bx) { const [cs, ct] = toFrame(base, q.x, q.z), par = Math.abs(Math.cos(q.yaw - yaw0)) > 0.7, hs = par ? q.hl : q.hw, ht = par ? q.hw : q.hl; faceS.push(cs - hs, cs + hs); faceT.push(ct - ht, ct + ht); }
+    if (faceS.length) { const m0 = Math.min(...faceS), n0 = Math.min(...faceT); offS = m0 - Math.floor(m0 / c + 1e-6) * c; offT = n0 - Math.floor(n0 / c + 1e-6) * c; if (offS > c - MM(0.5)) offS = 0; if (offT > c - MM(0.5)) offT = 0; }
+  }
+  const at = (i, j) => toWorld(base, (i - pad + 0.5) * c + offS, (j - pad + 0.5) * c + offT);
   // the supports: the cells over the walls (the ring under them)
   const sup = new Uint8Array(ni * nj);
   let i0 = Infinity, i1 = -1, j0 = Infinity, j1 = -1;
@@ -146,8 +156,9 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   // («Прямоугольником», the owner 2026-12-05: «чтобы я мог сам выбрать — по контуру стен или сплошным»): the rectangle of the walls'
   // outer faces, notches and steps of the plan filled
   if (hull || opts.shape === 'solid') for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m[j * ni + i] = 1;
+  const core0 = m.slice();   // (the slab before its overhangs — the walls' outline or the rectangle: where the overhang strips start)
   // the side nearest the finger (a cantilever goes there; a tap on a slab's formwork changes that side's overhang)
-  const [ps, pt] = toFrame(base, p.x, p.z), fi = ps / c + pad - 0.5, fj = pt / c + pad - 0.5;
+  const [ps, pt] = toFrame(base, p.x, p.z), fi = (ps - offS) / c + pad - 0.5, fj = (pt - offT) / c + pad - 0.5;
   const side = [[1, 0, i1 - fi], [-1, 0, fi - i0], [0, 1, j1 - fj], [0, -1, fj - j0]].reduce((a, b) => (Math.abs(b[2]) < Math.abs(a[2]) ? b : a)).slice(0, 2);
   // the cantilever: past the wall on the side of the house nearest the finger, the whole width
   let cant = null;
@@ -191,21 +202,29 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   // cropped to what is in it
   let a0 = ni, a1 = -1, b0 = nj, b1 = -1;
   for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) if (m[j * ni + i]) { a0 = Math.min(a0, i); a1 = Math.max(a1, i); b0 = Math.min(b0, j); b1 = Math.max(b1, j); }
-  const NI = a1 - a0 + 1, NJ = b1 - b0 + 1, mask = new Uint8Array(NI * NJ), deck = new Uint8Array(NI * NJ);
+  const NI = a1 - a0 + 1, NJ = b1 - b0 + 1, mask = new Uint8Array(NI * NJ), deck = new Uint8Array(NI * NJ), core = new Uint8Array(NI * NJ);
   let n = 0;
   for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) {
     const k = (j + b0) * ni + (i + a0);
     if (!m[k]) continue;
-    mask[j * NI + i] = 1; n++;
+    mask[j * NI + i] = 1; n++; if (core0[k]) core[j * NI + i] = 1;
     if (!sup[k]) deck[j * NI + i] = 1;
   }
-  const [ox, oz] = toWorld(base, (a0 - pad) * c, (b0 - pad) * c);
+  const [ox, oz] = toWorld(base, (a0 - pad) * c + offS, (b0 - pad) * c + offT);
   const rec = {
     type: 'belt', kind: 'slab', o: [+ox.toFixed(6), +oz.toFixed(6)], u: base.u.slice(), c: +c.toFixed(7), ni: NI, nj: NJ,
     mask: rle(mask), deck: rle(deck), top: +T.toFixed(6), H: +MM(opts.H || SLAB.H).toFixed(6), lv: new Array(n).fill(0), sm: new Array(n).fill(0.3), fill: 0, segs: [],
     cant, ...(cants ? { cants } : {}), ...(opts.follow ? { follow: 1 } : {}), ...(opts.shape === 'solid' ? { shape: 'solid' } : {}),
   };
   rec.clip = slabClip(rec, app.objects.all('unit'), belts);
+  if (faceS?.length) {
+    // (the lines the slab's edges are snapped to (snapS): the walls' faces and each moved out by its way's overhang — every edge «face +
+    // overhang» to the millimetre, a step's too, not only the outline's outer rectangle; the slab's own frame)
+    const ds0 = (a0 - pad) * c + offS, dt0 = (b0 - pad) * c + offT, mmOf = (a, b) => MM((cants || []).find((q) => q[0] === a && q[1] === b)?.[2] || 0);
+    const uniq = (v) => [...new Set(v.map((x) => +x.toFixed(6)))].sort((p, q) => p - q);
+    rec.lines = [uniq(faceS.flatMap((f) => [f, f + mmOf(1, 0), f - mmOf(-1, 0)]).map((f) => f - ds0)), uniq(faceT.flatMap((f) => [f, f + mmOf(0, 1), f - mmOf(0, -1)]).map((f) => f - dt0))];
+  }
+  if (opts.follow) rec.core = rle(core);
   liftHoles(app, rec);
   const exists = belts.some((b) => isSlab(b) && Math.abs(b.top - rec.top) < MM(30) && beltContains(b, p.x, p.z));
   return { rec, n, area: n * (SLAB.cell / 1000) ** 2, exists, side, hull, inside: inside * (c / MM(SLAB.cell)) ** 2 };
