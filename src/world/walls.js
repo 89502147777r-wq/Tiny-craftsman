@@ -748,13 +748,19 @@ export class WallView {
         }
         if (slabU && ov === 0 && nw < this.max.wood - 2) { const [fx, fz] = toWorld(b, cs + ns * (th + 25 * S), ct + nt * (th + 25 * S)); this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 20 * S, fz), Q, Sv.set(along ? L : 50 * S, 40 * S, along ? 50 * S : L))); this.owner.wood[nw++] = b.id ?? null; }
         const n = Math.max(1, Math.round(L / (600 * S)));
-        // (on the deck: a kicker 50 × 50 at 45° every 600, from the board's face down to the plywood's lip — no stake through the deck)
+        // (on the deck — the realist 384-2: a cleat 50 × 50 along the board on the plywood, its axis 250 off the board's face, nailed down;
+        // a brace 50 × 50 from the board 200 up (≥ 0,6 of it) down to the cleat, about 45°, ~300 long, every 600 and 100 in from the ends)
+        if (onDeck && nw < this.max.wood - 2) {
+          const [fx, fz] = toWorld(b, cs + ns * (th / 2 + 250 * S), ct + nt * (th / 2 + 250 * S));
+          this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(along ? L : 50 * S, 50 * S, along ? 50 * S : L))); this.owner.wood[nw++] = b.id ?? null;
+        }
         if (onDeck) for (let k = 0; k <= n && nw < this.max.wood - 2; k++) {
-          const f = k / n - 0.5, hk = 70 * S, ss = cs + (along ? f * (L - 60 * S) : 0) + ns * (th / 2 + hk / 2), tt = ct + (along ? 0 : f * (L - 60 * S)) + nt * (th / 2 + hk / 2), [sx, sz] = toWorld(b, ss, tt);
+          const ht = Math.min(200 * S, 0.8 * (b.H + up)), hz = 225 * S, vt = ht - 25 * S, f = k / n - 0.5, ofs = th / 2 + hz / 2;
+          const ss = cs + (along ? f * (L - 200 * S) : 0) + ns * ofs, tt = ct + (along ? 0 : f * (L - 200 * S)) + nt * ofs, [sx, sz] = toWorld(b, ss, tt);
           // (its top against the board, its foot out: tilted from the board's local z, whichever way that is to the outward normal)
-          const th0 = along ? yaw : yaw + Math.PI / 2, [nx0, nz0] = toWorld(b, cs + ns, ct + nt), [cx0, cz0] = toWorld(b, cs, ct), out = Math.sin(th0) * (nx0 - cx0) + Math.cos(th0) * (nz0 - cz0);
-          const Qk = Q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), out > 0 ? -Math.PI / 4 : Math.PI / 4));
-          this.wood.setMatrixAt(nw, m.compose(P.set(sx, b.top + hk / 2, sz), Qk, Sv.set(50 * S, hk * Math.SQRT2, 50 * S))); this.owner.wood[nw++] = b.id ?? null;
+          const th0 = along ? yaw : yaw + Math.PI / 2, [nx0, nz0] = toWorld(b, cs + ns, ct + nt), [cx0, cz0] = toWorld(b, cs, ct), out = Math.sin(th0) * (nx0 - cx0) + Math.cos(th0) * (nz0 - cz0), ph = Math.atan2(hz, vt);
+          const Qk = Q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), out > 0 ? -ph : ph));
+          this.wood.setMatrixAt(nw, m.compose(P.set(sx, b.top + (ht + 25 * S) / 2, sz), Qk, Sv.set(50 * S, Math.hypot(hz, vt), 50 * S))); this.owner.wood[nw++] = b.id ?? null;
         }
         for (let k = 0; k <= n && !b.lform && !onDeck; k++) {
           const f = k / n - 0.5, ss = cs + (along ? f * (L - 60 * S) : 0) + ns * (th / 2 + 20 * S), tt = ct + (along ? 0 : f * (L - 60 * S)) + nt * (th / 2 + 20 * S);

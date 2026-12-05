@@ -64,11 +64,11 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   const W = Math.ceil(base.ni * base.c / c), Hh = Math.ceil(base.nj * base.c / c), ni = W + 2 * pad, nj = Hh + 2 * pad;
   // (a game's slab: its cells' edges on the walls' faces — the outermost faces of each way at a cell edge, the realist 384: a grid off the
   // faces by half a cell made the overhang round a step 250 / 350 instead of 300; the rest of the faces snapped to (rec.lines))
-  let offS = 0, offT = 0, faceS = null, faceT = null;
+  let offS = 0, offT = 0, faceS = null, faceT = null, wallBx = null;
   if (opts.follow) {
     const yaw0 = Math.atan2(-base.u[1], base.u[0]);
     const bx = unitBoxes(app).filter((q) => q.u.kind !== 'prop' && Math.abs(q.top - T) < MM(15) && Math.abs(Math.sin(2 * (q.yaw - yaw0))) < 0.05);
-    faceS = []; faceT = [];
+    faceS = []; faceT = []; wallBx = bx;
     for (const q of bx) { const [cs, ct] = toFrame(base, q.x, q.z), par = Math.abs(Math.cos(q.yaw - yaw0)) > 0.7, hs = par ? q.hl : q.hw, ht = par ? q.hw : q.hl; faceS.push(cs - hs, cs + hs); faceT.push(ct - ht, ct + ht); }
     if (faceS.length) { const m0 = Math.min(...faceS), n0 = Math.min(...faceT); offS = m0 - Math.floor(m0 / c + 1e-6) * c; offT = n0 - Math.floor(n0 / c + 1e-6) * c; if (offS > c - MM(0.5)) offS = 0; if (offT > c - MM(0.5)) offT = 0; }
   }
@@ -208,7 +208,9 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     const k = (j + b0) * ni + (i + a0);
     if (!m[k]) continue;
     mask[j * NI + i] = 1; n++; if (core0[k]) core[j * NI + i] = 1;
-    if (!sup[k]) deck[j * NI + i] = 1;
+    // (a follow slab: the deck wherever no masonry is under the cell — the ring beam's bridging over a door in the ring is not a support:
+    // the realist 384-2 found a hole 2,7 × 0,3 m in the deck over the projection's opening)
+    if (!sup[k] || (wallBx && !wallBx.some((q) => { const [x, z] = toWorld(base, (i + a0 - pad + 0.5) * c + offS, (j + b0 - pad + 0.5) * c + offT), dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.ux + dz * q.uz) <= q.hl + MM(20) && Math.abs(-dx * q.uz + dz * q.ux) <= q.hw + MM(20); }))) deck[j * NI + i] = 1;   // (20: a cell's middle in a joint between blocks is on the wall)
   }
   const [ox, oz] = toWorld(base, (a0 - pad) * c + offS, (b0 - pad) * c + offT);
   const rec = {
@@ -428,8 +430,10 @@ function followForm(b, floor, M0, core, B2, yPrim) {
     const rowRuns = (n) => { const inn = Math.floor(n / c), out = []; for (let ia = a0; ia <= a1;) { if (!own(ia, inn)) { ia++; continue; } const s0 = ia; while (own(ia, inn)) ia++; out.push([s0 * c + past(s0 - 1, inn), ia * c - past(ia, inn)]); } return out; };
     const nA_ = sg * (cant <= MM(400) ? MM(62) : MM(72)),   // (the axis 60 / 70 off the face — 2 over: the beam's 40 + 20 clear, not 19,99)
      nB_ = sg * (cant <= MM(400) ? MM(100) : MM(125));
-    const lineA = nf + nA_, lineB = ne - nB_, ls = [[lineA, true]];
-    if (sg * (lineB - lineA) >= MM(120)) {
+    const lineA = nf + nA_, lineB = ne - nB_, ls = cant <= MM(400) ? [[lineB, false]] : [[lineA, true]];
+    // (an overhang ≤ 400: one primary on props 100 in from the edge — A 60 off the face and B 200 off it were 138 apart, two beams side by
+    // side on brackets and props: the realist 384-2)
+    if (cant > MM(400) && sg * (lineB - lineA) >= MM(120)) {
       const m = Math.ceil(sg * (lineB - lineA) / MM(1200));
       for (let q = 1; q <= m; q++) ls.push([lineA + (lineB - lineA) * q / m, false]);
     }
@@ -440,12 +444,16 @@ function followForm(b, floor, M0, core, B2, yPrim) {
         if (!clearProp(s, t)) continue;
         const [x, z] = toWorld(b, s, t);
         if (props.some((q) => Math.hypot(q[0] - x, q[1] - z) < MM(220))) continue;
-        const f = floor(x, z); if (yPrim - f > MM(300)) props.push([x, z, f, yPrim, T ? 0 : 1]);
-        return true;
+        // (on its own line ≥ 600 from the next — the soles end to end, not over each other: the realist 384-2)
+        if (mine.some((q) => Math.abs(q[1] - n) < MM(30) && Math.abs(q[0] - w) < MM(590))) continue;
+        const f = floor(x, z); if (yPrim - f > MM(300)) { props.push([x, z, f, yPrim, T ? 0 : 1]); mine.push([w, n]); }
+        return w;
       }
-      return false;
+      return null;
     };
-    const along = (a, e, from, to) => { const L = to - from, m = Math.max(1, Math.ceil((L - MM(300)) / MM(1200))); return L < MM(400) ? [from + L / 4, to - L / 4] : Array.from({ length: m + 1 }, (_, q) => from + MM(150) + (L - MM(300)) * q / m); };
+    const mine = [];   // (this strip's props: [along, line])
+    // (props on a line ≥ 600 apart — their soles 600 long end to end: a piece < 600 — one in its middle; < 900 — two 600 apart about it)
+    const along = (a, e, from, to) => { const L = to - from, md = (from + to) / 2, m = Math.max(1, Math.ceil((L - MM(300)) / MM(1200))); return L < MM(600) ? [md] : L < MM(900) ? [md - MM(300), md + MM(300)] : Array.from({ length: m + 1 }, (_, q) => from + MM(150) + (L - MM(300)) * q / m); };
     for (const [n, onWall] of ls) for (let [a, e] of rowRuns(n)) {
       if (e - a < MM(150)) continue;
       if (onWall && B2) {
@@ -471,8 +479,15 @@ function followForm(b, floor, M0, core, B2, yPrim) {
           continue;
         }
       }
+      const np0 = props.length, nm0 = mine.length, placed = along(a, e, a, e).map((v) => putProp(v, n, a, e)).filter((w) => w != null);
+      if (e - a < MM(900) && placed.length < 2) {
+        // (a short piece where two props 600 apart do not both fit (a corner's): one in its middle, the beam cut to 300 either side of it)
+        props.splice(np0); mine.splice(nm0);
+        const w = putProp((a + e) / 2, n, a, e);
+        if (w != null) { const a2 = Math.max(a, w - MM(300)), e2 = Math.min(e, w + MM(300)); prim.push([...P(a2, n), ...P(e2, n), true]); }
+        continue;
+      }
       prim.push([...P(a, n), ...P(e, n), e - a < MM(1000)]);
-      for (const v of along(a, e, a, e)) if (!putProp(v, n, a, e)) dbg.push(P(v, n));
     }
     // the secondaries across, every ≤ 500 along the face, from 30 off it to the edge + 100 (free) or 20 short of the next strip
     const m = Math.max(1, Math.ceil((a1 + 1 - a0) * c / MM(500)));
@@ -480,8 +495,8 @@ function followForm(b, floor, M0, core, B2, yPrim) {
       const a = a0 * c + MM(100) + ((a1 + 1 - a0) * c - MM(200)) * q / m, ia = Math.floor(a / c);
       let lo = Infinity, hi = -Infinity; for (let inn = n0; inn <= n1; inn++) if (own(ia, inn)) { lo = Math.min(lo, inn); hi = Math.max(hi, inn); }
       if (lo > hi) continue;
-      const outI = sg > 0 ? hi + 1 : lo - 1, outFree = outI < 0 || outI >= nN || !M0[cellAN(ia, outI)], inI = sg > 0 ? lo - 1 : hi + 1, inCore = inI >= 0 && inI < nN && core[cellAN(ia, inI)];
-      const from = (sg > 0 ? lo * c : (hi + 1) * c) + sg * (inCore ? MM(30) : MM(20)), to = (sg > 0 ? (hi + 1) * c : lo * c) + sg * (outFree ? MM(100) : -MM(20));
+      const outI = sg > 0 ? hi + 1 : lo - 1, offM = (d) => outI < 0 || outI >= nN || ia + d < 0 || ia + d >= nA || !M0[cellAN(ia + d, outI)], outFree = offM(0) && (!T || [1, 2, 3, -1, -2, -3].every(offM)), inI = sg > 0 ? lo - 1 : hi + 1, inCore = inI >= 0 && inI < nN && core[cellAN(ia, inI)];
+      const from = (sg > 0 ? lo * c : (hi + 1) * c) + sg * (inCore ? MM(30) : MM(20)), to = (sg > 0 ? (hi + 1) * c : lo * c) + sg * (outFree ? MM(300) : -MM(20));   // (300 past a free edge: the plywood under the edge board's braces)
       if (sg * (to - from) > MM(100)) sec.push([...P(a, from), ...P(a, to), Math.abs(to - from) < MM(1000)]);
     }
   }
@@ -625,15 +640,30 @@ export function slabForm(b, floor, below = null, boxes = null) {
   if (CORE) for (const q of [...sec, ...prim]) if (Math.hypot(q[2] - q[0], q[3] - q[1]) < MM(1000)) q[4] = true;
   const near = (L, r) => L.filter((p, k) => !L.some((q, k2) => k2 < k && Math.hypot(p[0] - q[0], p[1] - q[1]) < r));
   const props1 = near(props, MM(150)), brackets1 = near(brackets, MM(100));
-  // the plywood 100 mm past a free edge of the slab (no wall under it): the edge board stands on it (the realist 384)
+  // the plywood 300 mm past a free edge of the slab (the realist 384-2: the edge board's braces and their cleat on it) (no wall under it): the edge board stands on it (the realist 384)
   const freeOut = (i, j) => !(i >= 0 && j >= 0 && i < ni && j < nj && M0[j * ni + i]);
-  const lip = MM(100), deck2 = deck.map(([s0, t0, s1, t1]) => {
-    const all = (f) => { for (let a = 0; ; a++) { const r = f(a); if (r == null) return true; if (!r) return false; } };
-    const i0 = Math.round(s0 / c), i1 = Math.round(s1 / c), j0 = Math.round(t0 / c), j1 = Math.round(t1 / c);
-    const L = all((a) => (j0 + a < j1 ? freeOut(i0 - 1, j0 + a) : null)), R = all((a) => (j0 + a < j1 ? freeOut(i1, j0 + a) : null));
-    const B = all((a) => (i0 + a < i1 ? freeOut(i0 + a, j0 - 1) : null)), Tt = all((a) => (i0 + a < i1 ? freeOut(i0 + a, j1) : null));
-    return CORE ? [s0 - (L ? lip : 0), t0 - (B ? lip : 0), s1 + (R ? lip : 0), t1 + (Tt ? lip : 0)] : [s0, t0, s1, t1];
-  });
+  const lip = MM(300), deck2 = deck.slice();
+  if (CORE) {
+    // (per run of free edge cells: a strip 300 wide outward; at a concave corner of the outline the run along s stops 300 short — the strip
+    // along t (and its secondaries) has that corner's plywood; no square past a convex corner)
+    const inM = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && !!M0[j * ni + i];
+    for (const [di, dj] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const alongS = di === 0, nA = alongS ? ni : nj, nN = alongS ? nj : ni;
+      for (let q = 0; q < nN; q++) {
+        const cellIn = (a) => (alongS ? [a, q] : [q, a]), free = (a) => { const [i, j] = cellIn(a); return onD(i, j) && !inM(i + di, j + dj); };
+        for (let a = 0; a < nA;) {
+          if (!free(a)) { a++; continue; }
+          const a0 = a; while (a < nA && free(a)) a++;
+          let u0 = a0 * c, u1 = a * c;
+          const conc = (aa) => { const [i, j] = cellIn(aa); return inM(i + di, j + dj); };
+          if (alongS && conc(a0 - 1)) u0 += lip; if (alongS && conc(a)) u1 -= lip;
+          if (u1 - u0 < MM(50)) continue;
+          const e0 = (dj > 0 || di > 0) ? (q + 1) * c : q * c, e1 = e0 + (dj || di) * lip;
+          deck2.push(alongS ? [u0, Math.min(e0, e1), u1, Math.max(e0, e1)] : [Math.min(e0, e1), u0, Math.max(e0, e1), u1]);
+        }
+      }
+    }
+  }
   // (the beams not snapped to the outline's faces — that moved a beam off its props (the realist 384); the deck is)
   const sn = (r) => [...snapS(b, r[0], r[1]), ...snapS(b, r[2], r[3])];
   return { deck: CORE ? deck2 : deck2.map(sn), sec: CORE ? sec : sec.map(sn), prim: CORE ? prim : prim.map(sn), props: props1, brackets: brackets1, yDeck, ySec, yPrim };

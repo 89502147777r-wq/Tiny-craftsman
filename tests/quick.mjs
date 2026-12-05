@@ -2110,7 +2110,7 @@ if (want('2us')) {
         const faces = [[-3150, true, -4150, 4150], [-4150, false, -3150, 3150], [4150, false, -3150, 3150], [3150, true, -4150, -1650], [3150, true, 1650, 4150], [4150, true, -1650, 1650], [-1650, false, 3150, 4150], [1650, false, 3150, 4150]];
         out.form384 = {};
         for (const cm of [300, 1500]) {
-          const G = A({ follow: true, shape: 'walls', fcants: [[1, 0, cm], [-1, 0, cm], [0, 1, cm], [0, -1, cm]] }), b = G.r, r = { edgeBad: [], primBad: 0, supBad: [], secBad: 0, yellowShort: 0, cross: 0, propIn: 0, soleBad: 0, brBolt: 0, brackets: 0, barsBad: [] };
+          const G = A({ follow: true, shape: 'walls', fcants: [[1, 0, cm], [-1, 0, cm], [0, 1, cm], [0, -1, cm]] }), b = G.r, r = { edgeBad: [], primBad: 0, supBad: [], secBad: 0, holes: 0, deckInWall: 0, near150: 0, props600: 0, lipBad: 0, yellowShort: 0, cross: 0, propIn: 0, soleBad: 0, brBolt: 0, brackets: 0, barsBad: [] };
           // the edges: the face's middle third, out by the overhang ∓ 6 — in / out (not where another face's overhang reaches)
           for (const [f, alX, f0, f1] of faces) {
             const sg = alX ? Math.sign(f) : Math.sign(f), mid = (f0 + f1) / 2, w = (f1 - f0) / 6;
@@ -2131,19 +2131,26 @@ if (want('2us')) {
               // (by the nearest face: parallel to it)
               let best = null, bd = Infinity; for (const fc of faces) { const [f, alX, f0, f1] = fc, d = alX ? Math.hypot(Math.max(0, f0 - mx, mx - f1), mz - f) : Math.hypot(Math.max(0, f0 - mz, mz - f1), mx - f); if (d < bd) { bd = d; best = fc; } }   // (to the face itself — at a corner the nearer one)
               if (best && Math.abs(best[1] ? uz : ux) > 0.02) { r.primBad++; (r.primAt ||= []).push(q.map(Math.round)); }
+              // (Б5: no other overhang primary parallel within 150 over a common length)
+              for (const q2 of P) { if (q2 === q) continue; const L2 = Math.hypot(q2[2] - q2[0], q2[3] - q2[1]), par = Math.abs(((q2[2] - q2[0]) * uz - (q2[3] - q2[1]) * ux) / L2) < 0.02; if (!par || inCore((q2[0] + q2[2]) / 2, (q2[1] + q2[3]) / 2)) continue; const d = Math.abs(-(q2[0] - x0) * uz + (q2[1] - z0) * ux), a0q = (q2[0] - x0) * ux + (q2[1] - z0) * uz, a1q = (q2[2] - x0) * ux + (q2[3] - z0) * uz; if (d < 150 && Math.max(a0q, a1q) > 30 && Math.min(a0q, a1q) < L - 30) r.near150++; }
               const on = sup.map(([x, z]) => [(x - x0) * ux + (z - z0) * uz, Math.abs(-(x - x0) * uz + (z - z0) * ux)]).filter(([a, d]) => d < 30 && a > -30 && a < L + 30).map(([a]) => a).sort((p2, q2) => p2 - q2);
               const gaps = on.slice(1).map((v, i) => v - on[i]);
-              if (on.length < 2 || on[0] > 300 || L - on[on.length - 1] > 300 || gaps.some((g) => g > 1210)) r.supBad.push([Math.round(mx), Math.round(mz), Math.round(L), on.map(Math.round)]);
+              if (gaps.some((g) => g < 590) && F.props.length) { const onP = F.props.filter(([x, z]) => { const a = (x / S - x0) * ux + (z / S - z0) * uz, d = Math.abs(-(x / S - x0) * uz + (z / S - z0) * ux); return d < 30 && a > -30 && a < L + 30; }).map(([x, z]) => (x / S - x0) * ux + (z / S - z0) * uz).sort((p2, q2) => p2 - q2); if (onP.slice(1).some((v, i) => v - onP[i] < 590)) r.props600++; }
+              if (on.length < (L < 600 ? 1 : 2) || on[0] > 300 || L - on[on.length - 1] > 300 || gaps.some((g) => g > 1210)) r.supBad.push([Math.round(mx), Math.round(mz), Math.round(L), on.map(Math.round)]);
             }
           }
           for (const [k, q] of Sc.entries()) {
             const [x0, z0, x1, z1] = q, L = Math.hypot(x1 - x0, z1 - z0); if (!F.sec[k][4] && L < 999) r.yellowShort++;
             if (inCore((x0 + x1) / 2, (z0 + z1) / 2)) continue;
             const n = P.filter((p2) => { const d1 = (p2[2] - p2[0]) * (z1 - z0) - (p2[3] - p2[1]) * (x1 - x0); if (Math.abs(d1) < 1e-6) return false; const t = ((x0 - p2[0]) * (z1 - z0) - (z0 - p2[1]) * (x1 - x0)) / d1, u = ((x0 - p2[0]) * (p2[3] - p2[1]) - (z0 - p2[1]) * (p2[2] - p2[0])) / d1; return t >= -0.001 && t <= 1.001 && u >= 0.01 && u <= 0.99; }).length;
-            if (n < 2) r.secBad++;
+            if (n < (cm <= 400 ? 1 : 2)) r.secBad++;   // (≤ 400: one primary a strip — the realist 384-2)
           }
           const crosses = (L) => { let n = 0; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p2 = L[i], q = L[j], d1 = (p2[2] - p2[0]) * (q[3] - q[1]) - (p2[3] - p2[1]) * (q[2] - q[0]); if (Math.abs(d1) < 1e-6) continue; const t = ((q[0] - p2[0]) * (q[3] - q[1]) - (q[1] - p2[1]) * (q[2] - q[0])) / d1, u = ((q[0] - p2[0]) * (p2[3] - p2[1]) - (q[1] - p2[1]) * (p2[2] - p2[0])) / d1; if (t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999) n++; } return n; };
           r.cross = crosses(P) + crosses(Sc);
+          // the deck: under every cell of the slab with no masonry under it (the hole over the projection's opening — 384-2), none over masonry
+          // (А3: up to the wall's face); the plywood ≥ 280 past every free edge (Б7: the braces' cleat on it)
+          { const DK = SL.deckOf(b), MKc = B.plan(b).mask; for (let j = 0; j < b.nj; j++) for (let i = 0; i < b.ni; i++) { if (!MKc[j * b.ni + i]) continue; const [x, z] = W((i + 0.5) * b.c, (j + 0.5) * b.c), wl = ub.some((q) => dBox(x, z, q) < 20 * S); if (!wl && !DK[j * b.ni + i]) r.holes++; if (wl && DK[j * b.ni + i]) r.deckInWall++; } }
+          for (const [f, alX, f0, f1] of faces) { const sg = Math.sign(f), mid = (f0 + f1) / 2; const [ps, pt] = B.toFrame(b, ...(alX ? [mid, f + sg * (cm + 280)] : [f + sg * (cm + 280), mid]).map(MM)); if (!F.deck.some(([a0, b0, a1, b1]) => ps >= a0 - 1e-9 && ps <= a1 + 1e-9 && pt >= b0 - 1e-9 && pt <= b1 + 1e-9)) r.lipBad++; }
           for (const [x, z, , , alongT] of F.props) {
             if (Math.min(...ub.map((q) => dBox(x, z, q))) < 129 * S) r.propIn++;
             // (its sole along the primary over it)
@@ -2179,7 +2186,7 @@ if (want('2us')) {
           for (const [x, z] of f.props) if (Math.min(...ub.map((q) => dBox(x, z, q))) < 100 * S - 1e-9) r.propIn++;
           for (const [s0, t0, s1, t1] of f.prim) for (let k = 0; k <= 20; k++) { const [x, z] = BL.toWorld(b, s0 + (s1 - s0) * k / 20, t0 + (t1 - t0) * k / 20); const dd = Math.min(...ub.map((q) => dBox(x, z, q))); if (dd < 60 * S - 1e-9) { r.primIn++; (r.primAt ||= []).push([Math.round(s0 / S), Math.round(t0 / S), Math.round(t1 / S), Math.round(dd / S)]); break; } }
           // (any way the beams run — a strip of an overhang has its secondaries across it: on ≥ 2 primaries crossing it)
-          for (const q of f.sec) { const [a, t, e, t1q] = q, n = f.prim.filter((p2) => { const d1 = (p2[2] - p2[0]) * (t1q - t) - (p2[3] - p2[1]) * (e - a); if (Math.abs(d1) < 1e-12) return false; const u = ((a - p2[0]) * (t1q - t) - (t - p2[1]) * (e - a)) / d1, v = ((a - p2[0]) * (p2[3] - p2[1]) - (t - p2[1]) * (p2[2] - p2[0])) / d1; return u >= -0.001 && u <= 1.001 && v >= 0.01 && v <= 0.99; }).length; if (n < 2) { r.secOne++; if ((r.secAt ||= []).length < 4) r.secAt.push([a, t, e, t1q].map((v) => Math.round(v / S))); } }
+          for (const q of f.sec) { const [a, t, e, t1q] = q, n = f.prim.filter((p2) => { const d1 = (p2[2] - p2[0]) * (t1q - t) - (p2[3] - p2[1]) * (e - a); if (Math.abs(d1) < 1e-12) return false; const u = ((a - p2[0]) * (t1q - t) - (t - p2[1]) * (e - a)) / d1, v = ((a - p2[0]) * (p2[3] - p2[1]) - (t - p2[1]) * (p2[2] - p2[0])) / d1; return u >= -0.001 && u <= 1.001 && v >= 0.01 && v <= 0.99; }).length; if (n < (Math.hypot(e - a, t1q - t) < 1000 * S ? 1 : 2)) { r.secOne++; if ((r.secAt ||= []).length < 4) r.secAt.push([a, t, e, t1q].map((v) => Math.round(v / S))); } }
           // (every beam on brackets has them: ≥ max(2, ⌈L / 1,2 m⌉ + 1), each its web on the masonry's face (≤ 2 mm off))
           r.brackets = f.brackets.length; r.brOff = f.brackets.length ? Math.max(...f.brackets.map(([x, z]) => Math.round(Math.min(...ub.map((q) => Math.abs(dBox(x, z, q)))) / S))) : 0;
           r.prims = [...new Set(f.prim.map((q) => Math.round(q[0] / S)))]; r.clip = b.clip.map((v) => Math.round(v / S));
@@ -2209,8 +2216,8 @@ if (want('2us')) {
   check('…a touch on the formwork by a side (not the tray): the overhang there — 400 on the front, one formwork (18,5 + 1,7 m²)', o.tap.slabs === 1 && JSON.stringify(o.tap.cants) === '[[0,1,400]]' && Math.abs(o.tap.area - 20.21) < 0.3, JSON.stringify({ ...o.tap, dbg: o.tapDbg }));
   check('a house with a part standing out (the owner\'s picture): the slab by the walls 55,6 m² (steps kept), as a rectangle 60,6 m²; 300 all round goes round the step — 65,3 m², over the recessed front walls, not in the air before them (the old way put it there)', Math.abs(o.step.walls - 55.59) < 1.5 && Math.abs(o.step.solid - 60.59) < 1.5 && Math.abs(o.step.walls300 - 65.31) < 1.8 && o.step.overRecess && !o.step.airBefore && o.step.oldAir, JSON.stringify(o.step));
   for (const cm of [300, 1500]) { const r = o.form384?.[cm];
-    check(`…${cm} all round (the realist 384): every edge = the wall's outer face + ${cm} ± 6; the overhang's primaries parallel to their face, each on ≥ 2 supports ≤ 1,2 m apart, ≤ 300 past them; every secondary on ≥ 2 primaries; no H20 under 1 m; no beams of a level crossing; props ≥ 130 off the masonry, soles along their beam; brackets bolted through the wall; cantilever bars ≥ max(1,5 × ${cm}, 560) past the inner face`,
-      r && !r.edgeBad.length && !r.primBad && !r.supBad.length && !r.secBad && !r.yellowShort && !r.cross && !r.propIn && !r.soleBad && r.brackets > 0 && r.brBolt === r.brackets && !r.barsBad.length, JSON.stringify(r)); }
+    check(`…${cm} all round (the realist 384, 2 rounds): no hole in the deck, none over the masonry, the plywood ≥ 280 past the edge; one primary a strip ≤ 400 (none within 150), props on a line ≥ 600; every edge = the wall's outer face + ${cm} ± 6; the overhang's primaries parallel to their face, each on ≥ 2 supports ≤ 1,2 m apart, ≤ 300 past them; every secondary on ≥ 2 primaries; no H20 under 1 m; no beams of a level crossing; props ≥ 130 off the masonry, soles along their beam; brackets bolted through the wall; cantilever bars ≥ max(1,5 × ${cm}, 560) past the inner face`,
+      r && !r.edgeBad.length && !r.primBad && !r.holes && !r.deckInWall && !r.near150 && !r.props600 && !r.lipBad && (cm <= 400 || r.brackets > 0) && !r.supBad.length && !r.secBad && !r.yellowShort && !r.cross && !r.propIn && !r.soleBad && r.brBolt === r.brackets && !r.barsBad.length, JSON.stringify(r)); }
   check('…300 on the front only: the projection\'s front and the recessed fronts get it, the back not', o.step.frontProj && o.step.frontRecess && !o.step.frontBack, JSON.stringify(o.step));
   check('…two walls 8 m apart: no slab between them (a span over 6 m)', (o.far || 0) < 8, JSON.stringify({ far: o.far }));
   check('slab over three walls: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
