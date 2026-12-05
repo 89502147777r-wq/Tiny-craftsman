@@ -25,9 +25,13 @@ await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 600000 });
 // (the game's panels out of the picture)
 await page.addStyleTag({ content: '#ui, #hint, .toast, #netload { display: none !important; }' });
 const targets = await page.evaluate(S.setup);
+// (the tools lying about — the shovel stuck in the ground mid-screen, the rake — out of the shots: the realist 380 took the shovel through a
+// slab's deck for a pipe of the formwork)
+await page.evaluate(() => { const tc = window.__tc; for (const o of [tc.shovel?.root, tc.rakeTool?.root, tc.rakeTool?.rake?.root]) if (o) o.visible = false; });
 console.log('targets', Object.keys(targets).join(', '));
 console.log('scene', JSON.stringify(await page.evaluate(() => window.__ubox || null)));
 const shots = [];
+if (process.env.NOSHOT) { await br.close(); srv.close(); process.exit(0); }   // (the scene's log only: numbers before pictures)
 for (const v of S.views) {
   const t = targets[v.at];
   if (!t) { console.log('no target', v.at); continue; }

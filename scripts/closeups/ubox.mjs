@@ -27,10 +27,18 @@ export async function setup() {
   tc.wallView.dirty = true; tc.wallView._faces = null; for (let i = 0; i < 5; i++) tc.simulate(1 / 30);
   const FC = await import('/src/world/facade.js'), { ext } = FC, FT = tc.wallTool.facade, st = tc.settings;
   const faces = FT.faces();
-  window.__ubox = { slab: !!F2, win: !!o, why: o ? null : 'no recess', faces: faces.map((F) => ({ cheek: F.cheek || null, frame: !!F.frame, ux: +F.ux.toFixed(2), uz: +F.uz.toFixed(2), nx: +F.nx.toFixed(2), nz: +F.nz.toFixed(2), a: [F.a0, F.a1].map((v) => Math.round(v / S)), y: [F.y0, F.y1].map((v) => Math.round((v - fy) / S)), holes: (F.holes || []).length, wrap: [F.wrap0, F.wrap1] })) };
+  window.__ubox = { slab: !!F2, win: !!o, why: o ? null : 'no recess', faces: faces.map((F) => ({ cheek: F.cheek || null, frame: !!F.frame, ux: +F.ux.toFixed(2), uz: +F.uz.toFixed(2), nx: +F.nx.toFixed(2), nz: +F.nz.toFixed(2), a: [F.a0, F.a1].map((v) => Math.round(v / S)), y: [F.y0, F.y1].map((v) => Math.round((v - fy) / S)), holes: (F.holes || []).length, wrap: [F.wrap0, F.wrap1], P: Math.round(F.P / S), sg: F.sg, over: F.overOpen != null, ceil: !!F.ceil, ledge: !!F.ledge, xps: F.xps == null ? null : Math.round((F.xps - fy) / S), flash: F.flash?.map((q) => [Math.round(q[0] / S), Math.round(q[1] / S), q[2], q[3]]) })) };
   for (const F of faces) { st.facLayer = 'eps'; const sl = FT._areaSlots(F, ext(F, 0)).slots; FT._save(F, { eps: [...(FT._rec(F)?.eps || []), ...sl] }, 'cu');   /* (two ends of walls in one plane share a record: added to, as the game does) */ }
+  // (380: the right half of the recess finished — the base coat, the mesh, the plaster — over the face over it, its ceiling, the right
+  // cheek and its end: the drip bead, the flashing, the XPS under them seen both ways)
+  { const { OFF, CELL, cutPiece, ck, runsOf } = FC, allCells = (F) => { const e = ext(F, OFF.fin), set = new Set(); for (let j = Math.floor(e[1] / CELL); j * CELL < e[3]; j++) for (let i = Math.floor(e[0] / CELL); i * CELL < e[2]; i++) { const a = (i + 0.5) * CELL, y = (j + 0.5) * CELL; if (a > e[0] && a < e[2] && y > e[1] && y < e[3] && cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) set.add(ck(i, j)); } return runsOf(set); };
+    for (const F of FT.faces()) {
+      const right = F.ceil || F.overOpen != null || ((F.cheek === true || F.cheek === 'end') && F.ux * (F.a0 + F.a1) / 2 + F.nx * F.P > 0);
+      if (!right) continue;
+      const c = allCells(F); FT._save(F, { glue: c, mesh: [ext(F, OFF.loose)], emb: c, pl: { 'bark:white': c } }, 'cu');
+    } }
   tc.wallView.dirty = true; for (let i = 0; i < 10; i++) tc.simulate(1 / 30);
-  return { all: [0, fy + 1400 * S, -2000 * S], fl: [X[0] * S, fy + 1400 * S, Z[1] * S], fr: [X[1] * S, fy + 1400 * S, Z[1] * S], bl: [X[0] * S, fy + 1400 * S, Z[0] * S], lob: [X[1] * S, fy, Z[0] * S] };
+  return { rec: [1000 * S, fy + 2300 * S, 300 * S], ter: [X[1] * S, fy, 850 * S], foot: [1850 * S, fy + 200 * S, -100 * S], all: [0, fy + 1400 * S, -2000 * S], fl: [X[0] * S, fy + 1400 * S, Z[1] * S], fr: [X[1] * S, fy + 1400 * S, Z[1] * S], bl: [X[0] * S, fy + 1400 * S, Z[0] * S], lob: [X[1] * S, fy, Z[0] * S] };
 }
 export const views = [
   { name: 'all', at: 'all', yaw: 0.6, pitch: 0.25, dist: 11 },
@@ -40,4 +48,7 @@ export const views = [
   { name: 'back left corner', at: 'bl', yaw: 2.3, pitch: 0.15, dist: 2.5 },
   { name: 'front left top', at: 'fl', yaw: 0.6, pitch: 0.5, dist: 1.6 },
   { name: 'plinth back right (low)', at: 'lob', yaw: -2.3, pitch: 0.25, dist: 3 },
+  { name: 'recess head from below', at: 'rec', yaw: 0.2, pitch: -0.45, dist: 2.2 },
+  { name: 'terrace corner flashing', at: 'ter', yaw: -0.7, pitch: 0.45, dist: 1.3 },
+  { name: 'cheek foot XPS', at: 'foot', yaw: 0.9, pitch: 0.2, dist: 1.4 },
 ];

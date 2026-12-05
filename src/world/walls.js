@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boxOf } from '../tools/freeBrick.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { levels, worked, uLinks, UN } from '../tools/uPour.js';
 import { plan, boardsOf, toWorld, snapS, BELT } from '../tools/belt.js';
@@ -437,6 +438,7 @@ export class WallView {
     this.beltBoards.castShadow = this.beltBoards.receiveShadow = true; this.beltBoards.frustumCulled = false; this.beltBoards.count = 0; this.group.add(this.beltBoards);
     // the formwork under a floor slab: deck, beams, props (slabForm.js)
     this.slabForm = new SlabFormView(this.group, tex);
+    this.slabForm.boxes = () => this.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);   // (the masonry the slab's props and beams keep off)
     // the cast columns and the piles (columns.js)
     this.columns = new ColumnView(this.group, this.slabForm.plyMat, tex); this.columns.setConcreteUniforms(this.concU);
     // the bitumen mastic brushed on any of it (bitumen.js)
@@ -549,6 +551,7 @@ export class WallView {
     let nb = 0, nk = 0, nm = 0, nl = 0, nf = 0, nw = 0, nu = 0, ncb = 0, nbb = 0;
     const c3 = new THREE.Color();
     this.owner = { blocks: [], bricks: [], cinders: [], lintels: [], frames: [], ublocks: [], fill: [], wood: [], beltBoards: [] };
+    this._buildN = (this._buildN || 0) + 1;   // (the units' instances laid again: what moveUnits kept is stale)
     const P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sv = new THREE.Vector3();
     // the corner U-blocks (their cuts) — drawn on their own
     const cuts = uLinks(O.all('unit')).cuts;
@@ -1259,6 +1262,24 @@ export class WallView {
     }
   }
 
+  // (380) units shoved by a machine before they are written back: their instances moved where they are now — `moved` id → { p, q } (the
+  // record's pose → this), from the matrices as built (kept the first time; a rebuild drops them)
+  moveUnits(moved) {
+    const P0 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), A = new THREE.Matrix4(), B = new THREE.Matrix4(), M = new THREE.Matrix4();
+    if (this._liveV !== this._buildN) { this._liveBase = new Map(); this._liveV = this._buildN; }
+    for (const mesh of [this.blocks, this.bricks, this.cinders, this.ublocks]) {
+      const own = mesh === this.blocks ? this.owner.blocks : mesh === this.bricks ? this.owner.bricks : mesh === this.cinders ? this.owner.cinders : this.owner.ublocks;
+      let any = false;
+      for (let i = 0; i < own.length; i++) {
+        const mv = own[i] != null && moved.get(own[i]); if (!mv) continue;
+        const u = this.objects.get(own[i]); if (!u) continue;
+        const key = mesh.uuid + ':' + i; let base = this._liveBase.get(key); if (!base) { base = new THREE.Matrix4(); mesh.getMatrixAt(i, base); this._liveBase.set(key, base); }
+        A.compose(P0.fromArray(u.p), Q0.fromArray(u.q), one).invert(); B.compose(P0.fromArray(mv.p), Q0.fromArray(mv.q), one);
+        mesh.setMatrixAt(i, M.multiplyMatrices(B, A).multiply(base)); any = true;
+      }
+      if (any) { mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); }
+    }
+  }
   ownerOf(hit) {
     if (hit.object === this.blocks) return this.owner.blocks[hit.instanceId];
     if (hit.object === this.bricks) return this.owner.bricks[hit.instanceId];

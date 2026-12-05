@@ -240,7 +240,7 @@ export function* sailFilm(d, app) {
   phase('rebar', function* () {
     const b = sailRec(); if (!b) return;
     app.rebarTool?.setMode?.('cage'); app.setTool('rebar'); d.menu([], 'rebar', null, true);
-    let cage = null; const rec = slabCage(b); rec.tied = true;
+    let cage = null; const rec = slabCage(b, app.objects); rec.tied = true;
     // (the upstand's U-bars left in the slab's cage before its concrete — the realist: an upstand is tied to its slab)
     { const U0 = findUpstand(app, b, { cast: false, skip: BOXSKIP(), spoutNear: [MM(DRAIN[0]), MM(DRAIN[1])], spoutY: 190 }); if (U0.rec) { for (const q of U0.rec.starters) rec.bars.push(q.slice()); say('starters ' + U0.rec.starters.length); } }
     app.journal.act('slab-cage', {}, app.clock, () => { cage = O.add(rec).id; });
@@ -422,7 +422,7 @@ export function* sailFilm(d, app) {
     shots([[9, [-2500, 1700, -15000], [800, 4200, 0]]]);
     { const t0 = d.t; let k = 0; yield d.until(() => { const u = Math.min(1, (d.t - t0) / 1.4); WV.reveal = { id: roof, u, slab: true }; WV.dirty = true; if (u * 8 > k) { k++; app.sfx?.play?.(k % 2 ? 'metal_hit' : 'plank', { vol: 0.4 }); } return u >= 1; }); }
     WV.reveal = null; WV.dirty = true;
-    let rc = null; app.journal.act('slab-cage', {}, app.clock, () => { const c = slabCage(O.get(roof)); c.tied = true; rc = O.add(c).id; });
+    let rc = null; app.journal.act('slab-cage', {}, app.clock, () => { const c = slabCage(O.get(roof), app.objects); c.tied = true; rc = O.add(c).id; });
     app.sfx?.seq?.(['rebar', 'rebar', 'wire']);
     yield* hosePour(roof, snake(IN - 150 + 300, SL.x1 - 300, SL.z0 + 300, SL.z1 - 300, 600), [[1.6, [1500, 800, -1500], 6]]);
     // the rule over the box's roof (the pour finished at its cut) — its bill over it: the work going on under it

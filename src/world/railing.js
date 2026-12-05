@@ -90,6 +90,9 @@ export function findRail(app, p, fascia = null) {
     if (b1 < s) lo = Math.max(lo, b1); if (b0 > s) hi = Math.min(hi, b0);
   }
   if (!why && hi - lo < MM(400)) why = 'Здесь слишком короткий свободный край';
+  // (the facade already on this edge over a recess (its face and ceiling — «Фасад», 380): one package, not two — the realist)
+  if (!why && fascia) { const FT = app.wallTool?.facade, laid = (q) => q && Object.entries(q).some(([k, v]) => !['id', 'type', 'ux', 'uz', 'sg', 'P', 'y0', 'ceil', 'bare'].includes(k) && (Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : false));
+    if (FT?.faces().some((F) => (F.overOpen === b.id || (F.ceil && F.ceil.startsWith(b.id + ':'))) && laid(FT._rec(F)))) why = 'Здесь на торце уже фасад — сначала снимите его слои («Удалить»)'; }
   const A = [r.a[0] + u[0] * lo, r.a[1] + u[1] * lo], B = [r.a[0] + u[0] * hi, r.a[1] + u[1] * hi];
   const rec = { type: 'rail', slab: b.id, a: A.map((v) => +v.toFixed(6)), b: B.map((v) => +v.toFixed(6)), y: +r.y.toFixed(6), out: r.out.map((v) => +v.toFixed(5)) };
   if (fascia) { rec.fascia = fascia; rec.h = +b.H.toFixed(6); const sf = soffitStrips(app, b, r, u, lo, hi); if (sf.length) rec.soffit = sf; }

@@ -16,6 +16,7 @@ import { LANG } from '../i18n/i18n.js';
 import { Grader } from './grade.js';
 import { houseOutside } from './pitchedTool.js';
 import { boxOf } from './freeBrick.js';
+import { Shove } from './shove.js';
 import { rodsOf } from '../world/rebar.js';
 const _qN = new THREE.Quaternion(), _zN = new THREE.Vector3(0, 0, 1);
 import { pegXZ, gOf, postTop } from '../world/fence2.js';
@@ -317,7 +318,17 @@ export class MachineTool {
     return Math.abs(err) < 0.03;
   }
 
-  update(dt) { this._update(dt); this._nod(dt); }
+  update(dt) { this._update(dt); this._nod(dt); this._rock(dt); (this.shove ||= new Shove(this)).update(dt); }
+  // (380) a wheel over a brick lying flat: the machine rocks over it — up by atan(h / track) and down in ~0,35 s (the last frame's tilt
+  // taken off first: a standing machine is not set again by its own placing)
+  _rock(dt) {
+    const K = this._roll; if (!K?.M?.root) return;
+    const q = K.M.root.quaternion; if (K.q && K.after && q.equals(K.after)) q.multiply(K.q.clone().invert());   // (not set again since: our tilt off)
+    K.t += dt; const T = 0.35;
+    if (K.t >= T) { this._roll = null; return; }
+    const a = K.amp * Math.sin(Math.PI * K.t / T); this._rollPeak = Math.max(this._rollPeak || 0, Math.abs(a));
+    K.q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a); q.multiply(K.q); K.after = q.clone();
+  }
   _update(dt) {
     // (the bucket's footprint is a wall only in a frame it went: a frame it was not worked, nothing is left standing there)
     if (this._footSet && !this._footNow) { this.app.terrain.setStopCells?.('excBucket', null); this._footSet = false; } this._footNow = false;
@@ -921,7 +932,7 @@ export class MachineTool {
     const g0 = t.heightAt(x, z), tall = R(kind === 'truck' ? 3.3 : 3.0);
     const rects = bucketY != null ? [[a0, bA, null], [bA, a1, bucketY]] : [[a0, a1, null]];
     for (const [r0, r1, over] of rects) {
-      const ca = (r0 + r1) / 2, ha = R((r1 - r0) / 2), hb2 = R(hb), ok = (b) => b.bot < g0 + tall && (over == null || b.top > over);
+      const ca = (r0 + r1) / 2, ha = R((r1 - r0) / 2), hb2 = R(hb), ok = (b) => !b.flat && !(b._free && b._free === this._pushId) && b.bot < g0 + tall && (over == null || b.top > over);   // (_free: shoved out of the way this very step (shove.js) — clear of the outline already, by 2 mm)
       if (this._hitBoxes(x + fx * R(ca), z + fz * R(ca), fx, fz, ha, hb2, ok)) { this._hitMat = this._hitB?.mat; return false; }
       // (masonry, blocks lying about, pallets: the same rectangle, 2 cm out, exactly — the outline's points every 0,2 m let a block's
       // corner in between them by 60–70 mm coming at it at 30–45°: the realist)
@@ -1073,7 +1084,7 @@ export class MachineTool {
     const g = t.heightAt(x, z);
     let top = -Infinity;
     // (formwork, rebar, columns… — only what stands over the ground there: a cage under the concrete poured over it is not in the way)
-    for (const b of l) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m && b.bot < g + R(2.5) && b.top > top && (!b.over || b.top > g + R(0.02))) top = b.top; }
+    for (const b of l) { if (b.flat || (b._free && b._free === this._pushId)) continue; const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.hl + m && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + m && b.bot < g + R(2.5) && b.top > top && (!b.over || b.top > g + R(0.02))) top = b.top; }
     return top;
   }
   // the rest that stands on the plot and a machine must not go through (the owner, 362: «техника не видит ни опалубку, ни арматуру,
@@ -1205,6 +1216,7 @@ export class MachineTool {
       if (Math.abs(this.v) < R(0.02) && !ly) this.v = 0;
       const yaw = T.yaw - lx * 0.55 * this.v / R(2.5) * dt, f = [Math.cos(yaw), -Math.sin(yaw)];
       const nx = T.x + f[0] * this.v * dt, nz = T.z + f[1] * this.v * dt;
+      if (this.v) (this.shove ||= new Shove(this)).push('truck', T, nx, nz, yaw);   // (380: what lies loose in its way shoved, run over, crushed)
       const fT = this.v ? this._reach('truck', T, nx, nz, yaw) : 0;
       if (this.v && fT > 0) {
         const keep = [T.x, T.z, T.yaw];
@@ -1229,6 +1241,7 @@ export class MachineTool {
       if (Math.abs(this.v) < R(0.02) && !ly) this.v = 0;
       const yaw = L.yaw - lx * TURN * dt, f = [Math.cos(yaw), -Math.sin(yaw)];
       const nx = L.x + f[0] * this.v * dt, nz = L.z + f[1] * this.v * dt;
+      if (this.v || lx) (this.shove ||= new Shove(this)).push('loader', L, nx, nz, yaw);
       const fL = this._reach('loader', L, nx, nz, yaw);
       if (fL > 0) {
         const keep = [L.x, L.z, L.yaw];
@@ -1541,6 +1554,7 @@ export class MachineTool {
       if (Math.abs(this.v) < R(0.01) && !ly) this.v = 0;
       let yaw = E.yaw - lx * 0.8 * dt, nx = E.x + Math.cos(yaw) * this.v * dt, nz = E.z - Math.sin(yaw) * this.v * dt;
       // (up to what it meets, 0–30 mm short — not a stop in the air: the last free place of the step)
+      if (this.v || lx) (this.shove ||= new Shove(this)).push('excavator', E, nx, nz, yaw);
       const fE = (this.v || lx) ? this._reach('excavator', E, nx, nz, yaw) : 0;
       if (fE > 0 && fE < 1) { nx = E.x + (nx - E.x) * fE; nz = E.z + (nz - E.z) * fE; yaw = E.yaw + (yaw - E.yaw) * fE; this._knock('excavator', E, this.v); this._excHit = true; }
       if ((this.v || lx) && fE > 0) {

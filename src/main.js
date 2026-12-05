@@ -17,6 +17,8 @@ import { RebarView } from './world/rebar.js';
 import { SitePropView } from './world/siteProps.js';
 import { LumpView, scanLumps } from './world/lumps.js';
 import { STRIP as STRIP_TIMING } from './world/slabForm.js';
+import { beltContains } from './tools/belt.js';
+import { RubbleView } from './world/rubble.js';
 import { DpcView } from './world/dpc.js';
 import { WallView } from './world/walls.js';
 import { kitsPending, onKits } from './world/openingKits.js';
@@ -139,6 +141,7 @@ async function main() {
   app.formView = new FormworkView(tex, app.objects, terrain); scene.add(app.formView.group);
   app.rebarView = new RebarView(app.objects); scene.add(app.rebarView.group);
   app.dpcView = new DpcView(app);   // (the damp-proof course on the foundations — world/dpc.js)
+  app.rubbleView = new RubbleView(app);   // (units crushed by machines — world/rubble.js)
   // (the settings-out with formwork on them: concrete poured there is cast, not a spill — terrain._outsideMask)
   { const zones = () => { const O = app.objects, withForm = new Set(O.all('form').map((f) => f.outlineId)); app.terrain.castZones = O.all('outline').filter((o) => withForm.has(o.id)).map((o) => ({ ...bbox(o, 0.002), in: (x, z) => contains(o, x, z) })); app.terrain._outside = null; };
     zones(); app.objects.on((id, rec) => { if (!rec || rec.type === 'outline' || rec.type === 'form') zones(); }); }
@@ -390,7 +393,7 @@ function step(dt, time, render = true) {
   app.grass.update();
   app.outlineView.update();
   app.formView.update();
-  app.rebarView.update(); app.rebarView.lod(app.rig.dist, app.camera); app.siteProps.update(); app.dpcView.update(dt);
+  app.rebarView.update(); app.rebarView.lod(app.rig.dist, app.camera); app.siteProps.update(); app.dpcView.update(dt); app.rubbleView.update();
   app.lumpView.update(dt); if ((app._lumpT = (app._lumpT || 0) + dt) > 2) { app._lumpT = 0; scanLumps(app); }   // (a firm spill becomes a lump — now and then)
   app.wallView.clock = app.clock; app.wallView.update();
   app.poolView.update(dt, app);
@@ -561,7 +564,17 @@ function setTool(t) {
   }
   if (t === 'shovel' && app.shovelTool.state === 'idle') {
     // taken up: it stands in the soil in the middle of the screen
-    const g = app.rig.target, x = THREE.MathUtils.clamp(g.x, -app.terrain.halfX + 0.03, app.terrain.halfX - 0.03), z = THREE.MathUtils.clamp(g.z, -app.terrain.halfZ + 0.03, app.terrain.halfZ - 0.03);
+    const g = app.rig.target;
+    let x = THREE.MathUtils.clamp(g.x, -app.terrain.halfX + 0.03, app.terrain.halfX - 0.03), z = THREE.MathUtils.clamp(g.z, -app.terrain.halfZ + 0.03, app.terrain.halfZ - 0.03);
+    // (not under what stands over the ground there — a slab's formwork, a ring beam, the masonry, formwork, rebar: the realist 380 found it
+    // stuck through a slab's deck; the nearest bare ground round it, 0,5 m steps)
+    const covered = (px, pz) => app.objects.all('belt').some((b) => beltContains(b, px, pz)) || (app.machineTool?._obstTop?.(px, pz, true, 0.03 / MODEL_SCALE) ?? -Infinity) > -Infinity;
+    if (covered(x, z)) {
+      found: for (let d = 0.5; d <= 12; d += 0.5) for (let k = 0, n = Math.max(8, Math.round(2 * Math.PI * d / 0.8)); k < n; k++) {
+        const a = k / n * 2 * Math.PI, px = x + Math.cos(a) * d / MODEL_SCALE, pz = z + Math.sin(a) * d / MODEL_SCALE;
+        if (app.terrain.inside(px, pz) && !covered(px, pz)) { x = px; z = pz; break found; }
+      }
+    }
     app.shovel.setPose({ pos: new THREE.Vector3(x, app.terrain.heightAt(x, z), z), dir: new THREE.Vector2(0.7, -0.7), tilt: 0.25, roll: 0 }, true);
     app.shovel.root.visible = true;
   }
@@ -739,7 +752,7 @@ function applyProject(p) {
   for (const b of app.objects.all('belt')) if (isSlab(b) && !b.clip) { const clip = slabClip(b, app.objects.all('unit'), app.objects.all('belt')); if (clip) app.objects.update(b.id, { clip }); }
   for (const c of app.objects.all('cage')) {
     const b = c.beltId != null && app.objects.get(c.beltId);
-    if (isSlab(b)) Object.assign(c, (({ bars, chairs, frogs, ties, stars }) => ({ bars, chairs, frogs, ties, stars }))(slabCage(b)));
+    if (isSlab(b)) Object.assign(c, (({ bars, chairs, frogs, ties, stars, ubars }) => ({ bars, chairs, frogs, ties, stars, ubars }))(slabCage(b, app.objects)));
   }
   if (rescaled) {
     if (p.settings) Object.assign(app.settings, p.settings, { bite: DEFAULT_SETTINGS.bite, trenchWidth: DEFAULT_SETTINGS.trenchWidth, trenchDepth: DEFAULT_SETTINGS.trenchDepth, backdrop: p.settings.backdrop });
