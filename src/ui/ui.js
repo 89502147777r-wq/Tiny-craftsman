@@ -714,7 +714,7 @@ export class UI {
         dpcG,
         G('masonry', 'Кладка', masonry, null, C('', has('block', 'brick', 'ublock', 'cinder'))),
         G('lintel', 'Перемычки', [K('lintel', 'Готовая перемычка'), K('lform', 'Опалубка перемычки'), K('prop', 'Подпорка'), K('ucage', 'Каркас')], null, C('', has('lintel', 'lform', 'prop', 'ucage'))),
-        G('mono', 'Монолит', [K('belt', 'Опалубка пояса'), K('studs', 'Шпильки'), G('slab', 'Перекрытие', [C('Свес с одной стороны', has('slab') && s.slabSides !== 'all', () => lay({ wallKind: 'slab', slabSides: 'one' })), C('Свес со всех сторон', has('slab') && s.slabSides === 'all', () => lay({ wallKind: 'slab', slabSides: 'all' }))], null, K('slab', 'Перекрытие')), K('upstand', 'Парапет')], null, C('', has('belt', 'studs', 'slab', 'upstand'))),
+        G('mono', 'Монолит', [K('belt', 'Опалубка пояса'), K('studs', 'Шпильки'), G('slab', 'Перекрытие', [C('По контуру стен', has('slab') && s.slabShape !== 'solid', () => lay({ wallKind: 'slab', slabShape: 'walls' })), C('Прямоугольником', has('slab') && s.slabShape === 'solid', () => lay({ wallKind: 'slab', slabShape: 'solid' })), C('Свес с одной стороны', has('slab') && s.slabSides !== 'all', () => lay({ wallKind: 'slab', slabSides: 'one' })), C('Свес со всех сторон', has('slab') && s.slabSides === 'all', () => lay({ wallKind: 'slab', slabSides: 'all' }))], null, K('slab', 'Перекрытие')), K('upstand', 'Парапет')], null, C('', has('belt', 'studs', 'slab', 'upstand'))),
         del(),
       ];
     }

@@ -95,6 +95,12 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     while (di <= 2 * R && !sup[cj * ni + ci + si * di]) di++;
     while (dj <= 2 * R && !sup[(cj + sj * dj) * ni + ci]) dj++;
     if (di > 2 * R || dj > 2 * R) continue;
+    // (a step of the plan, not a glazed corner: a wall runs along the notch's inner side — across most of its width or height — the
+    // owner's house with its front part standing out; the notch is outside)
+    let along = 0, down = 0;
+    for (let a = 0; a < di; a++) along += sup[(cj + sj * dj) * ni + ci + si * a] ? 1 : 0;
+    for (let d = 0; d < dj; d++) down += sup[(cj + sj * d) * ni + ci + si * di] ? 1 : 0;
+    if (along >= 0.8 * di || down >= 0.8 * dj) continue;
     for (let a = 0; a < di; a++) for (let d = 0; d < dj; d++) blk[(cj + sj * d) * ni + ci + si * a] = 1;
   }
   // an open side (the owner: a box of three walls — the slab lay on the walls' tops only, the inside was «outside»): a side of the
@@ -137,12 +143,15 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   // point of it is further than SLAB.open / 2 from the masonry (a slab's span)
   let inside = 0; for (let k = 0; k < m.length; k++) inside += m[k];
   const hull = !!opts._hull;
-  if (hull) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m[j * ni + i] = 1;
+  // («Прямоугольником», the owner 2026-12-05: «чтобы я мог сам выбрать — по контуру стен или сплошным»): the rectangle of the walls'
+  // outer faces, notches and steps of the plan filled
+  if (hull || opts.shape === 'solid') for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m[j * ni + i] = 1;
   // the side nearest the finger (a cantilever goes there; a tap on a slab's formwork changes that side's overhang)
   const [ps, pt] = toFrame(base, p.x, p.z), fi = ps / c + pad - 0.5, fj = pt / c + pad - 0.5;
   const side = [[1, 0, i1 - fi], [-1, 0, fi - i0], [0, 1, j1 - fj], [0, -1, fj - j0]].reduce((a, b) => (Math.abs(b[2]) < Math.abs(a[2]) ? b : a)).slice(0, 2);
   // the cantilever: past the wall on the side of the house nearest the finger, the whole width
   let cant = null;
+  if (opts.follow && cantMm > 0 && !opts.fcants) opts = { ...opts, fcants: [[side[0], side[1], cantMm]] };   // (a game's slab: its one overhang the way of the others)
   if (cantMm > 0 && !opts.fcants) {
     const [ds, dt] = side;
     const n = Math.round(MM(cantMm) / c);
@@ -156,7 +165,15 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   if (opts.cants?.length || opts.fcants) {
     // (each given way in the frame of the walls: the side it points to most; opts.fcants — given in the frame already: [ds, dt, mm])
     const fr = opts.fcants ? opts.fcants.filter((q) => q[2] > 0) : opts.cants.map(([dx, dz, mm]) => { const [a, b] = toFrame(base, base.o[0] + dx, base.o[1] + dz), [a0, b0] = toFrame(base, base.o[0], base.o[1]), s1 = a - a0, t1 = b - b0; return Math.abs(s1) >= Math.abs(t1) ? [Math.sign(s1), 0, mm] : [0, Math.sign(t1), mm]; });
-    for (const [ds, dt, mm] of fr) {
+    if (opts.follow) {
+      // (the game's: the overhang follows the slab's own outline — round every step of the plan (the owner's house: a front part stood out,
+      // the roof's edge went round it): the outline moved out by the overhang of each way — the shape grown by a rectangle [−n−s, n+s] ×
+      // [−n−t, n+t], rows then columns; the corners between two overhangs filled)
+      const nOf = (a, b) => Math.round(MM((fr.find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2]) / c);
+      const pS = nOf(1, 0), mS = nOf(-1, 0), pT = nOf(0, 1), mT = nOf(0, -1), r1 = new Uint8Array(ni * nj);
+      for (let j = 0; j < nj; j++) { let last = -1e9; for (let i = 0; i < ni; i++) { if (m[j * ni + i]) last = i; if (i - last <= pS) r1[j * ni + i] = 1; } last = 1e9; for (let i = ni - 1; i >= 0; i--) { if (m[j * ni + i]) last = i; if (last - i <= mS) r1[j * ni + i] = 1; } }
+      for (let i = 0; i < ni; i++) { let last = -1e9; for (let j = 0; j < nj; j++) { if (r1[j * ni + i]) last = j; if (j - last <= pT) m[j * ni + i] = 1; } last = 1e9; for (let j = nj - 1; j >= 0; j--) { if (r1[j * ni + i]) last = j; if (last - j <= mT) m[j * ni + i] = 1; } }
+    } else for (const [ds, dt, mm] of fr) {
       const n = Math.round(MM(mm) / c);
       for (let k = 1; k <= n; k++) {
         if (ds) { const i = ds > 0 ? i1 + k : i0 - k; for (let j = j0; j <= j1; j++) m[j * ni + i] = 1; }
@@ -164,7 +181,7 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
       }
     }
     // (two that meet: the corner between them filled — the slab goes on round it, diagonal top bars there — slabCage)
-    for (const A of fr) for (const B of fr) {
+    if (!opts.follow) for (const A of fr) for (const B of fr) {
       if (!A[0] || !B[1]) continue;
       const na = Math.round(MM(A[2]) / c), nb = Math.round(MM(B[2]) / c);
       for (let a = 1; a <= na; a++) for (let b2 = 1; b2 <= nb; b2++) { const i = A[0] > 0 ? i1 + a : i0 - a, j = B[1] > 0 ? j1 + b2 : j0 - b2; m[j * ni + i] = 1; }
@@ -186,7 +203,7 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   const rec = {
     type: 'belt', kind: 'slab', o: [+ox.toFixed(6), +oz.toFixed(6)], u: base.u.slice(), c: +c.toFixed(7), ni: NI, nj: NJ,
     mask: rle(mask), deck: rle(deck), top: +T.toFixed(6), H: +MM(opts.H || SLAB.H).toFixed(6), lv: new Array(n).fill(0), sm: new Array(n).fill(0.3), fill: 0, segs: [],
-    cant, ...(cants ? { cants } : {}),
+    cant, ...(cants ? { cants } : {}), ...(opts.follow ? { follow: 1 } : {}), ...(opts.shape === 'solid' ? { shape: 'solid' } : {}),
   };
   rec.clip = slabClip(rec, app.objects.all('unit'), belts);
   liftHoles(app, rec);
@@ -557,6 +574,18 @@ export function slabCage(b, objects = null) {
   // the cantilever: the bars that carry it — on top, between the top mat's
   for (const [ds, dt, mm] of cantsOf(b)) {
     const dc = MM(SLAB.cantBar), back = MM(mm) * 1.5 + MM(mm), y = ds ? yt2 - (d + dc) / 2 : yt1 + (d + dc) / 2;   // (Ø14 against the Ø12 across it — not 1 mm into them)   // (beside the top mat's bars that run the same way)
+    if (b.follow) {
+      // (a game's slab, its overhang round the steps of the plan: the top bars back from the slab's own edge on every line — the last run's
+      // end that way — not from the outline's outer line (over the recessed walls the edge is nearer))
+      const lines = ds ? tL.slice(0, -1).map((v) => v + st / 2) : sL.slice(0, -1).map((v) => v + st / 2);
+      for (const L of lines) {
+        const R = runs(L, !!ds); if (!R.length) continue;
+        const [a, e] = (ds || dt) > 0 ? R[R.length - 1] : R[0], edge = (ds || dt) > 0 ? e - endF : a + endF, inn = edge - (ds || dt) * back;
+        const f = Math.max(a, Math.min(inn, edge)), g = Math.min(e, Math.max(inn, edge));
+        if (g - f > MM(300)) bars.push(ds ? [...W(f, L, y), ...W(g, L, y), +dc.toFixed(6)] : [...W(L, f, y), ...W(L, g, y), +dc.toFixed(6)]);
+      }
+      continue;
+    }
     if (ds) {
       const iEdge = ds > 0 ? S1 - endF : S0 + endF, iIn = iEdge - ds * back;
       const lo = Math.min(iIn, iEdge), hi = Math.max(iIn, iEdge);

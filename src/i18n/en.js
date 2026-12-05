@@ -1093,7 +1093,7 @@ export default {
 "Перекрытие уже залито — арматуру кладут до бетона": "The slab is poured already — the rebar goes in before the concrete",
 "Перекрытие уже залито — проём закладывают в опалубке до бетона": "The slab is poured already — an opening is formed in the formwork before the concrete",
 "Перекрытие — на верх стен, армопояс или залитые колонны и сваи (от трёх, верх на одной отметке): коснитесь верха стены или колонны": "The slab goes on top of the walls, the ring beam or cast columns and piles (three or more, tops at one level): tap the top of a wall or a column",
-"Перекрытие: коснитесь верха стен (или поднесите из лотка) — фанера на балках и стойках по всему дому, доски по краю; свес — ползунок «Свес»: коснитесь опалубки у стороны — свес там (0 — убрать), «Свес со всех сторон» — кругом; потом «Каркас», бетон шлангом, вибратор, правило; стойки и опалубку снимают («Удалить»), когда бетон наберёт прочность": "Slab: touch the top of the walls (or bring it from the tray) — plywood on beams and props over the whole house, boards along the edge; the overhang — the “Overhang” slider: touch the formwork by a side — the overhang there (0 — take it off), “Overhang all round” — all round; then “Cage”, concrete with the hose, the vibrator, the screed; the props and forms come off (“Remove”) once the concrete has gained strength",
+"Перекрытие: коснитесь верха стен (или поднесите из лотка) — фанера на балках и стойках по всему дому, доски по краю; форма — «По контуру стен» (с уступами) или «Прямоугольником» (касание опалубки меняет); свес — ползунок «Свес»: коснитесь опалубки у стороны — свес там (0 — убрать), «Свес со всех сторон» — кругом; потом «Каркас», бетон шлангом, вибратор, правило; стойки и опалубку снимают («Удалить»), когда бетон наберёт прочность": "Slab: touch the top of the walls (or bring it from the tray) — plywood on beams and props over the whole house, boards along the edge; the shape — “Along the walls” (with the steps) or “As a rectangle” (a touch on the formwork changes it); the overhang — the “Overhang” slider: touch the formwork by a side — the overhang there (0 — take it off), “Overhang all round” — all round; then “Cage”, concrete with the hose, the vibrator, the screed; the props and forms come off (“Remove”) once the concrete has gained strength",
 "Перемычка": "Lintel",
 "Перемычка {0} м": "Lintel {0} m",
 "Перемычка {0} мм над проёмом {1} мм — опора по {2} мм": "Lintel {0} mm over a {1} mm opening — {2} mm bearings",
@@ -2032,4 +2032,9 @@ export default {
 "Свес меняется до каркаса и бетона": "The overhang is changed before the cage and the concrete",
 "Здесь уже {0} — другая длина: ползунок «Свес»": "{0} here already — another length: the “Overhang” slider",
 "Здесь свеса нет — длина свеса: ползунок «Свес»": "No overhang here — its length: the “Overhang” slider",
+"По контуру стен": "Along the walls",
+"Прямоугольником": "As a rectangle",
+"прямоугольником": "as a rectangle",
+"по контуру стен": "along the walls",
+"Перекрытие {0}: {1} м², {2}": "Slab {0}: {1} m², {2}",
 };

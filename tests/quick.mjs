@@ -2080,6 +2080,8 @@ if (want('2us')) {
       pieces: [[-2150, -2000, -950, -2000], [-2000, -1850, -2000, -650], [2150, -2000, 1250, -2000], [2000, -1850, 2000, -150], [-650, 2000, 50, 2000], [2000, 750, 2000, 2150]],
       // (two walls far apart, 8 m: no slab between — over 6 m of span)
       far: [[-4150, -4000, 4150, -4000], [-4150, 4000, 4150, 4000]],
+      // (the owner's picture, 2026-12-05: a house with its front part standing out — the roof's edge going round the step)
+      step: [[-4150, -3000, 4150, -3000], [4000, -2850, 4000, 2850], [4150, 3000, 1350, 3000], [1500, 3150, 1500, 3850], [1650, 4000, -1650, 4000], [-1500, 3850, -1500, 3150], [-1350, 3000, -4150, 3000], [-4000, 2850, -4000, -2850]],
     };
     const out = {};
     for (const [k, segs] of Object.entries(shapes)) {
@@ -2088,6 +2090,16 @@ if (want('2us')) {
       if (k === 'U') { const C = SL.findSlab(tc, new THREE.Vector3(MM(x0 + 300), top, MM(z0)), null, null, 1500); out.Ucant = C ? +C.area.toFixed(1) : null;
         // (the middle of the U under the slab)
         const b = F.rec, B = await import('/src/tools/belt.js'); out.Umiddle = B.beltContains(b, 0, MM(1500)); }
+      if (k === 'step') {
+        // by the walls / as a rectangle, flush; by the walls with 300 all round — round the step (over the recessed front walls, not in the air
+        // before them); the overhang on the front only — the projection's front and the recessed fronts both get it
+        const P0 = new THREE.Vector3(MM(-3800), top, MM(-3000)), B = await import('/src/tools/belt.js'), A = (o) => { const G = SL.findSlab(tc, P0, null, null, 0, o); return G ? { a: +G.area.toFixed(2), r: G.rec } : null; };
+        const W = A({ follow: true, shape: 'walls' }), R = A({ follow: true, shape: 'solid' }), four = [[1, 0, 300], [-1, 0, 300], [0, 1, 300], [0, -1, 300]], W3 = A({ follow: true, shape: 'walls', fcants: four }), O3 = A({ fcants: four });
+        const F1 = A({ follow: true, shape: 'walls', fcants: [[0, 1, 300]] });
+        const inS = (G, x, z) => !!G && B.beltContains(G.r, MM(x), MM(z));
+        out.step = { walls: W?.a, solid: R?.a, walls300: W3?.a, old300: O3?.a, front: F1?.a,
+          overRecess: inS(W3, 3000, 3300), airBefore: inS(W3, 3000, 4300), oldAir: inS(O3, 3000, 4300), frontProj: inS(F1, 0, 4300), frontRecess: inS(F1, 3000, 3300), frontBack: inS(F1, 0, -3300) };
+      }
       if (k === 'pieces') {
         // from every piece the same slab; the three ways of the owner: flush, an overhang on the side touched (then another), all round
         out.fromEach = [[-1500, -2000], [2000, -1000], [-300, 2000], [2000, 1500]].map(([x, z]) => { const G = SL.findSlab(tc, new THREE.Vector3(MM(x), top, MM(z)), null, null, 0); return G ? +G.area.toFixed(2) : null; });
@@ -2135,6 +2147,8 @@ if (want('2us')) {
   check('…an overhang of 300 on the side touched — then on another, then taken off the first; 300 all round = 4,9 × 4,9 m (one formwork, replaced)', o.ways.flush && Math.abs(o.ways.side[1] - 18.49 - 1.29) < 0.3 && o.ways.side[0] && o.ways.two[0] && o.ways.two[2] === 2 && o.ways.back[2] === 1 && Math.abs(o.ways.all[0] - 24.01) < 0.6 && o.ways.all[1] === 4 && o.ways.slabs === 1, JSON.stringify(o.ways));
   check('…its formwork (flush, a side, all round): no prop (its sole) or primary beam in the masonry, every piece of a secondary on two primaries, a beam by a wall on brackets on its face (≤ 2 mm)', o.form.every((r) => r.props > 0 && r.propIn === 0 && r.primIn === 0 && r.secOne === 0 && r.brOff <= 2) && o.form.slice(1).every((r) => r.brackets >= 2), JSON.stringify(o.form));
   check('…a touch on the formwork by a side (not the tray): the overhang there — 400 on the front, one formwork (18,5 + 1,7 m²)', o.tap.slabs === 1 && JSON.stringify(o.tap.cants) === '[[0,1,400]]' && Math.abs(o.tap.area - 20.21) < 0.3, JSON.stringify({ ...o.tap, dbg: o.tapDbg }));
+  check('a house with a part standing out (the owner\'s picture): the slab by the walls 55,6 m² (steps kept), as a rectangle 60,6 m²; 300 all round goes round the step — 65,3 m², over the recessed front walls, not in the air before them (the old way put it there)', Math.abs(o.step.walls - 55.59) < 1.5 && Math.abs(o.step.solid - 60.59) < 1.5 && Math.abs(o.step.walls300 - 65.31) < 1.8 && o.step.overRecess && !o.step.airBefore && o.step.oldAir, JSON.stringify(o.step));
+  check('…300 on the front only: the projection\'s front and the recessed fronts get it, the back not', o.step.frontProj && o.step.frontRecess && !o.step.frontBack, JSON.stringify(o.step));
   check('…two walls 8 m apart: no slab between them (a span over 6 m)', (o.far || 0) < 8, JSON.stringify({ far: o.far }));
   check('slab over three walls: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

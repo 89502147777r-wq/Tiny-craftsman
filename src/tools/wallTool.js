@@ -174,13 +174,13 @@ export class WallTool {
       if (!u) return false;
       const p0 = new THREE.Vector3(u.x, u.top, u.z), [ps, pt] = toFrame(sl, p.x, p.z), C = sl.clip || [0, 0, sl.ni * sl.c, sl.nj * sl.c];
       const side = [[1, 0, C[2] - ps], [-1, 0, ps - C[0]], [0, 1, C[3] - pt], [0, -1, pt - C[1]]].reduce((a, b) => (b[2] < a[2] ? b : a));
-      const had = (a, b) => (cantsOf(sl).find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2];
-      const f = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, all ? mm : a === side[0] && b === side[1] ? mm : had(a, b)]);
-      if (f.every(([a, b, v]) => v === had(a, b))) { app.ui.toast(mm ? `Здесь уже ${cantText(sl)} — другая длина: ползунок «Свес»` : 'Здесь свеса нет — длина свеса: ползунок «Свес»'); return true; }
-      const B = findSlab(app, p0, null, null, 0, { fcants: f });
+      const had = (a, b) => (cantsOf(sl).find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2], G = this._slabOpts(), reshape = (sl.shape || 'walls') !== G.shape;
+      const f = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, reshape ? had(a, b) : all ? mm : a === side[0] && b === side[1] ? mm : had(a, b)]);
+      if (!reshape && f.every(([a, b, v]) => v === had(a, b))) { app.ui.toast(mm ? `Здесь уже ${cantText(sl)} — другая длина: ползунок «Свес»` : 'Здесь свеса нет — длина свеса: ползунок «Свес»'); return true; }
+      const B = findSlab(app, p0, null, null, 0, { ...G, fcants: f });
       if (!B) return false;
       app.sfx?.seq?.(['plank', 'plank', 'hammer_nail']); app.journal.act('slab-form', {}, app.clock, () => { app.objects.remove(sl.id); app.objects.add(B.rec); });
-      app.ui.toast(`Свес перекрытия изменён: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}`);
+      app.ui.toast(reshape ? `Перекрытие ${G.shape === 'solid' ? 'прямоугольником' : 'по контуру стен'}: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}` : `Свес перекрытия изменён: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}`);
       return true;
     }
     const B = this._slabAt(p, null, null);
@@ -195,8 +195,8 @@ export class WallTool {
   // slabSides 'one' — on the side nearest the finger (a touch on a slab's formwork not yet with its cage or concrete changes that
   // side only: the others stay as they were), 'all' — all round, the corners filled
   _slabAt(p, scr, fing) {
-    const app = this.app, mm = app.settings.slabCant || 0, all = app.settings.slabSides === 'all';
-    const B0 = findSlab(app, p, scr, fing, 0);
+    const app = this.app, mm = app.settings.slabCant || 0, all = app.settings.slabSides === 'all', G = this._slabOpts();
+    const B0 = findSlab(app, p, scr, fing, 0, G);
     if (!B0 || B0.rec.piles) return B0 && mm > 0 ? findSlab(app, p, scr, fing, mm) : B0;   // (on columns: its cantilever as before)
     const four = (q) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, q(a, b)]);
     const old = B0.exists ? app.objects.all('belt').find((b) => isSlab(b) && !b.piles && Math.abs(b.top - B0.rec.top) < MM(30) && beltContains(b, p.x, p.z)) : null;
@@ -205,14 +205,20 @@ export class WallTool {
       if (old.fill > 0 || app.objects.all('cage').some((r) => r.beltId === old.id)) return B0;
       if (Math.abs(old.u[0] - B0.rec.u[0]) > 1e-6 || Math.abs(old.u[1] - B0.rec.u[1]) > 1e-6) return B0;
       const C = cantsOf(old), had = (a, b) => (C.find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2];
+      // (another shape picked in the menu: the shape changes, its overhangs kept)
+      if ((old.shape || 'walls') !== G.shape) { const B = findSlab(app, p, scr, fing, 0, { ...G, fcants: four(had) }); return B ? { ...B, exists: false, replace: old.id } : B0; }
       const f = all ? four(() => mm) : four((a, b) => (a === B0.side[0] && b === B0.side[1] ? mm : had(a, b)));
       if (f.every(([a, b, v]) => v === had(a, b))) return { ...B0, why: all ? (mm ? `Здесь опалубка перекрытия уже стоит, ${cantText(old)}` : 'Здесь опалубка перекрытия уже стоит, без свеса') : 'Здесь опалубка перекрытия уже стоит — свес меняется касанием у той стороны (ползунок «Свес»)' };
-      const B = findSlab(app, p, scr, fing, 0, { fcants: f });
+      const B = findSlab(app, p, scr, fing, 0, { ...G, fcants: f });
       return B ? { ...B, exists: false, replace: old.id } : B0;
     }
     if (!mm) return B0;
-    return all ? findSlab(app, p, scr, fing, 0, { fcants: four(() => mm) }) : findSlab(app, p, scr, fing, mm);
+    return all ? findSlab(app, p, scr, fing, 0, { ...G, fcants: four(() => mm) }) : findSlab(app, p, scr, fing, mm, G);
   }
+  // the slab's shape from the menu (the owner, 2026-12-05: «чтобы я мог сам выбрать — по контуру стен или сплошным»): 'walls' — the walls'
+  // own outline, steps and all; 'solid' — the rectangle of their outer faces; the overhang follows the outline either way (`follow`)
+  _slabOpts() { return { follow: true, shape: this.app.settings.slabShape === 'solid' ? 'solid' : 'walls' }; }
+
 
   _holding() { for (const w of Object.values(this.works)) if (w !== this.rwin && this._held(w)) return w; return null; }
   // one finger works on the wall in every mode (the camera: two fingers)
@@ -1500,7 +1506,7 @@ export class WallTool {
       lform: 'Монолитная перемычка: тяните опалубку из лотка к проёму — днище на стойках и доски по бокам встанут над ним с опорой по 250 мм; потом «Каркас», бетон (ведро / шланг), вибратор, правило; когда наберёт прочность — «Удалить» снимет опалубку',
       door: 'Дверь: выберите вид и тяните из лотка к проёму до пола, оставленному в кладке (сверху перемычка, U-блоки или перекрытие) — дверь подгонится по его размеру; снять — «Удалить»',
       window: 'Окно: выберите вид и цвет (по умолчанию белое) и тяните из лотка к проёму; коснитесь готового окна — оно перекрасится в выбранный цвет. Проём — в кладке (сверху перемычка, U-блоки или перекрытие) — окно подгонится по его размеру; снять — «Удалить»',
-      slab: 'Перекрытие: коснитесь верха стен (или поднесите из лотка) — фанера на балках и стойках по всему дому, доски по краю; свес — ползунок «Свес»: коснитесь опалубки у стороны — свес там (0 — убрать), «Свес со всех сторон» — кругом; потом «Каркас», бетон шлангом, вибратор, правило; стойки и опалубку снимают («Удалить»), когда бетон наберёт прочность',
+      slab: 'Перекрытие: коснитесь верха стен (или поднесите из лотка) — фанера на балках и стойках по всему дому, доски по краю; форма — «По контуру стен» (с уступами) или «Прямоугольником» (касание опалубки меняет); свес — ползунок «Свес»: коснитесь опалубки у стороны — свес там (0 — убрать), «Свес со всех сторон» — кругом; потом «Каркас», бетон шлангом, вибратор, правило; стойки и опалубку снимают («Удалить»), когда бетон наберёт прочность',
       belt: 'Армопояс в опалубке: поднесите к верхнему ряду стен — доски встанут по всему контуру; потом «Каркас», бетон (ведро / шланг), вибратор, правило; снять опалубку — «Удалить», когда бетон наберёт прочность',
       lintel: 'Перемычка: тяните из лотка к проёму — встанет над ним, опора ≥ 250 мм с каждой стороны, длина подберётся (1,0…3,0 м)',
       prop: 'Подпорка: поставьте в проём под монолитную перемычку, на неё — U-блоки',
