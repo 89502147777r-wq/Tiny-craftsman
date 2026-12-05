@@ -2111,6 +2111,15 @@ if (want('2us')) {
           r.prims = [...new Set(f.prim.map((q) => Math.round(q[0] / S)))]; r.clip = b.clip.map((v) => Math.round(v / S));
           return r;
         });
+        // a touch, not the tray (the owner, 2026-12-05: «нужно просто касаться или каждый раз переносить заново?»): on the flush slab's
+        // formwork, the slider at 400, a finger down and up by the pier at the front — the overhang there
+        { for (const q of tc.objects.all('belt')) tc.objects.remove(q.id); st.slabSides = 'one'; st.slabCant = 0; put(wt._slabAt(at(-1500, -2000), null, null));
+          st.slabCant = 400; tc.setTool('wall'); Object.assign(tc.settings, { wallKind: 'slab' }); tc.applySettings?.(); wt.mode = 'lay';
+          const P = at(-300, 2000); tc.rig.goal.target.copy(P); tc.rig.target.copy(P); tc.rig.goal.dist = tc.rig.dist = 6 / 10.4651; for (let k = 0; k < 4; k++) tc.simulate(0.05); tc.camera.updateMatrixWorld(); tc.camera.updateProjectionMatrix?.();
+          const v = P.clone().project(tc.camera), R = tc.renderer.domElement.getBoundingClientRect(), cx = R.left + (v.x + 1) / 2 * R.width, cy = R.top + (1 - v.y) / 2 * R.height;
+          const ev = (type) => new PointerEvent(type, { clientX: cx, clientY: cy, bubbles: true }), e1 = ev('pointerdown'); document.dispatchEvent(e1);
+          const n0 = tc.objects.all('belt').length, pp = wt._pt(P.clone(), e1); wt.down(P.clone(), e1); const T = wt._slabT && { ...wt._slabT, p: [Math.round(wt._slabT.p.x * 10465), Math.round(wt._slabT.p.y * 10465), Math.round(wt._slabT.p.z * 10465)] }; wt.up(); const b = tc.objects.all('belt'); st.slabCant = 0; out.tapDbg = { n0, T, pp: [Math.round(pp.x * 10465), Math.round(pp.y * 10465), Math.round(pp.z * 10465)], top: Math.round(b[0].top * 10465), kind: wt.kind, mode: wt.mode, toasts: [...document.querySelectorAll('.toast')].map((q) => q.textContent).slice(-2) };
+          out.tap = { slabs: b.length, area: b[0] ? +(SL.plan ? 0 : 0) + +(b[0].lv.length * 0.01).toFixed(2) : null, cants: b[0]?.cants || null }; }
         out.ways = { flush: F0 && +F0.area.toFixed(2), side: F1 && [F1.replace != null, +F1.area.toFixed(2), F1.rec.cants, F1.why || null, F1.side, F1.exists], two: F2 && [F2.replace != null, +F2.area.toFixed(2), (F2.rec.cants || []).length], back: F3 && [F3.replace != null, +F3.area.toFixed(2), (F3.rec.cants || []).length], all: F4 && [+F4.area.toFixed(2), (F4.rec.cants || []).length], slabs: tc.objects.all('belt').length };
       }
     }
@@ -2123,6 +2132,7 @@ if (want('2us')) {
   check('separate pieces of masonry (an L, a wall, a pier, a short wall): from any of them one slab over all, flush with their outer faces (4,3 × 4,3 m = 18,5 m²)', o.fromEach.every((a) => a != null && Math.abs(a - 18.49) < 0.5) && Math.abs(o.clip[0] - o.clip[2]) > 0, JSON.stringify({ fromEach: o.fromEach, clip: o.clip }));
   check('…an overhang of 300 on the side touched — then on another, then taken off the first; 300 all round = 4,9 × 4,9 m (one formwork, replaced)', o.ways.flush && Math.abs(o.ways.side[1] - 18.49 - 1.29) < 0.3 && o.ways.side[0] && o.ways.two[0] && o.ways.two[2] === 2 && o.ways.back[2] === 1 && Math.abs(o.ways.all[0] - 24.01) < 0.6 && o.ways.all[1] === 4 && o.ways.slabs === 1, JSON.stringify(o.ways));
   check('…its formwork (flush, a side, all round): no prop (its sole) or primary beam in the masonry, every piece of a secondary on two primaries, a beam by a wall on brackets on its face (≤ 2 mm)', o.form.every((r) => r.props > 0 && r.propIn === 0 && r.primIn === 0 && r.secOne === 0 && r.brOff <= 2) && o.form.slice(1).every((r) => r.brackets >= 2), JSON.stringify(o.form));
+  check('…a touch on the formwork by a side (not the tray): the overhang there — 400 on the front, one formwork (18,5 + 1,7 m²)', o.tap.slabs === 1 && JSON.stringify(o.tap.cants) === '[[0,1,400]]' && Math.abs(o.tap.area - 20.21) < 0.3, JSON.stringify({ ...o.tap, dbg: o.tapDbg }));
   check('…two walls 8 m apart: no slab between them (a span over 6 m)', (o.far || 0) < 8, JSON.stringify({ far: o.far }));
   check('slab over three walls: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

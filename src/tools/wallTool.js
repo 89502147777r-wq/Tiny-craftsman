@@ -6,7 +6,7 @@ import { placeUnit, freeTops, topAt, beltTopAt, boxOf, dims } from './freeBrick.
 import { DpcWork } from './dpcTool.js';
 import { placeLintel, placeProp, placeLintelForm, uRun, cageRec, uStrength } from './lintels.js';
 import { Squeeze, FAT } from './mortarSqueeze.js';
-import { findBelt, beltContains, beltCage, beltsOverlap, toWorld, beltStuds, rle } from './belt.js';
+import { findBelt, beltContains, beltCage, beltsOverlap, toWorld, toFrame, beltStuds, rle } from './belt.js';
 import { COL_SECS, secOf, castDone } from '../world/columns.js';
 import { findSlab, slabCage, isSlab, cantText, cantsOf, SLAB, slabHole } from './slab.js';
 import { findUpstand, UPSTAND } from './upstand.js';
@@ -155,6 +155,41 @@ export class WallTool {
   // a brick laid now: the facing one's colour (the filler brick has none — «Кирпич» → «Забутовочный» / «Облицовочный»)
   _face(kind) { const f = this.app.settings.brickFace; return /^brick/.test(kind || '') && FACING[f] ? { face: f } : {}; }
   _held(w) { return w === this.land ? !!(w.drag || w.pw.drag || w.lw.drag) : !!w.drag; }
+  // a slab's formwork (not cast, not on columns) under a point — its deck, or its edge boards round it (150 mm out, up to 150 mm over its top)
+  _slabNear(p) {
+    return this.app.objects.all('belt').find((b) => {
+      if (!isSlab(b) || b.stripped || b.piles || p.y < b.top - MM(150) || p.y > b.top + MM(150)) return false;
+      const [s, t] = toFrame(b, p.x, p.z), C = b.clip || [0, 0, b.ni * b.c, b.nj * b.c], m = MM(150);
+      return s > C[0] - m && s < C[2] + m && t > C[1] - m && t < C[3] + m;
+    }) || null;
+  }
+  // a touch with «Перекрытие» (see down): → true when it did something
+  _slabTap(p) {
+    const app = this.app, st = app.settings, mm = st.slabCant || 0, all = st.slabSides === 'all';
+    const sl = this._slabNear(p);
+    if (sl) {
+      if (sl.fill > 0.05 || app.objects.all('cage').some((r) => r.beltId === sl.id)) { app.ui.toast('Свес меняется до каркаса и бетона'); return true; }
+      // (the masonry it lies on: a point on its top to find the slab from — the same walls, the same frame)
+      const u = app.objects.all('unit').filter((q) => q.p && q.s && q.q && q.kind !== 'prop').map(boxOf).find((q) => Math.abs(q.top - sl.top) < MM(15) && beltContains(sl, q.x, q.z));
+      if (!u) return false;
+      const p0 = new THREE.Vector3(u.x, u.top, u.z), [ps, pt] = toFrame(sl, p.x, p.z), C = sl.clip || [0, 0, sl.ni * sl.c, sl.nj * sl.c];
+      const side = [[1, 0, C[2] - ps], [-1, 0, ps - C[0]], [0, 1, C[3] - pt], [0, -1, pt - C[1]]].reduce((a, b) => (b[2] < a[2] ? b : a));
+      const had = (a, b) => (cantsOf(sl).find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2];
+      const f = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, all ? mm : a === side[0] && b === side[1] ? mm : had(a, b)]);
+      if (f.every(([a, b, v]) => v === had(a, b))) { app.ui.toast(mm ? `Здесь уже ${cantText(sl)} — другая длина: ползунок «Свес»` : 'Здесь свеса нет — длина свеса: ползунок «Свес»'); return true; }
+      const B = findSlab(app, p0, null, null, 0, { fcants: f });
+      if (!B) return false;
+      app.sfx?.seq?.(['plank', 'plank', 'hammer_nail']); app.journal.act('slab-form', {}, app.clock, () => { app.objects.remove(sl.id); app.objects.add(B.rec); });
+      app.ui.toast(`Свес перекрытия изменён: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}`);
+      return true;
+    }
+    const B = this._slabAt(p, null, null);
+    if (!B || B.exists || B.replace) return false;
+    app.sfx?.seq?.(['pipe', 'pipe', 'plank', 'plank', 'hammer_nail']); app.journal.act('slab-form', {}, app.clock, () => app.objects.add(B.rec));
+    app.ui.toast(`Опалубка перекрытия: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}; фанера на балках и стойках, по краю доски, толщина плиты ${Math.round(B.rec.H / MM(1))} мм — теперь каркас («Каркас»), потом бетон шлангом`);
+    return true;
+  }
+
   // The slab under the finger with the overhang of the menu (the owner, 2026-12-04: «заподлицо к стенам / с небольшим регулируемым
   // выступом с некоторых сторон / со всех сторон»): settings.slabCant — the overhang (mm, 0 — flush with the walls' outer faces),
   // slabSides 'one' — on the side nearest the finger (a touch on a slab's formwork not yet with its cage or concrete changes that
@@ -237,6 +272,13 @@ export class WallTool {
   down(p, e) {
     const app = this.app;
     p = this._pt(p, e);
+    // «Перекрытие»: a touch (not only the tray) — on a slab's formwork with nothing in it yet: the overhang of the side touched set to the
+    // slider's (or all round); on the top of the walls: the slab put there (the owner, 2026-12-05: «нужно просто касаться или каждый раз
+    // переносить заново?»)
+    if (this.kind === 'slab' && this.mode === 'lay' && !this.carry && p && e?.clientX !== undefined) {
+      const onSlab = !!this._slabNear(p);
+      if (onSlab || this._slabAt(p, null, null)) { this._slabT = { p: p.clone(), x: e.clientX, y: e.clientY }; return true; }   // (done on the lift, if the finger has not moved)
+    }
     if (this.mode === 'line') {
       if (this.kind !== 'block') { app.ui.toast('Кирпич кладётся без линии — «Класть» и тяните из лотка'); return true; }
       this.drag = { a: this._snap([p.x, p.z]), b: [p.x, p.z] };
@@ -294,6 +336,7 @@ export class WallTool {
 
   move(p, e) {
     const app = this.app;
+    if (this._slabT) { if (e && Math.hypot(e.clientX - this._slabT.x, e.clientY - this._slabT.y) > 12) this._slabT.moved = true; return; }
     p = this._pt(p, e);
     if (this.carry) { this._carryMove(p, e); return; }
     if (this.palletDrag) { this._palletMove(p); return; }
@@ -334,6 +377,7 @@ export class WallTool {
 
   up() {
     const app = this.app, d = this.drag;
+    if (this._slabT) { const T = this._slabT; this._slabT = null; if (!T.moved) this._slabTap(T.p); return; }
     if (this.carry) { this._carryDrop(); return; }
     if (this.palletDrag) { this._palletDrop(); return; }
     if (this.rowDrag) { const d = this.rowDrag; this.rowDrag = null; this._rowStart(d); return; }
@@ -1456,7 +1500,7 @@ export class WallTool {
       lform: 'Монолитная перемычка: тяните опалубку из лотка к проёму — днище на стойках и доски по бокам встанут над ним с опорой по 250 мм; потом «Каркас», бетон (ведро / шланг), вибратор, правило; когда наберёт прочность — «Удалить» снимет опалубку',
       door: 'Дверь: выберите вид и тяните из лотка к проёму до пола, оставленному в кладке (сверху перемычка, U-блоки или перекрытие) — дверь подгонится по его размеру; снять — «Удалить»',
       window: 'Окно: выберите вид и цвет (по умолчанию белое) и тяните из лотка к проёму; коснитесь готового окна — оно перекрасится в выбранный цвет. Проём — в кладке (сверху перемычка, U-блоки или перекрытие) — окно подгонится по его размеру; снять — «Удалить»',
-      slab: 'Перекрытие: поднесите к верху стен или армопояса — фанера на балках и стойках по всему дому, доски по краю (консоль — с той стороны, где коснулись); потом «Каркас», бетон шлангом, вибратор, правило; стойки и опалубку снимают («Удалить»), когда бетон наберёт прочность',
+      slab: 'Перекрытие: коснитесь верха стен (или поднесите из лотка) — фанера на балках и стойках по всему дому, доски по краю; свес — ползунок «Свес»: коснитесь опалубки у стороны — свес там (0 — убрать), «Свес со всех сторон» — кругом; потом «Каркас», бетон шлангом, вибратор, правило; стойки и опалубку снимают («Удалить»), когда бетон наберёт прочность',
       belt: 'Армопояс в опалубке: поднесите к верхнему ряду стен — доски встанут по всему контуру; потом «Каркас», бетон (ведро / шланг), вибратор, правило; снять опалубку — «Удалить», когда бетон наберёт прочность',
       lintel: 'Перемычка: тяните из лотка к проёму — встанет над ним, опора ≥ 250 мм с каждой стороны, длина подберётся (1,0…3,0 м)',
       prop: 'Подпорка: поставьте в проём под монолитную перемычку, на неё — U-блоки',
