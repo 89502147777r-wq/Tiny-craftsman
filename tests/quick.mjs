@@ -898,8 +898,10 @@ if (want("2b")) {
     for (const g of ui.groups) { ui.openGroup(g.id); await sleep(40); scan(); for (const b of ui.groupTools(g.id)) { ui.openGroup(g.id); b.click(); await sleep(40); scan(); } }
     ui.toast('Ряд ${3} готов — дальше ряд ${4}'.replace('${3}', 2).replace('${4}', 3)); await sleep(20);
     const toast = document.getElementById('toast').textContent;
+    // (the outline's sliders — «Разметка» with a pit / a trench picked: the owner's screenshot 2026-12-05 «Глубина» in English)
+    { const tc = window.__tc, o = tc.objects.all('outline'); tc.setTool('mark'); for (const r of o.slice(0, 2)) { tc.markTool.select(r.id); ui.renderParams(); await sleep(60); scan(); } left.outlines = o.length; }
     ui.openMenu(true); await sleep(60); scan();
-    return { lang: document.documentElement.lang, left: [...left].slice(0, 5), toast, menu: document.querySelector('#menu h4').textContent };
+    return { lang: document.documentElement.lang, left: [...left].slice(0, 5), outlines: left.outlines, toast, menu: document.querySelector('#menu h4').textContent };
   });
   check('English: the page, the tools and the toasts are in English', en.lang === 'en' && !en.left.length && en.toast === 'Course 2 done — next course 3' && en.menu === 'Tool', JSON.stringify(en));
   check('English: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
