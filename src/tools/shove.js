@@ -161,7 +161,7 @@ export class Shove {
     const M = this._M, yaw = this._yaw ?? M?.yaw ?? 0, fx = Math.cos(yaw), fz = -Math.sin(yaw), back = this.mt.v < 0 ? -1 : 1, w = rc?.w || R(track ? 0.6 : 0.3);
     const dent = MM(track ? 35 + rnd() * 5 : 10 + rnd() * 10), V = 2 * b.hl * 2 * b.hw * h;
     const rec0 = { p: u.p, s: u.s, q: u.q, dir: [fx * back, fz * back], w, kind: u.kind }, A = rubbleRect(rec0);
-    if (t.inside(b.x, b.z)) t.pressRect(A.x, A.z, A.ux, A.uz, A.hl, A.hw, dent);   // (the ground pressed under all the pieces will lie on)
+    if (t.inside(b.x, b.z)) t.pressRect(A.x, A.z, A.ux, A.uz, A.hl, A.hw, dent, g - dent);   // (the ground pressed under all the pieces will lie on)
     const y = t.inside(b.x, b.z) ? t.heightAt(b.x, b.z) : g - dent;
     const rec = { type: 'rubble', kind: u.kind, ...(u.face ? { face: u.face } : {}), p: u.p.slice(), s: u.s.slice(), q: u.q.slice(), seed: (u.id * 7919 + 101) >>> 0, n, crumb: +crumb.toFixed(3), by: track ? 'track' : 'wheel',
       dir: [+(fx * back).toFixed(5), +(fz * back).toFixed(5)], w: +w.toFixed(6), y: +y.toFixed(6), g: +g.toFixed(6) };

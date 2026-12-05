@@ -2097,6 +2097,18 @@ if (want('2us')) {
         st.slabCant = 0; const F3 = wt._slabAt(at(2000, 1500), null, null); put(F3);
         st.slabSides = 'all'; st.slabCant = 300; const F4 = wt._slabAt(at(-300, 2000), null, null); put(F4);
         st.slabSides = 'one'; st.slabCant = 0;
+        // the formwork under it (the realist 380): props and primaries off the masonry's faces (sole Ø/2 100, beam 40 + 20), each piece of
+        // a secondary on two primaries at least
+        const FB = await import('/src/tools/freeBrick.js'), BL = await import('/src/tools/belt.js'), ub = FB.unitBoxes(tc).filter((q) => q.u.kind !== 'prop');
+        const dBox = (x, z, q) => { const dx = x - q.x, dz = z - q.z, a = Math.abs(dx * q.ux + dz * q.uz) - q.hl, c2 = Math.abs(-dx * q.uz + dz * q.ux) - q.hw; return Math.hypot(Math.max(a, 0), Math.max(c2, 0)) + Math.min(Math.max(a, c2), 0); };
+        out.form = [F0, F1, F4].map((G) => {
+          const b = G.rec; out.lines ||= []; const f = SL.slabForm(b, (x, z) => tc.terrain.heightAt(x, z), null, ub.filter((q) => Math.abs(q.top - b.top) < 60 * S)), r = { props: f.props.length, propIn: 0, primIn: 0, secOne: 0, sec: f.sec.length };
+          for (const [x, z] of f.props) if (Math.min(...ub.map((q) => dBox(x, z, q))) < 100 * S - 1e-9) r.propIn++;
+          for (const [s0, t0, s1, t1] of f.prim) for (let k = 0; k <= 20; k++) { const [x, z] = BL.toWorld(b, s0 + (s1 - s0) * k / 20, t0 + (t1 - t0) * k / 20); const dd = Math.min(...ub.map((q) => dBox(x, z, q))); if (dd < 60 * S - 1e-9) { r.primIn++; (r.primAt ||= []).push([Math.round(s0 / S), Math.round(t0 / S), Math.round(t1 / S), Math.round(dd / S)]); break; } }
+          for (const [a, t, e] of f.sec) if (f.prim.filter(([s0, t0, s1b, t1]) => s0 >= Math.min(a, e) + 40 * S && s0 <= Math.max(a, e) - 40 * S && t >= Math.min(t0, t1) - 1e-9 && t <= Math.max(t0, t1) + 1e-9).length < 2) { r.secOne++; if ((r.secAt ||= []).length < 4) r.secAt.push([Math.round(a / S), Math.round(e / S), Math.round(t / S)]); }
+          r.prims = [...new Set(f.prim.map((q) => Math.round(q[0] / S)))]; r.clip = b.clip.map((v) => Math.round(v / S));
+          return r;
+        });
         out.ways = { flush: F0 && +F0.area.toFixed(2), side: F1 && [F1.replace != null, +F1.area.toFixed(2), F1.rec.cants, F1.why || null, F1.side, F1.exists], two: F2 && [F2.replace != null, +F2.area.toFixed(2), (F2.rec.cants || []).length], back: F3 && [F3.replace != null, +F3.area.toFixed(2), (F3.rec.cants || []).length], all: F4 && [+F4.area.toFixed(2), (F4.rec.cants || []).length], slabs: tc.objects.all('belt').length };
       }
     }
@@ -2108,6 +2120,7 @@ if (want('2us')) {
   // (the owner, 2026-12-04: «хотел сделать перекрытие, но не смог» — separate pieces: 1 flush, 2 an overhang on some sides, 3 all round)
   check('separate pieces of masonry (an L, a wall, a pier, a short wall): from any of them one slab over all, flush with their outer faces (4,3 × 4,3 m = 18,5 m²)', o.fromEach.every((a) => a != null && Math.abs(a - 18.49) < 0.5) && Math.abs(o.clip[0] - o.clip[2]) > 0, JSON.stringify({ fromEach: o.fromEach, clip: o.clip }));
   check('…an overhang of 300 on the side touched — then on another, then taken off the first; 300 all round = 4,9 × 4,9 m (one formwork, replaced)', o.ways.flush && Math.abs(o.ways.side[1] - 18.49 - 1.29) < 0.3 && o.ways.side[0] && o.ways.two[0] && o.ways.two[2] === 2 && o.ways.back[2] === 1 && Math.abs(o.ways.all[0] - 24.01) < 0.6 && o.ways.all[1] === 4 && o.ways.slabs === 1, JSON.stringify(o.ways));
+  check('…its formwork (flush, a side, all round): no prop (its sole) or primary beam in the masonry, every piece of a secondary on two primaries', o.form.every((r) => r.props > 0 && r.propIn === 0 && r.primIn === 0 && r.secOne === 0), JSON.stringify(o.form));
   check('…two walls 8 m apart: no slab between them (a span over 6 m)', (o.far || 0) < 8, JSON.stringify({ far: o.far }));
   check('slab over three walls: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
@@ -2267,7 +2280,7 @@ if (want('2bk')) {
   check('…a block pinned under a wheel: crushed into 2–5 pieces, none over 0,65 of it, their tops ≤ 0,6 of it, the volume kept with the crumbs (± 3 %)', !!o.crushW && o.crushW.gone && o.crushW.n >= 2 && o.crushW.n <= 5 && o.crushW.maxShare <= 0.65 && o.crushW.topH <= 0.6 && Math.abs(o.crushW.vol - 1) <= 0.03, JSON.stringify(o.crushW));
   check('…a block under the excavator\'s track: crushed into 4–10 pieces, 10–20 % crumbs, pressed in (tops ≤ 0,4 of it), the volume kept', !!o.crushT?.n && o.crushT.n >= 4 && o.crushT.n <= 10 && o.crushT.crumb >= 0.1 && o.crushT.crumb <= 0.2 && o.crushT.topH <= 0.4 && Math.abs(o.crushT.vol - 1) <= 0.03, JSON.stringify(o.crushT));
   // (the realist, 380-3: rubble, not Lego — broken faces, pieces of unequal size, in the track's strip, the ground pressed under them, the crumbs grains)
-  check('…the pieces broken, not boxes: break faces ≥ 30 % of their area, none a right-angled box, sizes ×3 and more apart', [o.crushW, o.crushT].every((q) => q && q.breakShare >= 0.3 && q.square === 0) && o.crushT.spread >= 3, JSON.stringify([o.crushW, o.crushT].map((q) => q && { breakShare: q.breakShare, square: q.square, spread: q.spread })));
+  check('…the pieces broken, not boxes: break faces ≥ 30 % of their area, none a right-angled box, sizes ×3 and more apart', [o.crushW, o.crushT].every((q) => q && q.breakShare >= 0.3 && q.square === 0 && q.spread >= 3), JSON.stringify([o.crushW, o.crushT].map((q) => q && { breakShare: q.breakShare, square: q.square, spread: q.spread })));
   check('…packed where they were pressed: within the unit + 50 mm across (the strip) and + 0,25 m on along the way; the ground under it pressed 10–40 mm (under the middle, before and after), their bottoms on it (± 6 mm)', [o.crushW, o.crushT].every((q) => q && q.inStrip && q.ry <= -8 && q.ry >= -45 && q.bottoms.every((d) => Math.abs(d) <= 6)), JSON.stringify([o.crushW, o.crushT].map((q) => q && { inStrip: q.inStrip, pressed: q.ry, bottoms: q.bottoms })));
   check('…the crumbs as grains of the material (≥ 100), not heaps of soil; a block between the excavator\'s tracks (under its frame): whole, not moved', o.crushT?.grains >= 100 && o.between.whole && o.between.movedMm === 0 && o.between.drove > 2, JSON.stringify({ grains: o.crushT?.grains, between: o.between }));
   check('machines and loose units: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));

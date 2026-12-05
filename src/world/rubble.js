@@ -59,10 +59,18 @@ export function rubbleLay(app, r) {
   const seeds = [], n = r.n, brick = /^brick/.test(r.kind || ''), k3 = Math.cbrt(1 - (r.crumb || 0)), two = !(brick && n < 3);   // (k3: the pieces less the crumbs, the volume kept)
   const nc = two ? Math.max(1, r.by === 'track' ? Math.ceil(n / 2) : Math.floor(n / 2)) : n, wd = Array.from({ length: nc }, () => 0.15 + rnd() ** 2 * 2);
   if (nc > 1) { const mx = Math.max(...wd), k = wd.indexOf(Math.min(...wd)); wd[k] = Math.min(wd[k], mx / 3.5); }   // (the smallest ≤ the biggest / 3,5)
-  const wsum = wd.reduce((a, b) => a + b, 0);
+  const wsum = wd.reduce((a, b) => a + b, 0), bd = []; { let q = -0.5; for (let k = 0; k < nc - 1; k++) bd.push((q += wd[k] / wsum)); }
+  // (the seeds along so the cells' borders fall at those widths: a border is midway between two seeds — x[k+1] = 2·border − x[k], each in
+  // its own column; the first one tried across its column till all fit (else in the middles))
+  let xs = null;
+  for (let q = 1; q < 40 && !xs; q++) {
+    const L = [-0.5 + (bd[0] ?? 0.5) * 0 + ((bd[0] ?? 0.5) + 0.5) * q / 40]; let ok = true;
+    for (let k = 1; k < nc && ok; k++) { const x = 2 * bd[k - 1] - L[k - 1], lo = bd[k - 1], hi = k < nc - 1 ? bd[k] : 0.5; if (!(x > lo + 0.01 && x < hi - 0.01)) ok = false; L.push(x); }
+    if (ok) xs = L;
+  }
   let x0 = -0.5;
   for (let k = 0; k < nc; k++) {
-    const xc = x0 + wd[k] / wsum / 2, zc = (rnd() - 0.5) * 0.5, split = r.by === 'track' ? 0 : (rnd() - 0.5) * 0.08; x0 += wd[k] / wsum;
+    const xc = xs ? xs[k] : x0 + wd[k] / wsum / 2, zc = (rnd() - 0.5) * 0.5, split = r.by === 'track' ? 0 : (rnd() - 0.5) * 0.08; x0 += wd[k] / wsum;
     const both = two;
     for (const y of both ? [split - 0.2, split + 0.2] : [0]) seeds.push({ p: new THREE.Vector3(xc, y, zc).applyMatrix4(m), w: 0 });   // (one over the other exactly: the split level, not a slope through the block)
   }

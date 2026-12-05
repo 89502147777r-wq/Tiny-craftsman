@@ -17,6 +17,7 @@ import { RebarView } from './world/rebar.js';
 import { SitePropView } from './world/siteProps.js';
 import { LumpView, scanLumps } from './world/lumps.js';
 import { STRIP as STRIP_TIMING } from './world/slabForm.js';
+import { beltContains } from './tools/belt.js';
 import { RubbleView } from './world/rubble.js';
 import { DpcView } from './world/dpc.js';
 import { WallView } from './world/walls.js';
@@ -563,7 +564,17 @@ function setTool(t) {
   }
   if (t === 'shovel' && app.shovelTool.state === 'idle') {
     // taken up: it stands in the soil in the middle of the screen
-    const g = app.rig.target, x = THREE.MathUtils.clamp(g.x, -app.terrain.halfX + 0.03, app.terrain.halfX - 0.03), z = THREE.MathUtils.clamp(g.z, -app.terrain.halfZ + 0.03, app.terrain.halfZ - 0.03);
+    const g = app.rig.target;
+    let x = THREE.MathUtils.clamp(g.x, -app.terrain.halfX + 0.03, app.terrain.halfX - 0.03), z = THREE.MathUtils.clamp(g.z, -app.terrain.halfZ + 0.03, app.terrain.halfZ - 0.03);
+    // (not under what stands over the ground there — a slab's formwork, a ring beam, the masonry, formwork, rebar: the realist 380 found it
+    // stuck through a slab's deck; the nearest bare ground round it, 0,5 m steps)
+    const covered = (px, pz) => app.objects.all('belt').some((b) => beltContains(b, px, pz)) || (app.machineTool?._obstTop?.(px, pz, true, 0.03 / MODEL_SCALE) ?? -Infinity) > -Infinity;
+    if (covered(x, z)) {
+      found: for (let d = 0.5; d <= 12; d += 0.5) for (let k = 0, n = Math.max(8, Math.round(2 * Math.PI * d / 0.8)); k < n; k++) {
+        const a = k / n * 2 * Math.PI, px = x + Math.cos(a) * d / MODEL_SCALE, pz = z + Math.sin(a) * d / MODEL_SCALE;
+        if (app.terrain.inside(px, pz) && !covered(px, pz)) { x = px; z = pz; break found; }
+      }
+    }
     app.shovel.setPose({ pos: new THREE.Vector3(x, app.terrain.heightAt(x, z), z), dir: new THREE.Vector2(0.7, -0.7), tilt: 0.25, roll: 0 }, true);
     app.shovel.root.visible = true;
   }

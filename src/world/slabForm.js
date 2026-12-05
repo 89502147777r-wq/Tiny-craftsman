@@ -59,7 +59,7 @@ export class SlabFormView {
       // (a slab still propped under it: this one's props over those — line over line)
       const [cx0, cz0] = toWorld(b, b.ni * b.c / 2, b.nj * b.c / 2), low = belts.filter((q) => isSlab(q) && q !== b && !q.stripped && q.stripAt == null && q.top < b.top - MM(1500) && beltContains(q, cx0, cz0)).sort((p, q) => q.top - p.top)[0];
       const below = low ? slabForm(low, (x, z) => floor(x, z, low.top - MM(500))).props : null;
-      const F = slabForm(b, (x, z) => floor(x, z, b.top - MM(500)), below), yaw = Math.atan2(-b.u[1], b.u[0]), ux = b.u[0], uz = -b.u[1];
+      const F = slabForm(b, (x, z) => floor(x, z, b.top - MM(500)), below, (this.boxes?.() || []).filter((q) => Math.abs(q.top - b.top) < MM(60))), yaw = Math.atan2(-b.u[1], b.u[0]), ux = b.u[0], uz = -b.u[1];
       // the pieces: plywood sheets 1220 × 2440, beams cut to their stock lengths (2,45 / 3,9 m), the props
       const items = [], SH = [MM(1220), MM(2440)];
       for (const [s0, t0, s1, t1] of F.deck) for (let s = s0; s < s1 - MM(1); s += SH[0]) for (let t = t0; t < t1 - MM(1); t += SH[1]) items.push({ k: 'deck', r: [s, t, Math.min(s1, s + SH[0]), Math.min(t1, t + SH[1])] });

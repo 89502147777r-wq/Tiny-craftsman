@@ -344,7 +344,7 @@ export function deckOf(b) {
 // floor(x, z): the height of what a prop stands on
 // below: the props of a slab still propped under this one ([x, z, …] each) — the props of this one go over them, line over line, as
 // on site (the load of the upper floor's concrete straight down the props under it, never onto the lower slab's middle between them)
-export function slabForm(b, floor, below = null) {
+export function slabForm(b, floor, below = null, boxes = null) {
   const D = deckOf(b), { ni, nj, c } = b, on = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && D[j * ni + i];
   const deck = [];
   // rows of deck cells merged into rectangles (the same run in the next rows joins it)
@@ -367,8 +367,18 @@ export function slabForm(b, floor, below = null) {
     return out;
   };
   const sec = [], prim = [], props = [];
-  // secondary beams along s, every 500 mm across
-  for (let t = MM(150); t < nj * c; t += MM(SLAB.sec)) for (const [a, e] of runsAlong(t, true)) sec.push([a, t, e, t]);
+  // (the masonry under the slab: its cells — in the slab, not the deck (the realist 380: the beams, the props off its faces))
+  const M0 = unrle(b.mask, ni * nj), wall = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && M0[j * ni + i] && !D[j * ni + i];
+  // secondary beams along s, every 500 mm across — and one ≤ 150 mm off a face of the masonry the deck runs along (its edge not hanging)
+  const secT = [];
+  for (let t = MM(150); t < nj * c; t += MM(SLAB.sec)) secT.push(t);
+  for (let j = 0; j < nj; j++) for (const dj of [1, -1]) {
+    let any = false; for (let i = 0; i < ni && !any; i++) any = on(i, j) && wall(i, j + dj);
+    if (!any) continue;
+    const t = dj > 0 ? (j + 1) * c - MM(100) : j * c + MM(100);
+    if (!secT.some((q) => Math.abs(q - t) <= MM(150))) secT.push(t);
+  }
+  for (const t of secT) for (const [a, e] of runsAlong(t, true)) sec.push([a, t, e, t]);
   // primary beams along t, every 1,5 m (the first 300 mm in), the props under them
   let s0 = Infinity, s1 = -Infinity;
   for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) if (on(i, j)) { s0 = Math.min(s0, i * c); s1 = Math.max(s1, (i + 1) * c); }
@@ -379,17 +389,62 @@ export function slabForm(b, floor, below = null) {
   if (s1 > s0) {
     const n = Math.max(1, Math.round((s1 - s0 - MM(600)) / MM(SLAB.prim)));
     const ss = lines || Array.from({ length: n + 1 }, (_, k) => ({ s: s0 + MM(300) + (s1 - s0 - MM(600)) * k / n, ts: null }));
-    for (const { s, ts: under1 } of ss) {
-      for (const [a, e] of runsAlong(s, false)) {
+    // (a line off the masonry: its prop's axis ≥ 130 mm from a face of it — the beam 20–50 off, the plate and the sole clear — moved the
+    // least way that clears; along its whole length over the deck)
+    // (boxes: the masonry's own boxes (world, freeBrick.boxOf) — its faces are not on the 100 mm cells; without them, the cells)
+    const B2 = boxes ? boxes.map((q) => { const [cs, ct] = toFrame(b, q.x, q.z), ca = Math.abs(q.ux * b.u[0] + q.uz * b.u[1]), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); return [cs - q.hl * ca - q.hw * sa, ct - q.hl * sa - q.hw * ca, cs + q.hl * ca + q.hw * sa, ct + q.hl * sa + q.hw * ca]; }) : null;
+    const clearOf = (s) => {
+      if (!(s > s0 + MM(40) && s < s1 - MM(40))) return false;
+      if (B2) { for (const [a, e] of runsAlong(s, false)) for (const q of B2) if (s > q[0] - MM(130) && s < q[2] + MM(130) && e > q[1] && a < q[3]) return false; return true; }
+      const i0 = Math.floor((s - MM(130)) / c), i1 = Math.floor((s + MM(130) - 1e-9) / c); for (let i = i0; i <= i1; i++) for (let j = 0; j < nj; j++) if (wall(i, j) && on(Math.floor(s / c), j)) return false; return true;
+    };
+    // (moved toward the middle of the slab first — not out into a cantilever's narrow strip, which gets lines of its own below)
+    const mid = (s0 + s1) / 2, inner = (q) => q > s0 + MM(400) && q < s1 - MM(400), fit = (s) => { if (lines || clearOf(s)) return s; const sg0 = s < mid ? 1 : -1; for (const sg of [sg0, -sg0]) for (let d = MM(50); d <= s1 - s0; d += MM(50)) if (inner(s + sg * d) && clearOf(s + sg * d)) return s + sg * d; return s; };
+    // (how far a line at s is from the masonry beside its runs — the boxes; null: none within 0,5 m)
+    const faceOff = (s) => { let best = null; if (B2) for (const [a, e] of runsAlong(s, false)) for (const q of B2) { if (!(e > q[1] && a < q[3])) continue; for (const f of [q[0], q[2]]) if (Math.abs(f - s) < MM(500) && (best == null || Math.abs(f - s) < Math.abs(best - s))) best = f; } return best; };
+    const lineAt = new Map();
+    const addLine = (s, under1, stagger, bracket = false) => {
+      for (let [a, e] of runsAlong(s, false)) {
+        // (a run that ends at the masonry (not at the slab's edge): the beam stops 70 mm short of its face)
+        const k = Math.floor(s / c);
+        if (wall(k, Math.floor(a / c) - 1) || (B2 && B2.some((q) => s > q[0] && s < q[2] && Math.abs(q[3] - a) < MM(60)))) a += MM(70);
+        if (wall(k, Math.ceil(e / c)) || (B2 && B2.some((q) => s > q[0] && s < q[2] && Math.abs(q[1] - e) < MM(60)))) e -= MM(70);
+        if (e - a < MM(200)) continue;
         prim.push([s, a, s, e]);
+        if (bracket) continue;   // (on brackets anchored in the masonry, every 1,0–1,2 m — no props: the realist 380)
         const ts = under1 ? under1.filter((t) => t > a + MM(100) && t < e - MM(100)).sort((p, q) => p - q) : [];
         const m = Math.max(1, Math.round((e - a - MM(400)) / MM(SLAB.prop)));
-        const list = ts.length ? ts : Array.from({ length: m + 1 }, (_, q) => a + MM(200) + (e - a - MM(400)) * q / m);
+        const list = ts.length ? ts : Array.from({ length: m + 1 }, (_, q) => a + MM(200) + (e - a - MM(400)) * (q + (stagger && m > 1 ? 0.5 : 0)) / m).filter((t) => t <= e - MM(150));
         for (const t of list) {
           const [x, z] = toWorld(b, s, t), f = floor(x, z);
           if (yPrim - f > MM(300)) props.push([x, z, f, yPrim]);
         }
       }
+      lineAt.set(s, true);
+    };
+    for (const { s, ts: under1 } of ss) addLine(fit(s), under1, false);
+    // every piece of a secondary beam on two primaries at least (the realist 380: a 300 mm piece in an overhang's strip on the one line at the
+    // wall's face, its other end with the edge board in the air): a line of its own 125 mm in from the free end — staggered props if close by
+    if (!lines) for (let pass = 0; pass < 2; pass++) {
+      // (the primaries under a piece: their line within it (40 mm in from its ends), their run over its t)
+      const under2 = (a, t, e) => prim.filter(([ps, p0, , p1]) => ps >= a + MM(40) && ps <= e - MM(40) && t >= Math.min(p0, p1) - 1e-9 && t <= Math.max(p0, p1) + 1e-9).map((q) => q[0]);
+      const add = [];
+      for (const [a, t, e] of sec) {
+        const on2 = [...new Set(under2(a, t, e))];
+        if (on2.length >= 2) continue;
+        // (a short piece: its two lines a quarter in from its ends; a longer one: 125 mm in from the end with none)
+        const L = e - a, inn = Math.max(MM(45), Math.min(MM(125), L / 4));
+        // (a strip off the masonry (an overhang): a line 125 mm in from its free edge on props, one 70 mm off the masonry's face on brackets)
+        // (which end of it is at the masonry: a face of a box over its t within 60 mm of that end)
+        const atM = (end) => !!(B2 && B2.some((q) => t > q[1] - MM(5) && t < q[3] + MM(5) && (Math.abs(q[0] - end) < MM(60) || Math.abs(q[2] - end) < MM(60))));
+        const mA = atM(a), mE = atM(e), want = [];
+        if (mA && !mE) want.push([a + MM(70), true], [e - MM(125), false]);
+        else if (mE && !mA) want.push([e - MM(70), true], [a + MM(125), false]);
+        else for (const q of (on2.length ? [on2[0] - a > e - on2[0] ? a + inn : e - inn] : [a + inn, e - inn])) want.push([q, !clearOf(q)]);
+        for (const [q, br] of want) if (q > a + MM(40) && q < e - MM(40) && !on2.some((v) => Math.abs(v - q) < MM(85)) && !add.some((v) => Math.abs(v[0] - q) < MM(30))) add.push([q, br]);
+      }
+      if (!add.length) break;
+      for (const [q, br] of add) addLine(q, null, [...lineAt.keys()].some((v) => Math.abs(v - q) < MM(200)), br);
     }
   }
   const sn = (r) => [...snapS(b, r[0], r[1]), ...snapS(b, r[2], r[3])];

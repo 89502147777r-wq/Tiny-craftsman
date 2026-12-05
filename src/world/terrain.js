@@ -1773,7 +1773,8 @@ export class Terrain {
   // pressed down under what was crushed or run over (shove.js: a block under a track, a brick under a wheel) — a rectangle (centre, its
   // long axis (ux, uz), half sizes) sunk by `depth` (world), its edge eased over 30 mm: the loose layers squeezed, firm ground pressed;
   // no concrete. → the deepest it went
-  pressRect(x, z, ux, uz, hl, hw, depth) {
+  // level (world, optional): pressed down to it — a flat bed where the pieces lie (no more than depth + 30 mm anywhere)
+  pressRect(x, z, ux, uz, hl, hw, depth, level = null) {
     const { nx: n, conc, lH, lN } = this, b = this.cellBox(x, z, Math.hypot(hl, hw) + 0.03 / MODEL_SCALE), ease = 0.03 / MODEL_SCALE;
     let most = 0;
     for (let iz = b.z0; iz <= b.z1; iz++) for (let ix = b.x0; ix <= b.x1; ix++) {
@@ -1781,7 +1782,8 @@ export class Terrain {
       if (conc[i] > 1e-6) continue;
       const rx = this.toWorldX(ix) - x, rz = this.toWorldZ(iz) - z, out = Math.max(Math.abs(rx * ux + rz * uz) - hl, Math.abs(-rx * uz + rz * ux) - hw);
       if (out > ease) continue;
-      let d = depth * Math.min(1, Math.max(0, 1 - out / ease));
+      const k = Math.min(1, Math.max(0, 1 - out / ease));
+      let d = (level == null ? depth : Math.min(depth + 0.03 / MODEL_SCALE, Math.max(0, this.heightAt(this.toWorldX(ix), this.toWorldZ(iz)) - level))) * k;
       if (d <= 0) continue;
       // (the loose layers first, from the top)
       for (let k = lN[i] - 1, base = i * LAYERS; k >= 0 && d > 0; k--) { const take = Math.min(lH[base + k] * 0.5, d); lH[base + k] -= take; d -= take; if (take > most) most = take; }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boxOf } from '../tools/freeBrick.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { levels, worked, uLinks, UN } from '../tools/uPour.js';
 import { plan, boardsOf, toWorld, snapS, BELT } from '../tools/belt.js';
@@ -437,6 +438,7 @@ export class WallView {
     this.beltBoards.castShadow = this.beltBoards.receiveShadow = true; this.beltBoards.frustumCulled = false; this.beltBoards.count = 0; this.group.add(this.beltBoards);
     // the formwork under a floor slab: deck, beams, props (slabForm.js)
     this.slabForm = new SlabFormView(this.group, tex);
+    this.slabForm.boxes = () => this.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);   // (the masonry the slab's props and beams keep off)
     // the cast columns and the piles (columns.js)
     this.columns = new ColumnView(this.group, this.slabForm.plyMat, tex); this.columns.setConcreteUniforms(this.concU);
     // the bitumen mastic brushed on any of it (bitumen.js)
