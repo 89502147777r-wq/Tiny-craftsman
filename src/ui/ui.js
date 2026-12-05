@@ -806,9 +806,9 @@ export class UI {
     }
     const d = $('p-depth-r');
     if (document.activeElement !== d) d.value = o.depth;
-    $('p-depth').textContent = `${o.depth} мм · ${real(o.depth).toFixed(0)} см`;
+    $('p-depth').textContent = `${real(o.depth).toFixed(0)} см`;   // (the real depth only: the model's own millimetres meant nothing to the owner — «19 mm · 20 cm»)
     const w = $('p-width-r');
-    if (w) { if (document.activeElement !== w) w.value = Math.round(o.width * 1000); $('p-width').textContent = `${(o.width * 1000).toFixed(0)} мм · ${(o.width * MODEL_SCALE * 100).toFixed(0)} см`; }
+    if (w) { if (document.activeElement !== w) w.value = Math.round(o.width * 1000); $('p-width').textContent = `${(o.width * MODEL_SCALE * 100).toFixed(0)} см`; }
   }
 
   // «Монолит → Перекрытие»: the overhang past the walls' outer faces (0 — flush; under 1 m a «свес», longer — a cantilever)
