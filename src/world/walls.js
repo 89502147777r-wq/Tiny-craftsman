@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { boxOf } from '../tools/freeBrick.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { levels, worked, uLinks, UN } from '../tools/uPour.js';
-import { plan, boardsOf, toWorld, toFrame, snapS, BELT } from '../tools/belt.js';
+import { plan, boardsOf, toWorld, toFrame, snapS, roundAt, BELT } from '../tools/belt.js';
 import { SlabFormView, floorUnder } from './slabForm.js';
 import { ColumnView } from './columns.js';
 import { withBitumen } from './bitumen.js';
@@ -783,7 +783,7 @@ export class WallView {
         // along its chord, out from the arc's centre, a hair longer (no gaps on the outside); on the deck, a brace every 600 of the arc
         // with a block under its foot (the realist 384's brace: 250 up, 225 out)
         // (a rounded corner's chords: the bent plywood band below draws that edge)
-        if (b.round && Math.abs(s1 - s0) > 1e-7 && Math.abs(t1 - t0) > 1e-7 && b.round.some(([cs, ct, , qs, qt]) => ((s0 + s1) / 2 - cs) * qs > 0 && ((t0 + t1) / 2 - ct) * qt > 0)) continue;
+        if (b.round && Math.abs(s1 - s0) > 1e-7 && Math.abs(t1 - t0) > 1e-7 && roundAt(b, (s0 + s1) / 2, (t0 + t1) / 2)) continue;
         // (a follow slab's free edge — the deck under it, no wall: the board stands ON the plywood, H + 10, braced to it (the realist 384);
         // over a wall it laps 100 down its face as ever)
         const onDeck = b.kind === 'slab' && b.follow && (() => { const D = deckOf(b), i = Math.floor(((s0 + s1) / 2 - ns * b.c * 0.5) / b.c), j = Math.floor(((t0 + t1) / 2 - nt * b.c * 0.5) / b.c); return i >= 0 && j >= 0 && i < b.ni && j < b.nj && !!D[j * b.ni + i]; })();
@@ -1131,7 +1131,7 @@ export class WallView {
     if (arcSide.length) {
       const N = g.attributes.normal;
       for (const [b, ...vs] of arcSide) for (const v of vs) {
-        const x = pos[v * 3], z = pos[v * 3 + 2], [ps, pt] = toFrame(b, x, z), Z = b.round.find(([cs, ct, , qs, qt]) => (ps - cs) * qs > -1e-9 && (pt - ct) * qt > -1e-9);
+        const x = pos[v * 3], z = pos[v * 3 + 2], [ps, pt] = toFrame(b, x, z), Z = roundAt(b, ps, pt, 0.1 / MODEL_SCALE, 1e-9);
         if (!Z || Math.abs(Math.hypot(ps - Z[0], pt - Z[1]) - Z[2]) > 3e-4) continue;
         const [cx, cz] = toWorld(b, Z[0], Z[1]), l = Math.hypot(x - cx, z - cz); N.setXYZ(v, (x - cx) / l, 0, (z - cz) / l);
       }
