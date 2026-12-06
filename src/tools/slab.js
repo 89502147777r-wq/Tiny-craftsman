@@ -203,13 +203,26 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   // on opts.round mm — not more than either edge at it (half, if it ends at another convex corner), and the arc never into the walls' outline (core0): it cuts the overhang
   // only (no curved masonry in the game) — less overhang, a smaller radius. rnd: [corner vertex i, j, R in cells, qs, qt] (qs, qt — the
   // way out of the slab at that corner)
-  const rnd = [];
-  if (opts.follow && opts.round > 0) {
-    const inM = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && !!m[j * ni + i], Rw = MM(opts.round) / c;
+  // opts.roundAt — some corners only (the owner, 2026-12-06: «а если нужно скруглить не все углы?»): [x, z, R mm, ox, oz] each — the sharp
+  // corner's place on the plot and its way out (world); a corner of this outline takes the one nearest it (≤ 1,6 m) with the same way out
+  // — it follows its corner when the overhang changes. cornersW — every convex corner [x, z, ox, oz] (a tap finds the one by the finger)
+  const rnd = [], cornersW = [], roundAt = [];
+  if (opts.follow) {
+    // (on the outline as it was before any corner was cut — a cut corner's staircase is no corner, an edge keeps its length)
+    const m0 = m.slice(), inM = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && !!m0[j * ni + i];
     for (let vj = 1; vj < nj; vj++) for (let vi = 1; vi < ni; vi++) {
       const q = [inM(vi - 1, vj - 1), inM(vi, vj - 1), inM(vi - 1, vj), inM(vi, vj)];
       if (q.filter(Boolean).length !== 1) continue;
       const k = q.indexOf(true), si = k % 2 ? 1 : -1, sj = k > 1 ? 1 : -1;   // (the inside cell's way from the vertex)
+      const [wx, wz] = toWorld(base, (vi - pad) * c + offS, (vj - pad) * c + offT), [ox1, oz1] = toWorld(base, (vi - pad - si) * c + offS, (vj - pad - sj) * c + offT), wo = [Math.sign(Math.round((ox1 - wx) / c * 1e6)), Math.sign(Math.round((oz1 - wz) / c * 1e6))];
+      cornersW.push([+wx.toFixed(6), +wz.toFixed(6), ...wo]);
+      let Rw = opts.round > 0 ? MM(opts.round) / c : 0;
+      if (!(opts.round > 0) && opts.roundAt?.length) {
+        let best = null, bd = MM(1600);
+        for (const e of opts.roundAt) { const d = Math.hypot(e[0] - wx, e[1] - wz); if (d < bd && e[3] === wo[0] && e[4] === wo[1]) { bd = d; best = e; } }
+        if (best && best[2] > 0) { Rw = MM(best[2]) / c; roundAt.push([+wx.toFixed(6), +wz.toFixed(6), best[2], ...wo]); }
+      }
+      if (!(Rw > 0)) continue;
       // (the two edges at it: their length while the cells along stay on the outline)
       let La = 0; while (inM(vi + (si > 0 ? La : -La - 1), vj + (sj > 0 ? 0 : -1)) && !inM(vi + (si > 0 ? La : -La - 1), vj + (sj > 0 ? -1 : 0))) La++;
       let Lb = 0; while (inM(vi + (si > 0 ? 0 : -1), vj + (sj > 0 ? Lb : -Lb - 1)) && !inM(vi + (si > 0 ? -1 : 0), vj + (sj > 0 ? Lb : -Lb - 1))) Lb++;
@@ -250,6 +263,7 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     // (rounded corners: [centre s, t (the slab's frame), R, qs, qt — the way out]; roundR — the radius asked for)
     ...(rnd.length ? { round: rnd.map(([vi, vj, Rc, qs, qt]) => [+((vi - a0) * c - qs * Rc * c).toFixed(6), +((vj - b0) * c - qt * Rc * c).toFixed(6), +(Rc * c).toFixed(6), qs, qt]) } : {}),
     ...(opts.follow && opts.round > 0 ? { roundR: opts.round } : {}),
+    ...(roundAt.length ? { roundAt } : {}), ...(opts.follow ? { corners: cornersW } : {}),
   };
   rec.clip = slabClip(rec, app.objects.all('unit'), belts);
   if (faceS?.length) {

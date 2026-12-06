@@ -2182,6 +2182,17 @@ if (want('2us')) {
           r.cut = +((r.area0 - r.area) - (b.round || []).reduce((a, q) => a + (1 - Math.PI / 4) * (q[2] / S / 1000) ** 2, 0)).toFixed(2);
           out.round[`${cm}/${Rw}`] = r;
         }
+        // some corners only (the owner: «а если нужно скруглить не все углы?»): the back-right corner R 2000 on 1500 — that one; the overhang
+        // then 1200 with the same list — still that corner (it follows); the projection's front-left R 800 added — two; all from a slab
+        // «all corners» (_roundKeep) — six
+        { const four = (cm) => [[1, 0, cm], [-1, 0, cm], [0, 1, cm], [0, -1, cm]], G0 = A({ follow: true, shape: 'walls', fcants: four(1500) }).r;
+          const near = (b, x, z) => (b.corners || []).map((q) => [q, Math.hypot(q[0] / S - x, q[1] / S - z)]).sort((p, q) => p[1] - q[1])[0][0];
+          const c1 = near(G0, 5650, -4650), l1 = [[c1[0], c1[1], 2000, c1[2], c1[3]]];
+          const g1 = A({ follow: true, shape: 'walls', fcants: four(1500), roundAt: l1 }).r, g2 = A({ follow: true, shape: 'walls', fcants: four(1200), roundAt: l1 }).r;
+          const c2 = near(G0, -3150, 5650), g3 = A({ follow: true, shape: 'walls', fcants: four(1500), roundAt: [...l1, [c2[0], c2[1], 800, c2[2], c2[3]]] }).r;
+          const at = (b) => (b.round || []).map((q) => { const [x, z] = B.toWorld(b, q[0] + q[3] * q[2], q[1] + q[4] * q[2]); return [Math.round(x / S), Math.round(z / S), Math.round(q[2] / S)]; });
+          const all = A({ follow: true, shape: 'walls', fcants: four(1500), round: 2000 }).r, keep = tc.wallTool._roundKeep(all), g4 = A({ follow: true, shape: 'walls', fcants: four(1500), roundAt: keep }).r;
+          out.roundOne = { corners: (G0.corners || []).length, one: at(g1), moved: at(g2), two: at(g3), keep: (g4.round || []).length, keepR: at(g4).map((q) => q[2]).sort((p, q) => p - q) }; }
       }
       if (k === 'pieces') {
         // from every piece the same slab; the three ways of the owner: flush, an overhang on the side touched (then another), all round
@@ -2235,6 +2246,8 @@ if (want('2us')) {
   { const R = o.round || {}, a = R['1500/2000'], b = R['300/2000'], z = R['1500/0'];
     check('rounded corners R 2000 on 1500 all round: 6 corners on it (two of the projection R 1000 — its side 1 m to the step), the edge on the arc, the walls untouched, area less by (1 − π/4)·R² a corner (± 0,2 m²), boards on the arc, plywood to the arc + 280, bars ≥ 25 inside it; on 300 — R ≤ 1030 (the arc would cut the walls); no radius — no record',
       a && a.n === 6 && JSON.stringify(a.R.slice().sort((p, q) => p - q)) === '[1000,1000,2000,2000,2000,2000]' && !a.arcBad && !a.coreOut && Math.abs(a.cut) <= 0.2 && !a.boardOff && !a.deckBad && !a.barOut && b && b.n === 6 && b.R.every((v) => v <= 1030 && v >= 200) && !b.coreOut && !b.arcBad && z && !z.n && z.roundR == null && z.area === z.area0, JSON.stringify(R)); }
+  { const q = o.roundOne || {};
+    check('…some corners only: the corner touched (5650, −4650) R 2000 — only it; the overhang 1200 — still that corner (4350 … −4350 out); a second R 800; «all» kept as a list — the same six', q.corners === 6 && q.one?.length === 1 && q.one[0][0] === 5650 && q.one[0][1] === -4650 && q.one[0][2] === 2000 && q.moved?.length === 1 && q.moved[0][0] === 5350 && q.moved[0][1] === -4350 && q.two?.length === 2 && q.two.some((v) => v[2] === 800) && q.keep === 6 && JSON.stringify(q.keepR) === '[1000,1000,2000,2000,2000,2000]', JSON.stringify(q)); }
   for (const cm of [300, 1500]) { const r = o.form384?.[cm];
     check(`…${cm} all round (the realist 384, 2 rounds): no hole in the deck, none over the masonry, the plywood ≥ 280 past the edge; one primary a strip ≤ 400 (none within 150), props on a line ≥ 600; every edge = the wall's outer face + ${cm} ± 6; the overhang's primaries parallel to their face, each on ≥ 2 supports ≤ 1,2 m apart, ≤ 300 past them; every secondary on ≥ 2 primaries; no H20 under 1 m; no beams of a level crossing; props ≥ 130 off the masonry, soles along their beam; brackets bolted through the wall; cantilever bars ≥ max(1,5 × ${cm}, 560) past the inner face`,
       r && !r.edgeBad.length && !r.primBad && !r.holes && !r.deckInWall && !r.near150 && !r.props600 && !r.lipBad && (cm <= 400 || r.brackets > 0) && !r.supBad.length && !r.secBad && !r.yellowShort && !r.cross && !r.propIn && !r.soleBad && r.brBolt === r.brackets && !r.barsBad.length, JSON.stringify(r)); }
