@@ -2034,6 +2034,8 @@ export default {
 "Здесь свеса нет — длина свеса: ползунок «Свес»": "No overhang here — its length: the “Overhang” slider",
 "По контуру стен": "Along the walls",
 "Прямоугольником": "As a rectangle",
+"Скруглить все углы": "Round all corners",
+"Скруглить угол касанием": "Round a corner by touch",
 "прямоугольником": "as a rectangle",
 "по контуру стен": "along the walls",
 "Перекрытие {0}: {1} м², {2}": "Slab {0}: {1} m², {2}",

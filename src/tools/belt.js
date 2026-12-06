@@ -51,7 +51,21 @@ export const toWorld = (b, s, t) => [b.o[0] + b.u[0] * s - b.u[1] * t, b.o[1] + 
 // a slab's true outline (its clip: the outer faces of the walls under it, in its frame):
 // the grid lines within 0,8 cell of it are moved onto it (the cells are 100 mm, the walls
 // are not on that grid — the concrete, the boards, the bars end at the faces)
+// a rounded corner of a slab (b.round) a point (in its frame) is at: past its centre both ways, within R + pad of it each way (the corner's
+// own square and its plywood — not the whole quarter of the plane: another part of the slab far off is not at this corner)
+export function roundAt(b, s, t, pad = 0.4 / MODEL_SCALE, eps = 0) {
+  for (const Z of b.round || []) { const u = (s - Z[0]) * Z[3], v = (t - Z[1]) * Z[4]; if (u > -eps && v > -eps && u <= Z[2] + pad && v <= Z[2] + pad) return Z; }
+  return null;
+}
 export function snapS(b, s, t) {
+  // (a rounded corner (findSlab, b.round): a grid point past its centre both ways, within 0,75 of a cell inside the arc or out of it — onto
+  // the arc, along its radius: the concrete's edge, the boards, the bars' ends go round it)
+  if (b.round) for (const [cs, ct, R, qs, qt] of b.round) {
+    const ds = s - cs, dt = t - ct;
+    if (ds * qs <= 0 || dt * qt <= 0 || ds * qs > R + b.c || dt * qt > R + b.c) continue;
+    const r = Math.hypot(ds, dt);
+    if (r > R - 0.75 * b.c) return [cs + ds / r * R, ct + dt / r * R];
+  }
   // (a game's slab: to its own lines — the walls' faces and «face + overhang» of each way (findSlab), a step's edges too)
   if (b.lines) { const m = b.c * 0.8, near = (L, v) => { let best = v, bd = m; for (const x of L) { const d = Math.abs(x - v); if (d < bd) { bd = d; best = x; } } return best; }; return [near(b.lines[0], s), near(b.lines[1], t)]; }
   if (!b.clip) return [s, t];

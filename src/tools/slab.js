@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { LANG } from '../i18n/i18n.js';
 import { COL_SECS, secOf, axisAt, colTop, castDone } from '../world/columns.js';
-import { findBelt, plan, toWorld, toFrame, beltContains, rle, unrle, snapS } from './belt.js';
+import { findBelt, plan, toWorld, toFrame, beltContains, rle, unrle, snapS, roundAt } from './belt.js';
 import { boxOf, unitBoxes } from './freeBrick.js';
 
 // The floor slab (монолитное перекрытие) cast on the top of the walls (or on a cast ring
@@ -199,6 +199,44 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     }
     cants = fr.length ? fr : null; cant = null;
   }
+  // rounded corners (the owner, 2026-12-06: the villas of his pictures — a slab's corners on a radius): every convex corner of the outline
+  // on opts.round mm — not more than either edge at it (half, if it ends at another convex corner), and the arc never into the walls' outline (core0): it cuts the overhang
+  // only (no curved masonry in the game) — less overhang, a smaller radius. rnd: [corner vertex i, j, R in cells, qs, qt] (qs, qt — the
+  // way out of the slab at that corner)
+  // opts.roundAt — some corners only (the owner, 2026-12-06: «а если нужно скруглить не все углы?»): [x, z, R mm, ox, oz] each — the sharp
+  // corner's place on the plot and its way out (world); a corner of this outline takes the one nearest it (≤ 1,6 m) with the same way out
+  // — it follows its corner when the overhang changes. cornersW — every convex corner [x, z, ox, oz] (a tap finds the one by the finger)
+  const rnd = [], cornersW = [], roundAt = [];
+  if (opts.follow) {
+    // (on the outline as it was before any corner was cut — a cut corner's staircase is no corner, an edge keeps its length)
+    const m0 = m.slice(), inM = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && !!m0[j * ni + i];
+    for (let vj = 1; vj < nj; vj++) for (let vi = 1; vi < ni; vi++) {
+      const q = [inM(vi - 1, vj - 1), inM(vi, vj - 1), inM(vi - 1, vj), inM(vi, vj)];
+      if (q.filter(Boolean).length !== 1) continue;
+      const k = q.indexOf(true), si = k % 2 ? 1 : -1, sj = k > 1 ? 1 : -1;   // (the inside cell's way from the vertex)
+      const [wx, wz] = toWorld(base, (vi - pad) * c + offS, (vj - pad) * c + offT), [ox1, oz1] = toWorld(base, (vi - pad - si) * c + offS, (vj - pad - sj) * c + offT), wo = [Math.sign(Math.round((ox1 - wx) / c * 1e6)), Math.sign(Math.round((oz1 - wz) / c * 1e6))];
+      cornersW.push([+wx.toFixed(6), +wz.toFixed(6), ...wo]);
+      let Rw = opts.round > 0 ? MM(opts.round) / c : 0;
+      if (!(opts.round > 0) && opts.roundAt?.length) {
+        let best = null, bd = MM(1600);
+        for (const e of opts.roundAt) { const d = Math.hypot(e[0] - wx, e[1] - wz); if (d < bd && e[3] === wo[0] && e[4] === wo[1]) { bd = d; best = e; } }
+        if (best && best[2] > 0) { Rw = MM(best[2]) / c; roundAt.push([+wx.toFixed(6), +wz.toFixed(6), best[2], ...wo]); }
+      }
+      if (!(Rw > 0)) continue;
+      // (the two edges at it: their length while the cells along stay on the outline)
+      let La = 0; while (inM(vi + (si > 0 ? La : -La - 1), vj + (sj > 0 ? 0 : -1)) && !inM(vi + (si > 0 ? La : -La - 1), vj + (sj > 0 ? -1 : 0))) La++;
+      let Lb = 0; while (inM(vi + (si > 0 ? 0 : -1), vj + (sj > 0 ? Lb : -Lb - 1)) && !inM(vi + (si > 0 ? -1 : 0), vj + (sj > 0 ? Lb : -Lb - 1))) Lb++;
+      // (an edge that ends at another convex corner shares itself with it — half; at a step (concave) — all of it)
+      const endA = inM(vi + (si > 0 ? La : -La - 1), vj + (sj > 0 ? 0 : -1)), endB = inM(vi + (si > 0 ? 0 : -1), vj + (sj > 0 ? Lb : -Lb - 1));
+      let Rc = Math.min(Rw, endA ? La : La / 2, endB ? Lb : Lb / 2);
+      // (the arc off the walls' outline: no cell of core0 in the corner's square past the arc)
+      const cutCore = (r) => { for (let a = 0; a < Math.ceil(r); a++) for (let b2 = 0; b2 < Math.ceil(r); b2++) { const i = vi + (si > 0 ? a : -a - 1), j = vj + (sj > 0 ? b2 : -b2 - 1); if (i < 0 || j < 0 || i >= ni || j >= nj || !core0[j * ni + i]) continue; if (Math.hypot(r - a, r - b2) > r - 0.02) return true; } return false; };   // (its corner nearest the slab's — the wall's own corner, not the cell's middle)
+      while (Rc >= 2 && cutCore(Rc)) Rc -= 1;
+      if (Rc < 2) continue;   // (under 200 mm: square)
+      rnd.push([vi, vj, Rc, -si, -sj]);
+      for (let a = 0; a < Math.ceil(Rc); a++) for (let b2 = 0; b2 < Math.ceil(Rc); b2++) { const i = vi + (si > 0 ? a : -a - 1), j = vj + (sj > 0 ? b2 : -b2 - 1); if (Math.hypot(Rc - (a + 0.5), Rc - (b2 + 0.5)) > Rc) m[j * ni + i] = 0; }
+    }
+  }
   // cropped to what is in it
   let a0 = ni, a1 = -1, b0 = nj, b1 = -1;
   for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) if (m[j * ni + i]) { a0 = Math.min(a0, i); a1 = Math.max(a1, i); b0 = Math.min(b0, j); b1 = Math.max(b1, j); }
@@ -217,6 +255,10 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     type: 'belt', kind: 'slab', o: [+ox.toFixed(6), +oz.toFixed(6)], u: base.u.slice(), c: +c.toFixed(7), ni: NI, nj: NJ,
     mask: rle(mask), deck: rle(deck), top: +T.toFixed(6), H: +MM(opts.H || SLAB.H).toFixed(6), lv: new Array(n).fill(0), sm: new Array(n).fill(0.3), fill: 0, segs: [],
     cant, ...(cants ? { cants } : {}), ...(opts.follow ? { follow: 1 } : {}), ...(opts.shape === 'solid' ? { shape: 'solid' } : {}),
+    // (rounded corners: [centre s, t (the slab's frame), R, qs, qt — the way out]; roundR — the radius asked for)
+    ...(rnd.length ? { round: rnd.map(([vi, vj, Rc, qs, qt]) => [+((vi - a0) * c - qs * Rc * c).toFixed(6), +((vj - b0) * c - qt * Rc * c).toFixed(6), +(Rc * c).toFixed(6), qs, qt]) } : {}),
+    ...(opts.follow && opts.round > 0 ? { roundR: opts.round } : {}),
+    ...(roundAt.length ? { roundAt } : {}), ...(opts.follow ? { corners: cornersW } : {}),
   };
   rec.clip = slabClip(rec, app.objects.all('unit'), belts);
   if (faceS?.length) {
@@ -500,7 +542,123 @@ function followForm(b, floor, M0, core, B2, yPrim) {
       if (sg * (to - from) > MM(100)) sec.push([...P(a, from), ...P(a, to), Math.abs(to - from) < MM(1000)]);
     }
   }
+  if (b.round) roundForm(b, floor, yPrim, B2, sec, prim, props);
   return { sec, prim, props, brackets };
+}
+
+// a convex polygon cut by a disk (centre cs, ct, radius Rp): the disk as a polygon of chords ≤ 30 mm (convex clip, Sutherland–Hodgman)
+export function clipDisk(poly, cs, ct, Rp) {
+  const n = Math.max(64, Math.ceil(2 * Math.PI * Rp / MM(30)));
+  let out = poly;
+  for (let k = 0; k < n && out.length; k++) {
+    const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2, A = [cs + Math.cos(a0) * Rp, ct + Math.sin(a0) * Rp], B = [cs + Math.cos(a1) * Rp, ct + Math.sin(a1) * Rp];
+    // (keep the side of A→B the centre is on)
+    const side = (p) => (B[0] - A[0]) * (p[1] - A[1]) - (B[1] - A[1]) * (p[0] - A[0]), sc = side([cs, ct]) > 0 ? 1 : -1, inn = (p) => side(p) * sc >= -1e-12;
+    // (only the chords near the polygon matter — skip the far ones)
+    const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2; if (!out.some(([u, v]) => Math.hypot(u - mx, v - my) < MM(400))) continue;
+    const res = [];
+    for (let i = 0; i < out.length; i++) {
+      const P = out[i], Q = out[(i + 1) % out.length], ip = inn(P), iq = inn(Q);
+      if (ip) res.push(P);
+      if (ip !== iq) { const sp = side(P), sq = side(Q), u = sp / (sp - sq); res.push([P[0] + (Q[0] - P[0]) * u, P[1] + (Q[1] - P[1]) * u]); }
+    }
+    out = res;
+  }
+  return out;
+}
+
+// Under a rounded corner (the realist 385) — polar, as under a curved edge on site: past the walls in the corner's square (r ≥ rIn — the
+// walls' farthest point there + 150) the straight strips' beams, secondaries and props are cut back (their beams get a prop ≤ 300 from
+// the cut); there — rings of chords (≤ 30°, ≤ 1,1 m; under 1 m timber) on props at their ends (shared, ≥ 100 off the face): the outer one
+// at R − 125, the others in every ≤ 1 m to rIn + 100; the secondaries radial, across the rings, ≤ 400 apart at the edge, from the walls
+// (+ 130) or rIn to R + 200 (the plywood out to R + 300 — the realist's ≤ 150 of sheet past the last)
+function roundForm(b, floor, yPrim, B2, sec, prim, props) {
+  const { ni, nj, c } = b, CO = b.core ? unrle(b.core, ni * nj) : null;
+  const clearProp = (s, t) => !B2 || !B2.some((q) => s > q[0] - MM(130) && s < q[2] + MM(130) && t > q[1] - MM(130) && t < q[3] + MM(130));
+  const putProp = (s, t, alongT) => { const [x, z] = toWorld(b, s, t), f = floor(x, z); if (yPrim - f > MM(300) && !props.some((q) => Math.hypot(q[0] - x, q[1] - z) < MM(150))) props.push([x, z, f, yPrim, alongT ? 1 : 0]); };
+  const coreAt = (s, t) => { const i = Math.floor(s / c), j = Math.floor(t / c); return !!CO && i >= 0 && j >= 0 && i < ni && j < nj && !!CO[j * ni + i]; };
+  const add = [];   // (the rings and the fans — added after every corner has cut its strips: one corner's must not be cut by another's)
+  for (const Z of b.round) {
+    const [cs, ct, R, qs, qt] = Z, inQ = (s, t) => (s - cs) * qs > 1e-9 && (t - ct) * qt > 1e-9 && (s - cs) * qs <= R + MM(400) && (t - ct) * qt <= R + MM(400), rOf = (s, t) => Math.hypot(s - cs, t - ct);
+    const at = (r, ph) => [cs + qs * Math.cos(ph) * r, ct + qt * Math.sin(ph) * r];
+    // (how far out the walls reach on a ray from the centre; rIn — past them all)
+    const wallR = (ph) => { let w = 0; for (let r = 0; r <= R; r += c / 4) if (coreAt(...at(r, ph))) w = r; return w; };
+    let wMax = 0, wMin = Infinity; for (let k = 0; k <= 45; k++) { const w = wallR(k / 45 * Math.PI / 2); wMax = Math.max(wMax, w); if (w > 0) wMin = Math.min(wMin, w); }
+    // (a thin overhang all round the arc — ≤ 400 past the walls (the realist 384-2's rule for a straight edge): one ring 100 in from the
+    // edge, the secondaries from the walls + 30 over it to R + 200)
+    const thin = wMin < Infinity && R - wMin <= MM(400);
+    // (the walls out near the arc — a thin overhang: the ring R − 300 … R + 300 only, chords and secondaries off the masonry)
+    const rIn = Math.min(R - MM(300), Math.max(MM(300), wMax > 0 ? wMax + MM(150) : R - MM(1300)));
+    const cutR = (q, lim) => {
+      // (a segment's part out in the quadrant past lim cut off: null — none of it left)
+      let p0 = [q[0], q[1]], p1 = [q[2], q[3]];
+      const out = (p) => inQ(...p) && rOf(...p) > lim;
+      if (out(p0) && out(p1)) return null;
+      for (const end of [0, 1]) {
+        const E = end ? p1 : p0, O = end ? p0 : p1; if (!out(E)) continue;
+        let lo = 0, hi = 1; for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2, P = [O[0] + (E[0] - O[0]) * m, O[1] + (E[1] - O[1]) * m]; if (out(P)) hi = m; else lo = m; }
+        const N = [O[0] + (E[0] - O[0]) * lo, O[1] + (E[1] - O[1]) * lo]; if (end) p1 = N; else p0 = N;
+      }
+      return [p0[0], p0[1], p1[0], p1[1]];
+    };
+    for (let k = prim.length - 1; k >= 0; k--) { const r2 = cutR(prim[k], rIn); if (!r2 || Math.hypot(r2[2] - r2[0], r2[3] - r2[1]) < MM(150)) prim.splice(k, 1); else prim[k] = [...r2, Math.hypot(r2[2] - r2[0], r2[3] - r2[1]) < MM(1000)]; }
+    for (let k = sec.length - 1; k >= 0; k--) { const r2 = cutR(sec[k], rIn - MM(20)); if (!r2 || Math.hypot(r2[2] - r2[0], r2[3] - r2[1]) < MM(150)) sec.splice(k, 1); else sec[k] = [...r2, Math.hypot(r2[2] - r2[0], r2[3] - r2[1]) < MM(1000)]; }
+    for (let k = props.length - 1; k >= 0; k--) { const [ps, pt] = toFrame(b, props[k][0], props[k][1]); if (inQ(ps, pt) && rOf(ps, pt) > rIn - MM(50)) props.splice(k, 1); }
+    add.push(() => {
+      // the rings of chords (a chord over the masonry — left out, its props too)
+      const rings = [], n0 = thin ? 0 : Math.max(0, Math.ceil((R - MM(125) - (rIn + MM(100))) / MM(1000)));
+      for (let k = 0; k <= n0; k++) rings.push(thin ? R - MM(100) : n0 ? R - MM(125) - (R - MM(125) - (rIn + MM(100))) * k / n0 : R - MM(125));
+      const offWall = (p, q) => { for (let u = 0; u <= 1; u += 0.1) { const s2 = p[0] + (q[0] - p[0]) * u, t2 = p[1] + (q[1] - p[1]) * u; if (B2 && B2.some((w) => s2 > w[0] - MM(60) && s2 < w[2] + MM(60) && t2 > w[1] - MM(60) && t2 < w[3] + MM(60))) return false; if (coreAt(s2, t2)) return false; } return true; };
+      for (const Rc of rings) {
+        const n = Math.max(3, Math.ceil(Rc * Math.PI / 2 / MM(1100))), ok = [];
+        // (each chord short of the joint by its half width × tan of half the turn + 2: the ends butt over the prop's head, no wedge of one
+        // in the next — the realist 385-2)
+        const tr = Math.PI / 2 / n, cut = MM(52) * Math.tan(tr / 2) + MM(2);
+        for (let k = 0; k < n; k++) { const a0 = at(Rc, k / n * Math.PI / 2), e0 = at(Rc, (k + 1) / n * Math.PI / 2), L = Math.hypot(e0[0] - a0[0], e0[1] - a0[1]); if (!offWall(a0, e0)) continue; ok.push(k); const ux = (e0[0] - a0[0]) / L, uy = (e0[1] - a0[1]) / L, ca = k > 0 ? cut : 0, ce = k < n - 1 ? cut : 0; prim.push([a0[0] + ux * ca, a0[1] + uy * ca, e0[0] - ux * ce, e0[1] - uy * ce, L < MM(1000)]); }
+        for (let k = 0; k <= n; k++) { if (!ok.includes(k) && !ok.includes(k - 1)) continue; const ph = k / n * Math.PI / 2, [ps, pt] = at(Rc, ph); if (clearProp(ps, pt)) putProp(ps, pt, Math.abs(Math.cos(ph)) > Math.abs(Math.sin(ph))); }
+      }
+      // the radial secondaries (off the masonry; on two rings at least — else a short one by the edge on the outer ring and the wall)
+      const ns = Math.ceil((R + MM(200)) * Math.PI / 2 / MM(400));
+      for (let k = 0; k < ns; k++) {
+        const ph = (k + 0.5) / ns * Math.PI / 2, w = wallR(ph), rFan = MM(120) * ns / (Math.PI / 2), r0 = Math.max(rFan, thin ? (w > 0 ? w + MM(30) : rIn) : Math.max(rIn, w + MM(130))), r1 = R + MM(200);   // (rFan: the fan's beams ≥ 120 apart at their inner ends — not into each other)
+        if (r1 - r0 < (thin ? MM(200) : MM(300))) continue;
+        const a = at(r0, ph), e = at(r1, ph); sec.push([a[0], a[1], e[0], e[1], r1 - r0 < MM(1000)]);
+      }
+    });
+  }
+  const n0 = prim.length, m0 = sec.length;
+  for (const f of add) f();
+  // (a straight primary left by a corner — cut back off any chord of a ring it runs into: 20 clear, the beams' plan boxes; under 150 left — off)
+  const box = (q, w) => { const L = Math.hypot(q[2] - q[0], q[3] - q[1]), ux = (q[2] - q[0]) / L, uy = (q[3] - q[1]) / L; return { c: [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2], u: [ux, uy], h: [L / 2, w / 2] }; };
+  const hit = (A, B) => { for (const ax of [A.u, [-A.u[1], A.u[0]], B.u, [-B.u[1], B.u[0]]]) { const pr = (X) => Math.abs(X.u[0] * ax[0] + X.u[1] * ax[1]) * X.h[0] + Math.abs(-X.u[1] * ax[0] + X.u[0] * ax[1]) * X.h[1]; if (Math.abs((B.c[0] - A.c[0]) * ax[0] + (B.c[1] - A.c[1]) * ax[1]) >= pr(A) + pr(B) + MM(20)) return false; } return true; };
+  const wOf = (q) => MM(q[4] ? 100 : 80);
+  // (the same for the strips' secondaries against the fans' radial ones — one level)
+  for (const [L, k0] of [[prim, n0], [sec, m0]]) {
+    const rings = L.slice(k0).map((q) => box(q, wOf(q)));
+    for (let k = k0 - 1; k >= 0; k--) {
+      let q = L[k];
+      for (const C of rings) {
+        if (!hit(box(q, wOf(q)), C)) continue;
+        const d0 = Math.hypot(q[0] - C.c[0], q[1] - C.c[1]), d1 = Math.hypot(q[2] - C.c[0], q[3] - C.c[1]), near = d0 < d1 ? 0 : 1;
+        let lo = 0, hi = 1; const at = (u) => (near ? [q[0], q[1], q[0] + (q[2] - q[0]) * u, q[1] + (q[3] - q[1]) * u] : [q[2] + (q[0] - q[2]) * u, q[3] + (q[1] - q[3]) * u, q[2], q[3]]);
+        for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2, r2 = at(m); if (Math.hypot(r2[2] - r2[0], r2[3] - r2[1]) > MM(1) && !hit(box([...r2, q[4]], wOf(q)), C)) lo = m; else hi = m; }
+        const r2 = at(lo); q = [...r2, Math.hypot(r2[2] - r2[0], r2[3] - r2[1]) < MM(1000)];
+      }
+      if (Math.hypot(q[2] - q[0], q[3] - q[1]) < MM(150)) L.splice(k, 1); else L[k] = q;
+    }
+  }
+  // a cut straight primary: a prop within 300 of each end
+  for (const q of prim) {
+    const L = Math.hypot(q[2] - q[0], q[3] - q[1]); if (L < MM(50)) continue;
+    const ux = (q[2] - q[0]) / L, uy = (q[3] - q[1]) / L;
+    for (const end of [0, 1]) {
+      const has = props.some((p) => { const [ps, pt] = toFrame(b, p[0], p[1]), a = (ps - q[0]) * ux + (pt - q[1]) * uy, dd = Math.abs(-(ps - q[0]) * uy + (pt - q[1]) * ux); return dd < MM(40) && Math.abs(a - (end ? L : 0)) <= MM(300); });
+      if (has || !roundAt(b, end ? q[2] : q[0], end ? q[3] : q[1], MM(400))) continue;
+      const a = end ? L - Math.min(MM(150), L / 2) : Math.min(MM(150), L / 2), ps = q[0] + ux * a, pt = q[1] + uy * a, Zp = roundAt(b, ps, pt, MM(400));
+      if (Zp && Math.hypot(ps - Zp[0], pt - Zp[1]) > Zp[2] - MM(130)) continue;   // (not under the arc's edge)
+      if (clearProp(ps, pt)) putProp(ps, pt, Math.abs(uy) > Math.abs(ux));
+    }
+  }
 }
 
 // The formwork under it, in the frame: the deck as rectangles of plywood, the secondary and
@@ -513,11 +671,29 @@ export function slabForm(b, floor, below = null, boxes = null) {
   // (a slab round the plan's steps: the beams inside the walls' outline as ever, the overhang's strips by followForm)
   const CORE = b.follow && b.core ? unrle(b.core, ni * nj) : null, D = CORE ? DF.map((v, k) => (v && CORE[k] ? 1 : 0)) : DF, on = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && D[j * ni + i];
   const deck = [];
+  // (a rounded corner's cells the plywood's curved edge (R + 300) crosses — cut to it, each its polygon (the realist 385: a smooth cut, not
+  // a staircase of cells); the rest of the deck as rectangles)
+  // (a rounded corner: the cells the arc crosses cut to it; past it a ring of plywood R … R + 300 — quads on the same circle's vertices
+  // (no gap, no overlap), out of the slab's cells (its square ends at the arc))
+  const arcCells = new Map(), ring = [];
+  for (const Z of b.round || []) {
+    const [cs, ct, Rr, qs, qt] = Z;
+    for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) {
+      if (!onD(i, j) || roundAt(b, (i + 0.5) * c, (j + 0.5) * c) !== Z) continue;
+      const s0 = i * c, s1 = s0 + c, t0 = j * c, t1 = t0 + c, far = Math.max(...[[s0, t0], [s1, t0], [s1, t1], [s0, t1]].map(([u, v]) => Math.hypot(u - cs, v - ct)));
+      if (far > Rr) arcCells.set(j * ni + i, clipDisk([[s0, t0], [s1, t0], [s1, t1], [s0, t1]], cs, ct, Rr));
+    }
+    const n = Math.max(64, Math.ceil(2 * Math.PI * Rr / MM(30))), th0 = Math.atan2(qt, qs) - Math.PI / 4, th1 = th0 + Math.PI / 2, Ro = Rr + MM(300);
+    const angs = [th0]; for (let k = Math.ceil(th0 / (2 * Math.PI / n) + 1e-9); k * 2 * Math.PI / n < th1 - 1e-9; k++) angs.push(k * 2 * Math.PI / n); angs.push(th1);
+    const pt = (r, a) => [cs + Math.cos(a) * r, ct + Math.sin(a) * r];
+    for (let k = 0; k + 1 < angs.length; k++) { const q = [pt(Rr, angs[k]), pt(Ro, angs[k]), pt(Ro, angs[k + 1]), pt(Rr, angs[k + 1])]; const ar = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]); ring.push(ar < 0 ? q.reverse() : q); }
+  }
+  const onR = (i, j) => onD(i, j) && !arcCells.has(j * ni + i);
   // rows of deck cells merged into rectangles (the same run in the next rows joins it)
   const open = new Map();
   for (let j = 0; j <= nj; j++) {
     const runs = new Set();
-    if (j < nj) for (let i = 0; i < ni;) { if (!onD(i, j)) { i++; continue; } const s = i; while (onD(i, j)) i++; runs.add(`${s}:${i}`); }
+    if (j < nj) for (let i = 0; i < ni;) { if (!onR(i, j)) { i++; continue; } const s = i; while (onR(i, j)) i++; runs.add(`${s}:${i}`); }
     for (const [k, r] of [...open]) if (!runs.has(k)) { deck.push([r[0] * c, r[1] * c, r[2] * c, j * c]); open.delete(k); }
     for (const k of runs) if (!open.has(k)) { const [s, e] = k.split(':').map(Number); open.set(k, [s, j, e]); }
   }
@@ -647,10 +823,12 @@ export function slabForm(b, floor, below = null, boxes = null) {
     // (per run of free edge cells: a strip 300 wide outward; at a concave corner of the outline the run along s stops 300 short — the strip
     // along t (and its secondaries) has that corner's plywood; no square past a convex corner)
     const inM = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && !!M0[j * ni + i];
+    // (a rounded corner's square: its plywood is the deck cells out to the arc + 300 already (findSlab) — no strips over them)
+    const inRound = (i, j) => !!roundAt(b, (i + 0.5) * c, (j + 0.5) * c);
     for (const [di, dj] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       const alongS = di === 0, nA = alongS ? ni : nj, nN = alongS ? nj : ni;
       for (let q = 0; q < nN; q++) {
-        const cellIn = (a) => (alongS ? [a, q] : [q, a]), free = (a) => { const [i, j] = cellIn(a); return onD(i, j) && !inM(i + di, j + dj); };
+        const cellIn = (a) => (alongS ? [a, q] : [q, a]), free = (a) => { const [i, j] = cellIn(a); return onD(i, j) && inM(i, j) && !inM(i + di, j + dj) && !inRound(i, j); };
         for (let a = 0; a < nA;) {
           if (!free(a)) { a++; continue; }
           const a0 = a; while (a < nA && free(a)) a++;
@@ -664,9 +842,11 @@ export function slabForm(b, floor, below = null, boxes = null) {
       }
     }
   }
+  // (the deck as convex polygons, a rounded corner's cut cells among them — the view lays the sheets over them on one grid)
+  const deckPolys = CORE ? [...deck2.map(([s0, t0, s1, t1]) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]]), ...[...arcCells.values()].filter((q) => q.length >= 3), ...ring] : null;
   // (the beams not snapped to the outline's faces — that moved a beam off its props (the realist 384); the deck is)
   const sn = (r) => [...snapS(b, r[0], r[1]), ...snapS(b, r[2], r[3])];
-  return { deck: CORE ? deck2 : deck2.map(sn), sec: CORE ? sec : sec.map(sn), prim: CORE ? prim : prim.map(sn), props: props1, brackets: brackets1, yDeck, ySec, yPrim };
+  return { deck: CORE ? deck2 : deck2.map(sn), ...(deckPolys ? { deckPolys } : {}), sec: CORE ? sec : sec.map(sn), prim: CORE ? prim : prim.map(sn), props: props1, brackets: brackets1, yDeck, ySec, yPrim };
 }
 
 // The cage: two mats Ø12 every 200 mm both ways (bottom: 25 mm cover on plastic chairs,
@@ -710,9 +890,13 @@ export function slabCage(b, objects = null) {
       const x = (k + 0.5) * q, inn = k < N && (alongS ? inside(x, fixed) : inside(fixed, x));
       if (inn && a == null) a = x - q / 2;
       if (!inn && a != null) {
-        const ax = (v) => (alongS ? snapS(b, v, fixed)[0] : snapS(b, fixed, v)[1]), a2 = ax(a), e2 = ax(x - q / 2);   // (to the true faces)
+        // (to the true faces; at a rounded corner — where this line meets the arc, not the cell edge pulled along a radius)
+        // (off: the cover, along the radius — a bar's end that far inside the arc, wherever the line meets it)
+        const arcAx = (v, off = 0) => { for (const [cs, ct, R, qs, qt] of b.round || []) { const [ca, qa, cf, qf] = alongS ? [cs, qs, ct, qt] : [ct, qt, cs, qs]; if ((fixed - cf) * qf > 0 && (v - ca) * qa > 0 && (fixed - cf) * qf <= R + b.c && (v - ca) * qa <= R + b.c) { const h = fixed - cf, R2 = R - off; return Math.abs(h) < R2 ? ca + qa * Math.sqrt(R2 * R2 - h * h) : ca; } } return null; };
+        const ax = (v) => arcAx(v) ?? (alongS ? snapS(b, v, fixed)[0] : snapS(b, fixed, v)[1]), a2 = ax(a), e2 = ax(x - q / 2);
         const at = (v) => (alongS ? free(v, fixed) : free(fixed, v)), f0 = at(Math.max(a2, a - q / 2) + c / 2), f1 = at(Math.min(e2, x - q / 2) - c / 2);   // (half a cell in: the true face may lie past the cells' edge)
-        if (e2 - a2 > 2 * cov + MM(100)) out.push([a2 + (f0 ? endF : cov), e2 - (f1 ? endF : cov), a2, e2, f0, f1]);
+        const oA = f0 ? endF : cov, oE = f1 ? endF : cov, aI = arcAx(a, oA) ?? a2 + oA, eI = arcAx(x - q / 2, oE) ?? e2 - oE;
+        if (e2 - a2 > 2 * cov + MM(100) && eI - aI > MM(100)) out.push([aI, eI, a2, e2, f0, f1]);
         a = null;
       }
     }
@@ -800,6 +984,8 @@ export function slabCage(b, objects = null) {
   for (const [alongS, Ls, Lp, yl, yh, up2] of [[true, tL, sL, yb1, yt1, 1], [false, sL, tL, yb2, yt2, -1]]) for (const f of Ls) for (const [, , a2, e2, f0, f1] of runs(f, alongS)) {
     for (const [end, fr, face, dir] of [[0, f0, a2, 1], [1, f1, e2, -1]]) {
       if (!fr) continue;
+      // (an end on a rounded corner's arc: its U-bars are the arc's own — radial, every 200 along it, below)
+      { const [ps, pt] = alongS ? [face, f] : [f, face]; if (roundAt(b, ps, pt)) continue; }
       const up = face + dir * (cov + d / 2), leg = Math.min(legW, e2 - a2 - 2 * cov - d), along = f + side;
       if (leg < MM(150)) continue;
       const [x, , z] = alongS ? W(up, along, 0) : W(along, up, 0), inw = alongS ? [Us[0] * dir, Us[1] * dir] : [Ut[0] * dir, Ut[1] * dir];
@@ -840,7 +1026,34 @@ export function slabCage(b, objects = null) {
     if (!ok(e0) || !ok(e1)) continue;
     for (const y of [yb2 + d, yt1 - d]) bars.push([...W(...e0, y), ...W(...e1, y), +d.toFixed(6)]);
   }
-  return { type: 'cage', outlineId: null, beltId: b.id, bars, chairs, frogs, ties, ubars, tied: true, stars: [], d };
+  // a rounded corner's edge (the realist 385): U-bars RADIAL — at right angles to the face — every 200 along the arc (the first and the
+  // last 150 from its ends), the upright on the cover by the radius (axis R − cover − d/2), the legs in along the radius, on the bottom mat
+  // and under the top one (they cross both its layers); the two edge bars in the U's corners bent to the arc (R − cover − 1,5 d), on
+  // through the tangent points 600 along the straight edges (50 d — beside its straight edge bars, one d in), tied at every U
+  const bents = [];
+  for (const [cs, ct, Rr, qs, qt] of b.round || []) {
+    const Ra = Rr - cov - d / 2 - MM(1), len = Ra * Math.PI / 2,   // (1 mm in: the cover not 24,9 by rounding)
+      n = Math.max(2, Math.round((len - MM(300)) / MM(200)) + 1), yl = yb2 + d, yh = yt1 - d;
+    const P2 = (r, ph) => [cs + qs * Math.cos(ph) * r, ct + qt * Math.sin(ph) * r];   // (ph 0 — out along s, π/2 — out along t)
+    const leg = Math.min(Math.max(MM(400), 2 * H), Rr - MM(100));
+    for (let k = 0; k < n; k++) {
+      const ph = (MM(150) + (len - MM(300)) * k / (n - 1)) / Ra, [ps, pt] = P2(Ra, ph), [x, z] = toWorld(b, ps, pt), [ix, iz] = toWorld(b, cs, ct), l = Math.hypot(ix - x, iz - z);
+      ubars.push([+x.toFixed(5), +yl.toFixed(5), +z.toFixed(5), +((ix - x) / l).toFixed(5), +((iz - z) / l).toFixed(5), +(yh - yl).toFixed(6), +d.toFixed(6), +leg.toFixed(6)]);
+      // (tied to the edge bars in its corners, top and bottom)
+      for (const y of [yl + d / 2, yh - d / 2]) { const [tx, tz] = toWorld(b, ...P2(Rr - cov - 1.5 * d, ph)); ties.push([+tx.toFixed(5), +y.toFixed(5), +tz.toFixed(5), +(d * 0.9).toFixed(6), 0.785]); }
+    }
+    // the edge bars: the arc in chords ≤ 50, the tails 600 along the tangent lines, one d further in (beside the straight edge's bars)
+    const Rb = Rr - cov - 1.5 * d, m = Math.max(8, Math.ceil(Rb * Math.PI / 2 / MM(50))), lap = MM(600);
+    const pts = [];
+    { const [a, t0] = P2(Rb - d, 0); pts.push([a, t0 - qt * lap]); }
+    for (let k = 0; k <= m; k++) pts.push(P2(Rb, (k / m) * Math.PI / 2));
+    { const [s1, a] = P2(Rb - d, Math.PI / 2); pts.push([s1 - qs * lap, a]); }
+    const [ox, oz] = toWorld(b, 0, 0), [sx, sz] = toWorld(b, 1, 0), [tx, tz] = toWorld(b, 0, 1), X = [sx - ox, 0, sz - oz], Y = [tx - ox, 0, tz - oz];
+    const nX = Math.hypot(X[0], X[2]), nY = Math.hypot(Y[0], Y[2]);
+    // (in the slab's own frame: X along s, Y along t — horizontal; a flat bent bar at each level)
+    for (const y of [yl + d, yh - d]) bents.push({ o: [+ox.toFixed(5), +y.toFixed(5), +oz.toFixed(5)], X: [X[0] / nX, 0, X[2] / nX], Y: [Y[0] / nY, 0, Y[2] / nY], pts: pts.map(([u, v]) => [+u.toFixed(6), +v.toFixed(6)]), d: +d.toFixed(6), R: +(2.5 * d).toFixed(6), g: -1, kind: 'arc' });
+  }
+  return { type: 'cage', outlineId: null, beltId: b.id, bars, chairs, frogs, ties, ubars, tied: true, stars: [], d, ...(bents.length ? { bents } : {}) };
 }
 
 // An opening (a stair well) set out in the formwork before the concrete, as on site: a box
@@ -875,6 +1088,14 @@ export function slabHole(b, x0, z0, x1, z1, notch = false) {
 const EN_ = () => LANG === 'en';
 const cantLen = (mm) => (mm < 1000 ? `${mm} ${EN_() ? 'mm' : 'мм'}` : `${(mm / 1000).toFixed(1).replace('.', EN_() ? '.' : ',')} ${EN_() ? 'm' : 'м'}`);
 const cantWord = (mm) => (mm < 1000 ? (EN_() ? 'overhang' : 'свес') : (EN_() ? 'cantilever' : 'консоль'));
+// the rounded corners in words: «, углы R 1,5 м» — and why smaller than asked (the arc would cut the walls / the edge too short)
+export const roundText = (b, want = 0) => {
+  const en = EN_(), Rs = (b.round || []).map((q) => Math.round(q[2] / MM(100)) / 10), f = (v) => (en ? v.toFixed(1) : v.toFixed(1).replace('.', ','));
+  if (!want) return '';
+  if (!Rs.length) return en ? ', corners square (no room for a radius: more overhang)' : ', углы прямые (скруглить негде: нужен свес больше)';
+  const lo = Math.min(...Rs), hi = Math.max(...Rs), less = hi < want / 1000 - 0.05;
+  return `${en ? ', corners R ' : ', углы R '}${lo === hi ? f(lo) : f(lo) + '–' + f(hi)} ${en ? 'm' : 'м'}${less ? (en ? ' (less than asked: the arc would cut the walls — more overhang)' : ' (меньше заданного: дуга резала бы стены — нужен свес больше)') : ''}`;
+};
 export const cantText = (b) => {
   const C = cantsOf(b);
   if (!C.length) return EN_() ? 'no overhang' : 'без свеса';

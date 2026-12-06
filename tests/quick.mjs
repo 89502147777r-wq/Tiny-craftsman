@@ -2165,6 +2165,84 @@ if (want('2us')) {
           r.edgeBad = r.edgeBad.slice(0, 6); r.supBad = r.supBad.slice(0, 6); r.barsBad = r.barsBad.slice(0, 6); r.prims = P.length; r.props = F.props.length;
           out.form384[cm] = r;
         }
+        // rounded corners (the owner, 2026-12-06): R 2000 asked on 1500 all round — 6 convex corners on it (the arc in the overhang), the
+        // edge on the arc (± 30 mm in/out at 10…80°), every core cell still in the slab, the area less by (1 − π/4)·R² a corner; the outline's
+        // boards' ends on the arc (≤ 1 mm); the plywood to the arc + 280; the bars' ends ≥ 25 inside the arc; on 300 all round — R cut to ≤ 1,03 m
+        // (the arc would cut the walls); without a radius — no record of it (the old slabs as they were)
+        out.round = {};
+        for (const [cm, Rw] of [[1500, 2000], [300, 2000], [1500, 0]]) {
+          const G = A({ follow: true, shape: 'walls', fcants: [[1, 0, cm], [-1, 0, cm], [0, 1, cm], [0, -1, cm]], round: Rw }), b = G.r, G0 = A({ follow: true, shape: 'walls', fcants: [[1, 0, cm], [-1, 0, cm], [0, 1, cm], [0, -1, cm]] });
+          const r = { n: (b.round || []).length, R: (b.round || []).map((q) => Math.round(q[2] / S)), roundR: b.roundR ?? null, arcBad: 0, coreOut: 0, area: G.a, area0: G0.a, boardOff: 0, deckBad: 0, barOut: 0 };
+          for (const [cs, ct, R, qs, qt] of b.round || []) for (let k = 1; k <= 8; k++) { const ang = k / 9 * Math.PI / 2, P = (rr) => B.toWorld(b, cs + qs * Math.cos(ang) * rr, ct + qt * Math.sin(ang) * rr); if (!B.beltContains(b, ...P(R - 60 * S)) || B.beltContains(b, ...P(R + 60 * S))) r.arcBad++; }
+          { const CO = SL.deckOf ? null : null, core = (await import('/src/tools/belt.js')).unrle(b.core, b.ni * b.nj), MK = B.plan(b).mask; for (let k = 0; k < core.length; k++) if (core[k] && !MK[k]) r.coreOut++; }
+          for (const q of B.boardsOf(b)) for (const [ps, pt] of [[q[0], q[1]], [q[2], q[3]]]) for (const [cs, ct, R, qs, qt] of b.round || []) if ((ps - cs) * qs > 1e-9 && (pt - ct) * qt > 1e-9 && Math.abs(Math.hypot(ps - cs, pt - ct) - R) > 1 * S) r.boardOff++;
+          const F = SL.slabForm(b, (x, z) => tc.terrain.heightAt(x, z), null, ub.filter((q) => Math.abs(q.top - b.top) < 60 * S));
+          for (const [cs, ct, R, qs, qt] of b.round || []) { const d = (R + 280 * S) / Math.SQRT2, ps = cs + qs * d, pt = ct + qt * d; if (!(F.deckPolys || []).some((P) => P.every((A, i) => { const C = P[(i + 1) % P.length]; return (C[0] - A[0]) * (pt - A[1]) - (C[1] - A[1]) * (ps - A[0]) >= -1e-12; }))) r.deckBad++; }
+          for (const q of SL.slabCage(b, tc.objects).bars) for (const [x, z] of [[q[0], q[2]], [q[3], q[5]]]) { const [ps, pt] = B.toFrame(b, x, z); for (const [cs, ct, R, qs, qt] of b.round || []) if ((ps - cs) * qs > 0 && (pt - ct) * qt > 0 && Math.hypot(ps - cs, pt - ct) > R - 25 * S) r.barOut++; }
+          r.cut = +((r.area0 - r.area) - (b.round || []).reduce((a, q) => a + (1 - Math.PI / 4) * (q[2] / S / 1000) ** 2, 0)).toFixed(2);
+          // the realist 385, in numbers — at every arc: the steel's surface ≥ 25 inside the face (by the radius); the mesh bars' ends 25…60;
+          // U-bars radial (≤ 5°), 200 ± 20 apart, ≈ πR/2 / 200 of them, none of the straight edge's within 150; the edge bars bent on
+          // R − 25 − 1,5 d ± 3 with tails ≥ 600; the plywood's edge on every 1° ray R + 300 ± 25; every secondary out there ends R + 100 …
+          // R + 300, every point of the plywood ≤ 250 from one, each on ≥ 2 primaries, ≤ 400 past the outer one; props ≥ 100 off the face,
+          // 4–5 an arc past R − 250 (the chords'), a prop at each chord's ends
+          if (b.round) {
+            const cg = SL.slabCage(b, tc.objects), d = 12 * S, Z = (ps, pt) => B.roundAt(b, ps, pt),  rOf = (Zz, ps, pt) => Math.hypot(ps - Zz[0], pt - Zz[1]);
+            Object.assign(r, { steelOut: -1e9, endBad: 0, ubAng: 0, ubGap: [1e9, 0], ubN: [], ubNear: 0, bentOff: 0, tails: 1e9, lipBad: [], secEnd: 0, plyFar: 0, secSup: 0, secCant: 0, propNear: 0, ringProps: [], chordEnd: 0 });
+            const fr = (x, z) => B.toFrame(b, x, z);
+            for (const q of cg.bars) for (const [x, z] of [[q[0], q[2]], [q[3], q[5]]]) { const [ps, pt] = fr(x, z), Zz = Z(ps, pt); if (!Zz) continue; const gap = (Zz[2] - rOf(Zz, ps, pt) - q[6] / 2) / S; r.steelOut = Math.max(r.steelOut, -gap); if (Math.abs(q[6] - d) < 1e-7 && (gap < 24.5 || gap > 60.5)) r.endBad++; }
+            const arcU = [], strU = [];
+            for (const u of cg.ubars) { const [ps, pt] = fr(u[0], u[2]), Zz = Z(ps, pt); (Zz ? arcU : strU).push([u, ps, pt, Zz]); if (Zz) r.steelOut = Math.max(r.steelOut, -((Zz[2] - rOf(Zz, ps, pt) - u[6] / 2) / S)); }
+            for (const Zz of b.round) {
+              const L = arcU.filter((q) => q[3] === Zz).map(([u, ps, pt]) => { const [ix, iz] = B.toWorld(b, Zz[0], Zz[1]), l = Math.hypot(ix - u[0], iz - u[2]); r.ubAng = Math.max(r.ubAng, Math.acos(Math.min(1, (u[3] * (ix - u[0]) + u[4] * (iz - u[2])) / l)) * 180 / Math.PI); return Math.atan2((pt - Zz[1]) * Zz[4], (ps - Zz[0]) * Zz[3]) * (Zz[2] - 31 * S); }).sort((p, q) => p - q);
+              r.ubN.push([Math.round(Zz[2] / S), L.length, Math.round(Zz[2] / S * Math.PI / 2 / 200)]);
+              for (let k = 1; k < L.length; k++) { const g = (L[k] - L[k - 1]) / S; r.ubGap[0] = Math.min(r.ubGap[0], g); r.ubGap[1] = Math.max(r.ubGap[1], g); }
+              for (const [u] of strU) for (const [a2] of arcU.filter((q) => q[3] === Zz)) if (Math.hypot(u[0] - a2[0], u[2] - a2[2]) < 150 * S) r.ubNear++;
+            }
+            for (const bt of cg.bents || []) {
+              let tl = 0;
+              for (const [k, [u, v]] of bt.pts.entries()) { const Zz = Z(u, v); if (Zz) { if (Math.abs(rOf(Zz, u, v) - (Zz[2] - 25 * S - 1.5 * d)) > 3 * S) r.bentOff++; const gap = (Zz[2] - rOf(Zz, u, v) - d / 2) / S; r.steelOut = Math.max(r.steelOut, -gap); } }
+              const p0 = bt.pts[0], p1 = bt.pts[1], pn = bt.pts.at(-1), pm = bt.pts.at(-2); tl = Math.min(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), Math.hypot(pn[0] - pm[0], pn[1] - pm[1])) / S; r.tails = Math.min(r.tails, tl);
+            }
+            const F2 = SL.slabForm(b, (x, z) => tc.terrain.heightAt(x, z), null, ub.filter((q) => Math.abs(q.top - b.top) < 60 * S)), polys = F2.deckPolys || [];
+            const inPoly = (P, x, y) => { let sg = 0; for (let i = 0; i < P.length; i++) { const A = P[i], C = P[(i + 1) % P.length], c2 = (C[0] - A[0]) * (y - A[1]) - (C[1] - A[1]) * (x - A[0]); if (Math.abs(c2) < 1e-12) continue; if (!sg) sg = Math.sign(c2); else if (Math.sign(c2) !== sg) return false; } return true; };
+            const onPly = (x, y) => polys.some((P) => inPoly(P, x, y));
+            for (const [cs, ct, R, qs, qt] of b.round) for (let deg = 0; deg <= 90; deg++) { const a = deg * Math.PI / 180; let e = R; const inRect = (x, y) => F2.deck.some(([a0, b0, a1, b1]) => x >= a0 && x <= a1 && y >= b0 && y <= b1); if (inRect(cs + qs * Math.cos(a) * (R + 420 * S), ct + qt * Math.sin(a) * (R + 420 * S))) continue; for (let rr = R; rr <= R + 450 * S; rr += 5 * S) { if (onPly(cs + qs * Math.cos(a) * rr, ct + qt * Math.sin(a) * rr)) e = rr; else break; } const dd = (e - R) / S - 300; if (Math.abs(dd) > 25) r.lipBad.push([Math.round(R / S), deg, Math.round(dd)]); }
+            const P = F2.prim, Sc = F2.sec;
+            const cross = (q, p2) => { const d1 = (p2[2] - p2[0]) * (q[3] - q[1]) - (p2[3] - p2[1]) * (q[2] - q[0]); if (Math.abs(d1) < 1e-12) return null; const t = ((q[0] - p2[0]) * (q[3] - q[1]) - (q[1] - p2[1]) * (q[2] - q[0])) / d1, u = ((q[0] - p2[0]) * (p2[3] - p2[1]) - (q[1] - p2[1]) * (p2[2] - p2[0])) / d1; return t >= -0.001 && t <= 1.001 && u >= -0.001 && u <= 1.001 ? u : null; };
+            for (const q of Sc) {
+              // (an end out past the arc, at this corner: that end's secondary)
+              const e0 = Z(q[0], q[1]), e1 = Z(q[2], q[3]), r0 = e0 ? rOf(e0, q[0], q[1]) : -1, r1 = e1 ? rOf(e1, q[2], q[3]) : -1, out = r1 > r0 ? 1 : 0, Zz = out ? e1 : e0, ro = Math.max(r0, r1); if (!Zz || ro < Zz[2]) continue;
+              if (ro < Zz[2] + 100 * S - 1e-6 || ro > Zz[2] + 300 * S + 1e-6) { r.secEnd++; (r.secEndAt ||= []).length < 4 && r.secEndAt.push([...q.slice(0, 4).map((v) => Math.round(v / S)), Math.round((ro - Zz[2]) / S)]); }
+              const us = P.map((p2) => cross(q, p2)).filter((u) => u != null); if (!us.length) r.secSup0 = (r.secSup0 || 0) + 1; if (us.length < 2) { r.secSup++; (r.secSupAt ||= []).length < 4 && r.secSupAt.push([...q.slice(0, 4).map((v) => Math.round(v / S)), Math.round(Zz[2] / S), Math.round(r0 / S), Math.round(r1 / S), P.filter((p2) => Z((p2[0] + p2[2]) / 2, (p2[1] + p2[3]) / 2) === Zz).map((p2) => [Math.round(rOf(Zz, p2[0], p2[1]) / S), Math.round(rOf(Zz, p2[2], p2[3]) / S)]).slice(0, 12)]); }
+              const L = Math.hypot(q[2] - q[0], q[3] - q[1]), farU = out ? Math.max(...us) : Math.min(...us); if (us.length && (out ? 1 - farU : farU) * L > 400 * S + 1e-6) r.secCant++;
+            }
+            for (const [cs, ct, R, qs, qt] of b.round) for (let x = 0; x <= R + 300 * S; x += 50 * S) for (let y = 0; y <= R + 300 * S; y += 50 * S) {
+              const ps = cs + qs * x, pt = ct + qt * y, rr = Math.hypot(x, y); if (rr < R - 400 * S || !onPly(ps, pt)) continue;
+              const dmin = Math.min(...Sc.map((q) => { const L2 = (q[2] - q[0]) ** 2 + (q[3] - q[1]) ** 2, u = Math.max(0, Math.min(1, ((ps - q[0]) * (q[2] - q[0]) + (pt - q[1]) * (q[3] - q[1])) / L2)); return Math.hypot(ps - q[0] - u * (q[2] - q[0]), pt - q[1] - u * (q[3] - q[1])); }));
+              if (dmin > 250 * S + 1e-6) r.plyFar++;
+            }
+            for (const Zz of b.round) { let nR = 0; for (const p2 of F2.props) { const [ps, pt] = fr(p2[0], p2[1]); if (B.roundAt(b, ps, pt, 400 * S, 150 * S) !== Zz) continue;   /* (the props on the square's edge — shared with the strips — too) */ const rr = rOf(Zz, ps, pt); if (Z(ps, pt) === Zz && rr > Zz[2] - 100 * S + 1e-6) { r.propNear++; (r.propAt ||= []).length < 4 && r.propAt.push([Math.round(ps / S), Math.round(pt / S), Math.round((rr - Zz[2]) / S)]); } if (rr > Zz[2] - 250 * S) nR++; } r.ringProps.push(nR); }
+            for (const q of P) { const Zz = Z((q[0] + q[2]) / 2, (q[1] + q[3]) / 2); if (!Zz || Math.abs(rOf(Zz, q[0], q[1]) - (Zz[2] - 125 * S)) > 1 * S) continue; for (const [ex, ey] of [[q[0], q[1]], [q[2], q[3]]]) if (!F2.props.some((p2) => { const [ps, pt] = fr(p2[0], p2[1]); return Math.hypot(ps - ex, pt - ey) < 50 * S; })) r.chordEnd++; }
+            // (385-2: no two beams of a level into each other at a corner — a chord's ends butt over the prop: the boxes in plan, 80 / 100 wide)
+            r.overlap = 0;
+            const box = (q, w) => { const L = Math.hypot(q[2] - q[0], q[3] - q[1]), ux = (q[2] - q[0]) / L, uy = (q[3] - q[1]) / L; return { c: [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2], u: [ux, uy], h: [L / 2, w / 2] }; };
+            const sep = (A, Bx) => { for (const ax of [A.u, [-A.u[1], A.u[0]], Bx.u, [-Bx.u[1], Bx.u[0]]]) { const pr = (X) => Math.abs(X.u[0] * ax[0] + X.u[1] * ax[1]) * X.h[0] + Math.abs(-X.u[1] * ax[0] + X.u[0] * ax[1]) * X.h[1], d0 = Math.abs((Bx.c[0] - A.c[0]) * ax[0] + (Bx.c[1] - A.c[1]) * ax[1]); if (d0 >= pr(A) + pr(Bx) - 1 * S) return true; } return false; };
+            for (const L of [P, Sc]) { const qz = L.filter((q) => Z((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)), inZ = qz.map((q) => box(q, (q[4] ? 100 : 80) * S)); for (let i = 0; i < inZ.length; i++) for (let j = i + 1; j < inZ.length; j++) if (!sep(inZ[i], inZ[j])) { r.overlap++; (r.ovAt ||= []).length < 3 && r.ovAt.push([qz[i], qz[j]].map((q) => q.slice(0, 4).map((v) => Math.round(v / S)))); } }
+            r.steelOut = Math.round(r.steelOut * 10) / 10; r.ubAng = +r.ubAng.toFixed(1); r.ubGap = r.ubGap.map(Math.round); r.tails = Math.round(r.tails); r.lipBad = r.lipBad.slice(0, 6);
+          }
+          out.round[`${cm}/${Rw}`] = r;
+        }
+        // some corners only (the owner: «а если нужно скруглить не все углы?»): the back-right corner R 2000 on 1500 — that one; the overhang
+        // then 1200 with the same list — still that corner (it follows); the projection's front-left R 800 added — two; all from a slab
+        // «all corners» (_roundKeep) — six
+        { const four = (cm) => [[1, 0, cm], [-1, 0, cm], [0, 1, cm], [0, -1, cm]], G0 = A({ follow: true, shape: 'walls', fcants: four(1500) }).r;
+          const near = (b, x, z) => (b.corners || []).map((q) => [q, Math.hypot(q[0] / S - x, q[1] / S - z)]).sort((p, q) => p[1] - q[1])[0][0];
+          const c1 = near(G0, 5650, -4650), l1 = [[c1[0], c1[1], 2000, c1[2], c1[3]]];
+          const g1 = A({ follow: true, shape: 'walls', fcants: four(1500), roundAt: l1 }).r, g2 = A({ follow: true, shape: 'walls', fcants: four(1200), roundAt: l1 }).r;
+          const c2 = near(G0, -3150, 5650), g3 = A({ follow: true, shape: 'walls', fcants: four(1500), roundAt: [...l1, [c2[0], c2[1], 800, c2[2], c2[3]]] }).r;
+          const at = (b) => (b.round || []).map((q) => { const [x, z] = B.toWorld(b, q[0] + q[3] * q[2], q[1] + q[4] * q[2]); return [Math.round(x / S), Math.round(z / S), Math.round(q[2] / S)]; });
+          const all = A({ follow: true, shape: 'walls', fcants: four(1500), round: 2000 }).r, keep = tc.wallTool._roundKeep(all), g4 = A({ follow: true, shape: 'walls', fcants: four(1500), roundAt: keep }).r;
+          out.roundOne = { corners: (G0.corners || []).length, one: at(g1), moved: at(g2), two: at(g3), keep: (g4.round || []).length, keepR: at(g4).map((q) => q[2]).sort((p, q) => p - q) }; }
       }
       if (k === 'pieces') {
         // from every piece the same slab; the three ways of the owner: flush, an overhang on the side touched (then another), all round
@@ -2215,6 +2293,11 @@ if (want('2us')) {
   check('…its formwork (flush, a side, all round): no prop (its sole) or primary beam in the masonry, every piece of a secondary on two primaries, a beam by a wall on brackets on its face (≤ 2 mm)', o.form.every((r) => r.props > 0 && r.propIn === 0 && r.primIn === 0 && r.secOne === 0 && r.brOff <= 2) && o.form.slice(1).every((r) => r.brackets >= 2), JSON.stringify(o.form));
   check('…a touch on the formwork by a side (not the tray): the overhang there — 400 on the front, one formwork (18,5 + 1,7 m²)', o.tap.slabs === 1 && JSON.stringify(o.tap.cants) === '[[0,1,400]]' && Math.abs(o.tap.area - 20.21) < 0.3, JSON.stringify({ ...o.tap, dbg: o.tapDbg }));
   check('a house with a part standing out (the owner\'s picture): the slab by the walls 55,6 m² (steps kept), as a rectangle 60,6 m²; 300 all round goes round the step — 65,3 m², over the recessed front walls, not in the air before them (the old way put it there)', Math.abs(o.step.walls - 55.59) < 1.5 && Math.abs(o.step.solid - 60.59) < 1.5 && Math.abs(o.step.walls300 - 65.31) < 1.8 && o.step.overRecess && !o.step.airBefore && o.step.oldAir, JSON.stringify(o.step));
+  { const R = o.round || {}, a = R['1500/2000'], b = R['300/2000'], z = R['1500/0'];
+    check('rounded corners R 2000 on 1500 all round: 6 corners on it (two of the projection R 1000 — its side 1 m to the step), the edge on the arc, the walls untouched, area less by (1 − π/4)·R² a corner (± 0,2 m²), boards on the arc, plywood to the arc + 280, bars ≥ 25 inside it; the realist 385: steel ≥ 25 in by the radius, bar ends 25–60, U-bars radial every 200, edge bars bent with 600 tails, plywood R + 300 ± 25 on every ray (not over another edge), secondaries radial to R + 200 on ≥ 2 rings, props ≥ 100 off the face, chords on props, no two beams of a level into each other (385-2); a thin overhang (300, R 1 m) — one ring 100 in (the 384-2 rule), every secondary on it, ≤ 400 past it, props ≥ 100 off the face; on 300 — R ≤ 1030 (the arc would cut the walls); no radius — no record',
+      a && a.n === 6 && JSON.stringify(a.R.slice().sort((p, q) => p - q)) === '[1000,1000,2000,2000,2000,2000]' && a.steelOut <= -25 && !a.endBad && a.ubAng <= 5 && a.ubGap[0] >= 180 && a.ubGap[1] <= 220 && a.ubN.every(([, n, w]) => Math.abs(n - w) <= 1) && !a.ubNear && !a.bentOff && a.tails >= 600 && !a.lipBad.length && !a.secEnd && !a.plyFar && !a.secSup && !a.secCant && !a.propNear && a.ringProps.every((v) => v >= 4 && v <= 5) && !a.chordEnd && !a.overlap && b.steelOut <= -25 && !b.endBad && !b.overlap && !b.propNear && !b.secCant && !b.secSup0 && !b.secEnd && !b.lipBad.length && !a.arcBad && !a.coreOut && Math.abs(a.cut) <= 0.2 && !a.boardOff && !a.deckBad && !a.barOut && b && b.n === 6 && b.R.every((v) => v <= 1030 && v >= 200) && !b.coreOut && !b.arcBad && z && !z.n && z.roundR == null && z.area === z.area0, JSON.stringify(R)); }
+  { const q = o.roundOne || {};
+    check('…some corners only: the corner touched (5650, −4650) R 2000 — only it; the overhang 1200 — still that corner (4350 … −4350 out); a second R 800; «all» kept as a list — the same six', q.corners === 6 && q.one?.length === 1 && q.one[0][0] === 5650 && q.one[0][1] === -4650 && q.one[0][2] === 2000 && q.moved?.length === 1 && q.moved[0][0] === 5350 && q.moved[0][1] === -4350 && q.two?.length === 2 && q.two.some((v) => v[2] === 800) && q.keep === 6 && JSON.stringify(q.keepR) === '[1000,1000,2000,2000,2000,2000]', JSON.stringify(q)); }
   for (const cm of [300, 1500]) { const r = o.form384?.[cm];
     check(`…${cm} all round (the realist 384, 2 rounds): no hole in the deck, none over the masonry, the plywood ≥ 280 past the edge; one primary a strip ≤ 400 (none within 150), props on a line ≥ 600; every edge = the wall's outer face + ${cm} ± 6; the overhang's primaries parallel to their face, each on ≥ 2 supports ≤ 1,2 m apart, ≤ 300 past them; every secondary on ≥ 2 primaries; no H20 under 1 m; no beams of a level crossing; props ≥ 130 off the masonry, soles along their beam; brackets bolted through the wall; cantilever bars ≥ max(1,5 × ${cm}, 560) past the inner face`,
       r && !r.edgeBad.length && !r.primBad && !r.holes && !r.deckInWall && !r.near150 && !r.props600 && !r.lipBad && (cm <= 400 || r.brackets > 0) && !r.supBad.length && !r.secBad && !r.yellowShort && !r.cross && !r.propIn && !r.soleBad && r.brBolt === r.brackets && !r.barsBad.length, JSON.stringify(r)); }

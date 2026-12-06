@@ -714,7 +714,7 @@ export class UI {
         dpcG,
         G('masonry', 'Кладка', masonry, null, C('', has('block', 'brick', 'ublock', 'cinder'))),
         G('lintel', 'Перемычки', [K('lintel', 'Готовая перемычка'), K('lform', 'Опалубка перемычки'), K('prop', 'Подпорка'), K('ucage', 'Каркас')], null, C('', has('lintel', 'lform', 'prop', 'ucage'))),
-        G('mono', 'Монолит', [K('belt', 'Опалубка пояса'), K('studs', 'Шпильки'), G('slab', 'Перекрытие', [C('По контуру стен', has('slab') && s.slabShape !== 'solid', () => lay({ wallKind: 'slab', slabShape: 'walls' })), C('Прямоугольником', has('slab') && s.slabShape === 'solid', () => lay({ wallKind: 'slab', slabShape: 'solid' })), C('Свес с одной стороны', has('slab') && s.slabSides !== 'all', () => lay({ wallKind: 'slab', slabSides: 'one' })), C('Свес со всех сторон', has('slab') && s.slabSides === 'all', () => lay({ wallKind: 'slab', slabSides: 'all' }))], null, K('slab', 'Перекрытие')), K('upstand', 'Парапет')], null, C('', has('belt', 'studs', 'slab', 'upstand'))),
+        G('mono', 'Монолит', [K('belt', 'Опалубка пояса'), K('studs', 'Шпильки'), G('slab', 'Перекрытие', [C('По контуру стен', has('slab') && s.slabShape !== 'solid', () => lay({ wallKind: 'slab', slabShape: 'walls' })), C('Прямоугольником', has('slab') && s.slabShape === 'solid', () => lay({ wallKind: 'slab', slabShape: 'solid' })), C('Свес с одной стороны', has('slab') && s.slabSides !== 'all', () => lay({ wallKind: 'slab', slabSides: 'one' })), C('Свес со всех сторон', has('slab') && s.slabSides === 'all', () => lay({ wallKind: 'slab', slabSides: 'all' })), C('Скруглить все углы', has('slab') && s.slabRoundSides !== 'one', () => lay({ wallKind: 'slab', slabRoundSides: 'all' })), C('Скруглить угол касанием', has('slab') && s.slabRoundSides === 'one', () => lay({ wallKind: 'slab', slabRoundSides: 'one' }))], null, K('slab', 'Перекрытие')), K('upstand', 'Парапет')], null, C('', has('belt', 'studs', 'slab', 'upstand'))),
         del(),
       ];
     }
@@ -817,10 +817,16 @@ export class UI {
     const app = this.app, on = app.tool === 'wall' && app.settings.wallKind === 'slab' && this.navLevel === 'chips' && this.navPath.includes('slab');
     if (!on) { if (this._paramKey === 'slab') { this._paramKey = null; el.hidden = true; } return false; }
     const en = LANG === 'en', out = (v) => (v ? (v < 1000 ? `${v} ${en ? 'mm' : 'мм'}` : `${(v / 1000).toFixed(2).replace(/0$/, '').replace('.', en ? '.' : ',')} ${en ? 'm' : 'м'}`) : (en ? '0 — flush with the walls' : '0 — заподлицо со стенами'));
+    const outR = (v) => (v ? `R ${(v / 1000).toFixed(1).replace('.', en ? '.' : ',')} ${en ? 'm' : 'м'}` : (en ? '0 — square corners' : '0 — прямые углы'));
     el.hidden = false;
     if (this._paramKey !== 'slab') {
       this._paramKey = 'slab';
-      el.innerHTML = `<label data-notr><span>${en ? 'Overhang' : 'Свес'}</span> <output id="p-sc"></output><input id="p-sc-r" type="range" min="0" max="3500" step="50"></label>`;
+      // (and the corners' radius — the owner, 2026-12-06: the curved villas; 0 — square)
+      el.innerHTML = `<label data-notr><span>${en ? 'Overhang' : 'Свес'}</span> <output id="p-sc"></output><input id="p-sc-r" type="range" min="0" max="3500" step="50"></label>`
+        + `<label data-notr><span>${en ? 'Corner radius' : 'Скругление углов'}</span> <output id="p-sr"></output><input id="p-sr-r" type="range" min="0" max="4000" step="100"></label>`;
+      const rr = $('p-sr-r');
+      rr.addEventListener('input', () => { app.settings.slabRound = +rr.value; $('p-sr').textContent = outR(+rr.value); });
+      rr.addEventListener('change', () => { app.settings.slabRound = +rr.value; app.applySettings?.(); this.refresh(); });
       const r = $('p-sc-r');
       r.addEventListener('input', () => { app.settings.slabCant = +r.value; $('p-sc').textContent = out(+r.value); });
       r.addEventListener('change', () => { app.settings.slabCant = +r.value; app.applySettings?.(); this.refresh(); });
@@ -828,6 +834,9 @@ export class UI {
     const r = $('p-sc-r'), v = app.settings.slabCant || 0;
     if (document.activeElement !== r && +r.value !== v) r.value = v;
     $('p-sc').textContent = out(v);
+    const rr = $('p-sr-r'), w = app.settings.slabRound || 0;
+    if (document.activeElement !== rr && +rr.value !== w) rr.value = w;
+    $('p-sr').textContent = outR(w);
     return true;
   }
 
