@@ -1133,7 +1133,7 @@ export class WallView {
       for (const [b, ...vs] of arcSide) for (const v of vs) {
         const x = pos[v * 3], z = pos[v * 3 + 2], [ps, pt] = toFrame(b, x, z), Z = roundAt(b, ps, pt, 0.1 / MODEL_SCALE, 1e-9);
         if (!Z || Math.abs(Math.hypot(ps - Z[0], pt - Z[1]) - Z[2]) > 3e-4) continue;
-        const [cx, cz] = toWorld(b, Z[0], Z[1]), l = Math.hypot(x - cx, z - cz); N.setXYZ(v, (x - cx) / l, 0, (z - cz) / l);
+        const [cx, cz] = toWorld(b, Z[0], Z[1]), l = Math.hypot(x - cx, z - cz), sg = Math.sign(N.getX(v) * (x - cx) + N.getZ(v) * (z - cz)) || 1; N.setXYZ(v, sg * (x - cx) / l, 0, sg * (z - cz) / l);   // (the way the face's own normal points — its winding)
       }
       N.needsUpdate = true;
     }
