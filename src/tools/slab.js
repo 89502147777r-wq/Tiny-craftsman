@@ -583,7 +583,10 @@ function roundForm(b, floor, yPrim, B2, sec, prim, props) {
     const at = (r, ph) => [cs + qs * Math.cos(ph) * r, ct + qt * Math.sin(ph) * r];
     // (how far out the walls reach on a ray from the centre; rIn — past them all)
     const wallR = (ph) => { let w = 0; for (let r = 0; r <= R; r += c / 4) if (coreAt(...at(r, ph))) w = r; return w; };
-    let wMax = 0; for (let k = 0; k <= 45; k++) wMax = Math.max(wMax, wallR(k / 45 * Math.PI / 2));
+    let wMax = 0, wMin = Infinity; for (let k = 0; k <= 45; k++) { const w = wallR(k / 45 * Math.PI / 2); wMax = Math.max(wMax, w); if (w > 0) wMin = Math.min(wMin, w); }
+    // (a thin overhang all round the arc — ≤ 400 past the walls (the realist 384-2's rule for a straight edge): one ring 100 in from the
+    // edge, the secondaries from the walls + 30 over it to R + 200)
+    const thin = wMin < Infinity && R - wMin <= MM(400);
     // (the walls out near the arc — a thin overhang: the ring R − 300 … R + 300 only, chords and secondaries off the masonry)
     const rIn = Math.min(R - MM(300), Math.max(MM(300), wMax > 0 ? wMax + MM(150) : R - MM(1300)));
     const cutR = (q, lim) => {
@@ -603,24 +606,47 @@ function roundForm(b, floor, yPrim, B2, sec, prim, props) {
     for (let k = props.length - 1; k >= 0; k--) { const [ps, pt] = toFrame(b, props[k][0], props[k][1]); if (inQ(ps, pt) && rOf(ps, pt) > rIn - MM(50)) props.splice(k, 1); }
     add.push(() => {
       // the rings of chords (a chord over the masonry — left out, its props too)
-      const rings = [], n0 = Math.max(0, Math.ceil((R - MM(125) - (rIn + MM(100))) / MM(1000)));
-      for (let k = 0; k <= n0; k++) rings.push(n0 ? R - MM(125) - (R - MM(125) - (rIn + MM(100))) * k / n0 : R - MM(125));
+      const rings = [], n0 = thin ? 0 : Math.max(0, Math.ceil((R - MM(125) - (rIn + MM(100))) / MM(1000)));
+      for (let k = 0; k <= n0; k++) rings.push(thin ? R - MM(100) : n0 ? R - MM(125) - (R - MM(125) - (rIn + MM(100))) * k / n0 : R - MM(125));
       const offWall = (p, q) => { for (let u = 0; u <= 1; u += 0.1) { const s2 = p[0] + (q[0] - p[0]) * u, t2 = p[1] + (q[1] - p[1]) * u; if (B2 && B2.some((w) => s2 > w[0] - MM(60) && s2 < w[2] + MM(60) && t2 > w[1] - MM(60) && t2 < w[3] + MM(60))) return false; if (coreAt(s2, t2)) return false; } return true; };
       for (const Rc of rings) {
         const n = Math.max(3, Math.ceil(Rc * Math.PI / 2 / MM(1100))), ok = [];
-        for (let k = 0; k < n; k++) { const a = at(Rc, k / n * Math.PI / 2), e = at(Rc, (k + 1) / n * Math.PI / 2), L = Math.hypot(e[0] - a[0], e[1] - a[1]); if (!offWall(a, e)) continue; ok.push(k); prim.push([a[0], a[1], e[0], e[1], L < MM(1000)]); }
+        // (each chord short of the joint by its half width × tan of half the turn + 2: the ends butt over the prop's head, no wedge of one
+        // in the next — the realist 385-2)
+        const tr = Math.PI / 2 / n, cut = MM(52) * Math.tan(tr / 2) + MM(2);
+        for (let k = 0; k < n; k++) { const a0 = at(Rc, k / n * Math.PI / 2), e0 = at(Rc, (k + 1) / n * Math.PI / 2), L = Math.hypot(e0[0] - a0[0], e0[1] - a0[1]); if (!offWall(a0, e0)) continue; ok.push(k); const ux = (e0[0] - a0[0]) / L, uy = (e0[1] - a0[1]) / L, ca = k > 0 ? cut : 0, ce = k < n - 1 ? cut : 0; prim.push([a0[0] + ux * ca, a0[1] + uy * ca, e0[0] - ux * ce, e0[1] - uy * ce, L < MM(1000)]); }
         for (let k = 0; k <= n; k++) { if (!ok.includes(k) && !ok.includes(k - 1)) continue; const ph = k / n * Math.PI / 2, [ps, pt] = at(Rc, ph); if (clearProp(ps, pt)) putProp(ps, pt, Math.abs(Math.cos(ph)) > Math.abs(Math.sin(ph))); }
       }
       // the radial secondaries (off the masonry; on two rings at least — else a short one by the edge on the outer ring and the wall)
       const ns = Math.ceil((R + MM(200)) * Math.PI / 2 / MM(400));
       for (let k = 0; k < ns; k++) {
-        const ph = (k + 0.5) / ns * Math.PI / 2, r0 = Math.max(rIn, wallR(ph) + MM(130)), r1 = R + MM(200);
-        if (r1 - r0 < MM(300)) continue;
+        const ph = (k + 0.5) / ns * Math.PI / 2, w = wallR(ph), rFan = MM(120) * ns / (Math.PI / 2), r0 = Math.max(rFan, thin ? (w > 0 ? w + MM(30) : rIn) : Math.max(rIn, w + MM(130))), r1 = R + MM(200);   // (rFan: the fan's beams ≥ 120 apart at their inner ends — not into each other)
+        if (r1 - r0 < (thin ? MM(200) : MM(300))) continue;
         const a = at(r0, ph), e = at(r1, ph); sec.push([a[0], a[1], e[0], e[1], r1 - r0 < MM(1000)]);
       }
     });
   }
+  const n0 = prim.length, m0 = sec.length;
   for (const f of add) f();
+  // (a straight primary left by a corner — cut back off any chord of a ring it runs into: 20 clear, the beams' plan boxes; under 150 left — off)
+  const box = (q, w) => { const L = Math.hypot(q[2] - q[0], q[3] - q[1]), ux = (q[2] - q[0]) / L, uy = (q[3] - q[1]) / L; return { c: [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2], u: [ux, uy], h: [L / 2, w / 2] }; };
+  const hit = (A, B) => { for (const ax of [A.u, [-A.u[1], A.u[0]], B.u, [-B.u[1], B.u[0]]]) { const pr = (X) => Math.abs(X.u[0] * ax[0] + X.u[1] * ax[1]) * X.h[0] + Math.abs(-X.u[1] * ax[0] + X.u[0] * ax[1]) * X.h[1]; if (Math.abs((B.c[0] - A.c[0]) * ax[0] + (B.c[1] - A.c[1]) * ax[1]) >= pr(A) + pr(B) + MM(20)) return false; } return true; };
+  const wOf = (q) => MM(q[4] ? 100 : 80);
+  // (the same for the strips' secondaries against the fans' radial ones — one level)
+  for (const [L, k0] of [[prim, n0], [sec, m0]]) {
+    const rings = L.slice(k0).map((q) => box(q, wOf(q)));
+    for (let k = k0 - 1; k >= 0; k--) {
+      let q = L[k];
+      for (const C of rings) {
+        if (!hit(box(q, wOf(q)), C)) continue;
+        const d0 = Math.hypot(q[0] - C.c[0], q[1] - C.c[1]), d1 = Math.hypot(q[2] - C.c[0], q[3] - C.c[1]), near = d0 < d1 ? 0 : 1;
+        let lo = 0, hi = 1; const at = (u) => (near ? [q[0], q[1], q[0] + (q[2] - q[0]) * u, q[1] + (q[3] - q[1]) * u] : [q[2] + (q[0] - q[2]) * u, q[3] + (q[1] - q[3]) * u, q[2], q[3]]);
+        for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2, r2 = at(m); if (Math.hypot(r2[2] - r2[0], r2[3] - r2[1]) > MM(1) && !hit(box([...r2, q[4]], wOf(q)), C)) lo = m; else hi = m; }
+        const r2 = at(lo); q = [...r2, Math.hypot(r2[2] - r2[0], r2[3] - r2[1]) < MM(1000)];
+      }
+      if (Math.hypot(q[2] - q[0], q[3] - q[1]) < MM(150)) L.splice(k, 1); else L[k] = q;
+    }
+  }
   // a cut straight primary: a prop within 300 of each end
   for (const q of prim) {
     const L = Math.hypot(q[2] - q[0], q[3] - q[1]); if (L < MM(50)) continue;
