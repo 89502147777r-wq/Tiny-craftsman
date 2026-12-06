@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { boxOf } from '../tools/freeBrick.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { levels, worked, uLinks, UN } from '../tools/uPour.js';
-import { plan, boardsOf, toWorld, snapS, BELT } from '../tools/belt.js';
+import { plan, boardsOf, toWorld, toFrame, snapS, BELT } from '../tools/belt.js';
 import { SlabFormView, floorUnder } from './slabForm.js';
 import { ColumnView } from './columns.js';
 import { withBitumen } from './bitumen.js';
@@ -519,6 +519,51 @@ export class WallView {
     });
   }
 
+  // A rounded corner's edge form (the realist 385): bent plywood 18 mm (2 × 9; under R 1,5 m 3 × 6) — a smooth band on the arc, H + 10
+  // high on the deck, its sheets 2440 along it (the outer layer's joint seen); under its foot a template — a strip of plywood 18 × 100 cut
+  // to the arc in pieces ≤ 1220, nailed to the deck; studs 50 × 50 on it every 300 (R < 1,5 m: 250), H + 10; a brace every other stud —
+  // 3/4 up it, as far out (45°), its top under the band's. nw — the wood instances so far; returns the new count
+  _arcForm(b, nw) {
+    const S = 1 / 1000 / MODEL_SCALE, th = 18 * S, hB = b.H + 10 * S, y0 = b.top, mat = (this._arcMat ||= Object.assign(this.slabForm.plyMat.clone(), { side: THREE.DoubleSide }));
+    const m = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sv = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0);
+    for (const [cs, ct, R, qs, qt] of b.round) {
+      const at = (r, ph) => toWorld(b, cs + qs * Math.cos(ph) * r, ct + qt * Math.sin(ph) * r), len = R * Math.PI / 2;
+      // a band between radii r0, r1 and heights ya, yb, from arc length a to e (on R), chords ≤ 30 mm; u — metres along the arc
+      const pos = [], uv = [], idx = [];
+      const band = (r0, r1, ya, yb, a, e) => {
+        const n = Math.max(2, Math.ceil((e - a) / (30 * S))), o = pos.length / 3;
+        for (let k = 0; k <= n; k++) {
+          const L = a + (e - a) * k / n, ph = L / R, [xo, zo] = at(r1, ph), [xi, zi] = at(r0, ph), u = L * MODEL_SCALE;
+          pos.push(xo, ya, zo, xo, yb, zo, xi, yb, zi, xi, ya, zi); uv.push(u, 0, u, (yb - ya) * MODEL_SCALE, u, (yb - ya) * MODEL_SCALE, u, 0);
+        }
+        for (let k = 0; k < n; k++) { const A = o + k * 4, B = A + 4; for (const [p, q] of [[0, 1], [1, 2], [2, 3], [3, 0]]) idx.push(A + p, B + p, B + q, A + p, B + q, A + q); }
+        // (the ends closed)
+        for (const A of [o, o + n * 4]) idx.push(A, A + 1, A + 2, A, A + 2, A + 3);
+      };
+      const sheetL = 2440 * S, ns = Math.ceil(len / sheetL), gap = 1.5 * S;
+      for (let k = 0; k < ns; k++) band(R, R + th, y0, y0 + hB, k * sheetL + (k ? gap / 2 : 0), Math.min(len, (k + 1) * sheetL) - (k < ns - 1 ? gap / 2 : 0));
+      // the template on the deck: R + 18 … R + 118, 18 thick, pieces ≤ 1220 along the band's outer face
+      const lenT = (R + th) * Math.PI / 2, nt = Math.ceil(lenT / (1220 * S));
+      for (let k = 0; k < nt; k++) band(R + th, R + th + 100 * S, y0, y0 + th, (k * lenT / nt + (k ? 1 * S : 0)) * R / (R + th), (((k + 1) * lenT / nt) - (k < nt - 1 ? 1 * S : 0)) * R / (R + th));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.userData.uOwner = b.id ?? null; this._arcG.add(mesh);
+      // the studs and the braces
+      const step = (R < 1500 * S ? 250 : 300) * S, nS = Math.max(2, Math.round((len - 200 * S) / step) + 1), rS = R + th + 25 * S, hb = 0.75 * hB;
+      for (let k = 0; k < nS && nw < this.max.wood - 3; k++) {
+        const L = 100 * S + (len - 200 * S) * k / (nS - 1), ph = L / R, [x, z] = at(rS, ph), [x2, z2] = at(rS + S, ph), ox = (x2 - x) / S, oz = (z2 - z) / S, yaw = Math.atan2(oz, -ox);
+        Q.setFromAxisAngle(_Y, Math.atan2(-oz, ox));
+        this.wood.setMatrixAt(nw, m.compose(P.set(x, y0 + th + (hB - th) / 2, z), Q, Sv.set(50 * S, hB - th, 50 * S))); this.owner.wood[nw++] = b.id ?? null;
+        if (k % 2 || k === 0 || k === nS - 1) continue;   // (a brace every other stud — ≤ 600 apart, none at the ends)
+        // (local x out along the radius: the brace from the stud's outer face 3/4 up, down and out to the deck)
+        const [bx, bz] = at(rS + 25 * S + hb / 2, ph), Qb = Q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 4));   // (its top at the stud, its foot out)
+        this.wood.setMatrixAt(nw, m.compose(P.set(bx, y0 + hb / 2, bz), Qb, Sv.set(hb * Math.SQRT2, 50 * S, 50 * S))); this.owner.wood[nw++] = b.id ?? null;
+        void yaw;
+      }
+    }
+    return nw;
+  }
+
   update() {
     if (this.frozen) return;   // (a catastrophe is on: the house is shown by it)
     if (this._kitsAt !== kitsLoaded()) { this._kitsAt = kitsLoaded(); if (this._win) this._buildWindows(); }
@@ -711,6 +756,9 @@ export class WallView {
         Q.setFromAxisAngle(_Y, 0.03 * Math.sin(k * 5.3)); this.wood.setMatrixAt(nw, m.compose(P.set(x, gy + 12.5 * S + lay * 25 * S, z), Q, Sv.set(100 * S, 25 * S, 1000 * S))); this.owner.wood[nw++] = b.id ?? null;
       }
     }
+    // (a rounded corner's edge form — bent plywood, its template, studs, braces: meshes of their own, rebuilt with the boards)
+    if (!this._arcG) { this._arcG = new THREE.Group(); this.group.add(this._arcG); }
+    for (const c of [...this._arcG.children]) { c.geometry.dispose(); this._arcG.remove(c); }
     for (const b of [...O.all('belt'), ...(this.liveBelt ? [this.liveBelt] : [])]) {
       if (b.stripped) continue;
       if (b.kind === 'slab' && (b.sidesOff || b.stripAt != null)) continue;   // (a slab's edge boards off first — at a week, the props stay: the foreman)
@@ -734,35 +782,8 @@ export class WallView {
         // a rounded corner's edge (b.round — snapS put the ends on the arc): a board bent round it, drawn as its chords — each turned
         // along its chord, out from the arc's centre, a hair longer (no gaps on the outside); on the deck, a brace every 600 of the arc
         // with a block under its foot (the realist 384's brace: 250 up, 225 out)
-        const arcC = b.round && Math.abs(s1 - s0) > 1e-7 && Math.abs(t1 - t0) > 1e-7 ? b.round.find(([cs, ct, , qs, qt]) => ((s0 + s1) / 2 - cs) * qs > 0 && ((t0 + t1) / 2 - ct) * qt > 0) : null;
-        if (arcC) {
-          const L0 = Math.hypot(s1 - s0, t1 - t0); if (L0 < 0.5 * S) continue;
-          const ms = (s0 + s1) / 2, mt = (t0 + t1) / 2, Cn = arcC;
-          let ps = ms - Cn[0], pt = mt - Cn[1]; { const l = Math.hypot(ps, pt) || 1; ps /= l; pt /= l; }
-          const D = deckOf(b), di = Math.floor((ms - ps * b.c * 0.5) / b.c), dj = Math.floor((mt - pt * b.c * 0.5) / b.c), onD = b.kind === 'slab' && di >= 0 && dj >= 0 && di < b.ni && dj < b.nj && !!D[dj * b.ni + di];
-          const upA = onD ? 10 * S : 0, ovA = onD ? 0 : over, L = L0 + th, cs = ms + ps * th / 2, ct = mt + pt * th / 2, [x, z] = toWorld(b, cs, ct);
-          const [wx0, wz0] = toWorld(b, s0, t0), [wx1, wz1] = toWorld(b, s1, t1), yawC = Math.atan2(-(wz1 - wz0), wx1 - wx0);
-          Q.setFromAxisAngle(_Y, yawC);
-          const bh = 150 * S, aB = this.beltBoards.geometry.attributes.aBoard;
-          for (let y0 = b.top - ovA; y0 < b.top + b.H + upA - 1e-5; y0 += bh + 0.4 * S) {
-            if (shown++ >= lim) break;
-            const hh = Math.min(bh, b.top + b.H + upA - y0);
-            this.beltBoards.setMatrixAt(nbb, m.compose(P.set(x, y0 + hh / 2, z), Q, Sv.set(L, hh, th)));
-            aB.setXYZ(nbb, rnd(), Math.floor(rnd() * 8) / 8, (L * MODEL_SCALE) / 1.87);
-            this.owner.beltBoards[nbb++] = b.id ?? null;
-          }
-          arcAcc += L0;
-          if (onD && arcAcc >= 600 * S && nw < this.max.wood - 3) {
-            arcAcc -= 600 * S;
-            const ht = Math.min(250 * S, 0.85 * (b.H + upA)), hz = 225 * S, vt = ht - 25 * S, ofs = th / 2 + hz / 2, [sx, sz] = toWorld(b, ms + ps * ofs, mt + pt * ofs);
-            const [nx0, nz0] = toWorld(b, ms + ps, mt + pt), [cx0, cz0] = toWorld(b, ms, mt), out = Math.sin(yawC) * (nx0 - cx0) + Math.cos(yawC) * (nz0 - cz0), ph = Math.atan2(hz, vt);
-            const Qk = Q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), out > 0 ? -ph : ph));
-            this.wood.setMatrixAt(nw, m.compose(P.set(sx, b.top + (ht + 25 * S) / 2, sz), Qk, Sv.set(50 * S, Math.hypot(hz, vt), 50 * S))); this.owner.wood[nw++] = b.id ?? null;
-            const [fx, fz] = toWorld(b, ms + ps * (th / 2 + 250 * S), mt + pt * (th / 2 + 250 * S));
-            this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(200 * S, 50 * S, 50 * S))); this.owner.wood[nw++] = b.id ?? null;
-          }
-          continue;
-        }
+        // (a rounded corner's chords: the bent plywood band below draws that edge)
+        if (b.round && Math.abs(s1 - s0) > 1e-7 && Math.abs(t1 - t0) > 1e-7 && b.round.some(([cs, ct, , qs, qt]) => ((s0 + s1) / 2 - cs) * qs > 0 && ((t0 + t1) / 2 - ct) * qt > 0)) continue;
         // (a follow slab's free edge — the deck under it, no wall: the board stands ON the plywood, H + 10, braced to it (the realist 384);
         // over a wall it laps 100 down its face as ever)
         const onDeck = b.kind === 'slab' && b.follow && (() => { const D = deckOf(b), i = Math.floor(((s0 + s1) / 2 - ns * b.c * 0.5) / b.c), j = Math.floor(((t0 + t1) / 2 - nt * b.c * 0.5) / b.c); return i >= 0 && j >= 0 && i < b.ni && j < b.nj && !!D[j * b.ni + i]; })();
@@ -783,18 +804,22 @@ export class WallView {
         const n = Math.max(1, Math.round(L / (600 * S)));
         // (on the deck — the realist 384-2: a cleat 50 × 50 along the board on the plywood, its axis 250 off the board's face, nailed down;
         // a brace 50 × 50 from the board 250 up (≥ 0,6 of it) down to the cleat, about 45°, ~300 long, every 600 and 100 in from the ends)
+        const htB = 0.75 * (b.H + up), cleatO = th / 2 + htB + 25 * S;   // (the brace: 3/4 up the board, as far out — 45°; the cleat at its foot)
         if (onDeck && nw < this.max.wood - 2) {
-          const [fx, fz] = toWorld(b, cs + ns * (th / 2 + 250 * S), ct + nt * (th / 2 + 250 * S));
+          const [fx, fz] = toWorld(b, cs + ns * cleatO, ct + nt * cleatO);
           this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(along ? L : 50 * S, 50 * S, along ? 50 * S : L))); this.owner.wood[nw++] = b.id ?? null;
         }
+        // (an end at an inside corner of the outline: no brace within 300 of it — it would go into the other edge's board (the realist 385))
+        const P2 = b.kind === 'slab' ? plan(b) : null, inP = (s2, t2) => { const i = Math.floor(s2 / b.c), j = Math.floor(t2 / b.c); return !!P2 && i >= 0 && j >= 0 && i < b.ni && j < b.nj && !!P2.mask[j * b.ni + i]; };
+        const conc = [[s0, t0, -1], [s1, t1, 1]].map(([es, et, sg]) => (along ? inP(es + sg * b.c / 2, et + nt * b.c / 2) : inP(es + ns * b.c / 2, et + sg * b.c / 2)));
         if (onDeck) for (let k = 0; k <= n && nw < this.max.wood - 2; k++) {
-          const ht = Math.min(250 * S, 0.85 * (b.H + up)),   // (250 up: 225 out on 225 — 45°, the realist 384-3)
-           hz = 225 * S, vt = ht - 25 * S, f = k / n - 0.5, ofs = th / 2 + hz / 2;
+          const ht = htB, hz = htB, vt = ht, f = k / n - 0.5, ofs = th / 2 + hz / 2;   // (3/4 of the board up, as far out: 45°, its top under the board's — the realist 385)
+          if ((conc[0] && (f + 0.5) * (L - 200 * S) + 100 * S < 300 * S) || (conc[1] && (0.5 - f) * (L - 200 * S) + 100 * S < 300 * S)) continue;
           const ss = cs + (along ? f * (L - 200 * S) : 0) + ns * ofs, tt = ct + (along ? 0 : f * (L - 200 * S)) + nt * ofs, [sx, sz] = toWorld(b, ss, tt);
           // (its top against the board, its foot out: tilted from the board's local z, whichever way that is to the outward normal)
           const th0 = along ? yaw : yaw + Math.PI / 2, [nx0, nz0] = toWorld(b, cs + ns, ct + nt), [cx0, cz0] = toWorld(b, cs, ct), out = Math.sin(th0) * (nx0 - cx0) + Math.cos(th0) * (nz0 - cz0), ph = Math.atan2(hz, vt);
           const Qk = Q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), out > 0 ? -ph : ph));
-          this.wood.setMatrixAt(nw, m.compose(P.set(sx, b.top + (ht + 25 * S) / 2, sz), Qk, Sv.set(50 * S, Math.hypot(hz, vt), 50 * S))); this.owner.wood[nw++] = b.id ?? null;
+          this.wood.setMatrixAt(nw, m.compose(P.set(sx, b.top + ht / 2, sz), Qk, Sv.set(50 * S, Math.hypot(hz, vt), 50 * S))); this.owner.wood[nw++] = b.id ?? null;
         }
         for (let k = 0; k <= n && !b.lform && !onDeck; k++) {
           const f = k / n - 0.5, ss = cs + (along ? f * (L - 60 * S) : 0) + ns * (th / 2 + 20 * S), tt = ct + (along ? 0 : f * (L - 60 * S)) + nt * (th / 2 + 20 * S);
@@ -802,6 +827,7 @@ export class WallView {
           this.wood.setMatrixAt(nw, m.compose(P.set(sx, yc0 + 15 * S, sz), Q, Sv.set(40 * S, hh0 + 30 * S, 40 * S))); this.owner.wood[nw++] = b.id ?? null;
         }
       }
+      if (b.round && b.kind === 'slab' && rv >= 1) nw = this._arcForm(b, nw);
       // (an upstand's two boards tied over the top: a batten across every 500 mm, nailed to both — the realist)
       if (slabU && shown >= lim && rv >= 1) for (const [a0, a1, l, hw, par] of b.segs || []) {
         const n = Math.max(1, Math.round((a1 - a0) / (500 * S)));
@@ -1020,6 +1046,7 @@ export class WallView {
     }
     // the ring beams: a surface over the cells (the corners: the mean of the cells round
     // them), its sides down to the masonry where the plan ends (seen once stripped)
+    const arcSide = [];   // (a rounded corner's face: its vertices' normals along the radius — smooth, not a face a chord: the realist 385)
     for (const b of this.objects.all('belt')) {
       const live = this.beltLive?.get(b.id), lv = live?.lv ?? b.lv, sw = live?.sm ?? b.sm ?? [];
       if (!lv.some((h) => h > 0.3)) continue;
@@ -1046,7 +1073,7 @@ export class WallView {
         // the sides where the ring ends — and where a span's deeper beam meets its support
         const nbIJ = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]];
         [[P.nb[k][0], [i + 1, j], [i + 1, j + 1]], [P.nb[k][1], [i, j + 1], [i, j]], [P.nb[k][2], [i + 1, j + 1], [i, j + 1]], [P.nb[k][3], [i, j], [i + 1, j]]].forEach(([q, e0, e1], n) => {
-          if (q < 0) { const t0 = vert(...e0), t1 = vert(...e1), b0 = vert(...e0, dr), b1 = vert(...e1, dr); idx.push(t0, b0, t1, t1, b0, b1); own.push(b.id, b.id); return; }
+          if (q < 0) { const t0 = vert(...e0), t1 = vert(...e1), b0 = vert(...e0, dr), b1 = vert(...e1, dr); idx.push(t0, b0, t1, t1, b0, b1); own.push(b.id, b.id); if (b.round) arcSide.push([b, t0, t1, b0, b1]); return; }
           const dn = -dropAt(...nbIJ[n]);
           if (dn > dr + 1) { const t0 = vert(...e0, dn), t1 = vert(...e1, dn), b0 = vert(...e0, dr), b1 = vert(...e1, dr); idx.push(t0, b0, t1, t1, b0, b1); own.push(b.id, b.id); }
         });
@@ -1101,6 +1128,15 @@ export class WallView {
     g.setAttribute('aSm', new THREE.Float32BufferAttribute(ws, 1));
     g.setIndex(idx);
     g.computeVertexNormals();
+    if (arcSide.length) {
+      const N = g.attributes.normal;
+      for (const [b, ...vs] of arcSide) for (const v of vs) {
+        const x = pos[v * 3], z = pos[v * 3 + 2], [ps, pt] = toFrame(b, x, z), Z = b.round.find(([cs, ct, , qs, qt]) => (ps - cs) * qs > -1e-9 && (pt - ct) * qt > -1e-9);
+        if (!Z || Math.abs(Math.hypot(ps - Z[0], pt - Z[1]) - Z[2]) > 3e-4) continue;
+        const [cx, cz] = toWorld(b, Z[0], Z[1]), l = Math.hypot(x - cx, z - cz); N.setXYZ(v, (x - cx) / l, 0, (z - cz) / l);
+      }
+      N.needsUpdate = true;
+    }
     this.fill.geometry.dispose();
     this.fill.geometry = g;
     this.fill.visible = idx.length > 0;

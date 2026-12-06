@@ -11,6 +11,21 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const S = 1 / 1000 / MODEL_SCALE, MM = (v) => v * S;
 const _Y = new THREE.Vector3(0, 1, 0);
 
+// a convex polygon [[s, t]…] cut to a rectangle (Sutherland–Hodgman, the four sides)
+function clipRect(poly, s0, t0, s1, t1) {
+  let out = poly;
+  for (const [ax, lim, keepHi] of [[0, s0, true], [0, s1, false], [1, t0, true], [1, t1, false]]) {
+    const res = [], inn = (p) => (keepHi ? p[ax] >= lim : p[ax] <= lim);
+    for (let i = 0; i < out.length; i++) {
+      const P = out[i], Q = out[(i + 1) % out.length], ip = inn(P), iq = inn(Q);
+      if (ip) res.push(P);
+      if (ip !== iq) { const u = (lim - P[ax]) / (Q[ax] - P[ax]), X = [P[0] + (Q[0] - P[0]) * u, P[1] + (Q[1] - P[1]) * u]; X[ax] = lim; res.push(X); }
+    }
+    out = res; if (!out.length) break;
+  }
+  return out;
+}
+
 export class SlabFormView {
   constructor(group, tex) {
     this.group = group;
@@ -65,7 +80,23 @@ export class SlabFormView {
       const F = slabForm(b, (x, z) => floor(x, z, b.top - MM(500)), below, (this.boxes?.() || []).filter((q) => Math.abs(q.top - b.top) < MM(60))), yaw = Math.atan2(-b.u[1], b.u[0]), ux = b.u[0], uz = -b.u[1];
       // the pieces: plywood sheets 1220 × 2440, beams cut to their stock lengths (2,45 / 3,9 m), the props
       const items = [], SH = [MM(1220), MM(2440)];
-      for (const [s0, t0, s1, t1] of F.deck) for (let s = s0; s < s1 - MM(1); s += SH[0]) for (let t = t0; t < t1 - MM(1); t += SH[1]) items.push({ k: 'deck', r: [s, t, Math.min(s1, s + SH[0]), Math.min(t1, t + SH[1])] });
+      if (F.deckPolys) {
+        // (a slab round the plan's steps / with rounded corners: one grid of sheets over the whole deck — each sheet the part of the deck
+        // under it (its pieces drawn as one, no joint between them), 1 mm off the next sheet; a curved edge cut smooth — the realist 385)
+        const sheets = new Map();
+        for (const poly of F.deckPolys) {
+          const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]);
+          for (let gi = Math.floor(Math.min(...xs) / SH[0]); gi * SH[0] < Math.max(...xs) - MM(0.5); gi++) for (let gj = Math.floor(Math.min(...ys) / SH[1]); gj * SH[1] < Math.max(...ys) - MM(0.5); gj++) {
+            const S0 = gi * SH[0], T0 = gj * SH[1], g = MM(1), pc = clipRect(poly, S0 + g, T0 + g, S0 + SH[0] - g, T0 + SH[1] - g);
+            if (pc.length < 3) continue;
+            const key = gi + ':' + gj; (sheets.get(key) || sheets.set(key, { S0, T0, pcs: [] }).get(key)).pcs.push(pc);
+          }
+        }
+        for (const { S0, T0, pcs } of sheets.values()) {
+          const xs = pcs.flat().map((q) => q[0]), ys = pcs.flat().map((q) => q[1]);
+          items.push({ k: 'deck', r: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], pcs, sheet: [S0, T0] });
+        }
+      } else for (const [s0, t0, s1, t1] of F.deck) for (let s = s0; s < s1 - MM(1); s += SH[0]) for (let t = t0; t < t1 - MM(1); t += SH[1]) items.push({ k: 'deck', r: [s, t, Math.min(s1, s + SH[0]), Math.min(t1, t + SH[1])] });
       const cut = (list, yTop, L) => { for (const [s0, t0, s1, t1, tim] of list) { const len = Math.hypot(s1 - s0, t1 - t0), n = Math.max(1, Math.ceil(len / L)); for (let q = 0; q < n; q++) items.push({ k: 'beam', r: [s0 + (s1 - s0) * q / n, t0 + (t1 - t0) * q / n, s0 + (s1 - s0) * (q + 1) / n, t0 + (t1 - t0) * (q + 1) / n], yTop, tim: !!tim }); } };
       cut(F.sec, F.yDeck, MM(2450)); cut(F.prim, F.ySec, MM(3900));
       for (const [x, z, f0, top, alongT] of F.props) items.push({ k: 'prop', x, z, f0, top, sy: alongT ? Math.PI / 2 : 0 });
@@ -144,8 +175,28 @@ export class SlabFormView {
         quad(v(0, yB), v(1, yB), v(2, yB), v(3, yB), top && [edge, edge, edge, edge]);   // underside
         for (let k = 0; k < 4; k++) { const k2 = (k + 1) % 4; quad(v(k, yB), v(k2, yB), v(k2, yT), v(k, yT), top && [edge, edge, edge, edge]); }
       };
+      // (a sheet of pieces: each piece a prism — the top, the underside, its sides; the atlas by the sheet's own place)
+      const prism = (pc, yT, yB, dx, dy, dz, U, V, edge) => {
+        const w = pc.map(([s2, t2]) => toWorld(b, s2, t2)).map(([x, z]) => [x + dx, z + dz]), o = pos.length / 3, n = w.length;
+        for (const [k, [x, z]] of w.entries()) { pos.push(x, yT + dy, z); uv.push(...(U ? [U(pc[k][0]), V(pc[k][1])] : [x / sheet, z / sheet])); }
+        for (const [x, z] of w) { pos.push(x, yB + dy, z); uv.push(...(edge || [x / sheet, z / sheet])); }
+        // (the frame's s, t is right-handed in plan as toWorld turns it: the fan wound so the top faces up)
+        for (let k = 1; k < n - 1; k++) { idx.push(o, o + k + 1, o + k); idx.push(o + n, o + n + k, o + n + k + 1); }
+        for (let k = 0; k < n; k++) { const k2 = (k + 1) % n; quad([w[k][0], yB + dy, w[k][1]], [w[k2][0], yB + dy, w[k2][1]], [w[k2][0], yT + dy, w[k2][1]], [w[k][0], yT + dy, w[k][1]], edge && [edge, edge, edge, edge]); }
+      };
       for (const it of items) {
         if (it.k !== 'deck') continue;
+        if (it.pcs) {
+          const ps = pose(it), [S0, T0] = it.sheet, dx = ps ? ps.p[0] - it.at[0] : 0, dz = ps ? ps.p[2] - it.at[2] : 0, dy = ps ? ps.p[1] - it.at[1] : 0;
+          let U = null, V = null, edge = null;
+          if (this.atlas) {
+            const h = Math.abs(Math.sin((Math.round(S0 / MM(10)) * 12.9898 + Math.round(T0 / MM(10)) * 78.233 + (b.id || 0) * 3.7)) * 43758.5453) % 1, cell = Math.floor(h * 4), flip = h * 8 % 2 > 1;
+            const cu = (cell % 2) * 0.5, cv = Math.floor(cell / 2) * 0.5;
+            U = (sv) => cu + (flip ? 1 - (sv - S0) / SH[0] : (sv - S0) / SH[0]) * 0.5; V = (tv) => cv + (flip ? 1 - (tv - T0) / SH[1] : (tv - T0) / SH[1]) * 0.5; edge = [cu + 0.002, cv + 0.002];
+          }
+          for (const pc of it.pcs) prism(pc, b.top, F.yDeck, dx, dy, dz, U, V, edge);
+          continue;
+        }
         // (each sheet 1 mm in from its neighbours: the joint between them, dark)
         const g = MM(1), [s0, t0, s1, t1] = it.r, cs = [[s0 + g, t0 + g], [s1 - g, t0 + g], [s1 - g, t1 - g], [s0 + g, t1 - g]].map(([s2, t2]) => toWorld(b, s2, t2)), ps = pose(it);
         let top = null, edge = null;
