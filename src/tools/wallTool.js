@@ -8,7 +8,7 @@ import { placeLintel, placeProp, placeLintelForm, uRun, cageRec, uStrength } fro
 import { Squeeze, FAT } from './mortarSqueeze.js';
 import { findBelt, beltContains, beltCage, beltsOverlap, toWorld, toFrame, beltStuds, rle } from './belt.js';
 import { COL_SECS, secOf, castDone } from '../world/columns.js';
-import { findSlab, slabCage, isSlab, cantText, cantsOf, SLAB, slabHole } from './slab.js';
+import { findSlab, slabCage, isSlab, cantText, roundText, cantsOf, SLAB, slabHole } from './slab.js';
 import { findUpstand, UPSTAND } from './upstand.js';
 import { PALLETS } from '../core/budget.js';
 import { findOpenings, findCorners, openingAt, recessAt, bayRejects } from './windowFit.js';
@@ -174,19 +174,19 @@ export class WallTool {
       if (!u) return false;
       const p0 = new THREE.Vector3(u.x, u.top, u.z), [ps, pt] = toFrame(sl, p.x, p.z), C = sl.clip || [0, 0, sl.ni * sl.c, sl.nj * sl.c];
       const side = [[1, 0, C[2] - ps], [-1, 0, ps - C[0]], [0, 1, C[3] - pt], [0, -1, pt - C[1]]].reduce((a, b) => (b[2] < a[2] ? b : a));
-      const had = (a, b) => (cantsOf(sl).find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2], G = this._slabOpts(), reshape = (sl.shape || 'walls') !== G.shape;
+      const had = (a, b) => (cantsOf(sl).find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2], G = this._slabOpts(), reshape = (sl.shape || 'walls') !== G.shape || (sl.roundR || 0) !== G.round;
       const f = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, reshape ? had(a, b) : all ? mm : a === side[0] && b === side[1] ? mm : had(a, b)]);
       if (!reshape && f.every(([a, b, v]) => v === had(a, b))) { app.ui.toast(mm ? `Здесь уже ${cantText(sl)} — другая длина: ползунок «Свес»` : 'Здесь свеса нет — длина свеса: ползунок «Свес»'); return true; }
       const B = findSlab(app, p0, null, null, 0, { ...G, fcants: f });
       if (!B) return false;
       app.sfx?.seq?.(['plank', 'plank', 'hammer_nail']); app.journal.act('slab-form', {}, app.clock, () => { app.objects.remove(sl.id); app.objects.add(B.rec); });
-      app.ui.toast(reshape ? `Перекрытие ${G.shape === 'solid' ? 'прямоугольником' : 'по контуру стен'}: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}` : `Свес перекрытия изменён: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}`);
+      app.ui.toast(reshape ? `Перекрытие ${G.shape === 'solid' ? 'прямоугольником' : 'по контуру стен'}: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}${roundText(B.rec, G.round)}` : `Свес перекрытия изменён: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}${roundText(B.rec, G.round)}`);
       return true;
     }
     const B = this._slabAt(p, null, null);
     if (!B || B.exists || B.replace) return false;
     app.sfx?.seq?.(['pipe', 'pipe', 'plank', 'plank', 'hammer_nail']); app.journal.act('slab-form', {}, app.clock, () => app.objects.add(B.rec));
-    app.ui.toast(`Опалубка перекрытия: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}; фанера на балках и стойках, по краю доски, толщина плиты ${Math.round(B.rec.H / MM(1))} мм — теперь каркас («Каркас»), потом бетон шлангом`);
+    app.ui.toast(`Опалубка перекрытия: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}${roundText(B.rec, app.settings.slabRound || 0)}; фанера на балках и стойках, по краю доски, толщина плиты ${Math.round(B.rec.H / MM(1))} мм — теперь каркас («Каркас»), потом бетон шлангом`);
     return true;
   }
 
@@ -206,7 +206,7 @@ export class WallTool {
       if (Math.abs(old.u[0] - B0.rec.u[0]) > 1e-6 || Math.abs(old.u[1] - B0.rec.u[1]) > 1e-6) return B0;
       const C = cantsOf(old), had = (a, b) => (C.find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2];
       // (another shape picked in the menu: the shape changes, its overhangs kept)
-      if ((old.shape || 'walls') !== G.shape) { const B = findSlab(app, p, scr, fing, 0, { ...G, fcants: four(had) }); return B ? { ...B, exists: false, replace: old.id } : B0; }
+      if ((old.shape || 'walls') !== G.shape || (old.roundR || 0) !== G.round) { const B = findSlab(app, p, scr, fing, 0, { ...G, fcants: four(had) }); return B ? { ...B, exists: false, replace: old.id } : B0; }
       const f = all ? four(() => mm) : four((a, b) => (a === B0.side[0] && b === B0.side[1] ? mm : had(a, b)));
       if (f.every(([a, b, v]) => v === had(a, b))) return { ...B0, why: all ? (mm ? `Здесь опалубка перекрытия уже стоит, ${cantText(old)}` : 'Здесь опалубка перекрытия уже стоит, без свеса') : 'Здесь опалубка перекрытия уже стоит — свес меняется касанием у той стороны (ползунок «Свес»)' };
       const B = findSlab(app, p, scr, fing, 0, { ...G, fcants: f });
@@ -217,7 +217,8 @@ export class WallTool {
   }
   // the slab's shape from the menu (the owner, 2026-12-05: «чтобы я мог сам выбрать — по контуру стен или сплошным»): 'walls' — the walls'
   // own outline, steps and all; 'solid' — the rectangle of their outer faces; the overhang follows the outline either way (`follow`)
-  _slabOpts() { return { follow: true, shape: this.app.settings.slabShape === 'solid' ? 'solid' : 'walls' }; }
+  // (round — the corners' radius, mm (the owner, 2026-12-06: the curved villas); 0 — square)
+  _slabOpts() { return { follow: true, shape: this.app.settings.slabShape === 'solid' ? 'solid' : 'walls', round: Math.max(0, this.app.settings.slabRound || 0) }; }
 
 
   _holding() { for (const w of Object.values(this.works)) if (w !== this.rwin && this._held(w)) return w; return null; }

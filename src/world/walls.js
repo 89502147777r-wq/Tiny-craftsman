@@ -726,10 +726,43 @@ export class WallView {
       // (a terrace's upstand: the outer board laps down the slab's edge; a board over the slab stands on it — over 0, never in the concrete)
       const slabU = b.kind === 'upstand' ? O.get(b.slab) : null, slabP = slabU ? plan(slabU) : null;
       const onSlab = (s, t) => { if (!slabP) return false; const i = Math.floor(s / slabU.c), j = Math.floor(t / slabU.c); return i >= 0 && j >= 0 && i < slabU.ni && j < slabU.nj && !!slabP.mask[j * slabU.ni + i]; };
+      let arcAcc = 300 * S;   // (along a rounded corner's arc: a brace every 600 of it)
       for (const [s0, t0, s1, t1, ns, nt] of faces) {
         if (shown >= lim) break;
         if (nw >= this.max.wood - 40 || nbb >= this.max.beltBoards - 4) break;
         if ((ns < 0 && cl[0]) || (ns > 0 && cl[1])) continue;
+        // a rounded corner's edge (b.round — snapS put the ends on the arc): a board bent round it, drawn as its chords — each turned
+        // along its chord, out from the arc's centre, a hair longer (no gaps on the outside); on the deck, a brace every 600 of the arc
+        // with a block under its foot (the realist 384's brace: 250 up, 225 out)
+        const arcC = b.round && Math.abs(s1 - s0) > 1e-7 && Math.abs(t1 - t0) > 1e-7 ? b.round.find(([cs, ct, , qs, qt]) => ((s0 + s1) / 2 - cs) * qs > 0 && ((t0 + t1) / 2 - ct) * qt > 0) : null;
+        if (arcC) {
+          const L0 = Math.hypot(s1 - s0, t1 - t0); if (L0 < 0.5 * S) continue;
+          const ms = (s0 + s1) / 2, mt = (t0 + t1) / 2, Cn = arcC;
+          let ps = ms - Cn[0], pt = mt - Cn[1]; { const l = Math.hypot(ps, pt) || 1; ps /= l; pt /= l; }
+          const D = deckOf(b), di = Math.floor((ms - ps * b.c * 0.5) / b.c), dj = Math.floor((mt - pt * b.c * 0.5) / b.c), onD = b.kind === 'slab' && di >= 0 && dj >= 0 && di < b.ni && dj < b.nj && !!D[dj * b.ni + di];
+          const upA = onD ? 10 * S : 0, ovA = onD ? 0 : over, L = L0 + th, cs = ms + ps * th / 2, ct = mt + pt * th / 2, [x, z] = toWorld(b, cs, ct);
+          const [wx0, wz0] = toWorld(b, s0, t0), [wx1, wz1] = toWorld(b, s1, t1), yawC = Math.atan2(-(wz1 - wz0), wx1 - wx0);
+          Q.setFromAxisAngle(_Y, yawC);
+          const bh = 150 * S, aB = this.beltBoards.geometry.attributes.aBoard;
+          for (let y0 = b.top - ovA; y0 < b.top + b.H + upA - 1e-5; y0 += bh + 0.4 * S) {
+            if (shown++ >= lim) break;
+            const hh = Math.min(bh, b.top + b.H + upA - y0);
+            this.beltBoards.setMatrixAt(nbb, m.compose(P.set(x, y0 + hh / 2, z), Q, Sv.set(L, hh, th)));
+            aB.setXYZ(nbb, rnd(), Math.floor(rnd() * 8) / 8, (L * MODEL_SCALE) / 1.87);
+            this.owner.beltBoards[nbb++] = b.id ?? null;
+          }
+          arcAcc += L0;
+          if (onD && arcAcc >= 600 * S && nw < this.max.wood - 3) {
+            arcAcc -= 600 * S;
+            const ht = Math.min(250 * S, 0.85 * (b.H + upA)), hz = 225 * S, vt = ht - 25 * S, ofs = th / 2 + hz / 2, [sx, sz] = toWorld(b, ms + ps * ofs, mt + pt * ofs);
+            const [nx0, nz0] = toWorld(b, ms + ps, mt + pt), [cx0, cz0] = toWorld(b, ms, mt), out = Math.sin(yawC) * (nx0 - cx0) + Math.cos(yawC) * (nz0 - cz0), ph = Math.atan2(hz, vt);
+            const Qk = Q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), out > 0 ? -ph : ph));
+            this.wood.setMatrixAt(nw, m.compose(P.set(sx, b.top + (ht + 25 * S) / 2, sz), Qk, Sv.set(50 * S, Math.hypot(hz, vt), 50 * S))); this.owner.wood[nw++] = b.id ?? null;
+            const [fx, fz] = toWorld(b, ms + ps * (th / 2 + 250 * S), mt + pt * (th / 2 + 250 * S));
+            this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(200 * S, 50 * S, 50 * S))); this.owner.wood[nw++] = b.id ?? null;
+          }
+          continue;
+        }
         // (a follow slab's free edge — the deck under it, no wall: the board stands ON the plywood, H + 10, braced to it (the realist 384);
         // over a wall it laps 100 down its face as ever)
         const onDeck = b.kind === 'slab' && b.follow && (() => { const D = deckOf(b), i = Math.floor(((s0 + s1) / 2 - ns * b.c * 0.5) / b.c), j = Math.floor(((t0 + t1) / 2 - nt * b.c * 0.5) / b.c); return i >= 0 && j >= 0 && i < b.ni && j < b.nj && !!D[j * b.ni + i]; })();

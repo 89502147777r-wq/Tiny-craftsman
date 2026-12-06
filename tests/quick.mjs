@@ -2165,6 +2165,23 @@ if (want('2us')) {
           r.edgeBad = r.edgeBad.slice(0, 6); r.supBad = r.supBad.slice(0, 6); r.barsBad = r.barsBad.slice(0, 6); r.prims = P.length; r.props = F.props.length;
           out.form384[cm] = r;
         }
+        // rounded corners (the owner, 2026-12-06): R 2000 asked on 1500 all round — 6 convex corners on it (the arc in the overhang), the
+        // edge on the arc (± 30 mm in/out at 10…80°), every core cell still in the slab, the area less by (1 − π/4)·R² a corner; the outline's
+        // boards' ends on the arc (≤ 1 mm); the plywood to the arc + 280; the bars' ends ≥ 25 inside the arc; on 300 all round — R cut to ≤ 1,03 m
+        // (the arc would cut the walls); without a radius — no record of it (the old slabs as they were)
+        out.round = {};
+        for (const [cm, Rw] of [[1500, 2000], [300, 2000], [1500, 0]]) {
+          const G = A({ follow: true, shape: 'walls', fcants: [[1, 0, cm], [-1, 0, cm], [0, 1, cm], [0, -1, cm]], round: Rw }), b = G.r, G0 = A({ follow: true, shape: 'walls', fcants: [[1, 0, cm], [-1, 0, cm], [0, 1, cm], [0, -1, cm]] });
+          const r = { n: (b.round || []).length, R: (b.round || []).map((q) => Math.round(q[2] / S)), roundR: b.roundR ?? null, arcBad: 0, coreOut: 0, area: G.a, area0: G0.a, boardOff: 0, deckBad: 0, barOut: 0 };
+          for (const [cs, ct, R, qs, qt] of b.round || []) for (let k = 1; k <= 8; k++) { const ang = k / 9 * Math.PI / 2, P = (rr) => B.toWorld(b, cs + qs * Math.cos(ang) * rr, ct + qt * Math.sin(ang) * rr); if (!B.beltContains(b, ...P(R - 60 * S)) || B.beltContains(b, ...P(R + 60 * S))) r.arcBad++; }
+          { const CO = SL.deckOf ? null : null, core = (await import('/src/tools/belt.js')).unrle(b.core, b.ni * b.nj), MK = B.plan(b).mask; for (let k = 0; k < core.length; k++) if (core[k] && !MK[k]) r.coreOut++; }
+          for (const q of B.boardsOf(b)) for (const [ps, pt] of [[q[0], q[1]], [q[2], q[3]]]) for (const [cs, ct, R, qs, qt] of b.round || []) if ((ps - cs) * qs > 1e-9 && (pt - ct) * qt > 1e-9 && Math.abs(Math.hypot(ps - cs, pt - ct) - R) > 1 * S) r.boardOff++;
+          const F = SL.slabForm(b, (x, z) => tc.terrain.heightAt(x, z), null, ub.filter((q) => Math.abs(q.top - b.top) < 60 * S));
+          for (const [cs, ct, R, qs, qt] of b.round || []) { const d = (R + 280 * S) / Math.SQRT2, ps = cs + qs * d, pt = ct + qt * d; if (!F.deck.some(([a0, b0, a1, b1]) => ps >= a0 - 1e-9 && ps <= a1 + 1e-9 && pt >= b0 - 1e-9 && pt <= b1 + 1e-9)) r.deckBad++; }
+          for (const q of SL.slabCage(b, tc.objects).bars) for (const [x, z] of [[q[0], q[2]], [q[3], q[5]]]) { const [ps, pt] = B.toFrame(b, x, z); for (const [cs, ct, R, qs, qt] of b.round || []) if ((ps - cs) * qs > 0 && (pt - ct) * qt > 0 && Math.hypot(ps - cs, pt - ct) > R - 25 * S) r.barOut++; }
+          r.cut = +((r.area0 - r.area) - (b.round || []).reduce((a, q) => a + (1 - Math.PI / 4) * (q[2] / S / 1000) ** 2, 0)).toFixed(2);
+          out.round[`${cm}/${Rw}`] = r;
+        }
       }
       if (k === 'pieces') {
         // from every piece the same slab; the three ways of the owner: flush, an overhang on the side touched (then another), all round
@@ -2215,6 +2232,9 @@ if (want('2us')) {
   check('…its formwork (flush, a side, all round): no prop (its sole) or primary beam in the masonry, every piece of a secondary on two primaries, a beam by a wall on brackets on its face (≤ 2 mm)', o.form.every((r) => r.props > 0 && r.propIn === 0 && r.primIn === 0 && r.secOne === 0 && r.brOff <= 2) && o.form.slice(1).every((r) => r.brackets >= 2), JSON.stringify(o.form));
   check('…a touch on the formwork by a side (not the tray): the overhang there — 400 on the front, one formwork (18,5 + 1,7 m²)', o.tap.slabs === 1 && JSON.stringify(o.tap.cants) === '[[0,1,400]]' && Math.abs(o.tap.area - 20.21) < 0.3, JSON.stringify({ ...o.tap, dbg: o.tapDbg }));
   check('a house with a part standing out (the owner\'s picture): the slab by the walls 55,6 m² (steps kept), as a rectangle 60,6 m²; 300 all round goes round the step — 65,3 m², over the recessed front walls, not in the air before them (the old way put it there)', Math.abs(o.step.walls - 55.59) < 1.5 && Math.abs(o.step.solid - 60.59) < 1.5 && Math.abs(o.step.walls300 - 65.31) < 1.8 && o.step.overRecess && !o.step.airBefore && o.step.oldAir, JSON.stringify(o.step));
+  { const R = o.round || {}, a = R['1500/2000'], b = R['300/2000'], z = R['1500/0'];
+    check('rounded corners R 2000 on 1500 all round: 6 corners on it (two of the projection R 1000 — its side 1 m to the step), the edge on the arc, the walls untouched, area less by (1 − π/4)·R² a corner (± 0,2 m²), boards on the arc, plywood to the arc + 280, bars ≥ 25 inside it; on 300 — R ≤ 1030 (the arc would cut the walls); no radius — no record',
+      a && a.n === 6 && JSON.stringify(a.R.slice().sort((p, q) => p - q)) === '[1000,1000,2000,2000,2000,2000]' && !a.arcBad && !a.coreOut && Math.abs(a.cut) <= 0.2 && !a.boardOff && !a.deckBad && !a.barOut && b && b.n === 6 && b.R.every((v) => v <= 1030 && v >= 200) && !b.coreOut && !b.arcBad && z && !z.n && z.roundR == null && z.area === z.area0, JSON.stringify(R)); }
   for (const cm of [300, 1500]) { const r = o.form384?.[cm];
     check(`…${cm} all round (the realist 384, 2 rounds): no hole in the deck, none over the masonry, the plywood ≥ 280 past the edge; one primary a strip ≤ 400 (none within 150), props on a line ≥ 600; every edge = the wall's outer face + ${cm} ± 6; the overhang's primaries parallel to their face, each on ≥ 2 supports ≤ 1,2 m apart, ≤ 300 past them; every secondary on ≥ 2 primaries; no H20 under 1 m; no beams of a level crossing; props ≥ 130 off the masonry, soles along their beam; brackets bolted through the wall; cantilever bars ≥ max(1,5 × ${cm}, 560) past the inner face`,
       r && !r.edgeBad.length && !r.primBad && !r.holes && !r.deckInWall && !r.near150 && !r.props600 && !r.lipBad && (cm <= 400 || r.brackets > 0) && !r.supBad.length && !r.secBad && !r.yellowShort && !r.cross && !r.propIn && !r.soleBad && r.brBolt === r.brackets && !r.barsBad.length, JSON.stringify(r)); }

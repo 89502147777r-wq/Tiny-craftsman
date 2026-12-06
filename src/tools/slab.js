@@ -199,6 +199,31 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     }
     cants = fr.length ? fr : null; cant = null;
   }
+  // rounded corners (the owner, 2026-12-06: the villas of his pictures — a slab's corners on a radius): every convex corner of the outline
+  // on opts.round mm — not more than either edge at it (half, if it ends at another convex corner), and the arc never into the walls' outline (core0): it cuts the overhang
+  // only (no curved masonry in the game) — less overhang, a smaller radius. rnd: [corner vertex i, j, R in cells, qs, qt] (qs, qt — the
+  // way out of the slab at that corner)
+  const rnd = [];
+  if (opts.follow && opts.round > 0) {
+    const inM = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && !!m[j * ni + i], Rw = MM(opts.round) / c;
+    for (let vj = 1; vj < nj; vj++) for (let vi = 1; vi < ni; vi++) {
+      const q = [inM(vi - 1, vj - 1), inM(vi, vj - 1), inM(vi - 1, vj), inM(vi, vj)];
+      if (q.filter(Boolean).length !== 1) continue;
+      const k = q.indexOf(true), si = k % 2 ? 1 : -1, sj = k > 1 ? 1 : -1;   // (the inside cell's way from the vertex)
+      // (the two edges at it: their length while the cells along stay on the outline)
+      let La = 0; while (inM(vi + (si > 0 ? La : -La - 1), vj + (sj > 0 ? 0 : -1)) && !inM(vi + (si > 0 ? La : -La - 1), vj + (sj > 0 ? -1 : 0))) La++;
+      let Lb = 0; while (inM(vi + (si > 0 ? 0 : -1), vj + (sj > 0 ? Lb : -Lb - 1)) && !inM(vi + (si > 0 ? -1 : 0), vj + (sj > 0 ? Lb : -Lb - 1))) Lb++;
+      // (an edge that ends at another convex corner shares itself with it — half; at a step (concave) — all of it)
+      const endA = inM(vi + (si > 0 ? La : -La - 1), vj + (sj > 0 ? 0 : -1)), endB = inM(vi + (si > 0 ? 0 : -1), vj + (sj > 0 ? Lb : -Lb - 1));
+      let Rc = Math.min(Rw, endA ? La : La / 2, endB ? Lb : Lb / 2);
+      // (the arc off the walls' outline: no cell of core0 in the corner's square past the arc)
+      const cutCore = (r) => { for (let a = 0; a < Math.ceil(r); a++) for (let b2 = 0; b2 < Math.ceil(r); b2++) { const i = vi + (si > 0 ? a : -a - 1), j = vj + (sj > 0 ? b2 : -b2 - 1); if (i < 0 || j < 0 || i >= ni || j >= nj || !core0[j * ni + i]) continue; if (Math.hypot(r - a, r - b2) > r - 0.02) return true; } return false; };   // (its corner nearest the slab's — the wall's own corner, not the cell's middle)
+      while (Rc >= 2 && cutCore(Rc)) Rc -= 1;
+      if (Rc < 2) continue;   // (under 200 mm: square)
+      rnd.push([vi, vj, Rc, -si, -sj]);
+      for (let a = 0; a < Math.ceil(Rc); a++) for (let b2 = 0; b2 < Math.ceil(Rc); b2++) { const i = vi + (si > 0 ? a : -a - 1), j = vj + (sj > 0 ? b2 : -b2 - 1); if (Math.hypot(Rc - (a + 0.5), Rc - (b2 + 0.5)) > Rc) m[j * ni + i] = 0; }
+    }
+  }
   // cropped to what is in it
   let a0 = ni, a1 = -1, b0 = nj, b1 = -1;
   for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) if (m[j * ni + i]) { a0 = Math.min(a0, i); a1 = Math.max(a1, i); b0 = Math.min(b0, j); b1 = Math.max(b1, j); }
@@ -212,11 +237,19 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     // the realist 384-2 found a hole 2,7 × 0,3 m in the deck over the projection's opening)
     if (!sup[k] || (wallBx && !wallBx.some((q) => { const [x, z] = toWorld(base, (i + a0 - pad + 0.5) * c + offS, (j + b0 - pad + 0.5) * c + offT), dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.ux + dz * q.uz) <= q.hl + MM(20) && Math.abs(-dx * q.uz + dz * q.ux) <= q.hw + MM(20); }))) deck[j * NI + i] = 1;   // (20: a cell's middle in a joint between blocks is on the wall)
   }
+  // (past a rounded corner's arc: the plywood on, rectangular sheets out to the arc + 300 — the curved edge board stands on it)
+  for (const [vi, vj, Rc, qs, qt] of rnd) for (let a = 0; a < Math.ceil(Rc); a++) for (let b2 = 0; b2 < Math.ceil(Rc); b2++) {
+    const i = vi + (qs < 0 ? a : -a - 1) - a0, j = vj + (qt < 0 ? b2 : -b2 - 1) - b0, r = Math.hypot(Rc - (a + 0.5), Rc - (b2 + 0.5));
+    if (i >= 0 && j >= 0 && i < NI && j < NJ && r > Rc && r <= Rc + MM(300) / c + 0.71) deck[j * NI + i] = 1;   // (any part of the cell within arc + 300)
+  }
   const [ox, oz] = toWorld(base, (a0 - pad) * c + offS, (b0 - pad) * c + offT);
   const rec = {
     type: 'belt', kind: 'slab', o: [+ox.toFixed(6), +oz.toFixed(6)], u: base.u.slice(), c: +c.toFixed(7), ni: NI, nj: NJ,
     mask: rle(mask), deck: rle(deck), top: +T.toFixed(6), H: +MM(opts.H || SLAB.H).toFixed(6), lv: new Array(n).fill(0), sm: new Array(n).fill(0.3), fill: 0, segs: [],
     cant, ...(cants ? { cants } : {}), ...(opts.follow ? { follow: 1 } : {}), ...(opts.shape === 'solid' ? { shape: 'solid' } : {}),
+    // (rounded corners: [centre s, t (the slab's frame), R, qs, qt — the way out]; roundR — the radius asked for)
+    ...(rnd.length ? { round: rnd.map(([vi, vj, Rc, qs, qt]) => [+((vi - a0) * c - qs * Rc * c).toFixed(6), +((vj - b0) * c - qt * Rc * c).toFixed(6), +(Rc * c).toFixed(6), qs, qt]) } : {}),
+    ...(opts.follow && opts.round > 0 ? { roundR: opts.round } : {}),
   };
   rec.clip = slabClip(rec, app.objects.all('unit'), belts);
   if (faceS?.length) {
@@ -647,10 +680,12 @@ export function slabForm(b, floor, below = null, boxes = null) {
     // (per run of free edge cells: a strip 300 wide outward; at a concave corner of the outline the run along s stops 300 short — the strip
     // along t (and its secondaries) has that corner's plywood; no square past a convex corner)
     const inM = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && !!M0[j * ni + i];
+    // (a rounded corner's square: its plywood is the deck cells out to the arc + 300 already (findSlab) — no strips over them)
+    const inRound = (i, j) => (b.round || []).some(([cs, ct, , qs, qt]) => ((i + 0.5) * c - cs) * qs > 0 && ((j + 0.5) * c - ct) * qt > 0);
     for (const [di, dj] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       const alongS = di === 0, nA = alongS ? ni : nj, nN = alongS ? nj : ni;
       for (let q = 0; q < nN; q++) {
-        const cellIn = (a) => (alongS ? [a, q] : [q, a]), free = (a) => { const [i, j] = cellIn(a); return onD(i, j) && !inM(i + di, j + dj); };
+        const cellIn = (a) => (alongS ? [a, q] : [q, a]), free = (a) => { const [i, j] = cellIn(a); return onD(i, j) && inM(i, j) && !inM(i + di, j + dj) && !inRound(i, j); };
         for (let a = 0; a < nA;) {
           if (!free(a)) { a++; continue; }
           const a0 = a; while (a < nA && free(a)) a++;
@@ -710,9 +745,13 @@ export function slabCage(b, objects = null) {
       const x = (k + 0.5) * q, inn = k < N && (alongS ? inside(x, fixed) : inside(fixed, x));
       if (inn && a == null) a = x - q / 2;
       if (!inn && a != null) {
-        const ax = (v) => (alongS ? snapS(b, v, fixed)[0] : snapS(b, fixed, v)[1]), a2 = ax(a), e2 = ax(x - q / 2);   // (to the true faces)
+        // (to the true faces; at a rounded corner — where this line meets the arc, not the cell edge pulled along a radius)
+        // (off: the cover, along the radius — a bar's end that far inside the arc, wherever the line meets it)
+        const arcAx = (v, off = 0) => { for (const [cs, ct, R, qs, qt] of b.round || []) { const [ca, qa, cf, qf] = alongS ? [cs, qs, ct, qt] : [ct, qt, cs, qs]; if ((fixed - cf) * qf > 0 && (v - ca) * qa > 0) { const h = fixed - cf, R2 = R - off; return Math.abs(h) < R2 ? ca + qa * Math.sqrt(R2 * R2 - h * h) : ca; } } return null; };
+        const ax = (v) => arcAx(v) ?? (alongS ? snapS(b, v, fixed)[0] : snapS(b, fixed, v)[1]), a2 = ax(a), e2 = ax(x - q / 2);
         const at = (v) => (alongS ? free(v, fixed) : free(fixed, v)), f0 = at(Math.max(a2, a - q / 2) + c / 2), f1 = at(Math.min(e2, x - q / 2) - c / 2);   // (half a cell in: the true face may lie past the cells' edge)
-        if (e2 - a2 > 2 * cov + MM(100)) out.push([a2 + (f0 ? endF : cov), e2 - (f1 ? endF : cov), a2, e2, f0, f1]);
+        const oA = f0 ? endF : cov, oE = f1 ? endF : cov, aI = arcAx(a, oA) ?? a2 + oA, eI = arcAx(x - q / 2, oE) ?? e2 - oE;
+        if (e2 - a2 > 2 * cov + MM(100) && eI - aI > MM(100)) out.push([aI, eI, a2, e2, f0, f1]);
         a = null;
       }
     }
@@ -875,6 +914,14 @@ export function slabHole(b, x0, z0, x1, z1, notch = false) {
 const EN_ = () => LANG === 'en';
 const cantLen = (mm) => (mm < 1000 ? `${mm} ${EN_() ? 'mm' : 'мм'}` : `${(mm / 1000).toFixed(1).replace('.', EN_() ? '.' : ',')} ${EN_() ? 'm' : 'м'}`);
 const cantWord = (mm) => (mm < 1000 ? (EN_() ? 'overhang' : 'свес') : (EN_() ? 'cantilever' : 'консоль'));
+// the rounded corners in words: «, углы R 1,5 м» — and why smaller than asked (the arc would cut the walls / the edge too short)
+export const roundText = (b, want = 0) => {
+  const en = EN_(), Rs = (b.round || []).map((q) => Math.round(q[2] / MM(100)) / 10), f = (v) => (en ? v.toFixed(1) : v.toFixed(1).replace('.', ','));
+  if (!want) return '';
+  if (!Rs.length) return en ? ', corners square (no room for a radius: more overhang)' : ', углы прямые (скруглить негде: нужен свес больше)';
+  const lo = Math.min(...Rs), hi = Math.max(...Rs), less = hi < want / 1000 - 0.05;
+  return `${en ? ', corners R ' : ', углы R '}${lo === hi ? f(lo) : f(lo) + '–' + f(hi)} ${en ? 'm' : 'м'}${less ? (en ? ' (less than asked: the arc would cut the walls — more overhang)' : ' (меньше заданного: дуга резала бы стены — нужен свес больше)') : ''}`;
+};
 export const cantText = (b) => {
   const C = cantsOf(b);
   if (!C.length) return EN_() ? 'no overhang' : 'без свеса';
