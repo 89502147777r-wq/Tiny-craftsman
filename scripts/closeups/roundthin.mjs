@@ -19,7 +19,7 @@ export async function setup() {
   Object.assign(st, { slabShape: 'walls', slabSides: 'one', slabCant: 0, slabRound: 0 });
   for (let k = 0; k < 4; k++) tc.simulate(0.05);
   window.__ubox = { area: B?.area, cants: B?.rec.cants };
-  return { all: [0, top, MM(500)], arc: [MM(3857), top - MM(300), MM(-2857)], arcF: [MM(-3857), top - MM(300), MM(2857)], proj: [MM(1657), top - MM(200), MM(3857)] };
+  return { all: [0, top, MM(500)], arc: [MM(4157), top - MM(300), MM(-3157)], arcF: [MM(-4157), top - MM(300), MM(3157)], proj: [MM(1657), top - MM(200), MM(4157)] };
 }
 export const views = [
   { name: 'all, from above a corner', at: 'all', yaw: 0.7, pitch: 0.75, dist: 17 },
