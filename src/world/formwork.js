@@ -48,61 +48,12 @@ export class FormworkView {
     const aB = this.boards.geometry.attributes.aBoard;
     const T = MAT.board.t, H = MAT.board.h;
     this.owner = { boards: [], stakes: [], braces: [] };
+    // (one reckoning of the boards, stakes and braces with the one that puts them up and strips them — runPieces)
     for (const r of runs) {
-      const rnd = mulberry32(r.seed ?? r.id * 7919);   // (the seed: set while the run is put up, so the boards shown then are these ones)
-      const [ax, az] = r.a, [bx, bz] = r.b, [nx, nz] = r.n;
-      const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
-      if (L < 1e-4) continue;
-      const yaw = Math.atan2(-dz, dx);
-      const side = r.inside ? -1 : 1;   // which side of the line the boards are on
-      const count = Math.max(1, Math.ceil((r.y1 - r.y0) / H - 0.2));
-      for (let k = 0; k < count && nb < this.max.boards; k++) {
-        // boards overhang the corners a little, alternating, like real lapped corners
-        // (inside a pit they are cut to the line instead)
-        const over = r.inside ? -T : (k % 2 ? 1 : -1) * T * 0.5 + rnd() * 0.0006;
-        const len = L + T + (r.inside ? over : Math.abs(over));
-        const cx = (ax + bx) / 2 + side * nx * (T / 2) + (dx / L) * (r.inside ? 0 : over * 0.5), cz = (az + bz) / 2 + side * nz * (T / 2) + (dz / L) * (r.inside ? 0 : over * 0.5);
-        // from the ground up; the top board is ripped to the height that is left
-        const bottom = r.y0 + k * (H + 0.00004), h = Math.min(H, r.y1 - bottom);
-        if (h < H * 0.15) break;
-        p.set(cx, bottom + h / 2, cz);
-        q.setFromEuler(e.set(0, yaw, (rnd() - 0.5) * 0.004));
-        s.set(len, h, T);
-        this.boards.setMatrixAt(nb, m.compose(p, q, s));
-        // which plank of the photo, and how much of it this board shows
-        aB.setXYZ(nb, rnd(), Math.floor(rnd() * BOARD_ROWS) / BOARD_ROWS + BOARD_IN, (len * MODEL_SCALE) / BOARD_TILE);   // (one plank of the photo along the board, its own one)
-        this.owner.boards[nb] = r.id;
-        nb++;
-      }
-      // stakes on the outside every 0.8 m (at least at both ends); none against a pit wall
-      const nSt = r.inside ? 0 : Math.max(2, Math.round(L / MAT.stake.step) + 1);
-      for (let k = 0; k < nSt && ns < this.max.stakes; k++) {
-        const t = nSt === 1 ? 0.5 : (0.06 + 0.88 * k / (nSt - 1));
-        const x = ax + dx * t + nx * (T + MAT.stake.s / 2), z = az + dz * t + nz * (T + MAT.stake.s / 2);
-        const g = this.terrain.inside(x, z) ? this.terrain.heightAt(x, z) : r.y0;
-        const top = r.y1 + 0.0015 * K, bottom = Math.min(g, r.y0) - 0.008 * K;
-        p.set(x, bottom, z);
-        q.setFromEuler(e.set(0, yaw + (rnd() - 0.5) * 0.05, 0));
-        s.set(MAT.stake.s, top - bottom, MAT.stake.s);
-        this.stakes.setMatrixAt(ns, m.compose(p, q, s));
-        this.owner.stakes[ns] = r.id;
-        ns++;
-        // brace: from the stake top down to the ground outside, every second stake
-        if (k % 2 === 0 && nr < this.max.braces) {
-          const reach = (r.y1 - g) + 0.012 * K;
-          const fx = x + nx * reach, fz = z + nz * reach;
-          const fg = this.terrain.inside(fx, fz) ? this.terrain.heightAt(fx, fz) : g;
-          const A = new THREE.Vector3(x + nx * MAT.stake.s * 0.5, top - 0.002, z + nz * MAT.stake.s * 0.5), B = new THREE.Vector3(fx, fg - 0.001, fz);
-          const D = B.clone().sub(A);
-          p.copy(A).add(B).multiplyScalar(0.5);
-          // brace lies in the vertical plane through the stake, wide face sideways
-          const bx2 = D.clone().normalize(), bz2 = new THREE.Vector3().crossVectors(bx2, _y).normalize(), by2 = new THREE.Vector3().crossVectors(bz2, bx2);
-          q.setFromRotationMatrix(_m.makeBasis(bx2, by2, bz2));
-          s.set(D.length(), 0.03 / MODEL_SCALE, 0.025 / MODEL_SCALE);
-          this.braces.setMatrixAt(nr, m.compose(p, q, s));
-          this.owner.braces[nr] = r.id;
-          nr++;
-        }
+      for (const pc of runPieces(r, this.terrain, runs)) {
+        if (pc.k === 'board' && nb < this.max.boards) { this.boards.setMatrixAt(nb, m.compose(pc.p, pc.q, pc.s)); aB.setXYZ(nb, pc.u, pc.v, pc.rep); this.owner.boards[nb] = r.id; nb++; }
+        else if (pc.k === 'stake' && ns < this.max.stakes) { this.stakes.setMatrixAt(ns, m.compose(pc.p, pc.q, pc.s)); this.owner.stakes[ns] = r.id; ns++; }
+        else if (pc.k === 'brace' && nr < this.max.braces) { this.braces.setMatrixAt(nr, m.compose(pc.p, pc.q, pc.s)); this.owner.braces[nr] = r.id; nr++; }
       }
     }
     // stripped formwork: boards flat in a stack on the ground, stakes and braces on top
@@ -187,7 +138,7 @@ const _y = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _v = new THREE.
 // The pieces of one formwork run as they stand (the same layout as the view draws):
 // { k: 'board' | 'stake' | 'brace', p, q, s } — p/q/s as the instance matrices use them
 // (a box centred at p scaled by s; a stake from its point at p up by s.y).
-export function runPieces(r, terrain) {
+export function runPieces(r, terrain, all = null) {
   const out = [], T = MAT.board.t, H = MAT.board.h, e = new THREE.Euler();
   const [ax, az] = r.a, [bx, bz] = r.b, [nx, nz] = r.n;
   const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
@@ -197,13 +148,20 @@ export function runPieces(r, terrain) {
   // (the same draws, in the same order, as the view: the boards seen while the run goes up are the very boards it shows after —
   // each its own plank of the photo, not one picture stretched along a stick — the owner, 2026-11-27)
   const rnd = mulberry32(r.seed ?? (r.id || 0) * 7919);
+  // (a corner: the run meeting this one there; course by course one of the two takes the corner, the other butts against it — lapped,
+  // and never both in the same place: two boards in one place drew their faces in turns, a flicker from every side — the owner, 2026-12-08)
+  const ends = cornerRuns(r, all);
   for (let k = 0; k < count; k++) {
-    const over = r.inside ? -T : (k % 2 ? 1 : -1) * T * 0.5 + rnd() * 0.0006;
-    const len = L + T + (r.inside ? over : Math.abs(over));
-    const cx = (ax + bx) / 2 + side * nx * (T / 2) + (dx / L) * (r.inside ? 0 : over * 0.5), cz = (az + bz) / 2 + side * nz * (T / 2) + (dz / L) * (r.inside ? 0 : over * 0.5);
+    const jit = rnd() * 0.0006;
+    const ext = (q) => { const o = ends[q]; if (!o) return r.inside ? 0 : T * 0.5 + jit;   // (a free end: as it was cut)
+      const own = (k % 2 === 0) === (runKey(r) < runKey(o));
+      return r.inside ? (own ? 0 : -T) : (own ? T : 0); };
+    const eA = ext(0), eB = ext(1), len = L + eA + eB, sh = (eB - eA) / 2;
+    const cx = (ax + bx) / 2 + side * nx * (T / 2) + (dx / L) * sh, cz = (az + bz) / 2 + side * nz * (T / 2) + (dz / L) * sh;
     const bottom = r.y0 + k * (H + 0.00004), h = Math.min(H, r.y1 - bottom);
     if (h < H * 0.15) break;
-    const q = new THREE.Quaternion().setFromEuler(e.set(0, yaw, (rnd() - 0.5) * 0.004)), u = rnd(), v = Math.floor(rnd() * BOARD_ROWS) / BOARD_ROWS + BOARD_IN;
+    rnd();   // (was a tilt along the board: its ends rose 5 mm into the boards above and below — the flicker)
+    const q = new THREE.Quaternion().setFromEuler(e.set(0, yaw, 0)), u = rnd(), v = Math.floor(rnd() * BOARD_ROWS) / BOARD_ROWS + BOARD_IN;
     out.push({ k: 'board', p: new THREE.Vector3(cx, bottom + h / 2, cz), q, s: new THREE.Vector3(len, h, T), u, v, rep: (len * MODEL_SCALE) / BOARD_TILE });
   }
   const nSt = r.inside ? 0 : Math.max(2, Math.round(L / MAT.stake.step) + 1);
@@ -223,6 +181,17 @@ export function runPieces(r, terrain) {
       out.push({ k: 'brace', p: A.clone().add(B).multiplyScalar(0.5), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx2, by2, bz2)), s: new THREE.Vector3(D.length(), 0.03 / MODEL_SCALE, 0.025 / MODEL_SCALE) });
     }
   }
+  return out;
+}
+
+// the runs meeting this one at its ends [at a, at b] (another run with an end there, the same side of the line)
+const runKey = (r) => (r.a[0] + r.b[0]) * 1e3 + (r.a[1] + r.b[1]);
+export function cornerRuns(r, all) {
+  const out = [null, null]; if (!all) return out;
+  const near = (p, q) => Math.abs(p[0] - q[0]) < 1e-4 && Math.abs(p[1] - q[1]) < 1e-4;
+  for (const o of all) { if (o === r || (o.id != null && o.id === r.id) || !!o.inside !== !!r.inside || Math.abs(o.y0 - r.y0) > MAT.board.h) continue;
+    for (const [q, p] of [[0, r.a], [1, r.b]]) if (!out[q] && (near(o.a, p) || near(o.b, p))) { const d1 = [r.b[0] - r.a[0], r.b[1] - r.a[1]], d2 = [o.b[0] - o.a[0], o.b[1] - o.a[1]];
+      if (Math.abs(d1[0] * d2[1] - d1[1] * d2[0]) > 1e-3 * Math.hypot(...d1) * Math.hypot(...d2)) out[q] = o; } }   // (not one going on straight)
   return out;
 }
 

@@ -157,7 +157,7 @@ export class BuildTool {
     const app = this.app, t = app.terrain, mat = app.formView.stakes.material, steps = [], parts = [], up = new THREE.Vector3(0, 1, 0);
     const box = new THREE.BoxGeometry(1, 1, 1), stakeGeo = app.formView.stakes.geometry;
     for (const r of runs) r.seed ??= (Math.random() * 2 ** 31) | 0;   // (its boards drawn now as the view will draw them after)
-    const all = runs.map((r) => runPieces(r, t)), nPieces = all.reduce((a, p) => a + p.length, 0);
+    const near = [...app.objects.all('form').filter((f) => !runs.some((r) => r.id != null && r.id === f.id)), ...runs], all = runs.map((r) => runPieces(r, t, near)), nPieces = all.reduce((a, p) => a + p.length, 0);
     const T = one ? 1 : Math.min(1, 4 / (nPieces * 0.09));
     const mk = (pc) => { const m = pc.k === 'board' ? boardMesh(app.formView.boards.material, pc) : new THREE.Mesh(pc.k === 'stake' ? stakeGeo : box, mat); if (pc.k !== 'board') { m.position.copy(pc.p); m.quaternion.copy(pc.q); m.scale.copy(pc.s); m.castShadow = true; m.userData.keepGeo = true; } m.visible = false; parts.push(m); return m; };
     runs.forEach((r, ri) => {

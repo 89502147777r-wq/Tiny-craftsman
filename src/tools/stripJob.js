@@ -21,7 +21,7 @@ export class StripJob {
     this.pending = app.journal.begin('strip', { outlineId: runs[0].outlineId, runs: runs.length }, app.clock);
     // the pieces as they stand, then the runs are gone from the objects
     const pieces = [];
-    for (const r of runs) for (const pc of runPieces(r, t)) { pc.n = r.inside ? [-r.n[0], -r.n[1]] : r.n; pc.inside = !!r.inside; pieces.push(pc); }
+    const allRuns = app.objects.all('form'); for (const r of runs) for (const pc of runPieces(r, t, allRuns)) { pc.n = r.inside ? [-r.n[0], -r.n[1]] : r.n; pc.inside = !!r.inside; pieces.push(pc); }
     for (const r of runs) app.objects.remove(r.id);
     // the patch of ground the physics needs: the formwork and the stack
     let x0 = spot.x, x1 = spot.x, z0 = spot.z, z1 = spot.z;
