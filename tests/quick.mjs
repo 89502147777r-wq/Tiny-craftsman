@@ -1828,7 +1828,15 @@ if (want('2q')) {
       const alpha = () => { const a = E.teethWorld(new V()), c = E.mouthWorld(new V()), d = a.clone().sub(c); return Math.asin(d.y / d.length()); };
       const curlFor = (want) => { let best = E.curl, bd = 9; for (let c = -1.28; c <= 1.59; c += 0.01) { E.curl = c; E._apply(); const d = Math.abs(alpha() - want); if (d < bd) bd = d, best = c; } E.curl = E.curlGoal = best; E._apply(); return +alpha().toFixed(2); };
       const rel = () => m.position.distanceTo(E.teethWorld(new V()));
-      o.e = { aLow: curlFor(0.35) }; for (let k = 0; k < 15; k++) mt._lumps(1 / 30); const q0 = rel();   /* (taken: over the lip and flat by it in 0,3 s — then it stays while the floor is flat: the realist, 386) */ for (let k = 0; k < 30; k++) mt._lumps(1 / 30); o.e.lowMoveMm = +(Math.abs(rel() - q0) / M * 1000).toFixed(1);
+      o.e = { aLow: curlFor(0.35) };
+      // (the realist, 386: taken — over the lip and flat on the floor: no vertex of it deeper than 5 mm under the floor's plane, no jump > 30 mm a
+      // 1/60 s, flat to the floor within 5° at rest)
+      { const P = new V(), prev = new V(), ed = E.teethWorld(new V()), md = E.mouthWorld(new V()), fd = ed.clone().sub(md), nF = new V().crossVectors(new V().crossVectors(fd, new V(0, 1, 0)), fd).normalize(); if (nF.y < 0) nF.negate();
+        let deep = 0, jump = 0, first = true; const pos = m.geometry.attributes.position;
+        for (let k = 0; k < 30; k++) { mt._lumps(1 / 60); m.updateMatrixWorld(true); if (!first) jump = Math.max(jump, m.position.distanceTo(prev)); prev.copy(m.position); first = false;
+          if (LV.holds.length) for (let i = 0; i < pos.count; i += 3) { P.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const d = P.clone().sub(md).dot(nF); if (P.clone().sub(md).dot(fd.clone().normalize()) < fd.length() * 0.9) deep = Math.max(deep, -d); } }
+        const up = new V(0, 1, 0).applyQuaternion(m.quaternion); o.e.deepMm = +(deep / M * 1000).toFixed(1); o.e.jumpMm = +(jump / M * 1000).toFixed(1); o.e.flatDeg = +(Math.acos(Math.min(1, Math.abs(up.dot(nF)))) * 180 / Math.PI).toFixed(1); o.e.held = LV.holds.length; }
+      const q0 = rel();   /* (taken: over the lip and flat by it in 0,3 s — then it stays while the floor is flat: the realist, 386) */ for (let k = 0; k < 30; k++) mt._lumps(1 / 30); o.e.lowMoveMm = +(Math.abs(rel() - q0) / M * 1000).toFixed(1);
       o.e.aHigh = curlFor(1.0); for (let k = 0; k < 60; k++) mt._lumps(1 / 30); const h = LV.holds[0]; o.e.in = h ? +(h.s / h.len).toFixed(2) : null;
       // (a second one taken, then both tipped out)
       E.curl = E.curlGoal = 0.3; E._apply(); const b2 = E.teethWorld(new V()), [id2] = plate(b2.x + 1.2 * M, b2.z, 0.4, 0.4, 0.08); const m2 = LV.meshes.get(id2); m2.position.copy(b2).y -= 0.02 * M; mt._excCut = true; mt._lumps(1 / 30); mt._excCut = false;
@@ -1921,6 +1929,7 @@ if (want('2q')) {
   check('lumps: the pieces 3–6 of its thicknesses (30 mm; 150 mm — 2,5–6: no wider than the bucket takes)', o.b[0.03] >= 3 && o.b[0.03] <= 6 && o.b[0.15] >= 2.5 && o.b[0.15] <= 6, J(o.b));
   check('lumps: the boom pressed on a 150 mm slab — it bears ≥ 0,3 s (≤ 1,2) with the front up, cracks, the bucket goes down 30–80 mm, the front back down in 0,5 s', o.c.wait >= 0.3 && o.c.wait <= 1.2 && o.c.hMax > 0.005 && o.c.drop >= 30 && o.c.drop <= 80 && o.c.hAfter != null && o.c.hAfter <= 0.005, J(o.c));
   check('lumps: a 0,6 × 0,6 dab that passes the mouth is taken whole (one record), its room in the load; where it lay — a dent 0–8 mm with a grey film off its own volume (≥ 95 % of it left)', o.d.held && o.d.n === 1 && o.d.lumpL > 0.05 && o.d.imprintMm <= 0 && o.d.imprintMm >= -8 && o.d.lumpVolPct >= 95 && o.d.lumpVolPct < 100, J(o.d));
+  check('lumps: taken over the lip and laid flat on the floor — no vertex deeper than 5 mm in the steel (under the floor), no jump > 30 mm a 1/60 s, flat within 5° (the realist, 386)', o.e.held >= 1 && o.e.deepMm <= 5 && o.e.jumpMm <= 30 && o.e.flatDeg <= 5, J(o.e));
   check('lumps: on the teeth while the floor is flat (< 25°: moves < 20 mm), in past ~35°, two taken, tipped slowly they come out one by one (≥ 0,15 s apart)', o.e.lowMoveMm < 20 && o.e.in >= 0.95 && o.e.two === 2 && o.e.outT.length === 2 && o.e.gap >= 0.15, J(o.e));
   check('lumps: a bucket full of soil takes no more (soil + lumps ≤ 1,1 of it)', !o.f.taken, J(o.f));
   check('lumps: shoved by a corner 1 m — turned 15–45°, a windrow ≥ 20 mm before it', Math.abs(o.g.moved) >= 0.8 && o.g.turn >= 15 && o.g.turn <= 45 && o.g.windrowMm >= 20, J(o.g));
