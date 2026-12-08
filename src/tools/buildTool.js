@@ -156,7 +156,7 @@ export class BuildTool {
     const banks = runs.filter((r) => r.bank); for (const r of banks) r.onBank = true;
     if (banks.length) { const top = Math.max(...banks.map((r) => r.y0)) + MM(app.settings.slab); for (const r of runs) { r.y1 = Math.max(r.y1, top); delete r.bank; } }
     this._fitRuns(runs, false, () => {
-      const pack = [...runs]; for (const r of runs) delete r.onBank;   // (every side: a gap under its boards packed — on a bank, on a batter, spanning a dip)
+      const pack = runs.filter((r) => !r.inside); for (const r of runs) delete r.onBank;   // (every side: a gap under its boards packed — on a bank, on a batter, spanning a dip)
       app.journal.act('formwork', { outlineId: o.id }, app.clock, () => { for (const r of runs) app.objects.add(r); for (const r of pack) packBank(app, r); });
       app.ui.toast('Опалубка установлена');
     });
