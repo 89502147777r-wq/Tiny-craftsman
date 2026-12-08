@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { trEn } from '../i18n/i18n.js';
+import { machineButtons } from '../ui/ui.js';
 
 // The film mode (?film=found): a short played out by itself — the work done stage by stage by the
 // same jobs the finger starts, filmed and cut in the game (what is recorded off the screen is the
@@ -266,8 +267,12 @@ export class Director {
     else target = f.target.clone().lerp(g.target, u);
     return { target, yaw: f.yaw + (g.yaw - f.yaw) * u + s.drift * age, pitch: f.pitch + (g.pitch - f.pitch) * u, dist: (f.dist + (g.dist - f.dist) * u) * Math.max(0.3, 1 - s.push * age) * s.k };
   }
+  // a shot whose camera is the game's own (the excavator's cab: the machine tool sets it each step, the eye on the driver's neck)
+  gameView() { const g = this._now(); this._shot({ from: g, goal: g, t0: this.t, dur: 1e-3, drift: 0, push: 0, k: 1, hand: 0, kind: 'game' }); this.gameCam = true; }
   _camera() {
     if (!this.shot) return;
+    if (this.gameCam && this.shot.kind === 'game') { this.look = { blur: 0, scale: 1, white: 0 }; this.canvas.style.filter = ''; this.canvas.style.transform = ''; this.$('.f-flash').style.opacity = 0; return; }
+    this.gameCam = false;
     const v = this._eval(this.shot);
     let blur = 0, scale = 1, white = 0;
     for (const e of [...this.fx]) {
@@ -487,6 +492,7 @@ export class Director {
       this.$('.f-money').classList.toggle('hit', k < 1);
       this.$('.f-money').style.opacity = this.fin != null ? clamp01(1 - (this.t - this.fin) / 0.3) : 1;
     }
+    this._machine();
     if (this.hudPress) { const P = this.hudPress, u = clamp01((this.t - P.t0) / 0.32), k = 1 - 0.14 * Math.sin(Math.PI * u); P.el.style.transform = u < 1 ? `scale(${k.toFixed(3)})` : ''; const f = this.hudEl?.querySelector('.f-fab'); if (f) f.style.transform = u < 1 ? `scale(${(1 + 0.1 * Math.sin(Math.PI * u)).toFixed(3)})` : ''; if (u >= 1) this.hudPress = null; }
     const e = this.$('.f-end');
     if (this.fin != null) { const u = clamp01((this.t - this.fin) / 0.5); e.style.opacity = u; e.querySelector('img').style.transform = `scale(${(0.7 + 0.3 * back(u)).toFixed(3)})`; } else e.style.opacity = 0;
@@ -547,6 +553,36 @@ export class Director {
     if (!on) return;
     const im = (this.logoEl = document.createElement('img')); im.className = 'f-logo'; im.src = 'assets/brand/logo-line-light.png'; im.alt = '';
     this.el.appendChild(im);
+  }
+  // the game's machine controls in the frame (the owner, 2026-12-08: «видно кнопки и видно что это геймплей») — the two joysticks and the
+  // machine's column of buttons, as the game shows them (the recorder draws #film only: the game's own #ui is hidden while filming). The
+  // knobs go as the machine's sticks are (machineTool.stick — what the drive step moves it by), the buttons' words are read from the
+  // game (ui.machineButtons, in English); press(key) — the button lit with a tap before the cut it makes. on false: off
+  machine(on = true) {
+    if (this.mEl) { this.mEl.remove(); this.mEl = null; }
+    this.el.classList.toggle('mach', !!on);
+    if (!on) return;
+    const m = (this.mEl = document.createElement('div')); m.className = 'f-mach';
+    m.innerHTML = '<div class="f-joy l"><i></i></div><div class="f-joy r"><i></i></div><div class="f-mbtns"></div>';
+    this.el.appendChild(m); this._mKey = null;
+  }
+  press(key) {
+    this._machine(true);
+    const b = this.mEl?.querySelector(`.f-mbtns [data-k="${key}"]`); if (!b) return;
+    this.mPress = { el: b, t0: this.t }; (this.presses = this.presses || []).push([+this.t.toFixed(2), key]);
+    this.app.sfx?.play?.('tap', { vol: 0.6 });
+  }
+  _machine(force = false) {
+    const m = this.mEl; if (!m) return;
+    const mt = this.app.machineTool, s = mt.stick || { l: [0, 0], r: [0, 0] };
+    const knob = (el, [x, y]) => { el.style.transform = `translate(${(x * 66).toFixed(1)}%, ${(y * 66).toFixed(1)}%)`; };   // (as the game's: ±34 px of a 52 px knob)
+    const ks = m.querySelectorAll('.f-joy i'); knob(ks[0], s.l); knob(ks[1], s.r);
+    const list = mt.driving ? machineButtons(mt) : [], key = list.map((q) => q.label).join('|');
+    if (force || key !== this._mKey) {
+      this._mKey = key;
+      m.querySelector('.f-mbtns').innerHTML = list.map((q) => `<b data-k="${q.key}">${trEn(q.label)}</b>`).join('');
+    }
+    if (this.mPress) { const P = this.mPress, u = clamp01((this.t - P.t0) / 0.35); const b = m.querySelector(`.f-mbtns [data-k="${P.el.dataset.k}"]`) || P.el; b.classList.toggle('on', u < 1); b.style.transform = u < 1 ? `scale(${(1 - 0.12 * Math.sin(Math.PI * u)).toFixed(3)})` : ''; if (u >= 1) this.mPress = null; }
   }
   // a chip chosen (row, index): it lights up with a short press — the game's hand, without a finger in the frame
   hudPick(row, i) {
