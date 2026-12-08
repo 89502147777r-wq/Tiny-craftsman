@@ -300,7 +300,7 @@ if (want("2fp")) {
       const F = form(o2), runs = tc.objects.all('form');
       let air = 0, stakes = 0;
       for (const r of F) for (const pc of FW.runPieces(r, t, runs)) if (pc.k === 'stake' && !pc.peg) { stakes++; const dn = r.n, x = pc.p.x - dn[0] * (MAT_S / 2 + MM(30)), z = pc.p.z - dn[1] * (MAT_S / 2 + MM(30)); if (t.heightAt(x, z) < pc.p.y + MM(20)) air++; }
-      out.lines.push({ off, bank: F.map((r) => +under(r).toFixed(2)), y0: F.map((r) => mm(r.y0 - floor)), air, stakes });
+      out.lines.push({ off, bank: F.map((r) => +under(r).toFixed(2)), y0: F.map((r) => mm(r.y0 - floor)), ins: F.map((r) => (r.inside ? 1 : 0)), dir: F.map((r) => r.n.join(",")), air, stakes });
       tc.undo(); tc.objects.remove(o2.id);   // (undone: the soil packed under the boards back where it was taken)
     }
     // a rectangle on a 10 % slope (0,4 m over 4 m): no two boards in one place, each corner of each course closed by one board; boards ≤ 6 m,
