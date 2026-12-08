@@ -145,6 +145,13 @@ export class BuildTool {
     }
     const wall = cnt > 0 && out / cnt > y0 + MAT.board.h * 0.5;
     if (!wall && underY != null) y0 = underY;
+    if (wall) {
+      // (down against the wall inside: its bottom from the ground under the board there, inner side — a dip crossing under it spanned)
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), M = Math.max(3, Math.round(L * MODEL_SCALE / 0.1)), si = [];
+      for (let k = 0; k <= M; k++) { const f = (k + 0.5) / (M + 1); let lo = Infinity; for (const d of [MM(2), T * 0.5, T - MM(2)]) { const x = a[0] + (b[0] - a[0]) * f - n[0] * d, z = a[1] + (b[1] - a[1]) * f - n[1] * d; if (t.inside(x, z)) lo = Math.min(lo, t.heightAt(x, z)); } if (lo < Infinity) si.push(lo); }
+      if (si.length > 2) { const lm = [], rm = []; si.forEach((h, k) => (lm[k] = Math.max(h, k ? lm[k - 1] : -Infinity))); for (let k = si.length - 1; k >= 0; k--) rm[k] = Math.max(si[k], k < si.length - 1 ? rm[k + 1] : -Infinity);
+        const okI = si.filter((h, k) => Math.min(lm[k], rm[k]) - h <= MAT.board.h * 0.5); if (okI.length) y0 = Math.min(...okI) - 0.001 * K; }
+    }
     return { type: 'form', a, b, n, y0, y1: Math.max(y1, y0 + MAT.board.h * 0.5), inside: wall || undefined, ...extra };
   }
 
