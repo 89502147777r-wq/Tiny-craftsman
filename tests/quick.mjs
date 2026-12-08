@@ -1798,6 +1798,21 @@ if (want('2q')) {
       const k0 = t.index(-6 * M, -8 * M), ks = []; for (let dz = -10; dz <= 10; dz++) for (let dx = -10; dx <= 10; dx++) { const k = k0 + dz * t.nx + dx; t.orig[k] = t.nat[k]; t.cSpill[k] = 0; t.conc[k] = 0.1 * M; t.cTime[k] = (tc.clock || 0) - 900; ks.push(k); }
       t._concTouch(0, 0, t.rx, t.rz); const bx = t.toWorldX(k0 % t.nx), bz = t.toWorldZ((k0 / t.nx) | 0), bu = tc.objects.add({ type: 'unit', free: true, kind: 'block', p: [bx, t.heightAt(bx, bz) + 0.125 * M, bz], q: [0, 0, 0, 1], s: [0.6 * M, 0.25 * M, 0.3 * M], bedT: 0.003 * M });
       const madeB = mod.scanLumps(tc); o.i = { made: made.length, left, spikeM: spike, crust, base: madeB.length === 0 && ks.every((k) => t.conc[k] > 1e-6) }; tc.objects.remove(bu.id); for (const k of ks) t.conc[k] = 0; t._concTouch(0, 0, t.rx, t.rz); clear(); }
+    // (j) the owner's slab, 2026-12-08: a slab cast in boards, some of its cells marked a spill (whatever marked them) — set, it stays the slab:
+    // no lump cut out of it; and a spill outside its boards, on the open ground by them, is still a lump
+    { clear(); const S = M / 1000, x0 = 4 * M, z0 = -9 * M, x1 = 6 * M, z1 = -7.5 * M, g = t.heightAt(5 * M, -8.2 * M);
+      const ol = tc.objects.add({ type: 'outline', kind: 'rect', x0, z0, x1, z1, depth: 0 }), fs = [];
+      for (const [a, b2, n] of [[[x0, z0], [x0, z1], [-1, 0]], [[x0, z1], [x1, z1], [0, 1]], [[x1, z1], [x1, z0], [1, 0]], [[x1, z0], [x0, z0], [0, -1]]]) fs.push(tc.objects.add({ type: 'form', a, b: b2, n, y0: g, y1: g + 300 * S, outlineId: ol.id }).id);
+      frames(2); t._outside = null; t._enc = null;
+      const inside = [], marked = [];
+      for (let iz = Math.ceil(t.toCellZ(z0)) + 3; iz < t.toCellZ(z1) - 3; iz++) for (let ix = Math.ceil(t.toCellX(x0)) + 3; ix < t.toCellX(x1) - 3; ix++) { const i = iz * t.nx + ix; t.conc[i] = 0.25 * M; t.cBase[i] = 0; t.cTime[i] = (tc.clock || 0) - 900; t.cSpill[i] = 0; inside.push(i); }
+      for (const i of inside) { const ix = i % t.nx, iz = (i / t.nx) | 0; if ((ix % 40 < 8 && iz % 30 < 6) || (ix % 55 > 40 && iz % 23 > 15)) { t.cSpill[i] = 1; marked.push(i); } }
+      const out = []; { const k0 = t.index(5 * M, z1 + 0.5 * M); for (let dz = -4; dz <= 4; dz++) for (let dx = -10; dx <= 10; dx++) { const k = k0 + dz * t.nx + dx; t.orig[k] = t.nat[k]; t.cSpill[k] = 1; t.conc[k] = 0.06 * M; t.cBase[k] = 0; t.cTime[k] = (tc.clock || 0) - 900; out.push(k); } }
+      t._concTouch(0, 0, t.rx, t.rz);
+      const made = mod.scanLumps(tc), lumps = made.map((id) => tc.objects.get(id));
+      const inLumps = lumps.filter((r) => r.x > x0 && r.x < x1 && r.z > z0 && r.z < z1).length, outLumps = lumps.filter((r) => r.z > z1).length;
+      o.j = { marked: marked.length, inLumps, outLumps, slabKept: inside.filter((i) => t.conc[i] > 1e-6).length / inside.length, spillAtIn: inside.filter((i) => t._spillAt(i)).length };
+      for (const i of [...inside, ...out]) { t.conc[i] = 0; t.cSpill[i] = 0; } for (const id of [...fs, ol.id]) tc.objects.remove(id); clear(); t._concTouch(0, 0, t.rx, t.rz); }
     o.loaderW = mt.loader?.bucketW ? +(mt.loader.bucketW / M).toFixed(2) : null;
     return o;
   });
@@ -1813,6 +1828,7 @@ if (want('2q')) {
   check('lumps: a 0,3 m spill is a lump too, borne on longer (≥ 1,5 s)', o.h.made === 1 && o.h.need >= 1.5, J(o.h));
   check('lumps: the loader takes a 2 × 1 m slab whole (its bucket ≥ 1,1 m: across ≤ 0,9 of it)', o.loaderW == null || o.loaderW * 0.9 >= 1.0, J({ w: o.loaderW }));
   check('lumps: a heap poured on the open ground with a thin rim, a pit dug round it — one lump, no concrete left in the ground, no narrow spike of soil (5 of 8 round it lower by 0,15 m); a crust alone crumbles; a base with a block on it stays cast (the owner, the realist)', o.i?.made === 1 && o.i.left === 0 && o.i.spikeM === 0 && o.i.crust && o.i.base, J(o.i));
+  check('lumps: a slab cast in its boards with cells marked a spill stays the slab when set (no lump cut out of it, all of it kept, no cell inside a spill when concrete comes); a spill by the boards outside is still one lump (the owner: spikes in a slab)', o.j.marked > 50 && o.j.inLumps === 0 && o.j.slabKept === 1 && o.j.spillAtIn === 0 && o.j.outLumps === 1, J(o.j));
   check('lumps: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
