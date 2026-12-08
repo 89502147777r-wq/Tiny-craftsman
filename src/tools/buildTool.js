@@ -124,7 +124,7 @@ export class BuildTool {
     {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), M = Math.max(3, Math.round(L * MODEL_SCALE / 0.1)), sk = [];
       for (let k = 0; k <= M; k++) { const f = (k + 0.5) / (M + 1); let lo = Infinity;
-        for (const d of [MM(2), T - MM(2)]) { const x = a[0] + (b[0] - a[0]) * f + n[0] * d, z = a[1] + (b[1] - a[1]) * f + n[1] * d; if (t.inside(x, z)) lo = Math.min(lo, t.heightAt(x, z)); }
+        for (const d of [T * 0.5, T - MM(2)]) {   /* (its middle and its outer face: the inner face at the very line is within a cell (31 mm) of the cut — the ground there is drawn sloping) */ const x = a[0] + (b[0] - a[0]) * f + n[0] * d, z = a[1] + (b[1] - a[1]) * f + n[1] * d; if (t.inside(x, z)) lo = Math.min(lo, t.heightAt(x, z)); }
         if (lo < Infinity) sk.push(lo); }
       if (sk.length > 2) {
         const so = [...sk].sort((p, q) => p - q), bank = so[Math.floor(so.length * 0.2)];

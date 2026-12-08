@@ -289,7 +289,7 @@ if (want("2fp")) {
     // faces, every 0,1 m) within 15 mm of its bottom on ≥ 80 % of it, else down on the floor ± 40 mm; no stake's point in the air of the pit
     for (const r of tc.objects.all('form')) tc.objects.remove(r.id);
     const FW = await import('/src/world/formwork.js'), t = tc.terrain, T = 0.025 / 10.4651;
-    const under = (r) => { let n = 0, ok = 0; const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]); for (let s2 = MM(50); s2 < L - MM(50); s2 += MM(100)) { n++; let lo = Infinity; for (const d of [MM(2), T - MM(2)]) { const sd = r.inside ? -1 : 1, x = r.a[0] + (r.b[0] - r.a[0]) * s2 / L + r.n[0] * d * sd, z = r.a[1] + (r.b[1] - r.a[1]) * s2 / L + r.n[1] * d * sd; lo = Math.min(lo, t.heightAt(x, z)); } if (lo >= r.y0 - MM(15)) ok++; } return ok / Math.max(1, n); };
+    const under = (r) => { let n = 0, ok = 0; const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]); for (let s2 = MM(50); s2 < L - MM(50); s2 += MM(100)) { n++; let lo = Infinity; for (const d of [T * 0.5, T - MM(2)]) { const sd = r.inside ? -1 : 1, x = r.a[0] + (r.b[0] - r.a[0]) * s2 / L + r.n[0] * d * sd, z = r.a[1] + (r.b[1] - r.a[1]) * s2 / L + r.n[1] * d * sd; lo = Math.min(lo, t.heightAt(x, z)); } if (lo >= r.y0 - MM(15)) ok++; } return ok / Math.max(1, n); };
     out.lines = [];
     for (const off of [0, 30, 60, 100, 140, 300, -50, -150]) {
       const o2 = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1500 + off), z0: MM(-1000 + off), x1: MM(1500 - off), z1: MM(1000 - off), depth: 400 / 10.4651 });
@@ -297,7 +297,7 @@ if (want("2fp")) {
       let air = 0, stakes = 0;
       for (const r of F) for (const pc of FW.runPieces(r, t, runs)) if (pc.k === 'stake' && !pc.peg) { stakes++; const dn = r.n, x = pc.p.x - dn[0] * (MAT_S / 2 + MM(30)), z = pc.p.z - dn[1] * (MAT_S / 2 + MM(30)); if (t.heightAt(x, z) < pc.p.y + MM(20)) air++; }
       out.lines.push({ off, bank: F.map((r) => +under(r).toFixed(2)), y0: F.map((r) => mm(r.y0 - floor)), air, stakes });
-      for (const r of F) tc.objects.remove(r.id); tc.objects.remove(o2.id);
+      tc.undo(); tc.objects.remove(o2.id);   // (undone: the soil packed under the boards back where it was taken)
     }
     // a rectangle on a 10 % slope (0,4 m over 4 m): no two boards in one place, each corner of each course closed by one board; boards ≤ 6 m,
     // the joints of courses next to each other ≥ 1 m apart, a stake ≤ 0,1 m from each joint; the end stakes 100–150 mm from the corners; a peg
