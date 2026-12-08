@@ -1667,7 +1667,9 @@ if (want("2i")) {
         for (const i of ids) t.nat[i] -= 0.5 * M; t._touch(0, 0, t.rx, t.rz); for (let k = 0; k < 40; k++) LV.update(1 / 30);
         o.lump.fell = +((y0 - LV.meshes.get(r.id).position.y) / M).toFixed(2);
         // (the bucket's lip at it, scooping: taken; opened: let go, it falls)
-        tc.objects.update(r.id, { x: b.x, z: b.z }); for (let k = 0; k < 40; k++) LV.update(1 / 30); const m = LV.meshes.get(r.id); m.position.y = b.y - 0.05 * M;
+        // (its middle 0,15 m behind the lip — the teeth under more than half of it: the realist, 386 — taken only so)
+        const mo = E.mouthWorld(new V()), dl = Math.hypot(mo.x - b.x, mo.z - b.z) || 1, bx2 = b.x + (mo.x - b.x) / dl * 0.15 * M, bz2 = b.z + (mo.z - b.z) / dl * 0.15 * M;
+        tc.objects.update(r.id, { x: bx2, z: bz2 }); for (let k = 0; k < 40; k++) LV.update(1 / 30); const m = LV.meshes.get(r.id); m.position.y = b.y - 0.05 * M;
         mt._excCut = true; const kc = E.curl; E.curl = 0.3; mt._lumps(); o.lump.held = LV.held?.id === r.id;
         mt._excCut = false; E.curl = -1.0; E.curlGoal = -1.0; mt._lumps(); o.lump.dropped = !LV.held && tc.objects.get(r.id)?.at === 'ground'; E.curl = E.curlGoal = kc; mt._excCut = false;
         // (sand tipped over it: it stays under it, unseen — not floated up onto the heap's top)
