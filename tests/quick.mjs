@@ -1844,7 +1844,7 @@ if (want('2q')) {
         t._touch(kx - 41, kz, kx + 41, kz + 41); t._outside = null; t._enc = null;
         const back = t._spread(kx, kz, 0, 1, 0.04 * M * M * M); for (let i = 0; i < 60 && t.cActive; i++) t.concStep(1 / 30, 2);
         const wet = dug.filter((k) => t.conc[k] > 1e-6), marked = wet.filter((k) => t.cSpill[k] === 1).length;
-        for (const k of wet) t.cTime[k] = (tc.clock || 0) - 900;
+        for (let k = 0; k < t.conc.length; k++) if (t.conc[k] > 0 && t.cTime[k] > (tc.clock || 0) - 100) t.cTime[k] = (tc.clock || 0) - 900;
         const dbgB = { lone: wet.filter((k) => t.loneConc(k)).length, cast: wet.filter((k) => t._castCell(k)).length, setOut: wet.filter((k) => t._inSetOut(k)).length, zone: wet.filter((k) => t.zone[k] === 1).length, thickMm: Math.round(Math.max(...wet.map((k) => t.conc[k])) / M * 1000), cured: wet.filter((k) => t.curedAt(k) >= 0.37).length }, made2 = mod.scanLumps(tc), left = dug.filter((k) => t.conc[k] > 0.025 * M).length;
         o.k = { wet: wet.length, marked, lumps: made2.length, left, back: +(back / (M * M * M)).toFixed(4), dbg: dbgB };
         for (const k of dug) { t.nat[k] = t.orig[k]; t.conc[k] = 0; t.cSpill[k] = 0; } t._touch(kx - 41, kz, kx + 41, kz + 41); }
