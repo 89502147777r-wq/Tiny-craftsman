@@ -325,9 +325,9 @@ function packBank(app, r) {
     const need = r.y0 - (t.nat[i] + t.loose[i]); if (t.nat[i] + t.loose[i] >= want || need <= 0) continue;
     // from the bank further out, where it is high enough
     let got = 0;
-    for (const o of [MM(350), MM(450), MM(550)]) { if (got >= need) break; const fx = x + nx * o, fz = z + nz * o; if (!t.inside(fx, fz)) continue; const j = t.index(fx, fz); if (t.conc[j] > 1e-6 || t.wall[j] || t.nat[j] + t.loose[j] < r.y0 - MM(30)) continue; got += t._take(j, Math.min(need - got, MM(40))); }
-    if (got > 0) { t._addLoose(i, got, 0); x0 = Math.min(x0, x, x + nx * MM(560)); x1 = Math.max(x1, x, x + nx * MM(560)); z0 = Math.min(z0, z, z + nz * MM(560)); z1 = Math.max(z1, z, z + nz * MM(560)); }
+    for (const o of [MM(350), MM(450), MM(550), MM(650), MM(750)]) for (const w of [0, -MM(60), MM(60)]) { if (got >= need) break; const fx = x + nx * o + ux * w, fz = z + nz * o + uz * w; if (!t.inside(fx, fz)) continue; const j = t.index(fx, fz); if (t.conc[j] > 1e-6 || t.wall[j] || t.nat[j] + t.loose[j] < r.y0 - MM(30)) continue; got += t._take(j, Math.min(need - got, MM(30))); }
+    if (got > 0) { t._addLoose(i, got, 0); x0 = Math.min(x0, x, x + nx * MM(760)); x1 = Math.max(x1, x, x + nx * MM(760)); z0 = Math.min(z0, z, z + nz * MM(760)); z1 = Math.max(z1, z, z + nz * MM(760)); }
   }
-  if (x0 < Infinity) t._touch(Math.floor(t.toCellX(x0)) - 1, Math.floor(t.toCellZ(z0)) - 1, Math.ceil(t.toCellX(x1)) + 1, Math.ceil(t.toCellZ(z1)) + 1);
+  if (x0 < Infinity) t._touch(Math.floor(t.toCellX(x0)) - 4, Math.floor(t.toCellZ(z0)) - 4, Math.ceil(t.toCellX(x1)) + 4, Math.ceil(t.toCellZ(z1)) + 4);
 }
 
