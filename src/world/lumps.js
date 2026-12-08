@@ -20,6 +20,9 @@ export function scanLumps(app) {
   const t = app.terrain, { nx, conc } = t, N = conc.length, firm = CONCRETE.stiff * 1.05, thin = MM(LUMP.thick * 1000), minT = MM(LUMP.minT * 1000);
   // (all of a lone heap or spill, its thin rim too — the rim left in the ground stood as spikes when a pit was dug round it: the owner,
   // 2026-11-24; a heap on the open ground, not spilt off a formwork, is one too, up to 4 m² — larger, it is a slab cast there)
+  // (a spill marks what it ran on into: concrete joined to it outside the boards is the same spill — in ground dug by the formwork too,
+  // where it was taken for a blinding cast there: older saves, and what ran on before the mark was carried — the owner, 2026-12-08)
+  t.spreadSpill();
   const spill = (i) => conc[i] > 1e-6 && conc[i] <= thin && t.loneConc(i) && t.curedAt(i) >= firm;
   const seen = new Uint8Array(N), made = [];
   for (let s = 0; s < N; s++) {

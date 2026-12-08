@@ -853,7 +853,7 @@ export class BreakerTool extends ConcreteTool {
     const t = this.app.terrain, out = houseOutside(this.app), e = MM(5);
     const feet = this.app.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf).filter((b) => Math.abs(b.bot - t.heightAt(b.x, b.z)) < MM(400));
     const under = (x, z) => feet.some((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.ux + dz * b.uz) < b.hl + e && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + e; });
-    this.ok = (i, x, z) => t.nat[i] + t.loose[i] > t.orig[i] - MM(50) && (!out || out(x, z) !== false) && !under(x, z);
+    this.ok = (i, x, z) => !t._castCell(i) && (t.cSpill[i] === 1 || (t.nat[i] + t.loose[i] > t.orig[i] - MM(50) && (!out || out(x, z) !== false))) && !under(x, z);   // (a spill — run over the boards — wherever it lies, in ground dug by them too: the owner, 2026-12-08)
     this.gear.set('breaker', this._at(p), this._yaw(p), true);
     return true;
   }

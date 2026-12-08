@@ -1176,6 +1176,26 @@ export class Terrain {
   // a thin crust of such (< 25 mm): it crumbles with the soil under a bucket or a blade — not a cast slab the bucket stops at (the owner,
   // 2026-11-24: a heap's thin rim stood as spikes all down a pit dug round it)
   thinStain(i) { return this.conc[i] > 1e-6 && this.conc[i] < 0.025 / MODEL_SCALE && this.loneConc(i); }
+  // (concrete come into an empty cell from src: run on out of a spill it is a spill too, wherever it lies outside the boards — in ground the
+  // machine had dug by the formwork as well: there it stood as «a blinding cast on purpose», the crowbar, the bucket, the loader left it — the owner, 2026-12-08)
+  // (inside any setting-out: a footing or a slab cast in its trench or pit — never taken for a spill, whatever runs into it)
+  _inSetOut(i) {
+    const zs = this.setOuts; if (!zs || !zs.length) return false;
+    const x = this.toWorldX(i % this.nx), z = this.toWorldZ((i / this.nx) | 0);
+    for (const q of zs) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && q.in(x, z)) return true;
+    return false;
+  }
+  spreadSpill() {
+    const { conc, cSpill, nx: n, rx, rz } = this, st = [];
+    for (let i = 0; i < conc.length; i++) if (cSpill[i] === 1 && conc[i] > 1e-6) st.push(i);
+    if (!st.length) return 0;
+    let k = 0;
+    while (st.length) { const i = st.pop(), ix = i % n, iz = (i / n) | 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if ((!dx && !dz) || jx < 0 || jz < 0 || jx > rx || jz > rz) continue;
+        const j = jz * n + jx; if (cSpill[j] === 1 || conc[j] <= 1e-6 || this.zone?.[j] === 1 || this._castCell(j) || this._inSetOut(j)) continue; cSpill[j] = 1; st.push(j); k++; } }
+    return k;
+  }
+  _spillFrom(i, src) { return src >= 0 && this.cSpill[src] === 1 && !this._castCell(i) && !this._inSetOut(i) ? 1 : this._spillAt(i); }
   _spillAt(i) { return this._outsideMask()[i] && !this._enclosed()[i] && this.nat[i] >= this.orig[i] - 0.03 / MODEL_SCALE && this.loose[i] < 0.02 / MODEL_SCALE ? 1 : 0; }   // (on a laid base — stone, sand: poured there on purpose, cast)
 
   // the zones: inside(x, z) → 1 over the box [x0, z0, x1, z1] (the rest of the plot 0)
@@ -1310,7 +1330,7 @@ export class Terrain {
   }
 
   // pour a volume of fresh concrete as a soft splat (never into a board)
-  depositConc(x, z, vol, radius, stiff = 0, away = null) {
+  depositConc(x, z, vol, radius, stiff = 0, away = null, spill = !!away) {
     if (vol <= 0) return;
     const { nx: n, cell, wall } = this, enc = away ? this._enclosed() : null, back = (dx, dz) => away && dx * away[0] + dz * away[1] < -cell * 0.5;   // (away: [ox, oz] — what ran over a board falls on its outer side only, not back over it)
     const r = Math.max(radius, cell), reach = r * 2.2, inv = 1 / (2 * r * r);
@@ -1329,6 +1349,7 @@ export class Terrain {
       const dx = this.toWorldX(ix) - x, dz = this.toWorldZ(iz) - z;
       if (wall[i] || back(dx, dz) || (enc && enc[i])) continue;
       this._concAdd(i, k * Math.exp(-(dx * dx + dz * dz) * inv), 0, stiff);
+      if (spill && !this._castCell(i)) this.cSpill[i] = 1;   // (run over a board, fallen off the rule outside it: a spill where it lands)
     }
     this._concTouch(ix0, iz0, ix1, iz1);
     this.version++;
@@ -1349,7 +1370,7 @@ export class Terrain {
       if (typeof WebAssembly === 'object' && !globalThis.__noConcWasm) {
         const bytes = Uint8Array.from(atob(CONCFLOW_WASM), (ch) => ch.charCodeAt(0)), base = 1 << 20, need = base + N * 4 * names.length + N + 64;
         mem = new WebAssembly.Memory({ initial: Math.ceil(need / 65536), maximum: Math.ceil(need / 65536) });
-        inst = new WebAssembly.Instance(new WebAssembly.Module(bytes), { env: { memory: mem, over: (ix, iz, k) => this._wOver(ix, iz, k), spill: (i) => this._spillAt(i), wake: (tj) => { this._tileOn(tj); this.meshTiles.add(tj); } } });
+        inst = new WebAssembly.Instance(new WebAssembly.Module(bytes), { env: { memory: mem, over: (ix, iz, k) => this._wOver(ix, iz, k), spill: (i, src) => this._spillFrom(i, src), wake: (tj) => { this._tileOn(tj); this.meshTiles.add(tj); } } });
         names.forEach((nm, q) => { at[nm] = base + q * N * 4; }); at.cSpill = base + names.length * N * 4;
       }
     } catch (e) { console.warn('concrete flow: no WebAssembly', e); mem = inst = null; }
@@ -1460,7 +1481,7 @@ export class Terrain {
                 // onto set concrete: a fresh layer on it
                 cBase[dst] = c; cTime[dst] = ts; cSm[dst] = ss * 0.8; cY[dst] = ys;
               } else {
-                if (c <= 0) { cBase[dst] = 0; cSpill[dst] = this._spillAt(dst); cTime[dst] = ts; cSm[dst] = ss * 0.8; cY[dst] = ys; }   // (run over the boards onto the ground: a spill)
+                if (c <= 0) { cBase[dst] = 0; cSpill[dst] = this._spillFrom(dst, src); cTime[dst] = ts; cSm[dst] = ss * 0.8; cY[dst] = ys; }   // (run over the boards onto the ground: a spill)
                 else { const it = 1 / tt; cTime[dst] = (cTime[dst] * c + ts * m) * it; cSm[dst] = (cSm[dst] * c + ss * 0.8 * m) * it; cY[dst] = (cY[dst] * c + ys * m) * it; }
               }
               conc[dst] = tt;
@@ -1621,7 +1642,7 @@ export class Terrain {
       let ws = 0; for (const c of list) ws += c[1];
       for (let pass = 0; pass < 3 && left > 1e-9 && ws > 0; pass++) {
         let used = 0, ws2 = 0;
-        for (const c of list) { const want = left * c[1] / ws, r = room(c[0]), m = Math.min(want, r); if (m > 0) { this._concAdd(c[0], m, 0, 0); used += m; } if (r - m > 1e-9) ws2 += c[1]; }
+        for (const c of list) { const want = left * c[1] / ws, r = room(c[0]), m = Math.min(want, r); if (m > 0) { this._concAdd(c[0], m, 0, 0); if (!this._castCell(c[0])) this.cSpill[c[0]] = 1; used += m; } if (r - m > 1e-9) ws2 += c[1]; }
         left -= used; ws = ws2;
       }
     };
@@ -1714,7 +1735,7 @@ export class Terrain {
     if (!b || b.vol <= 0) return;
     const x = b.x / b.w + dx * (0.002 + Math.random() * 0.006) + (Math.random() - 0.5) * 0.006;
     const z = b.z / b.w + dz * (0.002 + Math.random() * 0.006) + (Math.random() - 0.5) * 0.006;
-    this.depositConc(this.clampX(x), this.clampZ(z), b.vol, 0.009 + Math.random() * 0.004, 3);
+    this.depositConc(this.clampX(x), this.clampZ(z), b.vol, 0.009 + Math.random() * 0.004, 3, null, true);   // (off the rule outside the boards: a spill)
     s.spill.delete(key);
   }
 
@@ -1867,9 +1888,9 @@ export class Terrain {
     const fresh = !this._snap;
     const s = (this._snap ||= { nat: new Float32Array(this.nat.length), loose: new Float32Array(this.nat.length), ldep: new Float32Array(this.nat.length),
       lH: new Float32Array(this.lH.length), lM: new Uint8Array(this.lM.length), lN: new Uint8Array(this.lN.length),
-      conc: new Float32Array(this.nat.length), cTime: new Float32Array(this.nat.length), cSm: new Float32Array(this.nat.length),
+      conc: new Float32Array(this.nat.length), cTime: new Float32Array(this.nat.length), cSm: new Float32Array(this.nat.length), cSpill: new Uint8Array(this.nat.length),
       top: new Float32Array(this.nat.length), topM: new Uint8Array(this.nat.length), bit: new Float32Array(this.nat.length), comp: new Float32Array(this.nat.length) });
-    const J = this.jDirty, one = ['nat', 'loose', 'ldep', 'lN', 'conc', 'cTime', 'cSm', 'top', 'topM', 'bit', 'comp'], L = this.lH.length / this.nat.length;
+    const J = this.jDirty, one = ['nat', 'loose', 'ldep', 'lN', 'conc', 'cTime', 'cSm', 'cSpill', 'top', 'topM', 'bit', 'comp'], L = this.lH.length / this.nat.length;
     let k = 0; if (J) for (const v of J) k += v;
     if (fresh || !J || this._snapStale || k > J.length * 0.4) {
       for (const f of one) s[f].set(this[f]);
@@ -1895,7 +1916,7 @@ export class Terrain {
     this.nat.set(s.nat); this.loose.set(s.loose);
     if (s.ldep) this.ldep.set(s.ldep);
     if (s.lH) { this.lH.set(s.lH); this.lM.set(s.lM); this.lN.set(s.lN); } else this.layersFromLoose();
-    if (s.conc) { this.conc.set(s.conc); this.cTime.set(s.cTime); this.cSm.set(s.cSm); } else this.conc.fill(0);
+    if (s.conc) { this.conc.set(s.conc); this.cTime.set(s.cTime); this.cSm.set(s.cSm); if (s.cSpill) this.cSpill.set(s.cSpill); } else this.conc.fill(0);
     if (s.top) { this.top.set(s.top); this.topM.set(s.topM); } else this.top.fill(0);
     if (s.bit) { this.bit.set(s.bit); this.comp.set(s.comp); } else { this.bit.fill(0); this.comp.fill(0); }
     this.cActive = null;
@@ -1912,7 +1933,7 @@ export class Terrain {
     let many = !J;
     if (J) { let k = 0; for (const v of J) k += v; many = k > J.length * 0.4; }
     const look = (i) => {
-      if (s.nat[i] !== nat[i] || s.loose[i] !== loose[i] || s.lN[i] !== lN[i] || s.conc[i] !== conc[i] || s.cSm[i] !== cSm[i] || s.cTime[i] !== cTime[i] || s.top[i] !== top[i] || s.topM[i] !== topM[i] || s.bit[i] !== bit[i] || s.comp[i] !== comp[i]) { idx.push(i); return; }
+      if (s.nat[i] !== nat[i] || s.loose[i] !== loose[i] || s.lN[i] !== lN[i] || s.conc[i] !== conc[i] || (s.cSpill && s.cSpill[i] !== this.cSpill[i]) || s.cSm[i] !== cSm[i] || s.cTime[i] !== cTime[i] || s.top[i] !== top[i] || s.topM[i] !== topM[i] || s.bit[i] !== bit[i] || s.comp[i] !== comp[i]) { idx.push(i); return; }
       const b = i * L;
       for (let k = 0; k < lN[i]; k++) if (s.lH[b + k] !== lH[b + k] || s.lM[b + k] !== lM[b + k]) { idx.push(i); break; }
     };
@@ -1926,6 +1947,7 @@ export class Terrain {
       bC: new Float32Array(m), aC: new Float32Array(m), bT: new Float32Array(m), aT: new Float32Array(m), bS: new Float32Array(m), aS: new Float32Array(m),
       bP: new Float32Array(m), aP: new Float32Array(m), bPM: new Uint8Array(m), aPM: new Uint8Array(m),
       bB: new Float32Array(m), aB: new Float32Array(m), bK: new Float32Array(m), aK: new Float32Array(m),
+      bF: new Uint8Array(m), aF: new Uint8Array(m),   // (the spill mark: undo / redo took the concrete back, not its mark — a stale one marked a slab cast later)
     };
     for (let k = 0; k < m; k++) {
       const i = idx[k];
@@ -1933,7 +1955,7 @@ export class Terrain {
       d.bd[k] = s.ldep[i]; d.ad[k] = this.ldep[i]; d.bN[k] = s.lN[i]; d.aN[k] = lN[i];
       d.bC[k] = s.conc[i]; d.aC[k] = conc[i]; d.bT[k] = s.cTime[i]; d.aT[k] = cTime[i]; d.bS[k] = s.cSm[i]; d.aS[k] = cSm[i];
       d.bP[k] = s.top[i]; d.aP[k] = top[i]; d.bPM[k] = s.topM[i]; d.aPM[k] = topM[i];
-      d.bB[k] = s.bit[i]; d.aB[k] = bit[i]; d.bK[k] = s.comp[i]; d.aK[k] = comp[i];
+      d.bB[k] = s.bit[i]; d.aB[k] = bit[i]; d.bK[k] = s.comp[i]; d.aK[k] = comp[i]; d.bF[k] = s.cSpill ? s.cSpill[i] : this.cSpill[i]; d.aF[k] = this.cSpill[i];
       for (let q = 0; q < L; q++) {
         d.bH[k * L + q] = s.lH[i * L + q]; d.aH[k * L + q] = lH[i * L + q];
         d.bM[k * L + q] = s.lM[i * L + q]; d.aM[k * L + q] = lM[i * L + q];
@@ -1947,6 +1969,7 @@ export class Terrain {
     const H = forward ? d.aH : d.bH, M = forward ? d.aM : d.bM, C = forward ? d.aN : d.bN, D = forward ? d.ad : d.bd;
     const CC = forward ? d.aC : d.bC, CT = forward ? d.aT : d.bT, CS = forward ? d.aS : d.bS;
     const P = forward ? d.aP : d.bP, PM = forward ? d.aPM : d.bPM, Bi = forward ? d.aB : d.bB, Ko = forward ? d.aK : d.bK;
+    const SF = forward ? d.aF : d.bF;
     let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1;
     for (let k = 0; k < d.idx.length; k++) {
       const i = d.idx[k];
@@ -1957,7 +1980,7 @@ export class Terrain {
         this.loose[i] = Lo[k];
         if (D) this.ldep[i] = D[k];
       } else this.setLooseSoil(i, Lo[k]);   // older journals: all loose material was soil
-      if (CC) { this.conc[i] = CC[k]; this.cTime[i] = CT[k]; this.cSm[i] = CS[k]; }   // BUILD 19+: concrete
+      if (CC) { this.conc[i] = CC[k]; this.cTime[i] = CT[k]; this.cSm[i] = CS[k]; if (SF) this.cSpill[i] = SF[k]; }   // BUILD 19+: concrete
       if (P) { this.top[i] = P[k]; this.topM[i] = PM[k]; } else this.top[i] = 0;   // BUILD 28+: material on concrete
       if (Bi) { this.bit[i] = Bi[k]; this.comp[i] = Ko[k]; }   // BUILD 30+: bitumen, compaction
       const ix = i % this.nx, iz = (i / this.nx) | 0;

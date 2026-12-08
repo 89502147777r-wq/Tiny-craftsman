@@ -144,7 +144,9 @@ export function runPieces(r, terrain, all = null) {
   const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
   if (L < 1e-4) return out;
   const yaw = Math.atan2(-dz, dx), side = r.inside ? -1 : 1;
-  const count = Math.max(1, Math.ceil((r.y1 - r.y0) / H - 0.2));
+  // (the courses of the runs joined at corners from one bottom — the lowest of them: on uneven ground a few mm apart, a course of one side ran
+  // into the next course of the other at the corner; the boards a few mm into the ground instead)
+  const y0 = chainBase(r, all), count = Math.max(1, Math.ceil((r.y1 - y0) / H - 0.2));
   // (the same draws, in the same order, as the view: the boards seen while the run goes up are the very boards it shows after —
   // each its own plank of the photo, not one picture stretched along a stick — the owner, 2026-11-27)
   const rnd = mulberry32(r.seed ?? (r.id || 0) * 7919);
@@ -158,7 +160,7 @@ export function runPieces(r, terrain, all = null) {
       return r.inside ? (own ? 0 : -T) : (own ? T : 0); };
     const eA = ext(0), eB = ext(1), len = L + eA + eB, sh = (eB - eA) / 2;
     const cx = (ax + bx) / 2 + side * nx * (T / 2) + (dx / L) * sh, cz = (az + bz) / 2 + side * nz * (T / 2) + (dz / L) * sh;
-    const bottom = r.y0 + k * (H + 0.00004), h = Math.min(H, r.y1 - bottom);
+    const bottom = y0 + k * (H + 0.00004), h = Math.min(H, r.y1 - bottom);
     if (h < H * 0.15) break;
     rnd();   // (was a tilt along the board: its ends rose 5 mm into the boards above and below — the flicker)
     const q = new THREE.Quaternion().setFromEuler(e.set(0, yaw, 0)), u = rnd(), v = Math.floor(rnd() * BOARD_ROWS) / BOARD_ROWS + BOARD_IN;
@@ -193,6 +195,13 @@ export function cornerRuns(r, all) {
     for (const [q, p] of [[0, r.a], [1, r.b]]) if (!out[q] && (near(o.a, p) || near(o.b, p))) { const d1 = [r.b[0] - r.a[0], r.b[1] - r.a[1]], d2 = [o.b[0] - o.a[0], o.b[1] - o.a[1]];
       if (Math.abs(d1[0] * d2[1] - d1[1] * d2[0]) > 1e-3 * Math.hypot(...d1) * Math.hypot(...d2)) out[q] = o; } }   // (not one going on straight)
   return out;
+}
+
+function chainBase(r, all) {
+  if (!all) return r.y0;
+  let lo = r.y0; const seen = new Set([r]), st = [r];
+  while (st.length) { const q = st.pop(); lo = Math.min(lo, q.y0); for (const o of cornerRuns(q, all)) if (o && !seen.has(o) && ![...seen].some((w) => w.id != null && w.id === o.id)) { seen.add(o); st.push(o); } }
+  return lo;
 }
 
 // Build formwork runs around an outline's boundary edges.

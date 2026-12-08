@@ -143,7 +143,7 @@ async function main() {
   app.dpcView = new DpcView(app);   // (the damp-proof course on the foundations — world/dpc.js)
   app.rubbleView = new RubbleView(app);   // (units crushed by machines — world/rubble.js)
   // (the settings-out with formwork on them: concrete poured there is cast, not a spill — terrain._outsideMask)
-  { const zones = () => { const O = app.objects, withForm = new Set(O.all('form').map((f) => f.outlineId)); app.terrain.castZones = O.all('outline').filter((o) => withForm.has(o.id)).map((o) => ({ ...bbox(o, 0.002), in: (x, z) => contains(o, x, z) })); app.terrain._outside = null; };
+  { const zones = () => { const O = app.objects, withForm = new Set(O.all('form').map((f) => f.outlineId)); app.terrain.castZones = O.all('outline').filter((o) => withForm.has(o.id)).map((o) => ({ ...bbox(o, 0.002), in: (x, z) => contains(o, x, z) })); app.terrain.setOuts = O.all('outline').map((o) => ({ ...bbox(o, 0.002), in: (x, z) => contains(o, x, z) })); app.terrain._outside = null; };
     zones(); app.objects.on((id, rec) => { if (!rec || rec.type === 'outline' || rec.type === 'form') zones(); }); }
   app.lumpView = new LumpView(app);   // (lumps of set concrete spilt on the ground — world/lumps.js)
   app.siteProps = new SitePropView(app);   // (the site's things: the office, the mixer, the pallets … — world/siteProps.js)

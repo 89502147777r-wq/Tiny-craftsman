@@ -8,7 +8,7 @@ typedef unsigned char u8;
 // JS: a board's cell with concrete over its top — the overflow (rare): returns bit 1 moved, bit 2 ran over the boards
 IMPORT("over") extern int js_over(int ix, int iz, int k);
 // JS: a cell that had no concrete gets some — is it a spill (off the formwork onto the open ground)?
-IMPORT("spill") extern int js_spill(int i);
+IMPORT("spill") extern int js_spill(int i, int src);   // (src: where it came from — run out of a spill, it is a spill too)
 // JS: the concrete moved into another tile — wake it
 IMPORT("wake") extern void js_wake(int tj);
 
@@ -76,7 +76,7 @@ EXPORT int tile(int t, int x0, int z0, int x1, int z1, int fwd) {
         if (c > 0 && (double)cTime[dst] < stiffT) {
           cBase[dst] = (float)c; cTime[dst] = (float)ts; cSm[dst] = (float)(ss * 0.8); cY[dst] = (float)ys;
         } else {
-          if (c <= 0) { cBase[dst] = 0; cSpill[dst] = (u8)js_spill(dst); cTime[dst] = (float)ts; cSm[dst] = (float)(ss * 0.8); cY[dst] = (float)ys; }
+          if (c <= 0) { cBase[dst] = 0; cSpill[dst] = (u8)js_spill(dst, src); cTime[dst] = (float)ts; cSm[dst] = (float)(ss * 0.8); cY[dst] = (float)ys; }
           else { const double it = 1 / tt; cTime[dst] = (float)(((double)cTime[dst] * c + ts * m) * it); cSm[dst] = (float)(((double)cSm[dst] * c + ss * 0.8 * m) * it); cY[dst] = (float)(((double)cY[dst] * c + ys * m) * it); }
         }
         conc[dst] = (float)tt;
