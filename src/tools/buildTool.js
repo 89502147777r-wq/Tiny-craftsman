@@ -150,7 +150,7 @@ export class BuildTool {
     const banks = runs.filter((r) => r.bank); for (const r of banks) r.onBank = true;
     if (banks.length) { const top = Math.max(...banks.map((r) => r.y0)) + MM(app.settings.slab); for (const r of runs) { r.y1 = Math.max(r.y1, top); delete r.bank; } }
     this._fitRuns(runs, false, () => {
-      const pack = runs.filter((r) => r.onBank); for (const r of runs) delete r.onBank;
+      const pack = [...runs]; for (const r of runs) delete r.onBank;   // (every side: a gap under its boards packed — on a bank, on a batter, spanning a dip)
       app.journal.act('formwork', { outlineId: o.id }, app.clock, () => { for (const r of runs) app.objects.add(r); for (const r of pack) packBank(app, r); });
       app.ui.toast('Опалубка установлена');
     });
@@ -318,8 +318,9 @@ function packBank(app, r) {
   if (L < 1e-4) return;
   const ux = (bx - ax) / L, uz = (bz - az) / L, step = t.cell, want = r.y0 - MM(15);
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  const sd = r.inside ? -1 : 1;   // (the boards' side of the line)
   for (let s = 0; s <= L; s += step) for (let d = MM(2); d <= T + t.cell; d += t.cell * 0.7) {
-    const x = ax + ux * s + nx * d, z = az + uz * s + nz * d; if (!t.inside(x, z)) continue;
+    const x = ax + ux * s + nx * d * sd, z = az + uz * s + nz * d * sd; if (!t.inside(x, z)) continue;
     const i = t.index(x, z); if (t.conc[i] > 1e-6 || t.wall[i]) continue;
     const need = r.y0 - (t.nat[i] + t.loose[i]); if (t.nat[i] + t.loose[i] >= want || need <= 0) continue;
     // from the bank further out, where it is high enough
