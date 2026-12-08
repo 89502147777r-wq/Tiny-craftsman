@@ -111,12 +111,12 @@ export function lumpAt(app, x, z, pad = 0) {
   return bd <= pad ? best : null;
 }
 
-// a crowbar's lever under its edge (the realist, 386): one piece 0,15–0,3 m comes off where the bar is, along a crack across the lump (a
+// a crowbar's lever under its edge (the realist, 386): one piece 0,2–0,36 m comes off where the bar is, along a crack across the lump (a
 // little wavering), the rest stays one lump (or as many as it falls into); the broken faces marked as `breakLump` marks them → new ids
 export function leverOff(app, id, at, rnd = Math.random) {
   const O = app.objects, r = O.get(id); if (!r) return [];
   const C = r.cell || 30, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0), dx = at.x - r.x, dz = at.z - r.z, H = [(dx * cs - dz * sn) / S, (dx * sn + dz * cs) / S];
-  const R = 150 + rnd() * 150, wob = rnd() * 10, X0 = r.cells[0][0], Z0 = r.cells[0][1], key = (c) => Math.round((c[0] - X0) / C) + ',' + Math.round((c[1] - Z0) / C);
+  const R = 100 + rnd() * 80, wob = rnd() * 10, X0 = r.cells[0][0], Z0 = r.cells[0][1], key = (c) => Math.round((c[0] - X0) / C) + ',' + Math.round((c[1] - Z0) / C);
   const near = new Set(); for (const c of r.cells) { const d = Math.hypot(c[0] - H[0], c[1] - H[1]); if (d <= R + Math.sin(Math.atan2(c[1] - H[1], c[0] - H[0]) * 3 + wob) * 25) near.add(key(c)); }
   if (!near.size || near.size === r.cells.length) return [];
   const byKey = new Map(r.cells.map((c) => [key(c), c])), seen = new Set(), comps = [];
