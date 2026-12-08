@@ -1886,6 +1886,32 @@ if (want('2q')) {
         o.k = { wet: wet.length, marked, lumps: made2.length, left, back: +(back / (M * M * M)).toFixed(4), dbg: dbgB };
         for (const k of dug) { t.nat[k] = t.orig[k]; t.conc[k] = 0; t.cSpill[k] = 0; } t._touch(kx - 41, kz, kx + 41, kz + 41); }
       for (const i of [...inside, ...out]) { t.conc[i] = 0; t.cSpill[i] = 0; } for (const id of [...fs, ol.id]) tc.objects.remove(id); clear(); t._concTouch(0, 0, t.rx, t.rz); }
+    // (l) the realist, 386: a wet spill (not set) is mud a bucket takes with the soil; a set spill 60 mm — the crowbar levers a piece 0,15–0,4 m
+    // off it in 2–3 jabs, the piece a lump; green concrete breaks with ≤ 0,2 of the bearing; a lump cut out of a slab by an older build goes
+    // back into it when the project is loaded (no lumps inside the boards, the slab level ± 8 mm)
+    { clear(); const G = (await import('./src/tools/grade.js')).Grader, g = new G(tc), k0 = t.index(-3 * M, 6 * M), ks = [];
+      for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) { const k = k0 + dz * t.nx + dx; t.conc[k] = 0.05 * M; t.cSpill[k] = 1; t.cBase[k] = 0; t.cTime[k] = tc.clock || 0; ks.push(k); }
+      const wet = ks.filter((k) => t.wetSpill(k)).length, freeB = ks.filter((k) => g.free(k)).length; let took = 0; for (const k of ks) { const c0 = t.conc[k]; g.cut(k, 0.06 * M); took += c0 - t.conc[k]; }
+      o.l = { wet, of: ks.length, free: freeB, taken: +(took / (ks.length * 0.05 * M)).toFixed(2) };
+      for (const k of ks) { t.conc[k] = 0; t.cSpill[k] = 0; } g.carry.fill(0); t._concTouch(0, 0, t.rx, t.rz);
+      // the crowbar on a set 60 mm spill
+      const [id] = plate(-3 * M, 6 * M, 1.0, 0.8, 0.06), r0 = tc.objects.get(id); tc.setTool('breaker'); const bt = tc.activeTool(), edge = new V(r0.x - 0.48 * M, r0.y, r0.z);
+      bt.down(edge); bt.move(edge); let jabs = 0; for (let k = 0; k < 60 && tc.objects.get(id); k++) { bt.work(0.15); jabs++; } bt.up(); tc.setTool('camera');
+      const after = tc.objects.all('lump'), piece = after.map((r) => Math.max(mod.lumpExtent(r, 1, 0), mod.lumpExtent(r, 0, 1)) / M).sort((p, q) => p - q);
+      o.l.bar = { broken: !tc.objects.get(id), jabs, pieces: after.length, smallest: +(piece[0] || 0).toFixed(2), near: +(Math.min(...after.map((r) => Math.hypot(r.x - edge.x, r.z - edge.z))) / M).toFixed(2) };
+      clear();
+      const [gid] = plate(-3 * M, 6 * M, 0.6, 0.6, 0.15), gr = tc.objects.get(gid); o.l.green = +(mod.pressNeed({ ...gr, poured: tc.clock || 0 }, tc.clock || 0) / mod.pressNeed({ ...gr, poured: (tc.clock || 0) - 9000 }, tc.clock || 0)).toFixed(2); clear(); }
+    { const x0 = 4 * M, z0 = -9 * M, x1 = 6 * M, z1 = -7.5 * M, S2 = M / 1000, g2 = t.heightAt(5 * M, -8.2 * M);
+      const ol = tc.objects.add({ type: 'outline', kind: 'rect', x0, z0, x1, z1, depth: 0 }), fs = [];
+      for (const [a2, b2, n] of [[[x0, z0], [x0, z1], [-1, 0]], [[x0, z1], [x1, z1], [0, 1]], [[x1, z1], [x1, z0], [1, 0]], [[x1, z0], [x0, z0], [0, -1]]]) fs.push(tc.objects.add({ type: 'form', a: a2, b: b2, n, y0: g2, y1: g2 + 300 * S2, outlineId: ol.id }).id);
+      frames(2); t._outside = null; t._enc = null; const inside = [];
+      for (let iz = Math.ceil(t.toCellZ(z0)) + 3; iz < t.toCellZ(z1) - 3; iz++) for (let ix = Math.ceil(t.toCellX(x0)) + 3; ix < t.toCellX(x1) - 3; ix++) { const i = iz * t.nx + ix; t.conc[i] = 0.25 * M; t.cBase[i] = 0; t.cTime[i] = (tc.clock || 0) - 900; t.cSpill[i] = 0; inside.push(i); }
+      // an older build's lump: 0,4 × 0,4 m of the slab cut out to its full depth, lying there
+      const cx = 5 * M, cz = -8.2 * M, cells = []; for (const i of inside) { const x = t.toWorldX(i % t.nx), z = t.toWorldZ((i / t.nx) | 0); if (Math.abs(x - cx) < 0.2 * M && Math.abs(z - cz) < 0.2 * M) { cells.push([Math.round((x - cx) / S2), Math.round((z - cz) / S2), 250, 0]); t.conc[i] = 0; } }
+      tc.objects.add({ type: 'lump', x: cx, z: cz, y: g2, yaw: 0, cells, cell: +(t.cell / S2).toFixed(3), at: 'ground' }); t._concTouch(0, 0, t.rx, t.rz);
+      tc._mendLumps = true; mod.scanLumps(tc);
+      const tops = inside.map((i) => t.conc[i]); o.m = { lumps: tc.objects.all('lump').length, cut: cells.length, spreadMm: Math.round((Math.max(...tops) - Math.min(...tops)) / M * 1000) };
+      for (const i of inside) { t.conc[i] = 0; t.cSpill[i] = 0; } for (const id of [...fs, ol.id]) tc.objects.remove(id); clear(); t._concTouch(0, 0, t.rx, t.rz); }
     o.loaderW = mt.loader?.bucketW ? +(mt.loader.bucketW / M).toFixed(2) : null;
     return o;
   });
@@ -1903,6 +1929,9 @@ if (want('2q')) {
   check('lumps: a heap poured on the open ground with a thin rim, a pit dug round it — one lump, no concrete left in the ground, no narrow spike of soil (5 of 8 round it lower by 0,15 m); a crust alone crumbles; a base with a block on it stays cast (the owner, the realist)', o.i?.made === 1 && o.i.left === 0 && o.i.spikeM === 0 && o.i.crust && o.i.base, J(o.i));
   check('lumps: a slab cast in its boards with cells marked a spill stays the slab when set (no lump cut out of it, all of it kept, no cell inside a spill when concrete comes); a spill by the boards outside is still one lump (the owner: spikes in a slab)', o.j.marked > 50 && o.j.inLumps === 0 && o.j.slabKept === 1 && o.j.spillAtIn === 0 && o.j.outLumps === 1, J(o.j));
   check('lumps: run over the boards into ground the machine dug by them — a spill there too (marked as it runs — the rest joined to it on the scan), set: a lump, none of it left in the ground (the owner: no crowbar, loader or excavator could clear it)', o.k.wet > 50 && o.k.marked > o.k.wet * 0.5 && o.k.lumps >= 1 && o.k.left === 0, J(o.k));
+  check('lumps: a wet spill (not set) is mud — the bucket takes it with the soil (all of it a free cell to the blade, ≥ 90 % taken); green concrete breaks with ≤ 0,2 of the bearing (the realist)', o.l.wet === o.l.of && o.l.free === o.l.of && o.l.taken >= 0.9 && o.l.green <= 0.2, J(o.l));
+  check('lumps: the crowbar under a set 60 mm spill\'s edge — broken in 2–3 jabs, the pieces lumps (≥ 2), the smallest 0,1–0,4 m, by the bar (≤ 0,6 m)', o.l.bar.broken && o.l.bar.jabs <= 3 && o.l.bar.pieces >= 2 && o.l.bar.smallest >= 0.1 && o.l.bar.smallest <= 0.4 && o.l.bar.near <= 0.6, J(o.l.bar));
+  check('lumps: a lump an older build cut out of a slab in its boards goes back into it on loading — no lumps there, the slab level (≤ 8 mm)', o.m.cut > 50 && o.m.lumps === 0 && o.m.spreadMm <= 8, J(o.m));
   check('lumps: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
