@@ -101,7 +101,7 @@ export class BuildTool {
   // one run of boards along a → b (n = outer side). Boards stand on the lowest point
   // along the run; where the ground outside is a pit wall higher than half a board,
   // they go inside the line against the wall (no room for stakes there).
-  run(a, b, n, y1, extra = {}) {
+  run(a, b, n, y1, extra = {}, noWall = false) {
     const t = this.app.terrain, T = MAT.board.t;
     const ix = -n[0] * 0.002 * K, iz = -n[1] * 0.002 * K;
     // the boards stand on the ground along the run, down to its lowest point on a slope —
@@ -143,7 +143,7 @@ export class BuildTool {
       const f = 0.1 + 0.8 * k / 8, x = a[0] + (b[0] - a[0]) * f + n[0] * T * 1.5, z = a[1] + (b[1] - a[1]) * f + n[1] * T * 1.5;
       if (t.inside(x, z)) { out += t.heightAt(x, z); cnt++; }
     }
-    const wall = cnt > 0 && out / cnt > y0 + MAT.board.h * 0.5;
+    const wall = !noWall && cnt > 0 && out / cnt > y0 + MAT.board.h * 0.5;
     if (!wall && underY != null) y0 = underY;
     if (wall) {
       // (down against the wall inside: its bottom from the ground under the board there, inner side — a dip crossing under it spanned)
@@ -158,7 +158,10 @@ export class BuildTool {
   formAround(o) {
     const { app } = this;
     if (app.objects.all('form').some((r) => r.outlineId === o.id)) { app.ui.toast('Опалубка по этому контуру уже стоит'); return; }
-    const y1 = this.topFor(o), runs = edges(o).map((e) => this.run(e.a, e.b, e.n, y1, { outlineId: o.id }));
+    const y1 = this.topFor(o), E = edges(o), runs = E.map((e) => this.run(e.a, e.b, e.n, y1, { outlineId: o.id }));
+    // (one outline, one side of its line: some sides on the bank (outside) and one down against the pit's wall (inside) — their boards did not meet at
+    // the corner, a gap concrete could get through; the inside ones put outside too, on the ground under them — the owner asked, 2026-12-08)
+    if (runs.some((r) => r.inside) && runs.some((r) => !r.inside)) runs.forEach((r, k) => { if (r.inside) runs[k] = this.run(E[k].a, E[k].b, E[k].n, y1, { outlineId: o.id }, true); });
     // (runs on a pit's crest: the top the slab's thickness over the bank — all the runs of the outline to it)
     const banks = runs.filter((r) => r.bank); for (const r of banks) r.onBank = true;
     if (banks.length) { const top = Math.max(...banks.map((r) => r.y0)) + MM(app.settings.slab); for (const r of runs) { r.y1 = Math.max(r.y1, top); delete r.bank; } }

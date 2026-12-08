@@ -278,12 +278,23 @@ if (want("2fp")) {
     const A = form(tc.objects.get(crest.id));
     out.clashCrest = clash();
     out.crest = { n: A.length, y0: A.map((r) => mm(r.y0 - g0)), y1: A.map((r) => mm(r.y1 - g0)), inside: A.filter((r) => r.inside).length, floor: mm(floor - g0), slab: tc.settings.slab };
+    // (the owner, 2026-12-08: «между землёй котлована и опалубкой бетон не просочится?») — poured in 25 lifts to 20 mm under the boards' top: none of it
+    // outside the boards (nothing under them, nothing at the corners)
+    const leak = () => { const t = tc.terrain, F2 = tc.objects.all('form'), top = Math.min(...F2.map((r) => r.y1)); tc.formView.update(); t._outside = null; t._enc = null; const enc = t._enclosed(), cells = [];
+      let need = 0; for (let i = 0; i < t.conc.length; i++) if (enc[i] && !t.wall[i]) { need += Math.max(0, top - MM(20) - t.hAt(i)); cells.push(i); }
+      for (let pass = 0; pass < 25; pass++) { const per = need / 25 / cells.length; for (const i of cells) t._concAdd(i, per, 0, 0); t._concTouch(0, 0, t.rx, t.rz); for (let k = 0; k < 40 && t.cActive; k++) t.concStep(1 / 30, 2); }
+      for (let k = 0; k < 900 && t.cActive; k++) t.concStep(1 / 30, 2);
+      let inV = 0, outV = 0, outC = 0; for (let i = 0; i < t.conc.length; i++) { if (t.conc[i] <= 1e-6) continue; if (enc[i]) inV += t.conc[i]; else { outV += t.conc[i]; outC++; } }
+      const L = (v) => +(v * t.cellArea * 10.4651 ** 3 * 1000).toFixed(2); for (const i of cells) t.conc[i] = 0; for (let i = 0; i < t.conc.length; i++) if (!enc[i]) t.conc[i] = 0; t._concTouch(0, 0, t.rx, t.rz); t.cActive = null;
+      return { inL: L(inV), outL: L(outV), outCells: outC }; };
+    out.leakCrest = leak();
     for (const r of A) tc.objects.remove(r.id); tc.objects.remove(crest.id);
     // well inside it (300 in from its walls): on the floor, as before
     const inn = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1200), z0: MM(-700), x1: MM(1200), z1: MM(700), depth: 400 / 10.4651 });
     const B = form(inn);
     out.inner = { n: B.length, y0: B.map((r) => mm(r.y0 - g0)), y1: B.map((r) => mm(r.y1 - g0)) };
     out.clashInner = clash();
+    out.leakFloor = leak();
     // a pit's own formwork cut to its line (inside: true)
     for (const r of B) tc.objects.remove(r.id);
     const ins = [[[MM(-1200), MM(-700)], [MM(-1200), MM(700)], [-1, 0]], [[MM(-1200), MM(700)], [MM(1200), MM(700)], [0, 1]], [[MM(1200), MM(700)], [MM(1200), MM(-700)], [1, 0]], [[MM(1200), MM(-700)], [MM(-1200), MM(-700)], [0, -1]]]
@@ -300,7 +311,7 @@ if (want("2fp")) {
       const F = form(o2), runs = tc.objects.all('form');
       let air = 0, stakes = 0;
       for (const r of F) for (const pc of FW.runPieces(r, t, runs)) if (pc.k === 'stake' && !pc.peg) { stakes++; const dn = r.n, x = pc.p.x - dn[0] * (MAT_S / 2 + MM(30)), z = pc.p.z - dn[1] * (MAT_S / 2 + MM(30)); if (t.heightAt(x, z) < pc.p.y + MM(20)) air++; }
-      out.lines.push({ off, bank: F.map((r) => +under(r).toFixed(2)), y0: F.map((r) => mm(r.y0 - floor)), ins: F.map((r) => (r.inside ? 1 : 0)), dir: F.map((r) => r.n.join(",")), air, stakes });
+      out.lines.push({ off, bank: F.map((r) => +under(r).toFixed(2)), y0: F.map((r) => mm(r.y0 - floor)), ins: F.map((r) => (r.inside ? 1 : 0)), dir: F.map((r) => r.n.join(",")), mixed: F.some((r) => r.inside) && F.some((r) => !r.inside), air, stakes });
       tc.undo(); tc.objects.remove(o2.id);   // (undone: the soil packed under the boards back where it was taken)
     }
     // a rectangle on a 10 % slope (0,4 m over 4 m): no two boards in one place, each corner of each course closed by one board; boards ≤ 6 m,
@@ -325,6 +336,8 @@ if (want("2fp")) {
   check('a dug pit, the formwork by its outline moved out to the crest of the batter: the boards on the bank (bottom at the ground ± 30 mm, not down in the pit), outside, the top the slab\'s thickness over the ground', c.n === 4 && c.y0.every((v) => Math.abs(v) <= 30) && !c.inside && c.y1.every((v) => Math.abs(v - c.slab) <= 35), JSON.stringify(o));
   check('…an outline well inside the pit: down on its floor as before', i.n === 4 && i.y0.every((v) => Math.abs(v - c.floor) <= 40), JSON.stringify(o));
   for (const [k, v] of [['crest', o.clashCrest], ['floor', o.clashInner], ['cut to a pit\'s line', o.clashIn]]) check(`formwork boards (${k}): no two in one place (overlap ≤ 0,05 mm), upright, every corner of every course closed by exactly one board (the owner: the boards flicker)`, v.boards >= 8 && v.pairs === 0 && v.tiltDeg < 0.01 && v.corners >= 4 && v.notOne === 0, JSON.stringify(v));
+  for (const [k, v] of [['on the crest', o.leakCrest], ['down in the pit', o.leakFloor]]) check(`formwork ${k}: concrete poured in lifts to 20 mm under the top — none of it outside the boards (the owner: «не просочится?»)`, v.inL > 100 && v.outL === 0 && v.outCells === 0, JSON.stringify(v));
+  check('every setting-out: all its sides on one side of its line (on the bank or down against the wall) — no corner left open between the two', o.lines.every((L2) => !L2.mixed), JSON.stringify(o.lines.map((L2) => [L2.off, L2.ins.join('')])));
   for (const L2 of o.lines) check(`a setting-out ${L2.off} mm ${L2.off >= 0 ? 'inside' : 'outside'} the pit's wall: each side on the bank only with the ground under its board within 15 mm on ≥ 80 % of it, else on the floor ± 40 mm; no stake's point in the pit's air (the realist)`, L2.bank.every((b2, k) => b2 >= 0.8 || Math.abs(L2.y0[k]) <= 40) && L2.air === 0, JSON.stringify(L2));
   check('formwork on a 10 % slope: no two boards in one place, each corner of each course closed by one board (the realist)', o.slope.pairs === 0 && o.slope.notOne === 0 && o.slope.corners >= 4, JSON.stringify(o.slope));
   { const q = o.slopeRuns; check('…boards ≤ 6 m, the joints of courses next to each other ≥ 1 m apart, a stake ≤ 0,1 m from each joint, the end stakes 100–150 mm from the corners, a peg at each brace\'s heel', q.maxLen <= 6000 && q.joints > 0 && q.jointStake === q.joints && q.jointGap >= 1000 && q.endSt.every((v) => v >= 100 && v <= 150) && q.pegs === q.braces && q.braces > 0, JSON.stringify(q)); }
