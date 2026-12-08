@@ -45,7 +45,7 @@ export class Grader {
     if (t.conc[i] > 1e-6 && (t.thinStain(i) || t.wetSpill(i))) { t.cSpill[i] = 0; into[0] += t.conc[i]; h = Math.max(0, h - t.conc[i]); t.conc[i] = 0; t._concTouch?.(i % t.nx, (i / t.nx) | 0, i % t.nx, (i / t.nx) | 0); }   // (a stain of spilt concrete: into the bucket, broken up)
     const got = t._pop(i, h, seg);
     for (let k = 0; k < seg.n; k++) into[seg.m[k]] += seg.h[k];
-    if (h - got > 1e-9) { t.nat[i] -= h - got; into[0] += h - got; this.natCut = (this.natCut || 0) + h - got; }
+    if (h - got > 1e-9) { t.nat[i] -= h - got; into[t.natMat || 0] += h - got; this.natCut = (this.natCut || 0) + h - got; }
   }
   fill(i, need) {
     const t = this.app.terrain, c = this.carry;

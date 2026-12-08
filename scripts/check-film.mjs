@@ -18,7 +18,7 @@ page.setDefaultTimeout(1800000);
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`http://127.0.0.1:${server.address().port}/?film=${film}&offline=1&dpr=1&quality=low`);
 await page.waitForFunction(() => window.__tc?.film, null, { timeout: 300000 });
-const rowsRaw = await page.evaluate(async (FPS) => {
+const rowsRaw = await page.evaluate(async ([FPS, NOTES]) => {
   const tc = window.__tc, f = tc.film, out = [];
   // (the sound: every play / loop / engine call's film time — a second with none is a silence)
   const sfx = tc.sfx, snd = [];
@@ -26,8 +26,8 @@ const rowsRaw = await page.evaluate(async (FPS) => {
   const objN = () => { let n = 0; for (const t of ['unit', 'belt', 'dpc', 'slab', 'column', 'pool']) n += tc.objects.all(t).length; return n; };
   const scr = (p) => { if (!p) return null; const v = p.clone().project(tc.camera); return v.z < 1 && Math.abs(v.x) <= 0.95 && Math.abs(v.y) <= 0.95 ? [v.x, v.y] : null; };
   // (the words' boxes on the screen: which overlap)
-  const hudBoxes = () => [...document.querySelectorAll('#film .f-hud .f-row b, #film .f-logo, #film .f-money')].filter((e) => !e.hidden && !e.closest('[hidden]') && e.getClientRects().length > 0 && +getComputedStyle(e).opacity > 0.35).map((e) => { const r = e.getBoundingClientRect(); return { k: e.tagName === 'B' ? 'chip' : e.className.split(' ')[0], x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; });
-  const boxes = () => [...document.querySelectorAll('#film .f-bill, #film .f-head, #film .f-kick, #film .f-count, #film .f-steps, #film .f-rew, #film .f-stage, #film .f-sketch, #film .f-next, #film .f-pin span, #film .f-rcpt .paper, #film .f-card')]
+  const hudBoxes = () => [...document.querySelectorAll('#film .f-hud .f-row b, #film .f-logo, #film .f-money, #film .f-mbtns b, #film .f-joy')].filter((e) => !e.hidden && !e.closest('[hidden]') && e.getClientRects().length > 0 && +getComputedStyle(e).opacity > 0.35).map((e) => { const r = e.getBoundingClientRect(); return { k: e.tagName === 'B' ? 'chip' : e.className.split(' ')[0], x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; });
+  const boxes = () => [...document.querySelectorAll('#film .f-ask2, #film .f-scoop, #film .f-bill, #film .f-head, #film .f-kick, #film .f-count, #film .f-steps, #film .f-rew, #film .f-stage, #film .f-sketch, #film .f-next, #film .f-pin span, #film .f-rcpt .paper, #film .f-card')]
     
     .filter((e) => getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e.closest('.f-pin') || e).opacity > 0.35 && +getComputedStyle(e).opacity > 0.35 && e.getClientRects().length > 0)
     .map((e) => { const r = e.getBoundingClientRect(), F = document.getElementById('film')?.getBoundingClientRect() || { top: 0, height: innerHeight }; return { k: e.className.split(' ')[0] || e.tagName, txt: e.textContent.slice(0, 24), x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, yb: (r.bottom - F.top) / F.height, o: +getComputedStyle(e).opacity * +getComputedStyle(e.closest('.f-pin') || e).opacity }; });
@@ -56,9 +56,10 @@ const rowsRaw = await page.evaluate(async (FPS) => {
     out.push({ t: +f.t.toFixed(3), n: f.shot?.n || 0, fx: f.fx.some((e) => e.kind !== 'shake'), title: f.stepName || '', e: [c.x, c.y, c.z], a: [q.x, q.y, q.z], d: tc.rig.dist, b: boxes(), hb: hudBoxes(), vd: voids(),
       tp: tp ? [tp.x, tp.y, tp.z] : null, ts: scr(tp), sub: subj(), sv: !!tc.concreteGear?.pump?.stream?.visible, hw: tc.concreteTools?.hose?.state === 'work' && !!tc.concreteGear?.pump?.ready, hm: (() => { const H = tc.handTools; if (H?.cur !== 'hammer' || !H.tools.hammer?.g.visible || !wv) return null; const p = H.tools.hammer.g.getWorldPosition(tc.camera.position.clone()), F = tc.wallView.boardFaces ? tc.wallView.boardFaces(tc.objects.get(wv.id)) : []; if (!F.length) return null; const nU = Math.max(1, Math.ceil(wv.u * F.length)); let m = Infinity; for (const f of F.slice(0, nU)) { const dx = f.x1 - f.x0, dz = f.z1 - f.z0, L2 = dx * dx + dz * dz, q = L2 > 0 ? Math.max(0, Math.min(1, ((p.x - f.x0) * dx + (p.z - f.z0) * dz) / L2)) : 0; m = Math.min(m, Math.hypot(p.x - f.x0 - dx * q, p.z - f.z0 - dz * q)); } return m * 10.4651; })(), on: objN() + (tc.objects.ver || 0) + (wv ? wv.u : 0) + (rv ? rv.u : 0), job: !!(tc.physJob || tc.wallTool?.dpc?.busy || tc.concreteTools?.hose?.state === 'work') });
   }
-  return { out, snd, marks: f.marks || {}, typed: f.hudTyped || [], notes: (f.notes || []).map((n) => String(n[1])), bills: (f.stageBillsLog || []).map((q) => q.usd), spent: f.spentShown ?? null };
-}, FPS);
+  return { out, snd, marks: f.marks || {}, typed: f.hudTyped || [], notes: (f.notes || []).map((n) => (NOTES ? n[0] + ' ' : '') + String(n[1])), bills: (f.stageBillsLog || []).map((q) => q.usd), spent: f.spentShown ?? null };
+}, [FPS, !!process.env.NOTES]);
 const { out: rows, snd, marks, typed, notes, bills, spent } = rowsRaw;
+if (process.env.NOTES) console.log('NOTES\n' + notes.join('\n'));
 await browser.close(); server.close();
 // ---- the camera: within a shot, the change of the eye's and the aim's velocity (a jerk), as a share of the distance
 const sub = (a, b) => a.map((v, i) => v - b[i]), len = (a) => Math.hypot(...a);
@@ -146,7 +147,7 @@ console.log(`\nNO TOOL (> 1 s, any shot):\n` + noTool.join('\n'));
 // other text of the film's own stays without words)
 const OKW = new Set(['DAYS', 'DAY']), billWords = (b) => b.k === 'f-stage' && (b.txt.match(/\p{L}{2,}/gu) || []).length <= 2;
 const wordy = uniq(rows.flatMap((r) => r.b.filter((b) => ['f-stage', 'f-kick', 'f-head', 'f-card', 'f-steps', 'f-count', 'f-bill'].includes(b.k) && !billWords(b)).flatMap((b) => (b.txt.match(/\p{L}{2,}/gu) || []).filter((w) => !OKW.has(w.toUpperCase())).map((w) => `${r.t.toFixed(1)} s ${b.k} «${b.txt}»: «${w}»`))));
-console.log(`\nWORDS ON SCREEN:\n` + wordy.slice(0, 20).join('\n'));
+console.log(`\nWORDS ON SCREEN (for information: the owner, 2026-12-08 — English-speaking viewers, words allowed):\n` + wordy.slice(0, 20).join('\n'));
 console.log(`\nSHORT CUTS (< 0.8 s, outside the hook):\n` + shortCut.join('\n'));
 console.log(`\nTWO TEXTS AT ONCE:\n` + two.slice(0, 20).join('\n'));
 console.log(`\nTEXT WITHOUT THE TOOL:\n` + txtOff.join('\n'));
@@ -225,7 +226,7 @@ console.log(`\nMENU OVER LOGO:\n` + chipOver.join("\n"));
 console.log(`\nSHIVER (> 5 frames, aim > 0.04):\n` + shiver.join("\n"));
 console.log(`\nBILL NOT A MATERIAL:\n` + notMat.join("\n"));
 console.log(`\nMENU / NOTES:\n` + menu.join('\n'));
-const fails = shiver.length + notMat.length + chipOver.length + list.length + lowP.length + menu.length + still.length + off.length + cnt.length + billStill.length + first10.length + hook.length + shortCut.length + two.length + txtOff.length + nxt.length + noTool.length + wordy.length;
+const fails = shiver.length + notMat.length + chipOver.length + list.length + lowP.length + menu.length + still.length + off.length + cnt.length + billStill.length + first10.length + hook.length + shortCut.length + two.length + txtOff.length + nxt.length + noTool.length;
 console.log(`\nRULES: ${fails ? fails + ' problems' : 'all pass'}`);
 if (!fails) console.log('gate: rules passed for version ' + gateMark(film, 'rules')); else console.log('gate: version ' + filmHash(film) + ' NOT passed — no render');
 console.log('LOG ' + JSON.stringify(rows.reduce((a, r) => { if (!a.length || a.at(-1)[0] !== r.n) a.push([r.n, r.t, r.title]); return a; }, [])));

@@ -126,6 +126,19 @@ const HINTS = {
   machine: 'Погрузчик: ведите пальцем по участку — он подъедет, опустит ковш и пройдёт по линии, срезая бугры и засыпая ямы по проектной отметке (уровень большей части участка, с уклоном от дома). Дом, отмостку и бетон не трогает',
 };
 
+// the machine's buttons, as they stand now (the game's column — and a film's copy of it reads the same: d.machine): key, label (Russian; the
+// films read them through trEn), what a tap does
+export function machineButtons(mt) {
+  const out = [];
+  // (the excavator: digging or driving on its tracks — the left stick does one or the other)
+  if (mt.drv === 'excavator') out.push({ key: 'mode', label: mt.excMode === 'drive' ? 'Копание' : 'Ход', go: () => mt.setExcMode(mt.excMode === 'drive' ? 'dig' : 'drive') });
+  // (the view: the cab → the roof → behind, round and round; the button says the next one)
+  const next = { cab: 'roof', roof: 'back', back: 'cab' }[mt.view] || 'cab';
+  out.push({ key: 'view', label: { cab: 'Из кабины', roof: 'С крыши', back: 'Вид сзади' }[next], go: () => mt.setView(next) });
+  out.push({ key: 'exit', label: 'Выйти', go: () => mt.exit() });
+  return out;
+}
+
 export class UI {
   constructor(app) {
     this.app = app;
@@ -185,6 +198,7 @@ export class UI {
     hb.addEventListener('click', () => showHints(ui.classList.contains('no-hints')));
     $('menu-close').addEventListener('click', () => this.openMenu(false));
     $('act-film').addEventListener('click', async () => { await app.saveNow(true); location.href = location.pathname + '?film=found'; });
+    $('act-film-exc')?.addEventListener('click', async () => { await app.saveNow(true); location.href = location.pathname + '?film=exc'; });
     $('act-film-stair')?.addEventListener('click', async () => { await app.saveNow(true); location.href = location.pathname + '?film=stair'; });
     $('act-film-sail')?.addEventListener('click', async () => { await app.saveNow(true); location.href = location.pathname + '?film=sail'; });
     $('act-quiet').addEventListener('click', () => { this.setQuiet(true); this.openMenu(false); });
@@ -246,15 +260,7 @@ export class UI {
     if (this._mKey === mt.drv + mt.view + mt.excMode) return;
     this._mKey = mt.drv + mt.view + mt.excMode;
     box.innerHTML = '';
-    // (the view: the cab → the roof → behind, round and round; the button says the next one)
-    const next = { cab: 'roof', roof: 'back', back: 'cab' }[mt.view] || 'cab';
-    const v = document.createElement('button'); v.textContent = { cab: 'Из кабины', roof: 'С крыши', back: 'Вид сзади' }[next];
-    v.addEventListener('click', () => mt.setView(next));
-    const b = document.createElement('button'); b.textContent = 'Выйти';
-    b.addEventListener('click', () => { mt.exit(); this.refresh(); });
-    // (the excavator: digging or driving on its tracks — the left stick does one or the other)
-    if (mt.drv === 'excavator') { const m = document.createElement('button'); m.textContent = mt.excMode === 'drive' ? 'Копание' : 'Ход'; m.addEventListener('click', () => mt.setExcMode(mt.excMode === 'drive' ? 'dig' : 'drive')); box.append(m); }
-    box.append(v, b);
+    for (const q of machineButtons(mt)) { const e = document.createElement('button'); e.textContent = q.label; e.addEventListener('click', () => { q.go(); this.refresh(); }); box.append(e); }
   }
 
   bindSettings() {

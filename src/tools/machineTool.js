@@ -1205,6 +1205,7 @@ export class MachineTool {
   _driveStep(dt) {
     const app = this.app, t = app.terrain, g = this.grader, L = this.loader, T = this.truck;
     this._wallPass = null;
+    if (this.drv === 'excavator' && this.autoExc && this.excMode === 'dig') this.excDrive(dt, this.autoExc.swing, true, this.autoExc.dig != null ? this.autoExc : null);   // (a film's driver: on the sticks)
     const [lx, ly] = this.stick.l, [rx, ry] = this.stick.r, on = lx || ly || rx || ry;
     if (on) { this.idleT = 0; if (!app.journal.pending) app.journal.begin('drive', { machine: this.drv }, app.clock); }
     else { this.idleT = (this.idleT || 0) + dt; if (app.journal.pending?.type === 'drive' && this.idleT > 0.4) this._commitDrive(); }
@@ -1513,29 +1514,38 @@ export class MachineTool {
   // the boom lowered till the teeth are in (never pressed down on the bucket's back: the owner saw the heel hit the ground and
   // the machine rise), the stick drawn in with the boom holding the teeth 150–350 mm deep, the bucket curled, lifted, swung
   // round (`swing` rad: π — tipped behind it), opened, swung back. Returns the phase.
-  excDrive(dt, swing = Math.PI) {
+  // toStick: what it would do written to the sticks only (this.stick) — the game's own drive step moves the machine from them, as from a
+  // thumb: the driver's hands in the cab and the sticks on the screen go with it (the films: «it is a game» — one source for all three)
+  // aim { dig, dump }: the house's swings (rad) it digs at and tips at — a driver taking the next strip each time (the same spot again, the
+  // bucket's back sat on the far lip of the last cut and its teeth hung over the hole: it heaved, dug nothing — the film's second scoop)
+  excDrive(dt, swing = Math.PI, toStick = false, aim = null) {
     const E = this.exc, t = this.app.terrain; if (!E) return null;
     const A = (this._ad ||= { ph: 'reach', t: 0, sw: 0 }), L = E.lim || E.constructor.LIM, mm = (v) => v / 1000 / MODEL_SCALE;
     const teeth = E.teethWorld(new THREE.Vector3()), depth = t.inside(teeth.x, teeth.z) ? (t.heightAt(teeth.x, teeth.z) - teeth.y) : -1;
     const g = this.digG, cap = (1 / MODEL_SCALE) ** 3 * 0.4 / t.cellArea, full = g && g.load >= cap * 0.9;   // (not by holdShare: open, the bucket «holds» nothing yet)
     let lx = 0, ly = 0, rx = 0, ry = 0;
-    const go = (ph) => { A.ph = ph; A.t = 0; };
+    const go = (ph) => { A.ph = ph; A.t = 0; aim?.onPhase?.(ph); };
+    const rad = () => Math.hypot(teeth.x - E.x, teeth.z - E.z), reachLy = () => { const d = rad() - mm(aim.reach); return d < -mm(150) ? -1 : d > mm(150) ? 0.6 : 0; };   // (a film counts its scoops by it — also in the steps it skips)
     A.t += dt;
     switch (A.ph) {
       case 'reach': ly = E.stick > L.stick[0] + 0.08 ? -1 : 0; rx = E.curl > (this.adCurl ?? 0.2) + 0.04 ? 1 : E.curl < (this.adCurl ?? 0.2) - 0.04 ? -1 : 0; ry = depth > -mm(450) ? -1 : depth < -mm(900) ? 0.4 : 0; if ((!ly && !rx) || A.t > 2.6) go('lower'); break;   /* (the bucket kept clear of the ground while it reaches: near it, the stick going out was held by it) */
       case 'lower': ry = depth > -mm(250) ? 0.3 : 1; ly = depth > -mm(250) ? 0.5 : 0;   // (slowly the last bit: the teeth set in, the heel never pressed)
          if (depth > mm(120) || E.heave > 0 || E.boom <= L.boom[0] + 0.02 || A.t > 2.5) go('drag'); break;
-      case 'drag': ly = 0.45; rx = -0.25; ry = depth < mm(100) ? 0.4 : depth > mm(250) ? -0.5 : 0; if (E.heave > 0) ry = -1;   // (a 2 m stroke, 100–250 deep: ~1,5 s to fill)
+      case 'drag': ly = 0.45 * (aim?.drag ?? 1); rx = -0.25; ry = depth < mm(100) ? 0.4 : depth > mm(250) ? -0.5 : 0; if (E.heave > 0) ry = -1;   // (a 2 m stroke, 100–250 deep: ~1,5 s to fill)
         // (the cut ends ~1 m before the tracks' front idler — under the machine the edge would fall in: the realist)
         if (full || E.stick >= L.stick[1] - 0.08 || Math.hypot(teeth.x - E.x, teeth.z - E.z) < mm(1850 + 1000) || A.t > 3) go('curl'); break;
       // (curled, lifted and swung together — a driver's one movement: the swing starts once the teeth are 0,3 m out of the ground,
       // the boom up only as far as clears the edge and the heap, ~1 m)
       case 'curl': rx = E.curl < L.curl[1] - 0.1 ? -1 : 0; ry = -1; ly = E.holdShare() < 0.97 && E.stick < L.stick[1] - 0.05 ? 1 : 0;   /* (the stick drawn in till the bucket holds it all: nothing spilt on the way) */ if (depth < -mm(300)) { A.sw = 0; go('swing'); } else if (A.t > 2) { A.sw = 0; go('swing'); } break;
-      case 'swing': lx = 1; rx = E.curl < L.curl[1] - 0.1 ? -1 : 0; ly = E.holdShare() < 0.97 && E.stick < L.stick[1] - 0.05 ? 1 : 0; ry = depth > -mm(1100) && E.boom < L.boom[1] - 0.05 ? -1 : 0; A.sw += 1.0 * dt; if (A.sw >= swing) go('dump'); break;
-      case 'dump': ly = E.stick > -0.1 ? -1 : 0; ry = depth > -mm(1500) && E.boom < L.boom[1] - 0.05 ? -1 : 0; rx = depth < -mm(900) && E.stick < 0.15 ? 1 : 0;   /* (the stick out and the bucket high first: opened close in, its teeth swung into the ground) */   /* (held over the heap it grows: the bucket tips right out) */ if (((E.curl <= L.curl[0] + 0.25 || (this.digG?.load ?? 0) < cap * 0.03) && A.t > 0.6) || A.t > 4) { A.sw = 0; go('back'); } break;
+      case 'swing': lx = 1; rx = E.curl < L.curl[1] - 0.1 ? -1 : 0; ly = E.holdShare() < 0.97 && E.stick < L.stick[1] - 0.05 ? 1 : 0; ry = depth > -mm(1100) && E.boom < L.boom[1] - 0.05 ? -1 : 0; A.sw += 1.0 * dt; if (aim) { lx = Math.min(1, Math.max(0.15, (E.swingGoal - aim.dump) * 4)); if (aim.lift) { ry = depth > -mm(aim.lift) && E.boom < L.boom[1] - 0.05 ? -1 : 0; if (depth > -mm(aim.lift * 0.6)) lx = Math.min(lx, 0.25); else if (aim.reach) ly = reachLy(); } if (E.swingGoal <= aim.dump + 0.01) go('dump'); } else if (A.sw >= swing) go('dump'); break;
+      case 'dump': ly = E.stick > -0.1 ? -1 : 0; ry = depth > -mm(aim?.lift || 1500) && E.boom < L.boom[1] - 0.05 ? -1 : 0; rx = depth < -mm(900) && E.stick < 0.15 ? 1 : 0;
+        // (loading a truck: the teeth brought down to `dumpH` over the ground — 0,4 m over its sides — and out to `reach`, then opened: tipped from
+        // 3 m it splashed over the sides, a heap by the wheel — the realist)
+        if (aim?.dumpH) { const dh = -depth - mm(aim.dumpH); ry = dh > mm(80) ? 0.6 : dh < -mm(80) ? -0.6 : 0; if (aim.reach) ly = reachLy(); const there = Math.abs(dh) < mm(250) && (!aim.reach || Math.abs(rad() - mm(aim.reach)) < mm(300)); rx = there || A.t > 2.5 ? 1 : 0; }   /* (the stick out and the bucket high first: opened close in, its teeth swung into the ground) */   /* (held over the heap it grows: the bucket tips right out) */ if (((E.curl <= L.curl[0] + 0.25 || (this.digG?.load ?? 0) < cap * 0.03) && A.t > 0.6) || A.t > 4) { A.sw = 0; go('back'); } break;
       // (swung back with the boom coming down and the stick going out on the way)
-      case 'back': lx = -1; A.sw += 1.0 * dt; ry = depth < -mm(700) ? 0.5 : 0; ly = E.stick > L.stick[0] + 0.08 ? -1 : 0; rx = E.curl > (this.adCurl ?? 0.2) + 0.04 ? 1 : 0; if (A.sw >= swing) go('reach'); break;
+      case 'back': lx = aim ? -Math.min(1, Math.max(0.15, (aim.dig - E.swingGoal) * 4)) : -1; A.sw += 1.0 * dt; ry = depth < -mm(700) && !(aim?.lift && E.swingGoal < aim.dump + 0.7) ? 0.5 : 0; ly = E.stick > L.stick[0] + 0.08 ? -1 : 0; rx = E.curl > (this.adCurl ?? 0.2) + 0.04 ? 1 : 0; if (aim ? E.swingGoal >= aim.dig - 0.01 : A.sw >= swing) go('reach'); break;
     }
+    if (toStick) { this.stick = { l: [lx, ly], r: [rx, ry] }; return A.ph; }
     this._excStep(dt, lx, ly, rx, ry);
     return A.ph;
   }

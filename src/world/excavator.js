@@ -67,6 +67,8 @@ export class Excavator {
     this.body = holder; this.root.add(holder);
     this.root.updateMatrixWorld(true);
     this.under = findNode(scene, 'under'); this.house = findNode(scene, 'house'); this.boomP = findNode(scene, 'boom'); this.stickP = findNode(scene, 'stick'); this.bucketP = findNode(scene, 'bucket');
+    // (the bucket — painted steel worn bare at its lip and bottom, dirty: not chrome; its model's metal read as a mirror — the realist)
+    if (this.bucketP) { const seen = new Set(); this.bucketP.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (!m || seen.has(m) || m.metalness == null) continue; seen.add(m); if (m.metalness > 0.3 || (m.metalnessMap && m.metalness > 0.3)) { m.metalness = 0.3; } m.roughness = Math.max(m.roughness ?? 0.6, 0.62); m.needsUpdate = true; } }); }
     this._logo(scene);
     this._logoBack();
     this.cyl = CYLS.map((n) => ({ b: findNode(scene, `cyl_${n}_b`), r: findNode(scene, `cyl_${n}_r`) })).filter((c) => c.b && c.r);
