@@ -129,6 +129,8 @@ export class BuildTool {
       if (sk.length > 2) {
         const so = [...sk].sort((p, q) => p - q), bank = so[Math.floor(so.length * 0.2)];
         if (bank - y0 > MAT.board.h * 0.5) return { type: 'form', a, b, n, y0: bank, y1: Math.max(y1, bank + MAT.board.h * 0.5), bank: true, ...extra };
+        // (else: down to the lowest ground under the board itself — it was found a little inside the line, where a pit's batter is lower)
+        if (so[0] > y0) y0 = so[0] - 0.001 * K;
       }
     }
     let out = 0, cnt = 0;

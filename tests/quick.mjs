@@ -271,10 +271,14 @@ if (want("2fp")) {
         const sd = r.inside ? -1 : 1, cx = r.b[0] + sd * (r.n[0] + o2.n[0]) * T / 2, cz = r.b[1] + sd * (r.n[1] + o2.n[1]) * T / 2;
         for (let y = r.y0 + MM(40); y < r.y1 - MM(20); y += MM(150)) corners.push(bx.filter((b) => inBox(b, cx, y, cz)).length); }
       return { boards: bx.length, pairs, maxMm: +(max / S).toFixed(2), tiltDeg: +(Math.asin(Math.min(1, tilt)) * 180 / Math.PI).toFixed(3), corners: corners.length, notOne: corners.filter((n) => n !== 1).length }; };
-    const A = form(tc.objects.get(pit.id));
+    // on the crest: the pit's outline moved out to where its batter meets the ground (the owner moved his setting-out «по верхней границе»)
+    let cr = 0; for (let d = 0; d < MM(1500); d += MM(10)) if (tc.terrain.heightAt(MM(-1500) - d, 0) >= g0 - MM(10)) { cr = d + MM(20); break; }
+    const crest = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1500) - cr, z0: MM(-1000) - cr, x1: MM(1500) + cr, z1: MM(1000) + cr, depth: 0 });
+    out.crestMm = Math.round(cr / S);
+    const A = form(tc.objects.get(crest.id));
     out.clashCrest = clash();
     out.crest = { n: A.length, y0: A.map((r) => mm(r.y0 - g0)), y1: A.map((r) => mm(r.y1 - g0)), inside: A.filter((r) => r.inside).length, floor: mm(floor - g0), slab: tc.settings.slab };
-    for (const r of A) tc.objects.remove(r.id);
+    for (const r of A) tc.objects.remove(r.id); tc.objects.remove(crest.id);
     // well inside it (300 in from its walls): on the floor, as before
     const inn = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1200), z0: MM(-700), x1: MM(1200), z1: MM(700), depth: 400 / 10.4651 });
     const B = form(inn);
@@ -318,7 +322,7 @@ if (want("2fp")) {
     return out;
   });
   const c = o.crest, i = o.inner;
-  check('a dug pit, the formwork by its own outline (on the crest): the boards on the bank (bottom at the ground ± 30 mm, not down in the pit), outside, the top the slab\'s thickness over the ground', c.n === 4 && c.y0.every((v) => Math.abs(v) <= 30) && !c.inside && c.y1.every((v) => Math.abs(v - c.slab) <= 35), JSON.stringify(o));
+  check('a dug pit, the formwork by its outline moved out to the crest of the batter: the boards on the bank (bottom at the ground ± 30 mm, not down in the pit), outside, the top the slab\'s thickness over the ground', c.n === 4 && c.y0.every((v) => Math.abs(v) <= 30) && !c.inside && c.y1.every((v) => Math.abs(v - c.slab) <= 35), JSON.stringify(o));
   check('…an outline well inside the pit: down on its floor as before', i.n === 4 && i.y0.every((v) => Math.abs(v - c.floor) <= 40), JSON.stringify(o));
   for (const [k, v] of [['crest', o.clashCrest], ['floor', o.clashInner], ['cut to a pit\'s line', o.clashIn]]) check(`formwork boards (${k}): no two in one place (overlap ≤ 0,05 mm), upright, every corner of every course closed by exactly one board (the owner: the boards flicker)`, v.boards >= 8 && v.pairs === 0 && v.tiltDeg < 0.01 && v.corners >= 4 && v.notOne === 0, JSON.stringify(v));
   for (const L2 of o.lines) check(`a setting-out ${L2.off} mm ${L2.off >= 0 ? 'inside' : 'outside'} the pit's wall: each side on the bank only with the ground under its board within 15 mm on ≥ 80 % of it, else on the floor ± 40 mm; no stake's point in the pit's air (the realist)`, L2.bank.every((b2, k) => b2 >= 0.8 || Math.abs(L2.y0[k]) <= 40) && L2.air === 0, JSON.stringify(L2));
