@@ -253,18 +253,44 @@ if (want("2fp")) {
     const form = (o2) => { tc.setTool('form'); tc.formTool.setMode('outline'); tc.formTool.formAround(o2); for (let i = 0; i < 900 && (tc.physJob || tc.formTool.busy || i < 60); i++) tc.simulate(1 / 30); return tc.objects.all('form').filter((f) => f.outlineId === o2.id); };
     const mm = (v) => Math.round(v / S);
     // on the crest (the pit's own outline)
+    // (the owner, 2026-12-08: the boards flicker from every side — two boards in one place draw their faces in turns): no two boards of the view
+    // overlap (boxes, 0,05 mm), and every corner of every course is closed by exactly one board
+    const clash = () => { const B = tc.formView.boards, M4 = new tc.camera.matrix.constructor(), P = new tc.camera.position.constructor(), Q = new tc.camera.quaternion.constructor(), SC = new tc.camera.position.constructor(), bx = [];
+      tc.formView.update();
+      for (let k = 0; k < B.count; k++) { B.getMatrixAt(k, M4); M4.decompose(P, Q, SC); const ux = new tc.camera.position.constructor(1, 0, 0).applyQuaternion(Q), uz = new tc.camera.position.constructor(0, 0, 1).applyQuaternion(Q); bx.push({ c: [P.x, P.z], y: [P.y - SC.y / 2, P.y + SC.y / 2], ax: [[ux.x, ux.z], [uz.x, uz.z]], h: [SC.x / 2, SC.z / 2], tilt: Math.abs(ux.y) }); }
+      const proj = (b, d) => Math.abs(b.ax[0][0] * d[0] + b.ax[0][1] * d[1]) * b.h[0] + Math.abs(b.ax[1][0] * d[0] + b.ax[1][1] * d[1]) * b.h[1];
+      let pairs = 0, max = 0, tilt = 0; const eps = MM(0.05);
+      for (const b of bx) tilt = Math.max(tilt, b.tilt);
+      for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) { const A1 = bx[i], B1 = bx[j], oy = Math.min(A1.y[1], B1.y[1]) - Math.max(A1.y[0], B1.y[0]); if (oy <= eps) continue;
+        let dep = oy; const d = [B1.c[0] - A1.c[0], B1.c[1] - A1.c[1]];
+        for (const ax of [...A1.ax, ...B1.ax]) { const o2 = proj(A1, ax) + proj(B1, ax) - Math.abs(d[0] * ax[0] + d[1] * ax[1]); dep = Math.min(dep, o2); }
+        if (dep > eps) { pairs++; max = Math.max(max, dep); } }
+      const inBox = (b, x, y, z) => { if (y < b.y[0] || y > b.y[1]) return false; const d = [x - b.c[0], z - b.c[1]]; return Math.abs(d[0] * b.ax[0][0] + d[1] * b.ax[0][1]) <= b.h[0] && Math.abs(d[0] * b.ax[1][0] + d[1] * b.ax[1][1]) <= b.h[1]; };
+      const runs = tc.objects.all('form'), T = bx.length ? Math.min(...bx.map((b) => b.h[1] * 2)) : 0, corners = [];
+      for (const r of runs) for (const o2 of runs) { if (o2 === r || !(Math.abs(r.b[0] - o2.a[0]) < 1e-4 && Math.abs(r.b[1] - o2.a[1]) < 1e-4)) continue;
+        const sd = r.inside ? -1 : 1, cx = r.b[0] + sd * (r.n[0] + o2.n[0]) * T / 2, cz = r.b[1] + sd * (r.n[1] + o2.n[1]) * T / 2;
+        for (let y = r.y0 + MM(40); y < r.y1 - MM(20); y += MM(150)) corners.push(bx.filter((b) => inBox(b, cx, y, cz)).length); }
+      return { boards: bx.length, pairs, maxMm: +(max / S).toFixed(2), tiltDeg: +(Math.asin(Math.min(1, tilt)) * 180 / Math.PI).toFixed(3), corners: corners.length, notOne: corners.filter((n) => n !== 1).length }; };
     const A = form(tc.objects.get(pit.id));
+    out.clashCrest = clash();
     out.crest = { n: A.length, y0: A.map((r) => mm(r.y0 - g0)), y1: A.map((r) => mm(r.y1 - g0)), inside: A.filter((r) => r.inside).length, floor: mm(floor - g0), slab: tc.settings.slab };
     for (const r of A) tc.objects.remove(r.id);
     // well inside it (300 in from its walls): on the floor, as before
     const inn = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1200), z0: MM(-700), x1: MM(1200), z1: MM(700), depth: 400 / 10.4651 });
     const B = form(inn);
     out.inner = { n: B.length, y0: B.map((r) => mm(r.y0 - g0)), y1: B.map((r) => mm(r.y1 - g0)) };
+    out.clashInner = clash();
+    // a pit's own formwork cut to its line (inside: true)
+    for (const r of B) tc.objects.remove(r.id);
+    const ins = [[[MM(-1200), MM(-700)], [MM(-1200), MM(700)], [-1, 0]], [[MM(-1200), MM(700)], [MM(1200), MM(700)], [0, 1]], [[MM(1200), MM(700)], [MM(1200), MM(-700)], [1, 0]], [[MM(1200), MM(-700)], [MM(-1200), MM(-700)], [0, -1]]]
+      .map(([a2, b2, n]) => tc.objects.add({ type: 'form', a: a2, b: b2, n, y0: floor, y1: floor + MM(350), inside: true, outlineId: inn.id, seed: 7 }));
+    out.clashIn = clash();
     return out;
   });
   const c = o.crest, i = o.inner;
   check('a dug pit, the formwork by its own outline (on the crest): the boards on the bank (bottom at the ground ± 30 mm, not down in the pit), outside, the top the slab\'s thickness over the ground', c.n === 4 && c.y0.every((v) => Math.abs(v) <= 30) && !c.inside && c.y1.every((v) => Math.abs(v - c.slab) <= 35), JSON.stringify(o));
   check('…an outline well inside the pit: down on its floor as before', i.n === 4 && i.y0.every((v) => Math.abs(v - c.floor) <= 40), JSON.stringify(o));
+  for (const [k, v] of [['crest', o.clashCrest], ['floor', o.clashInner], ['cut to a pit\'s line', o.clashIn]]) check(`formwork boards (${k}): no two in one place (overlap ≤ 0,05 mm), upright, every corner of every course closed by exactly one board (the owner: the boards flicker)`, v.boards >= 8 && v.pairs === 0 && v.tiltDeg < 0.01 && v.corners >= 4 && v.notOne === 0, JSON.stringify(v));
   check('formwork by a pit: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
