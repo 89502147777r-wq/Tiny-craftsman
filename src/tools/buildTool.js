@@ -121,16 +121,19 @@ export class BuildTool {
     // stand on the bank, outside, when the ground UNDER them — both faces of the board, every 0,1 m — is up there: its bottom at the lowest
     // fifth of it (≥ 80 % of the board on the ground, the rest packed with soil — packBank); a line inside the pit, the ground under the board
     // down at the floor — on the floor against the wall, as before (the realist: a line 0–140 mm inside the wall stood over the hole)
+    let sk = null, underY = null;
     {
-      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), M = Math.max(3, Math.round(L * MODEL_SCALE / 0.1)), sk = [];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), M = Math.max(3, Math.round(L * MODEL_SCALE / 0.1)); sk = [];
       for (let k = 0; k <= M; k++) { const f = (k + 0.5) / (M + 1); let lo = Infinity;
         for (const d of [T * 0.5, T - MM(2)]) {   /* (its middle and its outer face: the inner face at the very line is within a cell (31 mm) of the cut — the ground there is drawn sloping) */ const x = a[0] + (b[0] - a[0]) * f + n[0] * d, z = a[1] + (b[1] - a[1]) * f + n[1] * d; if (t.inside(x, z)) lo = Math.min(lo, t.heightAt(x, z)); }
         if (lo < Infinity) sk.push(lo); }
       if (sk.length > 2) {
         const so = [...sk].sort((p, q) => p - q), bank = so[Math.floor(so.length * 0.2)];
         if (bank - y0 > MAT.board.h * 0.5) return { type: 'form', a, b, n, y0: bank, y1: Math.max(y1, bank + MAT.board.h * 0.5), bank: true, ...extra };
-        // (else: down to the lowest ground under the board itself — it was found a little inside the line, where a pit's batter is lower)
-        if (so[0] > y0) y0 = so[0] - 0.001 * K;
+        // (else, outside the line: down to the lowest ground under the board itself — a dip crossing under it (higher on both sides) spanned;
+        // it was found 24 mm inside the line, on a pit's batter that is another height)
+        const lm = [], rm = []; sk.forEach((h, k) => (lm[k] = Math.max(h, k ? lm[k - 1] : -Infinity))); for (let k = sk.length - 1; k >= 0; k--) rm[k] = Math.max(sk[k], k < sk.length - 1 ? rm[k + 1] : -Infinity);
+        const okU = sk.filter((h, k) => Math.min(lm[k], rm[k]) - h <= MAT.board.h * 0.5); if (okU.length) underY = Math.min(...okU) - 0.001 * K;
       }
     }
     let out = 0, cnt = 0;
@@ -139,6 +142,7 @@ export class BuildTool {
       if (t.inside(x, z)) { out += t.heightAt(x, z); cnt++; }
     }
     const wall = cnt > 0 && out / cnt > y0 + MAT.board.h * 0.5;
+    if (!wall && underY != null) y0 = underY;
     return { type: 'form', a, b, n, y0, y1: Math.max(y1, y0 + MAT.board.h * 0.5), inside: wall || undefined, ...extra };
   }
 
