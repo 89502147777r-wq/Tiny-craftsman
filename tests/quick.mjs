@@ -237,6 +237,101 @@ if (want("0w")) {
   await browser.close();
 }
 
+// ---- 2fp. Chromium: formwork by a dug pit's outline (the owner, 2026-12-06: «опалубка встаёт в котлован, а должна вставать по краю грунта
+// сверху») — on the crest: on the bank, its top the slab's thickness over it; an outline well inside the pit: down on the floor, as before
+if (want("2fp")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, S = 1 / 1000 / 10.4651, MM = (v) => v * S, PJ = await import('/src/tools/pitJob.js'), out = {}, MAT_S = (await import('/src/config.js')).MAT.stake.s;
+    for (const r of tc.objects.all().filter((q) => ['outline', 'form', 'unit', 'belt'].includes(q.type))) tc.objects.remove(r.id);
+    await (await import('/src/world/physics.js')).loadPhysics();
+    const pit = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1500), z0: MM(-1000), x1: MM(1500), z1: MM(1000), depth: 400 / 10.4651 });   // (depth: model mm — 0,4 m)
+    const g0 = tc.terrain.heightAt(MM(-2500), 0);
+    PJ.digPit(tc, pit);
+    for (let i = 0; i < 900 && (tc.physJob || i < 30); i++) tc.simulate(1 / 30);
+    const floor = tc.terrain.heightAt(0, 0);
+    const form = (o2) => { tc.setTool('form'); tc.formTool.setMode('outline'); tc.formTool.formAround(o2); for (let i = 0; i < 900 && (tc.physJob || tc.formTool.busy || i < 60); i++) tc.simulate(1 / 30); return tc.objects.all('form').filter((f) => f.outlineId === o2.id); };
+    const mm = (v) => Math.round(v / S);
+    // on the crest (the pit's own outline)
+    // (the owner, 2026-12-08: the boards flicker from every side — two boards in one place draw their faces in turns): no two boards of the view
+    // overlap (boxes, 0,05 mm), and every corner of every course is closed by exactly one board
+    const clash = () => { const B = tc.formView.boards, M4 = new tc.camera.matrix.constructor(), P = new tc.camera.position.constructor(), Q = new tc.camera.quaternion.constructor(), SC = new tc.camera.position.constructor(), bx = [];
+      tc.formView.update();
+      for (let k = 0; k < B.count; k++) { B.getMatrixAt(k, M4); M4.decompose(P, Q, SC); const ux = new tc.camera.position.constructor(1, 0, 0).applyQuaternion(Q), uz = new tc.camera.position.constructor(0, 0, 1).applyQuaternion(Q); bx.push({ c: [P.x, P.z], y: [P.y - SC.y / 2, P.y + SC.y / 2], ax: [[ux.x, ux.z], [uz.x, uz.z]], h: [SC.x / 2, SC.z / 2], tilt: Math.abs(ux.y) }); }
+      const proj = (b, d) => Math.abs(b.ax[0][0] * d[0] + b.ax[0][1] * d[1]) * b.h[0] + Math.abs(b.ax[1][0] * d[0] + b.ax[1][1] * d[1]) * b.h[1];
+      let pairs = 0, max = 0, tilt = 0; const eps = MM(0.05);
+      for (const b of bx) tilt = Math.max(tilt, b.tilt);
+      for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) { const A1 = bx[i], B1 = bx[j], oy = Math.min(A1.y[1], B1.y[1]) - Math.max(A1.y[0], B1.y[0]); if (oy <= eps) continue;
+        let dep = oy; const d = [B1.c[0] - A1.c[0], B1.c[1] - A1.c[1]];
+        for (const ax of [...A1.ax, ...B1.ax]) { const o2 = proj(A1, ax) + proj(B1, ax) - Math.abs(d[0] * ax[0] + d[1] * ax[1]); dep = Math.min(dep, o2); }
+        if (dep > eps) { pairs++; max = Math.max(max, dep); } }
+      const inBox = (b, x, y, z) => { if (y < b.y[0] || y > b.y[1]) return false; const d = [x - b.c[0], z - b.c[1]]; return Math.abs(d[0] * b.ax[0][0] + d[1] * b.ax[0][1]) <= b.h[0] && Math.abs(d[0] * b.ax[1][0] + d[1] * b.ax[1][1]) <= b.h[1]; };
+      const runs = tc.objects.all('form'), T = bx.length ? Math.min(...bx.map((b) => b.h[1] * 2)) : 0, corners = [];
+      for (const r of runs) for (const o2 of runs) { if (o2 === r || !(Math.abs(r.b[0] - o2.a[0]) < 1e-4 && Math.abs(r.b[1] - o2.a[1]) < 1e-4)) continue;
+        const sd = r.inside ? -1 : 1, cx = r.b[0] + sd * (r.n[0] + o2.n[0]) * T / 2, cz = r.b[1] + sd * (r.n[1] + o2.n[1]) * T / 2;
+        for (let y = r.y0 + MM(40); y < r.y1 - MM(20); y += MM(150)) corners.push(bx.filter((b) => inBox(b, cx, y, cz)).length); }
+      return { boards: bx.length, pairs, maxMm: +(max / S).toFixed(2), tiltDeg: +(Math.asin(Math.min(1, tilt)) * 180 / Math.PI).toFixed(3), corners: corners.length, notOne: corners.filter((n) => n !== 1).length }; };
+    // on the crest: the pit's outline moved out to where its batter meets the ground (the owner moved his setting-out «по верхней границе»)
+    let cr = 0; for (let d = 0; d < MM(1500); d += MM(10)) if (tc.terrain.heightAt(MM(-1500) - d, 0) >= g0 - MM(10)) { cr = d + MM(20); break; }
+    const crest = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1500) - cr, z0: MM(-1000) - cr, x1: MM(1500) + cr, z1: MM(1000) + cr, depth: 0 });
+    out.crestMm = Math.round(cr / S);
+    const A = form(tc.objects.get(crest.id));
+    out.clashCrest = clash();
+    out.crest = { n: A.length, y0: A.map((r) => mm(r.y0 - g0)), y1: A.map((r) => mm(r.y1 - g0)), inside: A.filter((r) => r.inside).length, floor: mm(floor - g0), slab: tc.settings.slab };
+    for (const r of A) tc.objects.remove(r.id); tc.objects.remove(crest.id);
+    // well inside it (300 in from its walls): on the floor, as before
+    const inn = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1200), z0: MM(-700), x1: MM(1200), z1: MM(700), depth: 400 / 10.4651 });
+    const B = form(inn);
+    out.inner = { n: B.length, y0: B.map((r) => mm(r.y0 - g0)), y1: B.map((r) => mm(r.y1 - g0)) };
+    out.clashInner = clash();
+    // a pit's own formwork cut to its line (inside: true)
+    for (const r of B) tc.objects.remove(r.id);
+    const ins = [[[MM(-1200), MM(-700)], [MM(-1200), MM(700)], [-1, 0]], [[MM(-1200), MM(700)], [MM(1200), MM(700)], [0, 1]], [[MM(1200), MM(700)], [MM(1200), MM(-700)], [1, 0]], [[MM(1200), MM(-700)], [MM(-1200), MM(-700)], [0, -1]]]
+      .map(([a2, b2, n]) => tc.objects.add({ type: 'form', a: a2, b: b2, n, y0: floor, y1: floor + MM(350), inside: true, outlineId: inn.id, seed: 7 }));
+    out.clashIn = clash();
+    // (the realist, 386) lines 0–300 mm inside the pit's wall and 50 / 150 mm outside it: on the bank only with the ground under the board (both
+    // faces, every 0,1 m) within 15 mm of its bottom on ≥ 80 % of it, else down on the floor ± 40 mm; no stake's point in the air of the pit
+    for (const r of tc.objects.all('form')) tc.objects.remove(r.id);
+    const FW = await import('/src/world/formwork.js'), t = tc.terrain, T = 0.025 / 10.4651;
+    const under = (r) => { let n = 0, ok = 0; const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]); for (let s2 = MM(50); s2 < L - MM(50); s2 += MM(100)) { n++; let lo = Infinity; for (const d of [T * 0.5, T - MM(2)]) { const sd = r.inside ? -1 : 1, x = r.a[0] + (r.b[0] - r.a[0]) * s2 / L + r.n[0] * d * sd, z = r.a[1] + (r.b[1] - r.a[1]) * s2 / L + r.n[1] * d * sd; lo = Math.min(lo, t.heightAt(x, z)); } if (lo >= r.y0 - MM(15)) ok++; } return ok / Math.max(1, n); };
+    out.lines = [];
+    for (const off of [0, 30, 60, 100, 140, 300, -50, -150]) {
+      const o2 = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1500 + off), z0: MM(-1000 + off), x1: MM(1500 - off), z1: MM(1000 - off), depth: 400 / 10.4651 });
+      const F = form(o2), runs = tc.objects.all('form');
+      let air = 0, stakes = 0;
+      for (const r of F) for (const pc of FW.runPieces(r, t, runs)) if (pc.k === 'stake' && !pc.peg) { stakes++; const dn = r.n, x = pc.p.x - dn[0] * (MAT_S / 2 + MM(30)), z = pc.p.z - dn[1] * (MAT_S / 2 + MM(30)); if (t.heightAt(x, z) < pc.p.y + MM(20)) air++; }
+      out.lines.push({ off, bank: F.map((r) => +under(r).toFixed(2)), y0: F.map((r) => mm(r.y0 - floor)), ins: F.map((r) => (r.inside ? 1 : 0)), dir: F.map((r) => r.n.join(",")), air, stakes });
+      tc.undo(); tc.objects.remove(o2.id);   // (undone: the soil packed under the boards back where it was taken)
+    }
+    // a rectangle on a 10 % slope (0,4 m over 4 m): no two boards in one place, each corner of each course closed by one board; boards ≤ 6 m,
+    // the joints of courses next to each other ≥ 1 m apart, a stake ≤ 0,1 m from each joint; the end stakes 100–150 mm from the corners; a peg
+    // at each brace's heel
+    { const S2 = MM(4000); for (let iz = 0; iz <= t.rz; iz++) for (let ix = 0; ix <= t.rx; ix++) { const x = t.toWorldX(ix), z = t.toWorldZ(iz); if (Math.abs(x - MM(3000)) < S2 && Math.abs(z) < S2) { const i = iz * t.nx + ix; t.nat[i] = g0 + (x - MM(3000)) * 0.1; t.orig[i] = t.nat[i]; t.loose[i] = 0; } } t.markAll?.(); t.active = null;
+      const ol = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(1000), z0: MM(-1500), x1: MM(8500), z1: MM(1500), depth: 0 });
+      const F = form(ol), runs = tc.objects.all('form'); out.slope = clash();
+      let maxLen = 0, jointGap = Infinity, jointStake = 0, joints = 0, endSt = [], pegs = 0, braces = 0;
+      for (const r of F) { const P = FW.runPieces(r, t, runs), L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), ux = (r.b[0] - r.a[0]) / L, uz = (r.b[1] - r.a[1]) / L, along = (v) => (v.x - r.a[0]) * ux + (v.z - r.a[1]) * uz;
+        const bs = P.filter((q) => q.k === 'board'), st = P.filter((q) => q.k === 'stake' && !q.peg), byY = new Map();
+        for (const b2 of bs) { maxLen = Math.max(maxLen, b2.s.x / S); const key = Math.round(b2.p.y / MM(10)); (byY.get(key) || byY.set(key, []).get(key)).push(b2); }
+        const ys = [...byY.keys()].sort((p, q) => p - q), jAt = (k) => (byY.get(k) || []).map((b2) => along(b2.p) + b2.s.x / 2).sort((p, q) => p - q).slice(0, -1);
+        for (let q = 0; q < ys.length; q++) { const J = jAt(ys[q]); for (const j of J) { joints++; if (st.some((s3) => Math.abs(along(s3.p) - j) <= MM(100))) jointStake++; if (q > 0) for (const j2 of jAt(ys[q - 1])) jointGap = Math.min(jointGap, Math.abs(j - j2) / S); } }
+        const sa = st.map((s3) => along(s3.p)).sort((p, q) => p - q); if (sa.length) endSt.push(Math.round(sa[0] / S), Math.round((L - sa.at(-1)) / S));
+        braces += P.filter((q) => q.k === 'brace' && !q.block).length; pegs += P.filter((q) => q.peg).length; }
+      out.slopeRuns = { maxLen: Math.round(maxLen), joints, jointStake, jointGap: Math.round(jointGap), endSt, braces, pegs };
+      for (const r of F) tc.objects.remove(r.id); tc.objects.remove(ol.id); }
+    return out;
+  });
+  const c = o.crest, i = o.inner;
+  check('a dug pit, the formwork by its outline moved out to the crest of the batter: the boards on the bank (bottom at the ground ± 30 mm, not down in the pit), outside, the top the slab\'s thickness over the ground', c.n === 4 && c.y0.every((v) => Math.abs(v) <= 30) && !c.inside && c.y1.every((v) => Math.abs(v - c.slab) <= 35), JSON.stringify(o));
+  check('…an outline well inside the pit: down on its floor as before', i.n === 4 && i.y0.every((v) => Math.abs(v - c.floor) <= 40), JSON.stringify(o));
+  for (const [k, v] of [['crest', o.clashCrest], ['floor', o.clashInner], ['cut to a pit\'s line', o.clashIn]]) check(`formwork boards (${k}): no two in one place (overlap ≤ 0,05 mm), upright, every corner of every course closed by exactly one board (the owner: the boards flicker)`, v.boards >= 8 && v.pairs === 0 && v.tiltDeg < 0.01 && v.corners >= 4 && v.notOne === 0, JSON.stringify(v));
+  for (const L2 of o.lines) check(`a setting-out ${L2.off} mm ${L2.off >= 0 ? 'inside' : 'outside'} the pit's wall: each side on the bank only with the ground under its board within 15 mm on ≥ 80 % of it, else on the floor ± 40 mm; no stake's point in the pit's air (the realist)`, L2.bank.every((b2, k) => b2 >= 0.8 || Math.abs(L2.y0[k]) <= 40) && L2.air === 0, JSON.stringify(L2));
+  check('formwork on a 10 % slope: no two boards in one place, each corner of each course closed by one board (the realist)', o.slope.pairs === 0 && o.slope.notOne === 0 && o.slope.corners >= 4, JSON.stringify(o.slope));
+  { const q = o.slopeRuns; check('…boards ≤ 6 m, the joints of courses next to each other ≥ 1 m apart, a stake ≤ 0,1 m from each joint, the end stakes 100–150 mm from the corners, a peg at each brace\'s heel', q.maxLen <= 6000 && q.joints > 0 && q.jointStake === q.joints && q.jointGap >= 1000 && q.endSt.every((v) => v >= 100 && v <= 150) && q.pegs === q.braces && q.braces > 0, JSON.stringify(q)); }
+  check('formwork by a pit: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2mk. Chromium: setting-out — a trench closed round, joined, continued (361) -----------------
 if (want("2mk")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -1572,7 +1667,9 @@ if (want("2i")) {
         for (const i of ids) t.nat[i] -= 0.5 * M; t._touch(0, 0, t.rx, t.rz); for (let k = 0; k < 40; k++) LV.update(1 / 30);
         o.lump.fell = +((y0 - LV.meshes.get(r.id).position.y) / M).toFixed(2);
         // (the bucket's lip at it, scooping: taken; opened: let go, it falls)
-        tc.objects.update(r.id, { x: b.x, z: b.z }); for (let k = 0; k < 40; k++) LV.update(1 / 30); const m = LV.meshes.get(r.id); m.position.y = b.y - 0.05 * M;
+        // (its middle 0,15 m behind the lip — the teeth under more than half of it: the realist, 386 — taken only so)
+        const mo = E.mouthWorld(new V()), dl = Math.hypot(mo.x - b.x, mo.z - b.z) || 1, bx2 = b.x + (mo.x - b.x) / dl * 0.15 * M, bz2 = b.z + (mo.z - b.z) / dl * 0.15 * M;
+        tc.objects.update(r.id, { x: bx2, z: bz2 }); for (let k = 0; k < 40; k++) LV.update(1 / 30); const m = LV.meshes.get(r.id); m.position.y = b.y - 0.05 * M;
         mt._excCut = true; const kc = E.curl; E.curl = 0.3; mt._lumps(); o.lump.held = LV.held?.id === r.id;
         mt._excCut = false; E.curl = -1.0; E.curlGoal = -1.0; mt._lumps(); o.lump.dropped = !LV.held && tc.objects.get(r.id)?.at === 'ground'; E.curl = E.curlGoal = kc; mt._excCut = false;
         // (sand tipped over it: it stays under it, unseen — not floated up onto the heap's top)
@@ -1733,7 +1830,15 @@ if (want('2q')) {
       const alpha = () => { const a = E.teethWorld(new V()), c = E.mouthWorld(new V()), d = a.clone().sub(c); return Math.asin(d.y / d.length()); };
       const curlFor = (want) => { let best = E.curl, bd = 9; for (let c = -1.28; c <= 1.59; c += 0.01) { E.curl = c; E._apply(); const d = Math.abs(alpha() - want); if (d < bd) bd = d, best = c; } E.curl = E.curlGoal = best; E._apply(); return +alpha().toFixed(2); };
       const rel = () => m.position.distanceTo(E.teethWorld(new V()));
-      o.e = { aLow: curlFor(0.35) }; mt._lumps(1 / 30); const q0 = rel(); for (let k = 0; k < 30; k++) mt._lumps(1 / 30); o.e.lowMoveMm = +(Math.abs(rel() - q0) / M * 1000).toFixed(1);
+      o.e = { aLow: curlFor(0.35) };
+      // (the realist, 386: taken — over the lip and flat on the floor: no vertex of it deeper than 5 mm under the floor's plane, no jump > 30 mm a
+      // 1/60 s, flat to the floor within 5° at rest)
+      { const P = new V(), prev = new V(), ed = E.teethWorld(new V()), md = E.mouthWorld(new V()), fd = ed.clone().sub(md), nF = new V().crossVectors(new V().crossVectors(fd, new V(0, 1, 0)), fd).normalize(); if (nF.y < 0) nF.negate();
+        let deep = 0, jump = 0, first = true; const pos = m.geometry.attributes.position, dk = [];
+        for (let k = 0; k < 30; k++) { mt._lumps(1 / 60); m.updateMatrixWorld(true); if (!first) jump = Math.max(jump, m.position.distanceTo(prev)); prev.copy(m.position); first = false;
+          if (LV.holds.length) for (let i = 0; i < pos.count; i += 3) { P.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const d = P.clone().sub(ed).dot(nF);   /* (the floor through the teeth: the lip is the floor's front edge) */ const back = -P.clone().sub(ed).dot(fd.clone().normalize()); if (back > 0 && back < fd.length() * 2.5) { deep = Math.max(deep, -d); dk[k] = Math.max(dk[k] || 0, -d); } }   /* (behind the lip, over the floor: in the bucket — what still hangs outside, under the lip's level, is not in the steel) */ }
+        o.e.deepBy = [...dk].map((v) => Math.round((v || 0) / M * 1000)); const up = new V(0, 1, 0).applyQuaternion(m.quaternion); o.e.deepMm = +(deep / M * 1000).toFixed(1); o.e.jumpMm = +(jump / M * 1000).toFixed(1); o.e.flatDeg = +(Math.acos(Math.min(1, Math.abs(up.dot(nF)))) * 180 / Math.PI).toFixed(1); o.e.held = LV.holds.length; }
+      const q0 = rel();   /* (taken: over the lip and flat by it in 0,3 s — then it stays while the floor is flat: the realist, 386) */ for (let k = 0; k < 30; k++) mt._lumps(1 / 30); o.e.lowMoveMm = +(Math.abs(rel() - q0) / M * 1000).toFixed(1);
       o.e.aHigh = curlFor(1.0); for (let k = 0; k < 60; k++) mt._lumps(1 / 30); const h = LV.holds[0]; o.e.in = h ? +(h.s / h.len).toFixed(2) : null;
       // (a second one taken, then both tipped out)
       E.curl = E.curlGoal = 0.3; E._apply(); const b2 = E.teethWorld(new V()), [id2] = plate(b2.x + 1.2 * M, b2.z, 0.4, 0.4, 0.08); const m2 = LV.meshes.get(id2); m2.position.copy(b2).y -= 0.02 * M; mt._excCut = true; mt._lumps(1 / 30); mt._excCut = false;
@@ -1766,6 +1871,57 @@ if (want('2q')) {
       const k0 = t.index(-6 * M, -8 * M), ks = []; for (let dz = -10; dz <= 10; dz++) for (let dx = -10; dx <= 10; dx++) { const k = k0 + dz * t.nx + dx; t.orig[k] = t.nat[k]; t.cSpill[k] = 0; t.conc[k] = 0.1 * M; t.cTime[k] = (tc.clock || 0) - 900; ks.push(k); }
       t._concTouch(0, 0, t.rx, t.rz); const bx = t.toWorldX(k0 % t.nx), bz = t.toWorldZ((k0 / t.nx) | 0), bu = tc.objects.add({ type: 'unit', free: true, kind: 'block', p: [bx, t.heightAt(bx, bz) + 0.125 * M, bz], q: [0, 0, 0, 1], s: [0.6 * M, 0.25 * M, 0.3 * M], bedT: 0.003 * M });
       const madeB = mod.scanLumps(tc); o.i = { made: made.length, left, spikeM: spike, crust, base: madeB.length === 0 && ks.every((k) => t.conc[k] > 1e-6) }; tc.objects.remove(bu.id); for (const k of ks) t.conc[k] = 0; t._concTouch(0, 0, t.rx, t.rz); clear(); }
+    // (j) the owner's slab, 2026-12-08: a slab cast in boards, some of its cells marked a spill (whatever marked them) — set, it stays the slab:
+    // no lump cut out of it; and a spill outside its boards, on the open ground by them, is still a lump
+    { clear(); const S = M / 1000, x0 = 4 * M, z0 = -9 * M, x1 = 6 * M, z1 = -7.5 * M, g = t.heightAt(5 * M, -8.2 * M);
+      const ol = tc.objects.add({ type: 'outline', kind: 'rect', x0, z0, x1, z1, depth: 0 }), fs = [];
+      for (const [a, b2, n] of [[[x0, z0], [x0, z1], [-1, 0]], [[x0, z1], [x1, z1], [0, 1]], [[x1, z1], [x1, z0], [1, 0]], [[x1, z0], [x0, z0], [0, -1]]]) fs.push(tc.objects.add({ type: 'form', a, b: b2, n, y0: g, y1: g + 300 * S, outlineId: ol.id }).id);
+      frames(2); t._outside = null; t._enc = null;
+      const inside = [], marked = [];
+      for (let iz = Math.ceil(t.toCellZ(z0)) + 3; iz < t.toCellZ(z1) - 3; iz++) for (let ix = Math.ceil(t.toCellX(x0)) + 3; ix < t.toCellX(x1) - 3; ix++) { const i = iz * t.nx + ix; t.conc[i] = 0.25 * M; t.cBase[i] = 0; t.cTime[i] = (tc.clock || 0) - 900; t.cSpill[i] = 0; inside.push(i); }
+      for (const i of inside) { const ix = i % t.nx, iz = (i / t.nx) | 0; if ((ix % 40 < 8 && iz % 30 < 6) || (ix % 55 > 40 && iz % 23 > 15)) { t.cSpill[i] = 1; marked.push(i); } }
+      const out = []; { const k0 = t.index(5 * M, z1 + 0.5 * M); for (let dz = -4; dz <= 4; dz++) for (let dx = -10; dx <= 10; dx++) { const k = k0 + dz * t.nx + dx; t.orig[k] = t.nat[k]; t.cSpill[k] = 1; t.conc[k] = 0.06 * M; t.cBase[k] = 0; t.cTime[k] = (tc.clock || 0) - 900; out.push(k); } }
+      t._concTouch(0, 0, t.rx, t.rz);
+      const made = mod.scanLumps(tc), lumps = made.map((id) => tc.objects.get(id));
+      const inLumps = lumps.filter((r) => r.x > x0 && r.x < x1 && r.z > z0 && r.z < z1).length, outLumps = lumps.filter((r) => r.z > z1).length;
+      o.j = { marked: marked.length, inLumps, outLumps, slabKept: inside.filter((i) => t.conc[i] > 1e-6).length / inside.length, spillAtIn: inside.filter((i) => t._spillAt(i)).length };
+      // (k) over the boards into ground the machine dug by them (80 mm down): a spill there too — set, a lump; the crowbar takes its crust
+      { const kx = Math.round(t.toCellX(5 * M)), kz = Math.round(t.toCellZ(z1)) + 3, dug = [];
+        for (let dz = 0; dz < 40; dz++) for (let dx = -40; dx <= 40; dx++) { const k = (kz + dz) * t.nx + kx + dx; t.nat[k] = t.orig[k] - 0.08 * M; dug.push(k); }
+        t._touch(kx - 41, kz, kx + 41, kz + 41); t._outside = null; t._enc = null;
+        const back = t._spread(kx, kz, 0, 1, 0.04 * M * M * M); for (let i = 0; i < 60 && t.cActive; i++) t.concStep(1 / 30, 2);
+        const wet = dug.filter((k) => t.conc[k] > 1e-6), marked = wet.filter((k) => t.cSpill[k] === 1).length;
+        for (let k = 0; k < t.conc.length; k++) if (t.conc[k] > 0 && t.cTime[k] > (tc.clock || 0) - 100) t.cTime[k] = (tc.clock || 0) - 900;
+        const dbgB = { lone: wet.filter((k) => t.loneConc(k)).length, cast: wet.filter((k) => t._castCell(k)).length, setOut: wet.filter((k) => t._inSetOut(k)).length, zone: wet.filter((k) => t.zone[k] === 1).length, thickMm: Math.round(Math.max(...wet.map((k) => t.conc[k])) / M * 1000), cured: wet.filter((k) => t.curedAt(k) >= 0.37).length }, made2 = mod.scanLumps(tc), left = dug.filter((k) => t.conc[k] > 0.025 * M).length;
+        o.k = { wet: wet.length, marked, lumps: made2.length, left, back: +(back / (M * M * M)).toFixed(4), dbg: dbgB };
+        for (const k of dug) { t.nat[k] = t.orig[k]; t.conc[k] = 0; t.cSpill[k] = 0; } t._touch(kx - 41, kz, kx + 41, kz + 41); }
+      for (const i of [...inside, ...out]) { t.conc[i] = 0; t.cSpill[i] = 0; } for (const id of [...fs, ol.id]) tc.objects.remove(id); clear(); t._concTouch(0, 0, t.rx, t.rz); }
+    // (l) the realist, 386: a wet spill (not set) is mud a bucket takes with the soil; a set spill 60 mm — the crowbar levers a piece 0,15–0,4 m
+    // off it in 2–3 jabs, the piece a lump; green concrete breaks with ≤ 0,2 of the bearing; a lump cut out of a slab by an older build goes
+    // back into it when the project is loaded (no lumps inside the boards, the slab level ± 8 mm)
+    { clear(); const G = (await import('./src/tools/grade.js')).Grader, g = new G(tc), k0 = t.index(-3 * M, 6 * M), ks = [];
+      for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) { const k = k0 + dz * t.nx + dx; t.conc[k] = 0.05 * M; t.cSpill[k] = 1; t.cBase[k] = 0; t.cTime[k] = tc.clock || 0; ks.push(k); }
+      const wet = ks.filter((k) => t.wetSpill(k)).length, freeB = ks.filter((k) => g.free(k)).length; let took = 0; for (const k of ks) { const c0 = t.conc[k]; g.cut(k, 0.06 * M); took += c0 - t.conc[k]; }
+      o.l = { wet, of: ks.length, free: freeB, taken: +(took / (ks.length * 0.05 * M)).toFixed(2) };
+      for (const k of ks) { t.conc[k] = 0; t.cSpill[k] = 0; } g.carry.fill(0); t._concTouch(0, 0, t.rx, t.rz);
+      // the crowbar on a set 60 mm spill
+      const [id] = plate(-3 * M, 6 * M, 1.0, 0.8, 0.06), r0 = tc.objects.get(id); tc.setTool('breaker'); const bt = tc.activeTool(), edge = new V(r0.x - 0.48 * M, r0.y, r0.z);
+      bt.down(edge); bt.move(edge); let jabs = 0; for (let k = 0; k < 60 && tc.objects.get(id); k++) { bt.work(0.15); jabs++; } bt.up(); tc.setTool('camera');
+      const after = tc.objects.all('lump'), piece = after.map((r) => Math.max(mod.lumpExtent(r, 1, 0), mod.lumpExtent(r, 0, 1)) / M).sort((p, q) => p - q);
+      o.l.bar = { broken: !tc.objects.get(id), jabs, pieces: after.length, smallest: +(piece[0] || 0).toFixed(2), near: +(Math.min(...after.map((r) => Math.hypot(r.x - edge.x, r.z - edge.z))) / M).toFixed(2) };
+      clear();
+      const [gid] = plate(-3 * M, 6 * M, 0.6, 0.6, 0.15), gr = tc.objects.get(gid); o.l.green = +(mod.pressNeed({ ...gr, poured: tc.clock || 0 }, tc.clock || 0) / mod.pressNeed({ ...gr, poured: (tc.clock || 0) - 9000 }, tc.clock || 0)).toFixed(2); clear(); }
+    { const x0 = 4 * M, z0 = -9 * M, x1 = 6 * M, z1 = -7.5 * M, S2 = M / 1000, g2 = t.heightAt(5 * M, -8.2 * M);
+      const ol = tc.objects.add({ type: 'outline', kind: 'rect', x0, z0, x1, z1, depth: 0 }), fs = [];
+      for (const [a2, b2, n] of [[[x0, z0], [x0, z1], [-1, 0]], [[x0, z1], [x1, z1], [0, 1]], [[x1, z1], [x1, z0], [1, 0]], [[x1, z0], [x0, z0], [0, -1]]]) fs.push(tc.objects.add({ type: 'form', a: a2, b: b2, n, y0: g2, y1: g2 + 300 * S2, outlineId: ol.id }).id);
+      frames(2); t._outside = null; t._enc = null; const inside = [];
+      for (let iz = Math.ceil(t.toCellZ(z0)) + 3; iz < t.toCellZ(z1) - 3; iz++) for (let ix = Math.ceil(t.toCellX(x0)) + 3; ix < t.toCellX(x1) - 3; ix++) { const i = iz * t.nx + ix; t.conc[i] = 0.25 * M; t.cBase[i] = 0; t.cTime[i] = (tc.clock || 0) - 900; t.cSpill[i] = 0; inside.push(i); }
+      // an older build's lump: 0,4 × 0,4 m of the slab cut out to its full depth, lying there
+      const cx = 5 * M, cz = -8.2 * M, cells = []; for (const i of inside) { const x = t.toWorldX(i % t.nx), z = t.toWorldZ((i / t.nx) | 0); if (Math.abs(x - cx) < 0.2 * M && Math.abs(z - cz) < 0.2 * M) { cells.push([Math.round((x - cx) / S2), Math.round((z - cz) / S2), 250, 0]); t.conc[i] = 0; } }
+      tc.objects.add({ type: 'lump', x: cx, z: cz, y: g2, yaw: 0, cells, cell: +(t.cell / S2).toFixed(3), at: 'ground' }); t._concTouch(0, 0, t.rx, t.rz);
+      tc._mendLumps = true; mod.scanLumps(tc);
+      const hh = (i) => t.nat[i] + t.loose[i] + t.conc[i], med = inside.map(hh).sort((p, q) => p - q)[inside.length >> 1], cutI = inside.filter((i) => { const x = t.toWorldX(i % t.nx), z = t.toWorldZ((i / t.nx) | 0); return Math.abs(x - cx) < 0.2 * M && Math.abs(z - cz) < 0.2 * M; }); o.m = { lumps: tc.objects.all('lump').length, cut: cells.length, spreadMm: Math.round(Math.max(...cutI.map((i) => Math.abs(hh(i) - med))) / M * 1000) };   /* (the cut-out cells against the slab's surface round them) */
+      for (const i of inside) { t.conc[i] = 0; t.cSpill[i] = 0; } for (const id of [...fs, ol.id]) tc.objects.remove(id); clear(); t._concTouch(0, 0, t.rx, t.rz); }
     o.loaderW = mt.loader?.bucketW ? +(mt.loader.bucketW / M).toFixed(2) : null;
     return o;
   });
@@ -1775,12 +1931,18 @@ if (want('2q')) {
   check('lumps: the pieces 3–6 of its thicknesses (30 mm; 150 mm — 2,5–6: no wider than the bucket takes)', o.b[0.03] >= 3 && o.b[0.03] <= 6 && o.b[0.15] >= 2.5 && o.b[0.15] <= 6, J(o.b));
   check('lumps: the boom pressed on a 150 mm slab — it bears ≥ 0,3 s (≤ 1,2) with the front up, cracks, the bucket goes down 30–80 mm, the front back down in 0,5 s', o.c.wait >= 0.3 && o.c.wait <= 1.2 && o.c.hMax > 0.005 && o.c.drop >= 30 && o.c.drop <= 80 && o.c.hAfter != null && o.c.hAfter <= 0.005, J(o.c));
   check('lumps: a 0,6 × 0,6 dab that passes the mouth is taken whole (one record), its room in the load; where it lay — a dent 0–8 mm with a grey film off its own volume (≥ 95 % of it left)', o.d.held && o.d.n === 1 && o.d.lumpL > 0.05 && o.d.imprintMm <= 0 && o.d.imprintMm >= -8 && o.d.lumpVolPct >= 95 && o.d.lumpVolPct < 100, J(o.d));
+  { const D = o.e.deepBy; check('lumps: taken over the lip and laid flat on the floor — never deeper in the steel than it was when taken (the test lays it through the floor), out of it (≤ 5 mm) within 0,15 s and after, no jump > 30 mm a 1/60 s, flat within 5° (the realist, 386)', o.e.held >= 1 && D.every((v, k) => !k || v <= D[k - 1] + 1) && D.slice(9).every((v) => v <= 5) && o.e.jumpMm <= 30 && o.e.flatDeg <= 5, J(o.e)); }
   check('lumps: on the teeth while the floor is flat (< 25°: moves < 20 mm), in past ~35°, two taken, tipped slowly they come out one by one (≥ 0,15 s apart)', o.e.lowMoveMm < 20 && o.e.in >= 0.95 && o.e.two === 2 && o.e.outT.length === 2 && o.e.gap >= 0.15, J(o.e));
   check('lumps: a bucket full of soil takes no more (soil + lumps ≤ 1,1 of it)', !o.f.taken, J(o.f));
   check('lumps: shoved by a corner 1 m — turned 15–45°, a windrow ≥ 20 mm before it', Math.abs(o.g.moved) >= 0.8 && o.g.turn >= 15 && o.g.turn <= 45 && o.g.windrowMm >= 20, J(o.g));
   check('lumps: a 0,3 m spill is a lump too, borne on longer (≥ 1,5 s)', o.h.made === 1 && o.h.need >= 1.5, J(o.h));
   check('lumps: the loader takes a 2 × 1 m slab whole (its bucket ≥ 1,1 m: across ≤ 0,9 of it)', o.loaderW == null || o.loaderW * 0.9 >= 1.0, J({ w: o.loaderW }));
   check('lumps: a heap poured on the open ground with a thin rim, a pit dug round it — one lump, no concrete left in the ground, no narrow spike of soil (5 of 8 round it lower by 0,15 m); a crust alone crumbles; a base with a block on it stays cast (the owner, the realist)', o.i?.made === 1 && o.i.left === 0 && o.i.spikeM === 0 && o.i.crust && o.i.base, J(o.i));
+  check('lumps: a slab cast in its boards with cells marked a spill stays the slab when set (no lump cut out of it, all of it kept, no cell inside a spill when concrete comes); a spill by the boards outside is still one lump (the owner: spikes in a slab)', o.j.marked > 50 && o.j.inLumps === 0 && o.j.slabKept === 1 && o.j.spillAtIn === 0 && o.j.outLumps === 1, J(o.j));
+  check('lumps: run over the boards into ground the machine dug by them — a spill there too (marked as it runs — the rest joined to it on the scan), set: a lump, none of it left in the ground (the owner: no crowbar, loader or excavator could clear it)', o.k.wet > 50 && o.k.marked > o.k.wet * 0.5 && o.k.lumps >= 1 && o.k.left === 0, J(o.k));
+  check('lumps: a wet spill (not set) is mud — the bucket takes it with the soil (all of it a free cell to the blade, ≥ 90 % taken); green concrete breaks with ≤ 0,2 of the bearing (the realist)', o.l.wet === o.l.of && o.l.free === o.l.of && o.l.taken >= 0.9 && o.l.green <= 0.2, J(o.l));
+  check('lumps: the crowbar under a set 60 mm spill\'s edge — broken in 2–3 jabs, the pieces lumps (≥ 2), the smallest 0,1–0,4 m, by the bar (≤ 0,6 m)', o.l.bar.broken && o.l.bar.jabs <= 3 && o.l.bar.pieces >= 2 && o.l.bar.smallest >= 0.1 && o.l.bar.smallest <= 0.4 && o.l.bar.near <= 0.6, J(o.l.bar));
+  check('lumps: a lump an older build cut out of a slab in its boards goes back into it on loading — no lumps there, the slab level (≤ 8 mm)', o.m.cut > 50 && o.m.lumps === 0 && o.m.spreadMm <= 8, J(o.m));
   check('lumps: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }

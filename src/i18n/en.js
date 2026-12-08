@@ -950,6 +950,7 @@ export default {
 "Наклон": "Tilt",
 "Наклон: {0}°": "Tilt: {0}°",
 "Наплыв бетона отбили ломом ({0} л в мусор) — ведите по нему дальше, пока не откроется земля": "The concrete overflow broken off with the bar ({0} l to the skip) — go on over it until the ground shows",
+"Застывший наплыв толще 15 см — ломом долго: его колет ковш экскаватора": "A set overflow thicker than 15 cm — slow work for a crowbar: the excavator's bucket breaks it",
 "Наполните водой": "Fill it with water",
 "Наполнить": "Fill",
 "Направляющая": "Rail",

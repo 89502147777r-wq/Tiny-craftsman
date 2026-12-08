@@ -117,12 +117,41 @@ export class BuildTool {
       const ok = hs.filter((h, k) => Math.min(lm[k], rm[k]) - h <= MAT.board.h * 0.5);
       if (ok.length) y0 = Math.max(y0, Math.min(...ok) - 0.001 * K);
     }
+    // (the line on a pit's crest (the owner, 2026-12-06: «опалубка встаёт в котлован, а должна вставать по краю грунта сверху»): the boards
+    // stand on the bank, outside, when the ground UNDER them — both faces of the board, every 0,1 m — is up there: its bottom at the lowest
+    // fifth of it (≥ 80 % of the board on the ground, the rest packed with soil — packBank); a line inside the pit, the ground under the board
+    // down at the floor — on the floor against the wall, as before (the realist: a line 0–140 mm inside the wall stood over the hole)
+    let sk = null, underY = null;
+    {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), M = Math.max(3, Math.round(L * MODEL_SCALE / 0.1)); sk = [];
+      let flat = 0;
+      for (let k = 0; k <= M; k++) { const f = (k + 0.5) / (M + 1); let lo = Infinity, hi = -Infinity;
+        // (under the whole board — its inner face, its middle, its outer face: on a pit's batter the inner half hung over the slope)
+        for (const d of [MM(2), T * 0.5, T - MM(2)]) { const x = a[0] + (b[0] - a[0]) * f + n[0] * d, z = a[1] + (b[1] - a[1]) * f + n[1] * d; if (t.inside(x, z)) { const h = t.heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); } }
+        if (lo < Infinity) { sk.push(lo); if (hi - lo <= MM(15)) flat++; } }
+      if (sk.length > 2) {
+        const so = [...sk].sort((p, q) => p - q), bank = so[Math.floor(so.length * 0.2)];
+        if (bank - y0 > MAT.board.h * 0.5 && flat >= sk.length * 0.8) return { type: 'form', a, b, n, y0: bank, y1: Math.max(y1, bank + MAT.board.h * 0.5), bank: true, ...extra };
+        // (else, outside the line: down to the lowest ground under the board itself — a dip crossing under it (higher on both sides) spanned;
+        // it was found 24 mm inside the line, on a pit's batter that is another height)
+        const lm = [], rm = []; sk.forEach((h, k) => (lm[k] = Math.max(h, k ? lm[k - 1] : -Infinity))); for (let k = sk.length - 1; k >= 0; k--) rm[k] = Math.max(sk[k], k < sk.length - 1 ? rm[k + 1] : -Infinity);
+        const okU = sk.filter((h, k) => Math.min(lm[k], rm[k]) - h <= MAT.board.h * 0.5); if (okU.length) underY = Math.min(...okU) - 0.001 * K;
+      }
+    }
     let out = 0, cnt = 0;
     for (let k = 0; k <= 8; k++) {
       const f = 0.1 + 0.8 * k / 8, x = a[0] + (b[0] - a[0]) * f + n[0] * T * 1.5, z = a[1] + (b[1] - a[1]) * f + n[1] * T * 1.5;
       if (t.inside(x, z)) { out += t.heightAt(x, z); cnt++; }
     }
     const wall = cnt > 0 && out / cnt > y0 + MAT.board.h * 0.5;
+    if (!wall && underY != null) y0 = underY;
+    if (wall) {
+      // (down against the wall inside: its bottom from the ground under the board there, inner side — a dip crossing under it spanned)
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), M = Math.max(3, Math.round(L * MODEL_SCALE / 0.1)), si = [];
+      for (let k = 0; k <= M; k++) { const f = (k + 0.5) / (M + 1); let lo = Infinity; for (const d of [MM(2), T * 0.5, T - MM(2)]) { const x = a[0] + (b[0] - a[0]) * f - n[0] * d, z = a[1] + (b[1] - a[1]) * f - n[1] * d; if (t.inside(x, z)) lo = Math.min(lo, t.heightAt(x, z)); } if (lo < Infinity) si.push(lo); }
+      if (si.length > 2) { const lm = [], rm = []; si.forEach((h, k) => (lm[k] = Math.max(h, k ? lm[k - 1] : -Infinity))); for (let k = si.length - 1; k >= 0; k--) rm[k] = Math.max(si[k], k < si.length - 1 ? rm[k + 1] : -Infinity);
+        const okI = si.filter((h, k) => Math.min(lm[k], rm[k]) - h <= MAT.board.h * 0.5); if (okI.length) y0 = Math.min(...okI) - 0.001 * K; }
+    }
     return { type: 'form', a, b, n, y0, y1: Math.max(y1, y0 + MAT.board.h * 0.5), inside: wall || undefined, ...extra };
   }
 
@@ -130,8 +159,12 @@ export class BuildTool {
     const { app } = this;
     if (app.objects.all('form').some((r) => r.outlineId === o.id)) { app.ui.toast('Опалубка по этому контуру уже стоит'); return; }
     const y1 = this.topFor(o), runs = edges(o).map((e) => this.run(e.a, e.b, e.n, y1, { outlineId: o.id }));
+    // (runs on a pit's crest: the top the slab's thickness over the bank — all the runs of the outline to it)
+    const banks = runs.filter((r) => r.bank); for (const r of banks) r.onBank = true;
+    if (banks.length) { const top = Math.max(...banks.map((r) => r.y0)) + MM(app.settings.slab); for (const r of runs) { r.y1 = Math.max(r.y1, top); delete r.bank; } }
     this._fitRuns(runs, false, () => {
-      app.journal.act('formwork', { outlineId: o.id }, app.clock, () => { for (const r of runs) app.objects.add(r); });
+      const pack = runs.filter((r) => !r.inside); for (const r of runs) delete r.onBank;   // (every side: a gap under its boards packed — on a bank, on a batter, spanning a dip)
+      app.journal.act('formwork', { outlineId: o.id }, app.clock, () => { for (const r of runs) app.objects.add(r); for (const r of pack) packBank(app, r); });
       app.ui.toast('Опалубка установлена');
     });
   }
@@ -143,9 +176,9 @@ export class BuildTool {
     const app = this.app, t = app.terrain, mat = app.formView.stakes.material, steps = [], parts = [], up = new THREE.Vector3(0, 1, 0);
     const box = new THREE.BoxGeometry(1, 1, 1), stakeGeo = app.formView.stakes.geometry;
     for (const r of runs) r.seed ??= (Math.random() * 2 ** 31) | 0;   // (its boards drawn now as the view will draw them after)
-    const all = runs.map((r) => runPieces(r, t)), nPieces = all.reduce((a, p) => a + p.length, 0);
+    const near = [...app.objects.all('form').filter((f) => !runs.some((r) => r.id != null && r.id === f.id)), ...runs], all = runs.map((r) => runPieces(r, t, near)), nPieces = all.reduce((a, p) => a + p.length, 0);
     const T = one ? 1 : Math.min(1, 4 / (nPieces * 0.09));
-    const mk = (pc) => { const m = pc.k === 'board' ? boardMesh(app.formView.boards.material, pc) : new THREE.Mesh(pc.k === 'stake' ? stakeGeo : box, mat); if (pc.k !== 'board') { m.position.copy(pc.p); m.quaternion.copy(pc.q); m.scale.copy(pc.s); m.castShadow = true; m.userData.keepGeo = true; } m.visible = false; parts.push(m); return m; };
+    const mk = (pc) => { const m = boardMesh(app.formView.boards.material, pc, pc.k === 'stake' ? stakeGeo : null); m.visible = false; parts.push(m); return m; };   // (stakes and braces of the same wood as the view draws them)
     runs.forEach((r, ri) => {
       const ps = all[ri], n = new THREE.Vector3(r.n[0], 0, r.n[1]);
       // the stakes first (driven down), then the boards from the bottom, then the braces
@@ -290,3 +323,24 @@ export class BuildTool {
     }
   }
 }
+
+// (a board on a bank that is not quite even: where the ground under it is more than 15 mm below its bottom the gap is packed with soil
+// scraped from the bank 0,3–0,5 m out — as a carpenter does with a shovel, the volume kept (the realist, 386))
+function packBank(app, r) {
+  const t = app.terrain, T = MAT.board.t, [ax, az] = r.a, [bx, bz] = r.b, [nx, nz] = r.n, L = Math.hypot(bx - ax, bz - az);
+  if (L < 1e-4) return;
+  const ux = (bx - ax) / L, uz = (bz - az) / L, step = t.cell, want = r.y0 - MM(15); const taken = new Map();
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  const sd = r.inside ? -1 : 1;   // (the boards' side of the line)
+  for (let s = 0; s <= L; s += step) for (let d = -t.cell; d <= T + t.cell; d += t.cell * 0.7) {   /* (from a cell short of the line: the ground under the board's foot is drawn between the cells) */
+    const x = ax + ux * s + nx * d * sd, z = az + uz * s + nz * d * sd; if (!t.inside(x, z)) continue;
+    const i = t.index(x, z); if (t.conc[i] > 1e-6 || t.wall[i]) continue;
+    const need = r.y0 - (t.nat[i] + t.loose[i]); if (t.nat[i] + t.loose[i] >= want || need <= 0 || need > MM(60)) continue;   // (a bigger hollow is not packed: the board is not on the bank there)
+    // from the bank further out, where it is high enough
+    let got = 0;
+    for (let o = MM(300); o <= MM(1000) && got < need; o += MM(70)) for (const w of [0, -MM(90), MM(90), -MM(180), MM(180)]) { if (got >= need) break; const fx = x + nx * o + ux * w, fz = z + nz * o + uz * w; if (!t.inside(fx, fz)) continue; const j = t.index(fx, fz); if (t.conc[j] > 1e-6 || t.wall[j] || t.nat[j] + t.loose[j] < r.y0 - MM(30)) continue; const room = MM(8) - (taken.get(j) || 0); if (room <= 0) continue; const g = t._take(j, Math.min(need - got, room)); taken.set(j, (taken.get(j) || 0) + g); got += g; }   /* (≤ 8 mm off each cell of a band 0,3–1 m out: scraped thin, no trench) */
+    if (got > 0) { t._addLoose(i, got, 0); x0 = Math.min(x0, x, x + nx * MM(1010)); x1 = Math.max(x1, x, x + nx * MM(1010)); z0 = Math.min(z0, z, z + nz * MM(1010)); z1 = Math.max(z1, z, z + nz * MM(1010)); }
+  }
+  if (x0 < Infinity) t._touch(Math.floor(t.toCellX(x0)) - 8, Math.floor(t.toCellZ(z0)) - 8, Math.ceil(t.toCellX(x1)) + 8, Math.ceil(t.toCellZ(z1)) + 8);
+}
+

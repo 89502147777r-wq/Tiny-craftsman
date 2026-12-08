@@ -17,9 +17,13 @@ const TAN = Math.tan(LUMP.slope * Math.PI / 180), UP = new THREE.Vector3(0, 1, 0
 
 // the ground's firm spills → lumps, one per spill (called now and then: main.js)
 export function scanLumps(app) {
+  if (app._mendLumps) { app._mendLumps = false; mendCastLumps(app); }
   const t = app.terrain, { nx, conc } = t, N = conc.length, firm = CONCRETE.stiff * 1.05, thin = MM(LUMP.thick * 1000), minT = MM(LUMP.minT * 1000);
   // (all of a lone heap or spill, its thin rim too — the rim left in the ground stood as spikes when a pit was dug round it: the owner,
   // 2026-11-24; a heap on the open ground, not spilt off a formwork, is one too, up to 4 m² — larger, it is a slab cast there)
+  // (a spill marks what it ran on into: concrete joined to it outside the boards is the same spill — in ground dug by the formwork too,
+  // where it was taken for a blinding cast there: older saves, and what ran on before the mark was carried — the owner, 2026-12-08)
+  t.spreadSpill();
   const spill = (i) => conc[i] > 1e-6 && conc[i] <= thin && t.loneConc(i) && t.curedAt(i) >= firm;
   const seen = new Uint8Array(N), made = [];
   for (let s = 0; s < N; s++) {
@@ -33,6 +37,11 @@ export function scanLumps(app) {
       }
     }
     if (list.length * t.cellArea * MODEL_SCALE * MODEL_SCALE < LUMP.minA) continue;   // (a speck: a stain, crumbled with the soil)
+    // (joined to concrete that is not a spill — a slab or a footing cast there: it is part of that body, not a lump to cut out of it — the owner's
+    // slab, 2026-12-08: cells of it marked a spill set into full-depth columns standing up out of it)
+    { const inL = new Set(list); let joined = false;
+      for (const i of list) { const ix = i % nx, iz = (i / nx) | 0; for (let dz = -1; dz <= 1 && !joined; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const j = jz * nx + jx; if (!inL.has(j) && conc[j] > 1e-6 && !t.wall[j] && t.cSpill[j] !== 1) { joined = true; break; }   /* (more of the spill, not set yet: not a body it is part of) */ } if (joined) break; }
+      if (joined) continue; }
     if (!list.some((i) => conc[i] >= minT)) continue;   // (a crust all of it: crumbles with the soil — Terrain.thinStain)
     if (!list.some((i) => t.cSpill[i] === 1) && list.length * t.cellArea * MODEL_SCALE * MODEL_SCALE > 4) continue;   // (poured there, wide: a slab)
     // (something stands on it — masonry, a column, a lift's shaft, a damp course, a site's thing: a base poured for it, not a spill —
@@ -48,16 +57,83 @@ export function scanLumps(app) {
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if ((!dx && !dz) || jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const j = jz * nx + jx; hs.push(t.nat[j] + t.loose[j]); }
       hs.sort((a, b) => a - b); const me = t.nat[i] + t.loose[i], low = hs.filter((h) => h < me - MM(150)).length;
       if (low >= 5) { const ex = t.nat[i] - Math.max(hs[Math.min(4, hs.length - 1)], t.nat[i] - (me - hs[0])); if (ex > 0) { t.nat[i] -= ex; t.deposit(t.toWorldX(ix), t.toWorldZ(iz), ex * t.cellArea, t.cell * 1.5, 0, 0); } } }
-    let cx = 0, cz = 0, bot = Infinity;
+    let cx = 0, cz = 0, bot = Infinity; const poured = [...list.map((i) => t.cTime[i])].sort((p, q) => p - q)[list.length >> 1];
     for (const i of list) { cx += t.toWorldX(i % nx); cz += t.toWorldZ((i / nx) | 0); bot = Math.min(bot, t.nat[i] + t.loose[i]); }
     cx /= list.length; cz /= list.length;
     const cells = list.map((i) => [Math.round((t.toWorldX(i % nx) - cx) / S), Math.round((t.toWorldZ((i / nx) | 0) - cz) / S), Math.round(conc[i] / S), Math.round((t.nat[i] + t.loose[i] - bot) / S)]);
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const i of list) { const ix = i % nx, iz = (i / nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz); conc[i] = 0; t.cBase[i] = 0; t.cSm[i] = 0; t.cSpill[i] = 0; }
     t._concTouch(x0, z0, x1, z1); t._touch(x0, z0, x1, z1);
-    made.push(app.objects.add({ type: 'lump', x: +cx.toFixed(6), z: +cz.toFixed(6), y: +bot.toFixed(6), yaw: 0, cells, cell: +(t.cell / S).toFixed(3), at: 'ground' }).id);   // (its cell as it is, 31,4 mm — rounded, the cells' keys drifted over a metre: neighbours lost)
+    made.push(app.objects.add({ type: 'lump', x: +cx.toFixed(6), z: +cz.toFixed(6), y: +bot.toFixed(6), yaw: 0, cells, cell: +(t.cell / S).toFixed(3), at: 'ground', poured: +poured.toFixed(2) }).id);   // (its cell as it is, 31,4 mm — rounded, the cells' keys drifted over a metre: neighbours lost)
   }
   return made;
+}
+
+// (an older build cut «lumps» out of a slab cast in its boards — its cells marked a spill whatever marked them; they stood up out of it as
+// spikes: the owner, 2026-12-08). A lump lying ≥ 50 % over a formwork's inside goes; the slab there is filled level again: every cell inside
+// those boards up to the slab's own surface (the median of it), poured when the slab was
+export function mendCastLumps(app) {
+  const t = app.terrain, O = app.objects, nx = t.nx, bad = [];
+  for (const r of O.all('lump')) {
+    if (r.at && r.at !== 'ground') continue;
+    const cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0); let inn = 0;
+    for (const c of r.cells) { const x = r.x + MM(c[0]) * cs + MM(c[1]) * sn, z = r.z - MM(c[0]) * sn + MM(c[1]) * cs; if (t.inside(x, z) && t._castCell(t.index(x, z))) inn++; }
+    if (inn >= r.cells.length * 0.5) bad.push(r);
+  }
+  if (!bad.length) return 0;
+  for (const r of bad) O.remove(r.id);
+  // the inside of each formwork they lay on: one body of cells (enclosed or in a cast zone), its surface level
+  const seen = new Uint8Array(t.conc.length);
+  for (const r of bad) {
+    const s0 = t.index(r.x, r.z); if (seen[s0] || !t._castCell(s0)) continue;
+    const list = [], st = [s0]; seen[s0] = 1;
+    while (st.length) { const i = st.pop(); list.push(i); const ix = i % nx, iz = (i / nx) | 0;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const j = jz * nx + jx; if (seen[j] || t.wall[j] || !t._castCell(j)) continue; seen[j] = 1; st.push(j); } }
+    const tops = list.filter((i) => t.conc[i] > 1e-6).map((i) => t.nat[i] + t.loose[i] + t.conc[i]).sort((a, b) => a - b), times = list.filter((i) => t.conc[i] > 1e-6).map((i) => t.cTime[i]).sort((a, b) => a - b);
+    if (tops.length < 10) continue;
+    const lvl = tops[tops.length >> 1], tm = times[times.length >> 1];
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const i of list) { const h = t.nat[i] + t.loose[i] + t.conc[i]; if (h < lvl - MM(5)) { if (t.conc[i] <= 1e-6) { t.cBase[i] = 0; t.cSm[i] = 0.5; t.cY[i] = 0; } t.conc[i] += lvl - h; t.cTime[i] = tm; t.cSpill[i] = 0; } else if (t.cSpill[i]) t.cSpill[i] = 0;
+      const ix = i % nx, iz = (i / nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz); }
+    t._concTouch(x0, z0, x1, z1); t._touch(x0, z0, x1, z1);
+  }
+  return bad.length;
+}
+
+// the lump on the ground under (x, z) — within pad of its cells (model units) — or null
+export function lumpAt(app, x, z, pad = 0) {
+  let best = null, bd = Infinity;
+  for (const r of app.objects.all('lump')) {
+    if (r.at && r.at !== 'ground') continue;
+    const C = MM(r.cell || 30), cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0), dx = x - r.x, dz = z - r.z, lx = (dx * cs - dz * sn) / S, lz = (dx * sn + dz * cs) / S;
+    for (const c of r.cells) { const d = Math.max(Math.abs(c[0] - lx), Math.abs(c[1] - lz)) * S - C / 2; if (d < bd) { bd = d; best = r; } }
+  }
+  return bd <= pad ? best : null;
+}
+
+// a crowbar's lever under its edge (the realist, 386): one piece 0,2–0,36 m comes off where the bar is, along a crack across the lump (a
+// little wavering), the rest stays one lump (or as many as it falls into); the broken faces marked as `breakLump` marks them → new ids
+export function leverOff(app, id, at, rnd = Math.random) {
+  const O = app.objects, r = O.get(id); if (!r) return [];
+  const C = r.cell || 30, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0), dx = at.x - r.x, dz = at.z - r.z, H = [(dx * cs - dz * sn) / S, (dx * sn + dz * cs) / S];
+  const R = 100 + rnd() * 80, wob = rnd() * 10, X0 = r.cells[0][0], Z0 = r.cells[0][1], key = (c) => Math.round((c[0] - X0) / C) + ',' + Math.round((c[1] - Z0) / C);
+  const near = new Set(); for (const c of r.cells) { const d = Math.hypot(c[0] - H[0], c[1] - H[1]); if (d <= R + Math.sin(Math.atan2(c[1] - H[1], c[0] - H[0]) * 3 + wob) * 25) near.add(key(c)); }
+  if (!near.size || near.size === r.cells.length) return [];
+  const byKey = new Map(r.cells.map((c) => [key(c), c])), seen = new Set(), comps = [];
+  for (const c of r.cells) { const k0 = key(c); if (seen.has(k0)) continue; const inA = near.has(k0), list = [], st = [c]; seen.add(k0);
+    while (st.length) { const q = st.pop(); list.push(q); const [a, b] = key(q).split(',').map(Number); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const kk = (a + u) + ',' + (b + v), n = byKey.get(kk); if (n && !seen.has(kk) && near.has(kk) === inA) { seen.add(kk); st.push(n); } } }
+    comps.push(list); }
+  const ids = [], bits = [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]];
+  O.remove(id);
+  for (const list of comps) {
+    const mx = list.reduce((a, c) => a + c[0], 0) / list.length, mz = list.reduce((a, c) => a + c[1], 0) / list.length, inL = new Set(list.map(key));
+    const cells = list.map((c) => { const [a, b] = key(c).split(',').map(Number); let m = c[4] === 1 ? 15 : (c[4] || 0) & 15; for (const [u, v, bit] of bits) { const kk = (a + u) + ',' + (b + v); if (byKey.has(kk) && !inL.has(kk)) m |= bit; } return [Math.round(c[0] - mx), Math.round(c[1] - mz), c[2], c[3] || 0, m ? m | 16 : 0]; });
+    const wx = r.x + MM(mx) * cs + MM(mz) * sn, wz = r.z - MM(mx) * sn + MM(mz) * cs, rec = { type: 'lump', x: +wx.toFixed(6), z: +wz.toFixed(6), y: r.y, yaw: r.yaw || 0, cells, cell: C, at: 'ground' };
+    if (r.poured != null) rec.poured = r.poured;
+    if (near.has(key(list[0]))) rec.tilt = [+((rnd() - 0.5) * 0.06).toFixed(4), +((rnd() - 0.5) * 0.06).toFixed(4)];   // (the piece levered up and dropped: a little askew)
+    ids.push(O.add(rec).id);
+  }
+  return ids;
 }
 
 // its size: r — the farthest of it from its middle (model units), h — its thickest, vol (m³), area (m²)
@@ -77,9 +153,11 @@ export function lumpExtent(r, ux, uz) {
 // its mean thickness (model units) — what it breaks by
 export function lumpThick(r) { let s = 0; for (const c of r.cells) s += c[2]; return MM(s / Math.max(1, r.cells.length)); }
 // how long a bucket must bear on it before it cracks (s): 25 mm 0,1 s, 150 mm 0,7 s, thicker ~h² (250 mm ~1,9 s: 2–3 bearings) — the realist
-export function pressNeed(r) { const h = lumpThick(r) * MODEL_SCALE; return h <= 0.15 ? 0.1 + 0.6 * Math.max(0, h - 0.025) / 0.125 : Math.min(3.5, 0.7 * (h / 0.15) ** 2); }
+// («green» concrete — set but young, under ~2 cure times (10 min of the game): it breaks with no bearing, in smaller pieces — the realist, 386)
+export function green(r, clock) { return r.poured != null && clock != null && (clock - r.poured) / CONCRETE.cure < 2; }
+export function pressNeed(r, clock) { const h = lumpThick(r) * MODEL_SCALE, k = green(r, clock) ? 0.15 : 1; return k * (h <= 0.15 ? 0.1 + 0.6 * Math.max(0, h - 0.025) / 0.125 : Math.min(3.5, 0.7 * (h / 0.15) ** 2)); }
 // the size its pieces break to: 3–6 of its thicknesses (4,5 h), not under 80 mm, none wider than what the bucket takes
-export function chipR(r, w) { return Math.max(MM(80), Math.min(2.5 * lumpThick(r), w * 0.45)); }   // (a radius: the pieces come out ~2 of it across — 3–6 thicknesses)
+export function chipR(r, w, clock) { const R = Math.max(MM(80), Math.min(2.5 * lumpThick(r), w * 0.45)); return green(r, clock) ? Math.max(MM(50), R * 0.5) : R; }   // (a radius: the pieces come out ~2 of it across — 3–6 thicknesses)
 
 // it breaks where it is hit (the realist, 2026-11-24): from the point `at` (world) 3–5 nearly straight cracks run out; what is within
 // 3–6 of its thicknesses of it comes off in wedges between them, the rest stays one slab (one through-crack across it now and then);
@@ -160,6 +238,7 @@ export function breakLump(app, id, maxR, rnd = Math.random, at = null) {
     const tl = p.rest ? 0 : (2 + rnd() * 4) * Math.PI / 180, hx = -ox / ol, hz = -oz / ol, tdx = hx * cosY + hz * sinY, tdz = -hx * sinY + hz * cosY;
     const rec = { type: 'lump', x: +wx(mx, mz).toFixed(6), z: +wz(mx, mz).toFixed(6), y: +((r.y ?? 0) + MM(bmin)).toFixed(6), yaw: r.yaw || 0,
       cells: p.g.map((c) => [Math.round(c[0] - p.mx), Math.round(c[1] - p.mz), Math.max(1, Math.round(c[2] * k)), (c[3] || 0) - bmin, c[4] || 0]), cell: C, at: 'ground' };
+    if (r.poured != null) rec.poured = r.poured;
     if (tl) rec.tilt = [+(tdz * tl).toFixed(4), +(-tdx * tl).toFixed(4)];   // (about x: +z side down; about z: +x side up — the side toward the blow down)
     ids.push(O.add(rec).id);
   }

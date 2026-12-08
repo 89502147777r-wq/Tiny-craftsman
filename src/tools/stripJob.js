@@ -21,7 +21,7 @@ export class StripJob {
     this.pending = app.journal.begin('strip', { outlineId: runs[0].outlineId, runs: runs.length }, app.clock);
     // the pieces as they stand, then the runs are gone from the objects
     const pieces = [];
-    for (const r of runs) for (const pc of runPieces(r, t)) { pc.n = r.inside ? [-r.n[0], -r.n[1]] : r.n; pc.inside = !!r.inside; pieces.push(pc); }
+    const allRuns = app.objects.all('form'); for (const r of runs) for (const pc of runPieces(r, t, allRuns)) { pc.n = r.inside ? [-r.n[0], -r.n[1]] : r.n; pc.inside = !!r.inside; pieces.push(pc); }
     for (const r of runs) app.objects.remove(r.id);
     // the patch of ground the physics needs: the formwork and the stack
     let x0 = spot.x, x1 = spot.x, z0 = spot.z, z1 = spot.z;
@@ -74,9 +74,9 @@ export class StripJob {
       // (bigger armfuls: ten stakes, six braces — fewer trips in the air at once, ≤ ~15)
       trips.length = 0; const byY = (a, b) => a.target.y - b.target.y; chunk(pieces.filter((p) => p.k === 'brace').sort(byY), 6); chunk(pieces.filter((p) => p.k === 'stake').sort(byY), 10); chunk(pieces.filter((p) => p.k === 'board').sort((a, b) => b.s.x - a.s.x), 1);   // (each armful one layer of its bundle after another: the lower first)
       const order = trips.map((tr) => ({ tr, y: Math.min(...tr.map((p) => p.target.y)), dist: Math.max(...tr.map((p) => Math.hypot(p.target.x - p.p.x, p.target.z - p.p.z))) }))   /* (an armful gathered from all round: its farthest piece's walk) */.sort((a, b) => a.y - b.y);
-      // (each trip's arrival by its place in the stack, evenly from 0,9 s to 2,3 s; its walk as long as that leaves — so a far one is
+      // (each trip's arrival by its place in the stack, evenly from 0,9 s to 2,0 s; its walk as long as that leaves — so a far one is
       // not rushed: ≤ 6 m/s at its fastest where the time allows)
-      const T = 2.3, n = order.length;
+      const T = 2.0, n = order.length;   // (2,0: the pegs, joint stakes and blocks of 386 are more trips — all of it still ≤ 3 s)
       order.forEach((o, i) => { const need0 = Math.max(0.45, 1.18 * o.dist / M(6)), arrive = Math.min(T, Math.max(n > 1 ? 0.9 + (T - 0.9) * i / (n - 1) : 0.9, 0.45 + need0)), need = Math.max(0.45, 1.18 * o.dist / M(6)), tWalk = Math.max(0.45, Math.min(need, arrive - 0.45)), dur = 0.45 + tWalk;
         for (const pc of o.tr) Object.assign(pc, { carry: Math.max(0, arrive - dur), tPull: 0.15, tWalk, dur, lift: 0.15, put: 0.15, ease: pc.k === 'board' && !pc.inside }); });
       free.length = 0; free.push(T);
