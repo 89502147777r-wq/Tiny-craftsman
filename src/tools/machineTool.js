@@ -2013,7 +2013,7 @@ export class MachineTool {
     for (const h of [...LV.holds]) {
       const m = LV.meshes.get(h.id), r = O.get(h.id); if (!m || !r) { LV.holds.splice(LV.holds.indexOf(h), 1); continue; }
       if (h.st === 'lip' && h.to && alpha > h.thrIn) h.st = 'in';
-      if (h.st === 'lip' && alpha < -0.35 && !scoop) h.st = 'out';   // (only on its teeth: lifted and tipped down, it is off at once — not while the teeth still scoop under it)
+      if ((h.st === 'lip' || h.st === 'tip') && alpha < -0.35 && !scoop) h.st = 'out';   // (still going over the lip when the bucket is tipped: off it too)   // (only on its teeth: lifted and tipped down, it is off at once — not while the teeth still scoop under it)
       if (h.st === 'in') {
         // (down the floor by its slope; friction holds it till the slope passes its own angle (30–40°: the floor's dirt, its shape),
         // and brakes it while it slides)
