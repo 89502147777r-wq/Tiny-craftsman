@@ -2073,8 +2073,9 @@ export class MachineTool {
       // (taken: over the lip and down flat on the floor in 0,3 s — turned about the lip, its face to the floor (±5°), not through the steel:
       // it went in a straight line from under the lip to its place, as it had lain on the ground — the realist, 386)
       const toL = to ? to.clone().applyMatrix4(inv) : null, lipL = edge.clone().add(new THREE.Vector3(0, sz.h / 2 + R(0.03), 0)).applyMatrix4(inv);
-      const q0 = new THREE.Quaternion().setFromRotationMatrix(local), upW = new THREE.Vector3().crossVectors(new THREE.Vector3().crossVectors(fd, new THREE.Vector3(0, 1, 0)), fd).normalize(); if (upW.y < 0) upW.negate();
-      const nq = new THREE.Quaternion(); node.getWorldQuaternion(nq); const upL = upW.applyQuaternion(nq.invert()), myUp = new THREE.Vector3(0, 1, 0).applyQuaternion(q0), qT = new THREE.Quaternion().setFromUnitVectors(myUp, upL).multiply(q0);
+      // (its rotation in the bucket's frame without the frame's scale; the floor's normal taken into that frame through the inverse of its matrix)
+      const q0 = new THREE.Quaternion(); local.decompose(new THREE.Vector3(), q0, new THREE.Vector3()); const upW = new THREE.Vector3().crossVectors(new THREE.Vector3().crossVectors(fd, new THREE.Vector3(0, 1, 0)), fd).normalize(); if (upW.y < 0) upW.negate();
+      const upL = upW.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(node.matrixWorld).invert()).normalize(), myUp = new THREE.Vector3(0, 1, 0).applyQuaternion(q0), qT = new THREE.Quaternion().setFromUnitVectors(myUp, upL).multiply(q0);
       LV.holds.push({ id: r.id, by, local, to: toL, lipL, q0, qT, wp: to, half, hh: sz.h / 2, st: toL ? 'tip' : 'lip', tip: 0, s: 0, v: 0, len, thrIn, thrOut, t0: performance.now() / 1000 });
       LV.stain(r);
       app.sfx?.play?.('stone', { at: m.position, vol: 0.5 });
