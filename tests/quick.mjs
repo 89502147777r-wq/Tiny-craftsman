@@ -1838,6 +1838,16 @@ if (want('2q')) {
       const made = mod.scanLumps(tc), lumps = made.map((id) => tc.objects.get(id));
       const inLumps = lumps.filter((r) => r.x > x0 && r.x < x1 && r.z > z0 && r.z < z1).length, outLumps = lumps.filter((r) => r.z > z1).length;
       o.j = { marked: marked.length, inLumps, outLumps, slabKept: inside.filter((i) => t.conc[i] > 1e-6).length / inside.length, spillAtIn: inside.filter((i) => t._spillAt(i)).length };
+      // (k) over the boards into ground the machine dug by them (80 mm down): a spill there too — set, a lump; the crowbar takes its crust
+      { const kx = Math.round(t.toCellX(5 * M)), kz = Math.round(t.toCellZ(z1)) + 3, dug = [];
+        for (let dz = 0; dz < 40; dz++) for (let dx = -40; dx <= 40; dx++) { const k = (kz + dz) * t.nx + kx + dx; t.nat[k] = t.orig[k] - 0.08 * M; dug.push(k); }
+        t._touch(kx - 41, kz, kx + 41, kz + 41); t._outside = null; t._enc = null;
+        const back = t._spread(kx, kz, 0, 1, 0.04 * M * M * M); for (let i = 0; i < 60 && t.cActive; i++) t.concStep(1 / 30, 2);
+        const wet = dug.filter((k) => t.conc[k] > 1e-6), marked = wet.filter((k) => t.cSpill[k] === 1).length;
+        for (const k of wet) t.cTime[k] = (tc.clock || 0) - 900;
+        const made2 = mod.scanLumps(tc), left = dug.filter((k) => t.conc[k] > 0.025 * M).length;
+        o.k = { wet: wet.length, marked, lumps: made2.length, left, back: +(back / (M * M * M)).toFixed(4) };
+        for (const k of dug) { t.nat[k] = t.orig[k]; t.conc[k] = 0; t.cSpill[k] = 0; } t._touch(kx - 41, kz, kx + 41, kz + 41); }
       for (const i of [...inside, ...out]) { t.conc[i] = 0; t.cSpill[i] = 0; } for (const id of [...fs, ol.id]) tc.objects.remove(id); clear(); t._concTouch(0, 0, t.rx, t.rz); }
     o.loaderW = mt.loader?.bucketW ? +(mt.loader.bucketW / M).toFixed(2) : null;
     return o;
@@ -1855,6 +1865,7 @@ if (want('2q')) {
   check('lumps: the loader takes a 2 × 1 m slab whole (its bucket ≥ 1,1 m: across ≤ 0,9 of it)', o.loaderW == null || o.loaderW * 0.9 >= 1.0, J({ w: o.loaderW }));
   check('lumps: a heap poured on the open ground with a thin rim, a pit dug round it — one lump, no concrete left in the ground, no narrow spike of soil (5 of 8 round it lower by 0,15 m); a crust alone crumbles; a base with a block on it stays cast (the owner, the realist)', o.i?.made === 1 && o.i.left === 0 && o.i.spikeM === 0 && o.i.crust && o.i.base, J(o.i));
   check('lumps: a slab cast in its boards with cells marked a spill stays the slab when set (no lump cut out of it, all of it kept, no cell inside a spill when concrete comes); a spill by the boards outside is still one lump (the owner: spikes in a slab)', o.j.marked > 50 && o.j.inLumps === 0 && o.j.slabKept === 1 && o.j.spillAtIn === 0 && o.j.outLumps === 1, J(o.j));
+  check('lumps: run over the boards into ground the machine dug by them — a spill there too (all of it marked), set: a lump, none of it left in the ground (the owner: no crowbar, loader or excavator could clear it)', o.k.wet > 50 && o.k.marked === o.k.wet && o.k.lumps >= 1 && o.k.left === 0, J(o.k));
   check('lumps: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
