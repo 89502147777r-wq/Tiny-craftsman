@@ -1515,16 +1515,16 @@ export class Terrain {
       const x0 = bx * B, z0 = bz * B;
       o = null;
       if (x0 + B - 1 <= rx && z0 + B - 1 <= rz) {
-        let sh = 0, sc = 0, sy = 0, st = 0, v = false, j = false, ok = true;
+        let sh = 0, sc = 0, sy = 0, st = 0, v = false, j = false, ok = true, sp = -1;
         for (let z = z0; z < z0 + B && ok; z++) for (let x = x0; x < x0 + B; x++) {
           const i = z * n + x;
           const c = conc[i];
           // a board, or concrete that has set: the fine pass only (it would pile up in it)
           if (wall[i] || (c > 1e-7 && (cTime[i] < clock - setT || this.cBase[i] > 0))) { ok = false; break; }
-          sh += nat[i] + loose[i] + c + this.top[i]; sc += c; sy += cY[i] * c; st += cTime[i] * c;
+          sh += nat[i] + loose[i] + c + this.top[i]; sc += c; sy += cY[i] * c; st += cTime[i] * c; if (c > 1e-7 && this.cSpill[i] === 1) sp = i;
           if (vib[i] > clock) v = true; if (this.jolt[i] > clock) j = true;
         }
-        if (ok) o = { x0, z0, s: sh / (B * B), c: sc, y: sc > 0 ? sy / sc : 0, t: sc > 0 ? st / sc : clock, v, j };
+        if (ok) o = { x0, z0, s: sh / (B * B), c: sc, y: sc > 0 ? sy / sc : 0, t: sc > 0 ? st / sc : clock, v, j, sp };
       }
       info.set(key, o);
       return o;
@@ -1558,6 +1558,7 @@ export class Terrain {
           const ts = src.t, ys = src.y;
           for (let z = dst.z0; z < dst.z0 + B; z++) for (let x = dst.x0; x < dst.x0 + B; x++) {
             const i = z * n + x, c = conc[i], tt = c + add;
+            if (c <= 0) { this.cBase[i] = 0; this.cSpill[i] = this._spillFrom(i, src.sp); }   // (an empty cell: a spill if it came out of one — as the fine pass marks it)
             cTime[i] = c > 0 ? (cTime[i] * c + ts * add) / tt : ts;
             cSm[i] = c > 0 ? (cSm[i] * c) / tt : 0;
             cY[i] = c > 0 ? (cY[i] * c + ys * add) / tt : ys;
