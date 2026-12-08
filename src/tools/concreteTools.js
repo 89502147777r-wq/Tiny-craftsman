@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lumpAt, lumpThick, breakLump } from '../world/lumps.js';
+import { lumpAt, lumpThick, leverOff } from '../world/lumps.js';
 import { PUMP, MODEL_SCALE, CONCRETE } from '../config.js';
 import { Channel } from './uPour.js';
 import { BeltChannel, beltContains } from './belt.js';
@@ -873,7 +873,7 @@ export class BreakerTool extends ConcreteTool {
       app.sfx.engine('breaker', 0.8);
       if (lumpThick(lump) > MM(150)) { this.big = true; return; }
       this.lev = (this.lev?.id === lump.id ? this.lev : { id: lump.id, n: 0 }); this.lev.n++;
-      if (this.lev.n >= 2 + (lump.id % 2)) { this.lev = null; const ids = breakLump(app, lump.id, MM(100), Math.random, p.clone()); this.got += lumpThick(lump) * MM(250) * MM(250); if (ids.length) app.sfx.play('debris', { vol: 0.35, gap: 0.3 }); }
+      if (this.lev.n >= 2 + (lump.id % 2)) { this.lev = null; const ids = leverOff(app, lump.id, p.clone()); this.got += lumpThick(lump) * MM(250) * MM(250); if (ids.length) app.sfx.play('debris', { vol: 0.35, gap: 0.3 }); }
       return;
     }
     const r = t.chipConc(p.x, p.z, MM(170), MM(25), MM(400), this.ok);

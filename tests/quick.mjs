@@ -1910,7 +1910,7 @@ if (want('2q')) {
       const cx = 5 * M, cz = -8.2 * M, cells = []; for (const i of inside) { const x = t.toWorldX(i % t.nx), z = t.toWorldZ((i / t.nx) | 0); if (Math.abs(x - cx) < 0.2 * M && Math.abs(z - cz) < 0.2 * M) { cells.push([Math.round((x - cx) / S2), Math.round((z - cz) / S2), 250, 0]); t.conc[i] = 0; } }
       tc.objects.add({ type: 'lump', x: cx, z: cz, y: g2, yaw: 0, cells, cell: +(t.cell / S2).toFixed(3), at: 'ground' }); t._concTouch(0, 0, t.rx, t.rz);
       tc._mendLumps = true; mod.scanLumps(tc);
-      const tops = inside.map((i) => t.conc[i]); o.m = { lumps: tc.objects.all('lump').length, cut: cells.length, spreadMm: Math.round((Math.max(...tops) - Math.min(...tops)) / M * 1000) };
+      const hh = (i) => t.nat[i] + t.loose[i] + t.conc[i], med = inside.map(hh).sort((p, q) => p - q)[inside.length >> 1], cutI = inside.filter((i) => { const x = t.toWorldX(i % t.nx), z = t.toWorldZ((i / t.nx) | 0); return Math.abs(x - cx) < 0.2 * M && Math.abs(z - cz) < 0.2 * M; }); o.m = { lumps: tc.objects.all('lump').length, cut: cells.length, spreadMm: Math.round(Math.max(...cutI.map((i) => Math.abs(hh(i) - med))) / M * 1000) };   /* (the cut-out cells against the slab's surface round them) */
       for (const i of inside) { t.conc[i] = 0; t.cSpill[i] = 0; } for (const id of [...fs, ol.id]) tc.objects.remove(id); clear(); t._concTouch(0, 0, t.rx, t.rz); }
     o.loaderW = mt.loader?.bucketW ? +(mt.loader.bucketW / M).toFixed(2) : null;
     return o;

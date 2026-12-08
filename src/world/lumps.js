@@ -111,6 +111,31 @@ export function lumpAt(app, x, z, pad = 0) {
   return bd <= pad ? best : null;
 }
 
+// a crowbar's lever under its edge (the realist, 386): one piece 0,15–0,3 m comes off where the bar is, along a crack across the lump (a
+// little wavering), the rest stays one lump (or as many as it falls into); the broken faces marked as `breakLump` marks them → new ids
+export function leverOff(app, id, at, rnd = Math.random) {
+  const O = app.objects, r = O.get(id); if (!r) return [];
+  const C = r.cell || 30, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0), dx = at.x - r.x, dz = at.z - r.z, H = [(dx * cs - dz * sn) / S, (dx * sn + dz * cs) / S];
+  const R = 150 + rnd() * 150, wob = rnd() * 10, X0 = r.cells[0][0], Z0 = r.cells[0][1], key = (c) => Math.round((c[0] - X0) / C) + ',' + Math.round((c[1] - Z0) / C);
+  const near = new Set(); for (const c of r.cells) { const d = Math.hypot(c[0] - H[0], c[1] - H[1]); if (d <= R + Math.sin(Math.atan2(c[1] - H[1], c[0] - H[0]) * 3 + wob) * 25) near.add(key(c)); }
+  if (!near.size || near.size === r.cells.length) return [];
+  const byKey = new Map(r.cells.map((c) => [key(c), c])), seen = new Set(), comps = [];
+  for (const c of r.cells) { const k0 = key(c); if (seen.has(k0)) continue; const inA = near.has(k0), list = [], st = [c]; seen.add(k0);
+    while (st.length) { const q = st.pop(); list.push(q); const [a, b] = key(q).split(',').map(Number); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const kk = (a + u) + ',' + (b + v), n = byKey.get(kk); if (n && !seen.has(kk) && near.has(kk) === inA) { seen.add(kk); st.push(n); } } }
+    comps.push(list); }
+  const ids = [], bits = [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]];
+  O.remove(id);
+  for (const list of comps) {
+    const mx = list.reduce((a, c) => a + c[0], 0) / list.length, mz = list.reduce((a, c) => a + c[1], 0) / list.length, inL = new Set(list.map(key));
+    const cells = list.map((c) => { const [a, b] = key(c).split(',').map(Number); let m = c[4] === 1 ? 15 : (c[4] || 0) & 15; for (const [u, v, bit] of bits) { const kk = (a + u) + ',' + (b + v); if (byKey.has(kk) && !inL.has(kk)) m |= bit; } return [Math.round(c[0] - mx), Math.round(c[1] - mz), c[2], c[3] || 0, m ? m | 16 : 0]; });
+    const wx = r.x + MM(mx) * cs + MM(mz) * sn, wz = r.z - MM(mx) * sn + MM(mz) * cs, rec = { type: 'lump', x: +wx.toFixed(6), z: +wz.toFixed(6), y: r.y, yaw: r.yaw || 0, cells, cell: C, at: 'ground' };
+    if (r.poured != null) rec.poured = r.poured;
+    if (near.has(key(list[0]))) rec.tilt = [+((rnd() - 0.5) * 0.06).toFixed(4), +((rnd() - 0.5) * 0.06).toFixed(4)];   // (the piece levered up and dropped: a little askew)
+    ids.push(O.add(rec).id);
+  }
+  return ids;
+}
+
 // its size: r — the farthest of it from its middle (model units), h — its thickest, vol (m³), area (m²)
 export function lumpSize(r) {
   const c = MM(r.cell || 30) / 2, a = Math.pow((r.cell || 30) / 1000, 2); let r2 = 0, h = 0, v = 0;
