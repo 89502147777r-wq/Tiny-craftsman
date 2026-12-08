@@ -39,7 +39,7 @@ export function scanLumps(app) {
     // (joined to concrete that is not a spill — a slab or a footing cast there: it is part of that body, not a lump to cut out of it — the owner's
     // slab, 2026-12-08: cells of it marked a spill set into full-depth columns standing up out of it)
     { const inL = new Set(list); let joined = false;
-      for (const i of list) { const ix = i % nx, iz = (i / nx) | 0; for (let dz = -1; dz <= 1 && !joined; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const j = jz * nx + jx; if (!inL.has(j) && conc[j] > 1e-6 && !t.wall[j] && t.cSpill[j] !== 1) { joined = true; break; }   // (more of the spill, not set yet: not a body it is part of) } if (joined) break; }
+      for (const i of list) { const ix = i % nx, iz = (i / nx) | 0; for (let dz = -1; dz <= 1 && !joined; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const j = jz * nx + jx; if (!inL.has(j) && conc[j] > 1e-6 && !t.wall[j] && t.cSpill[j] !== 1) { joined = true; break; }   /* (more of the spill, not set yet: not a body it is part of) */ } if (joined) break; }
       if (joined) continue; }
     if (!list.some((i) => conc[i] >= minT)) continue;   // (a crust all of it: crumbles with the soil — Terrain.thinStain)
     if (!list.some((i) => t.cSpill[i] === 1) && list.length * t.cellArea * MODEL_SCALE * MODEL_SCALE > 4) continue;   // (poured there, wide: a slab)
