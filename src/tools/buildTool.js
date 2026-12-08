@@ -124,12 +124,14 @@ export class BuildTool {
     let sk = null, underY = null;
     {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), M = Math.max(3, Math.round(L * MODEL_SCALE / 0.1)); sk = [];
-      for (let k = 0; k <= M; k++) { const f = (k + 0.5) / (M + 1); let lo = Infinity;
-        for (const d of [T * 0.5, T - MM(2)]) {   /* (its middle and its outer face: the inner face at the very line is within a cell (31 mm) of the cut — the ground there is drawn sloping) */ const x = a[0] + (b[0] - a[0]) * f + n[0] * d, z = a[1] + (b[1] - a[1]) * f + n[1] * d; if (t.inside(x, z)) lo = Math.min(lo, t.heightAt(x, z)); }
-        if (lo < Infinity) sk.push(lo); }
+      let flat = 0;
+      for (let k = 0; k <= M; k++) { const f = (k + 0.5) / (M + 1); let lo = Infinity, hi = -Infinity;
+        // (under the whole board — its inner face, its middle, its outer face: on a pit's batter the inner half hung over the slope)
+        for (const d of [MM(2), T * 0.5, T - MM(2)]) { const x = a[0] + (b[0] - a[0]) * f + n[0] * d, z = a[1] + (b[1] - a[1]) * f + n[1] * d; if (t.inside(x, z)) { const h = t.heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); } }
+        if (lo < Infinity) { sk.push(lo); if (hi - lo <= MM(15)) flat++; } }
       if (sk.length > 2) {
         const so = [...sk].sort((p, q) => p - q), bank = so[Math.floor(so.length * 0.2)];
-        if (bank - y0 > MAT.board.h * 0.5) return { type: 'form', a, b, n, y0: bank, y1: Math.max(y1, bank + MAT.board.h * 0.5), bank: true, ...extra };
+        if (bank - y0 > MAT.board.h * 0.5 && flat >= sk.length * 0.8) return { type: 'form', a, b, n, y0: bank, y1: Math.max(y1, bank + MAT.board.h * 0.5), bank: true, ...extra };
         // (else, outside the line: down to the lowest ground under the board itself — a dip crossing under it (higher on both sides) spanned;
         // it was found 24 mm inside the line, on a pit's batter that is another height)
         const lm = [], rm = []; sk.forEach((h, k) => (lm[k] = Math.max(h, k ? lm[k - 1] : -Infinity))); for (let k = sk.length - 1; k >= 0; k--) rm[k] = Math.max(sk[k], k < sk.length - 1 ? rm[k + 1] : -Infinity);
@@ -320,18 +322,18 @@ export class BuildTool {
 function packBank(app, r) {
   const t = app.terrain, T = MAT.board.t, [ax, az] = r.a, [bx, bz] = r.b, [nx, nz] = r.n, L = Math.hypot(bx - ax, bz - az);
   if (L < 1e-4) return;
-  const ux = (bx - ax) / L, uz = (bz - az) / L, step = t.cell, want = r.y0 - MM(15);
+  const ux = (bx - ax) / L, uz = (bz - az) / L, step = t.cell, want = r.y0 - MM(15); const taken = new Map();
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   const sd = r.inside ? -1 : 1;   // (the boards' side of the line)
   for (let s = 0; s <= L; s += step) for (let d = -t.cell; d <= T + t.cell; d += t.cell * 0.7) {   /* (from a cell short of the line: the ground under the board's foot is drawn between the cells) */
     const x = ax + ux * s + nx * d * sd, z = az + uz * s + nz * d * sd; if (!t.inside(x, z)) continue;
     const i = t.index(x, z); if (t.conc[i] > 1e-6 || t.wall[i]) continue;
-    const need = r.y0 - (t.nat[i] + t.loose[i]); if (t.nat[i] + t.loose[i] >= want || need <= 0) continue;
+    const need = r.y0 - (t.nat[i] + t.loose[i]); if (t.nat[i] + t.loose[i] >= want || need <= 0 || need > MM(60)) continue;   // (a bigger hollow is not packed: the board is not on the bank there)
     // from the bank further out, where it is high enough
     let got = 0;
-    for (const o of [MM(350), MM(450), MM(550), MM(650), MM(750)]) for (const w of [0, -MM(60), MM(60)]) { if (got >= need) break; const fx = x + nx * o + ux * w, fz = z + nz * o + uz * w; if (!t.inside(fx, fz)) continue; const j = t.index(fx, fz); if (t.conc[j] > 1e-6 || t.wall[j] || t.nat[j] + t.loose[j] < r.y0 - MM(30)) continue; got += t._take(j, Math.min(need - got, MM(30))); }
-    if (got > 0) { t._addLoose(i, got, 0); x0 = Math.min(x0, x, x + nx * MM(760)); x1 = Math.max(x1, x, x + nx * MM(760)); z0 = Math.min(z0, z, z + nz * MM(760)); z1 = Math.max(z1, z, z + nz * MM(760)); }
+    for (let o = MM(300); o <= MM(1000) && got < need; o += MM(70)) for (const w of [0, -MM(90), MM(90), -MM(180), MM(180)]) { if (got >= need) break; const fx = x + nx * o + ux * w, fz = z + nz * o + uz * w; if (!t.inside(fx, fz)) continue; const j = t.index(fx, fz); if (t.conc[j] > 1e-6 || t.wall[j] || t.nat[j] + t.loose[j] < r.y0 - MM(30)) continue; const room = MM(8) - (taken.get(j) || 0); if (room <= 0) continue; const g = t._take(j, Math.min(need - got, room)); taken.set(j, (taken.get(j) || 0) + g); got += g; }   /* (≤ 8 mm off each cell of a band 0,3–1 m out: scraped thin, no trench) */
+    if (got > 0) { t._addLoose(i, got, 0); x0 = Math.min(x0, x, x + nx * MM(1010)); x1 = Math.max(x1, x, x + nx * MM(1010)); z0 = Math.min(z0, z, z + nz * MM(1010)); z1 = Math.max(z1, z, z + nz * MM(1010)); }
   }
-  if (x0 < Infinity) t._touch(Math.floor(t.toCellX(x0)) - 4, Math.floor(t.toCellZ(z0)) - 4, Math.ceil(t.toCellX(x1)) + 4, Math.ceil(t.toCellZ(z1)) + 4);
+  if (x0 < Infinity) t._touch(Math.floor(t.toCellX(x0)) - 8, Math.floor(t.toCellZ(z0)) - 8, Math.ceil(t.toCellX(x1)) + 8, Math.ceil(t.toCellZ(z1)) + 8);
 }
 
