@@ -1145,6 +1145,7 @@ export class Terrain {
         if (u >= -over && u <= L + over && v >= -cell * 0.1 && v <= w.t + cell * 1.7) { const i = iz * n + ix; wall[i] = Math.max(wall[i], w.top); const ok = u >= 0 && u <= L ? 2 : 1; if (ok > this.wfOk[i]) { const uu = Math.max(0, Math.min(L, u)); this.wfx[i] = ax + ux * uu; this.wfz[i] = az + uz * uu; this.wnx[i] = nx; this.wnz[i] = nz; this.wft[i] = w.t; this.wfOk[i] = ok; } }   // (the concrete side up to the board's face — half a cell of margin there kept the concrete off the board, a grey strip by it: the owner; the margin is on the far side, at least two rows of cells under every board: the step down at its face stays inside it, nothing leaks)
       }
     }
+    { const ww = (this.wasWall ||= new Uint8Array(wall.length)); for (let i = 0; i < wall.length; i++) if (wall[i] > 0) ww[i] = 1; }   // (where a board has stood: a spill does not run on through it into the slab it held — spreadSpill)
     this._outside = null; this._enc = null;   // (what the boards enclose: worked out again when it is asked)
   }
   // the cells not enclosed by formwork: reached from the plot's edge without crossing a board
@@ -1175,6 +1176,9 @@ export class Terrain {
   }
   // a thin crust of such (< 25 mm): it crumbles with the soil under a bucket or a blade — not a cast slab the bucket stops at (the owner,
   // 2026-11-24: a heap's thin rim stood as spikes all down a pit dug round it)
+  // (a spill not set yet — heavy sticky mud: a bucket or a blade takes it with the soil under it (the owner, 2026-12-08: no loader or
+  // excavator could clear it; the realist: before it sets it is mud)
+  wetSpill(i) { return this.conc[i] > 1e-6 && this.cSpill[i] === 1 && this.zone?.[i] !== 1 && this.curedAt(i) < CONCRETE.stiff * 1.05 && !this._castCell(i); }
   thinStain(i) { return this.conc[i] > 1e-6 && this.conc[i] < 0.025 / MODEL_SCALE && this.loneConc(i); }
   // (concrete come into an empty cell from src: run on out of a spill it is a spill too, wherever it lies outside the boards — in ground the
   // machine had dug by the formwork as well: there it stood as «a blinding cast on purpose», the crowbar, the bucket, the loader left it — the owner, 2026-12-08)
@@ -1192,10 +1196,10 @@ export class Terrain {
     let k = 0;
     while (st.length) { const i = st.pop(), ix = i % n, iz = (i / n) | 0;
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if ((!dx && !dz) || jx < 0 || jz < 0 || jx > rx || jz > rz) continue;
-        const j = jz * n + jx; if (cSpill[j] === 1 || conc[j] <= 1e-6 || this.zone?.[j] === 1 || this._castCell(j) || this._inSetOut(j)) continue; cSpill[j] = 1; st.push(j); k++; } }
+        const j = jz * n + jx; if (cSpill[j] === 1 || conc[j] <= 1e-6 || this.zone?.[j] === 1 || this._castCell(j) || this._inSetOut(j) || this.wasWall?.[j] || Math.abs(conc[j] - conc[i]) > 0.05 / MODEL_SCALE) continue;   /* (not through where a board stood, not up a step of > 50 mm: the slab's face — the realist) */ cSpill[j] = 1; st.push(j); k++; } }
     return k;
   }
-  _spillFrom(i, src) { return src >= 0 && this.cSpill[src] === 1 && !this._castCell(i) && !this._inSetOut(i) ? 1 : this._spillAt(i); }
+  _spillFrom(i, src) { return src >= 0 && this.cSpill[src] === 1 && !this._castCell(i) ? 1 : this._spillAt(i); }   // (run on from a spill — in a pit's setting-out too: what ran over the boards into the gap by the pit's wall is waste, not a blinding — the realist)
   _spillAt(i) { return this._outsideMask()[i] && !this._enclosed()[i] && this.nat[i] >= this.orig[i] - 0.03 / MODEL_SCALE && this.loose[i] < 0.02 / MODEL_SCALE ? 1 : 0; }   // (on a laid base — stone, sand: poured there on purpose, cast)
 
   // the zones: inside(x, z) → 1 over the box [x0, z0, x1, z1] (the rest of the plot 0)

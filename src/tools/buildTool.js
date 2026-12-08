@@ -117,14 +117,17 @@ export class BuildTool {
       const ok = hs.filter((h, k) => Math.min(lm[k], rm[k]) - h <= MAT.board.h * 0.5);
       if (ok.length) y0 = Math.max(y0, Math.min(...ok) - 0.001 * K);
     }
-    // (the line on a pit's crest — the ground past it (150 mm) up on the bank (the owner, 2026-12-06: «опалубка встаёт в
-    // котлован, а должна вставать по краю грунта сверху»): the boards stand on the bank, outside, not down on the pit's floor; a line well
-    // inside the pit (40 mm and more off its wall) — against the wall inside, as before)
+    // (the line on a pit's crest (the owner, 2026-12-06: «опалубка встаёт в котлован, а должна вставать по краю грунта сверху»): the boards
+    // stand on the bank, outside, when the ground UNDER them — both faces of the board, every 0,1 m — is up there: its bottom at the lowest
+    // fifth of it (≥ 80 % of the board on the ground, the rest packed with soil — packBank); a line inside the pit, the ground under the board
+    // down at the floor — on the floor against the wall, as before (the realist: a line 0–140 mm inside the wall stood over the hole)
     {
-      const hb = [];
-      for (let k = 0; k <= N; k++) { const f = k / N, x = a[0] + (b[0] - a[0]) * f + n[0] * MM(150), z = a[1] + (b[1] - a[1]) * f + n[1] * MM(150); if (t.inside(x, z)) hb.push(t.heightAt(x, z)); }   // (150 out: the bank as it was — its edge slumps into the pit)
-      if (hb.length > 2) {
-        const bank = Math.min(...hb.slice(1, -1));
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), M = Math.max(3, Math.round(L * MODEL_SCALE / 0.1)), sk = [];
+      for (let k = 0; k <= M; k++) { const f = (k + 0.5) / (M + 1); let lo = Infinity;
+        for (const d of [MM(2), T - MM(2)]) { const x = a[0] + (b[0] - a[0]) * f + n[0] * d, z = a[1] + (b[1] - a[1]) * f + n[1] * d; if (t.inside(x, z)) lo = Math.min(lo, t.heightAt(x, z)); }
+        if (lo < Infinity) sk.push(lo); }
+      if (sk.length > 2) {
+        const so = [...sk].sort((p, q) => p - q), bank = so[Math.floor(so.length * 0.2)];
         if (bank - y0 > MAT.board.h * 0.5) return { type: 'form', a, b, n, y0: bank, y1: Math.max(y1, bank + MAT.board.h * 0.5), bank: true, ...extra };
       }
     }
@@ -142,10 +145,11 @@ export class BuildTool {
     if (app.objects.all('form').some((r) => r.outlineId === o.id)) { app.ui.toast('Опалубка по этому контуру уже стоит'); return; }
     const y1 = this.topFor(o), runs = edges(o).map((e) => this.run(e.a, e.b, e.n, y1, { outlineId: o.id }));
     // (runs on a pit's crest: the top the slab's thickness over the bank — all the runs of the outline to it)
-    const banks = runs.filter((r) => r.bank);
+    const banks = runs.filter((r) => r.bank); for (const r of banks) r.onBank = true;
     if (banks.length) { const top = Math.max(...banks.map((r) => r.y0)) + MM(app.settings.slab); for (const r of runs) { r.y1 = Math.max(r.y1, top); delete r.bank; } }
     this._fitRuns(runs, false, () => {
-      app.journal.act('formwork', { outlineId: o.id }, app.clock, () => { for (const r of runs) app.objects.add(r); });
+      const pack = runs.filter((r) => r.onBank); for (const r of runs) delete r.onBank;
+      app.journal.act('formwork', { outlineId: o.id }, app.clock, () => { for (const r of runs) app.objects.add(r); for (const r of pack) packBank(app, r); });
       app.ui.toast('Опалубка установлена');
     });
   }
@@ -159,7 +163,7 @@ export class BuildTool {
     for (const r of runs) r.seed ??= (Math.random() * 2 ** 31) | 0;   // (its boards drawn now as the view will draw them after)
     const near = [...app.objects.all('form').filter((f) => !runs.some((r) => r.id != null && r.id === f.id)), ...runs], all = runs.map((r) => runPieces(r, t, near)), nPieces = all.reduce((a, p) => a + p.length, 0);
     const T = one ? 1 : Math.min(1, 4 / (nPieces * 0.09));
-    const mk = (pc) => { const m = pc.k === 'board' ? boardMesh(app.formView.boards.material, pc) : new THREE.Mesh(pc.k === 'stake' ? stakeGeo : box, mat); if (pc.k !== 'board') { m.position.copy(pc.p); m.quaternion.copy(pc.q); m.scale.copy(pc.s); m.castShadow = true; m.userData.keepGeo = true; } m.visible = false; parts.push(m); return m; };
+    const mk = (pc) => { const m = boardMesh(app.formView.boards.material, pc, pc.k === 'stake' ? stakeGeo : null); m.visible = false; parts.push(m); return m; };   // (stakes and braces of the same wood as the view draws them)
     runs.forEach((r, ri) => {
       const ps = all[ri], n = new THREE.Vector3(r.n[0], 0, r.n[1]);
       // the stakes first (driven down), then the boards from the bottom, then the braces
@@ -304,3 +308,23 @@ export class BuildTool {
     }
   }
 }
+
+// (a board on a bank that is not quite even: where the ground under it is more than 15 mm below its bottom the gap is packed with soil
+// scraped from the bank 0,3–0,5 m out — as a carpenter does with a shovel, the volume kept (the realist, 386))
+function packBank(app, r) {
+  const t = app.terrain, T = MAT.board.t, [ax, az] = r.a, [bx, bz] = r.b, [nx, nz] = r.n, L = Math.hypot(bx - ax, bz - az);
+  if (L < 1e-4) return;
+  const ux = (bx - ax) / L, uz = (bz - az) / L, step = t.cell, want = r.y0 - MM(15);
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let s = 0; s <= L; s += step) for (let d = MM(2); d <= T + t.cell; d += t.cell * 0.7) {
+    const x = ax + ux * s + nx * d, z = az + uz * s + nz * d; if (!t.inside(x, z)) continue;
+    const i = t.index(x, z); if (t.conc[i] > 1e-6 || t.wall[i]) continue;
+    const need = r.y0 - (t.nat[i] + t.loose[i]); if (t.nat[i] + t.loose[i] >= want || need <= 0) continue;
+    // from the bank further out, where it is high enough
+    let got = 0;
+    for (const o of [MM(350), MM(450), MM(550)]) { if (got >= need) break; const fx = x + nx * o, fz = z + nz * o; if (!t.inside(fx, fz)) continue; const j = t.index(fx, fz); if (t.conc[j] > 1e-6 || t.wall[j] || t.nat[j] + t.loose[j] < r.y0 - MM(30)) continue; got += t._take(j, Math.min(need - got, MM(40))); }
+    if (got > 0) { t._addLoose(i, got, 0); x0 = Math.min(x0, x, x + nx * MM(560)); x1 = Math.max(x1, x, x + nx * MM(560)); z0 = Math.min(z0, z, z + nz * MM(560)); z1 = Math.max(z1, z, z + nz * MM(560)); }
+  }
+  if (x0 < Infinity) t._touch(Math.floor(t.toCellX(x0)) - 1, Math.floor(t.toCellZ(z0)) - 1, Math.ceil(t.toCellX(x1)) + 1, Math.ceil(t.toCellZ(z1)) + 1);
+}
+

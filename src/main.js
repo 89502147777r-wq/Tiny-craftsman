@@ -746,6 +746,7 @@ function applyProject(p) {
     const items = (p.objects?.items || []).filter(keep);
     app.objects.load({ nextId: p.objects?.nextId || 1, items });
   } else app.objects.load(p.objects);
+  app._mendLumps = true;   // (lumps cut out of a slab in its boards by an older build — back into the slab on the next scan: world/lumps.js)
   // the cages of floor slabs are laid out again by the current rules (BUILD 79: round an
   // opening, not across it; nothing sticking out of the edge)
   // slabs set out before BUILD 91: their true outline (the faces of the walls under them)

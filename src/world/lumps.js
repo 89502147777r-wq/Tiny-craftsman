@@ -17,6 +17,7 @@ const TAN = Math.tan(LUMP.slope * Math.PI / 180), UP = new THREE.Vector3(0, 1, 0
 
 // the ground's firm spills → lumps, one per spill (called now and then: main.js)
 export function scanLumps(app) {
+  if (app._mendLumps) { app._mendLumps = false; mendCastLumps(app); }
   const t = app.terrain, { nx, conc } = t, N = conc.length, firm = CONCRETE.stiff * 1.05, thin = MM(LUMP.thick * 1000), minT = MM(LUMP.minT * 1000);
   // (all of a lone heap or spill, its thin rim too — the rim left in the ground stood as spikes when a pit was dug round it: the owner,
   // 2026-11-24; a heap on the open ground, not spilt off a formwork, is one too, up to 4 m² — larger, it is a slab cast there)
@@ -56,16 +57,58 @@ export function scanLumps(app) {
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if ((!dx && !dz) || jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const j = jz * nx + jx; hs.push(t.nat[j] + t.loose[j]); }
       hs.sort((a, b) => a - b); const me = t.nat[i] + t.loose[i], low = hs.filter((h) => h < me - MM(150)).length;
       if (low >= 5) { const ex = t.nat[i] - Math.max(hs[Math.min(4, hs.length - 1)], t.nat[i] - (me - hs[0])); if (ex > 0) { t.nat[i] -= ex; t.deposit(t.toWorldX(ix), t.toWorldZ(iz), ex * t.cellArea, t.cell * 1.5, 0, 0); } } }
-    let cx = 0, cz = 0, bot = Infinity;
+    let cx = 0, cz = 0, bot = Infinity; const poured = [...list.map((i) => t.cTime[i])].sort((p, q) => p - q)[list.length >> 1];
     for (const i of list) { cx += t.toWorldX(i % nx); cz += t.toWorldZ((i / nx) | 0); bot = Math.min(bot, t.nat[i] + t.loose[i]); }
     cx /= list.length; cz /= list.length;
     const cells = list.map((i) => [Math.round((t.toWorldX(i % nx) - cx) / S), Math.round((t.toWorldZ((i / nx) | 0) - cz) / S), Math.round(conc[i] / S), Math.round((t.nat[i] + t.loose[i] - bot) / S)]);
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const i of list) { const ix = i % nx, iz = (i / nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz); conc[i] = 0; t.cBase[i] = 0; t.cSm[i] = 0; t.cSpill[i] = 0; }
     t._concTouch(x0, z0, x1, z1); t._touch(x0, z0, x1, z1);
-    made.push(app.objects.add({ type: 'lump', x: +cx.toFixed(6), z: +cz.toFixed(6), y: +bot.toFixed(6), yaw: 0, cells, cell: +(t.cell / S).toFixed(3), at: 'ground' }).id);   // (its cell as it is, 31,4 mm — rounded, the cells' keys drifted over a metre: neighbours lost)
+    made.push(app.objects.add({ type: 'lump', x: +cx.toFixed(6), z: +cz.toFixed(6), y: +bot.toFixed(6), yaw: 0, cells, cell: +(t.cell / S).toFixed(3), at: 'ground', poured: +poured.toFixed(2) }).id);   // (its cell as it is, 31,4 mm — rounded, the cells' keys drifted over a metre: neighbours lost)
   }
   return made;
+}
+
+// (an older build cut «lumps» out of a slab cast in its boards — its cells marked a spill whatever marked them; they stood up out of it as
+// spikes: the owner, 2026-12-08). A lump lying ≥ 50 % over a formwork's inside goes; the slab there is filled level again: every cell inside
+// those boards up to the slab's own surface (the median of it), poured when the slab was
+export function mendCastLumps(app) {
+  const t = app.terrain, O = app.objects, nx = t.nx, bad = [];
+  for (const r of O.all('lump')) {
+    if (r.at && r.at !== 'ground') continue;
+    const cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0); let inn = 0;
+    for (const c of r.cells) { const x = r.x + MM(c[0]) * cs + MM(c[1]) * sn, z = r.z - MM(c[0]) * sn + MM(c[1]) * cs; if (t.inside(x, z) && t._castCell(t.index(x, z))) inn++; }
+    if (inn >= r.cells.length * 0.5) bad.push(r);
+  }
+  if (!bad.length) return 0;
+  for (const r of bad) O.remove(r.id);
+  // the inside of each formwork they lay on: one body of cells (enclosed or in a cast zone), its surface level
+  const seen = new Uint8Array(t.conc.length);
+  for (const r of bad) {
+    const s0 = t.index(r.x, r.z); if (seen[s0] || !t._castCell(s0)) continue;
+    const list = [], st = [s0]; seen[s0] = 1;
+    while (st.length) { const i = st.pop(); list.push(i); const ix = i % nx, iz = (i / nx) | 0;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const j = jz * nx + jx; if (seen[j] || t.wall[j] || !t._castCell(j)) continue; seen[j] = 1; st.push(j); } }
+    const tops = list.filter((i) => t.conc[i] > 1e-6).map((i) => t.nat[i] + t.loose[i] + t.conc[i]).sort((a, b) => a - b), times = list.filter((i) => t.conc[i] > 1e-6).map((i) => t.cTime[i]).sort((a, b) => a - b);
+    if (tops.length < 10) continue;
+    const lvl = tops[tops.length >> 1], tm = times[times.length >> 1];
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const i of list) { const h = t.nat[i] + t.loose[i] + t.conc[i]; if (h < lvl - MM(5)) { if (t.conc[i] <= 1e-6) { t.cBase[i] = 0; t.cSm[i] = 0.5; t.cY[i] = 0; } t.conc[i] += lvl - h; t.cTime[i] = tm; t.cSpill[i] = 0; } else if (t.cSpill[i]) t.cSpill[i] = 0;
+      const ix = i % nx, iz = (i / nx) | 0; x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz); }
+    t._concTouch(x0, z0, x1, z1); t._touch(x0, z0, x1, z1);
+  }
+  return bad.length;
+}
+
+// the lump on the ground under (x, z) — within pad of its cells (model units) — or null
+export function lumpAt(app, x, z, pad = 0) {
+  let best = null, bd = Infinity;
+  for (const r of app.objects.all('lump')) {
+    if (r.at && r.at !== 'ground') continue;
+    const C = MM(r.cell || 30), cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0), dx = x - r.x, dz = z - r.z, lx = (dx * cs - dz * sn) / S, lz = (dx * sn + dz * cs) / S;
+    for (const c of r.cells) { const d = Math.max(Math.abs(c[0] - lx), Math.abs(c[1] - lz)) * S - C / 2; if (d < bd) { bd = d; best = r; } }
+  }
+  return bd <= pad ? best : null;
 }
 
 // its size: r — the farthest of it from its middle (model units), h — its thickest, vol (m³), area (m²)
@@ -85,9 +128,11 @@ export function lumpExtent(r, ux, uz) {
 // its mean thickness (model units) — what it breaks by
 export function lumpThick(r) { let s = 0; for (const c of r.cells) s += c[2]; return MM(s / Math.max(1, r.cells.length)); }
 // how long a bucket must bear on it before it cracks (s): 25 mm 0,1 s, 150 mm 0,7 s, thicker ~h² (250 mm ~1,9 s: 2–3 bearings) — the realist
-export function pressNeed(r) { const h = lumpThick(r) * MODEL_SCALE; return h <= 0.15 ? 0.1 + 0.6 * Math.max(0, h - 0.025) / 0.125 : Math.min(3.5, 0.7 * (h / 0.15) ** 2); }
+// («green» concrete — set but young, under ~2 cure times (10 min of the game): it breaks with no bearing, in smaller pieces — the realist, 386)
+export function green(r, clock) { return r.poured != null && clock != null && (clock - r.poured) / CONCRETE.cure < 2; }
+export function pressNeed(r, clock) { const h = lumpThick(r) * MODEL_SCALE, k = green(r, clock) ? 0.15 : 1; return k * (h <= 0.15 ? 0.1 + 0.6 * Math.max(0, h - 0.025) / 0.125 : Math.min(3.5, 0.7 * (h / 0.15) ** 2)); }
 // the size its pieces break to: 3–6 of its thicknesses (4,5 h), not under 80 mm, none wider than what the bucket takes
-export function chipR(r, w) { return Math.max(MM(80), Math.min(2.5 * lumpThick(r), w * 0.45)); }   // (a radius: the pieces come out ~2 of it across — 3–6 thicknesses)
+export function chipR(r, w, clock) { const R = Math.max(MM(80), Math.min(2.5 * lumpThick(r), w * 0.45)); return green(r, clock) ? Math.max(MM(50), R * 0.5) : R; }   // (a radius: the pieces come out ~2 of it across — 3–6 thicknesses)
 
 // it breaks where it is hit (the realist, 2026-11-24): from the point `at` (world) 3–5 nearly straight cracks run out; what is within
 // 3–6 of its thicknesses of it comes off in wedges between them, the rest stays one slab (one through-crack across it now and then);
@@ -168,6 +213,7 @@ export function breakLump(app, id, maxR, rnd = Math.random, at = null) {
     const tl = p.rest ? 0 : (2 + rnd() * 4) * Math.PI / 180, hx = -ox / ol, hz = -oz / ol, tdx = hx * cosY + hz * sinY, tdz = -hx * sinY + hz * cosY;
     const rec = { type: 'lump', x: +wx(mx, mz).toFixed(6), z: +wz(mx, mz).toFixed(6), y: +((r.y ?? 0) + MM(bmin)).toFixed(6), yaw: r.yaw || 0,
       cells: p.g.map((c) => [Math.round(c[0] - p.mx), Math.round(c[1] - p.mz), Math.max(1, Math.round(c[2] * k)), (c[3] || 0) - bmin, c[4] || 0]), cell: C, at: 'ground' };
+    if (r.poured != null) rec.poured = r.poured;
     if (tl) rec.tilt = [+(tdz * tl).toFixed(4), +(-tdx * tl).toFixed(4)];   // (about x: +z side down; about z: +x side up — the side toward the blow down)
     ids.push(O.add(rec).id);
   }

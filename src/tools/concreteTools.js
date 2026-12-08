@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lumpAt, lumpThick, breakLump } from '../world/lumps.js';
 import { PUMP, MODEL_SCALE, CONCRETE } from '../config.js';
 import { Channel } from './uPour.js';
 import { BeltChannel, beltContains } from './belt.js';
@@ -847,7 +848,7 @@ export class BreakerTool extends ConcreteTool {
     if (this.state !== 'idle') return true;
     if (!this.app.terrain.inside(p.x, p.z)) return false;
     this.begin('break', {}, p);
-    this.got = 0; this.thick = 0; this.jab = 0;
+    this.got = 0; this.thick = 0; this.jab = 0; this.big = false; this.lev = null;
     // (what is a spill: on the ground as it was dug (not down in a trench), outside the house —
     // right up to the face of the wall, but not under its masonry)
     const t = this.app.terrain, out = houseOutside(this.app), e = MM(5);
@@ -865,6 +866,16 @@ export class BreakerTool extends ConcreteTool {
     this.gear.set('breaker', this._at(p), this._yaw(p));
     if (this.jab < 0.14) return;   // (a jab every 0.14 s)
     this.jab = 0;
+    // (a set spill lying as a lump: the bar under its edge, two or three jabs — a piece 0,15–0,4 m comes off along the line it was levered on
+    // and stays a lump on the ground (the realist, 386); thicker than 150 mm — for a breaker, not the bar)
+    const lump = lumpAt(app, p.x, p.z, MM(60));
+    if (lump) {
+      app.sfx.engine('breaker', 0.8);
+      if (lumpThick(lump) > MM(150)) { this.big = true; return; }
+      this.lev = (this.lev?.id === lump.id ? this.lev : { id: lump.id, n: 0 }); this.lev.n++;
+      if (this.lev.n >= 2 + (lump.id % 2)) { this.lev = null; const ids = breakLump(app, lump.id, MM(100), Math.random, p.clone()); this.got += lumpThick(lump) * MM(250) * MM(250); if (ids.length) app.sfx.play('debris', { vol: 0.35, gap: 0.3 }); }
+      return;
+    }
     const r = t.chipConc(p.x, p.z, MM(170), MM(25), MM(400), this.ok);
     this.got += r.got; this.thick += r.thick;
     app.sfx.engine('breaker', 0.8);
@@ -877,8 +888,9 @@ export class BreakerTool extends ConcreteTool {
   up() {
     if (this.state !== 'work') return;
     this.gear.barOn = false;
-    const app = this.app, got = this.got, thick = this.thick;
+    const app = this.app, got = this.got, thick = this.thick, big = this.big;
     this.finish();
+    if (big && !got) { app.ui?.toast('Застывший наплыв толще 15 см — ломом долго: его колет ковш экскаватора'); return; }
     if (got > 0) app.ui?.toast(`Наплыв бетона отбили ломом (${(got * MODEL_SCALE ** 3 * 1000).toFixed(0)} л в мусор) — ведите по нему дальше, пока не откроется земля`);
     else app.ui?.toast(thick ? 'Это фундамент или плита (бетон в траншее, внутри дома или под кладкой) — ломом их не отбивают' : 'Здесь нет застывшего бетона — ведите лом по наплывам у фундамента и опалубок');
   }

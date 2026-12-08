@@ -1543,7 +1543,7 @@ export class MachineTool {
   _excStep(dt, lx, ly, rx, ry) {
     const app = this.app, t = app.terrain, E = this.exc;
     const g = (this.digG ||= new Grader(app));
-    g.free = (i, x, z) => t.zone[i] !== 1 && (t.conc[i] <= 1e-6 || t.thinStain(i)) && t.top[i] <= 0 && (!this.out || this.out(x, z) === true);
+    g.free = (i, x, z) => t.zone[i] !== 1 && (t.conc[i] <= 1e-6 || t.thinStain(i) || t.wetSpill(i)) && t.top[i] <= 0 && (!this.out || this.out(x, z) === true);
     const cap = R(1) ** 3 * 0.4 / t.cellArea;   // (a 13 t machine's bucket: 0,4 m³)
     // (the bucket's points before anything moves this step — driven too: the owner's screen recording, 2026-11-19 — driven into a heap,
     // it went through the bucket's walls: the shove took its «before» after the machine had moved, and saw no move)
@@ -2023,7 +2023,11 @@ export class MachineTool {
         h.s = Math.max(0, Math.min(h.len, h.s + h.v * dt)); if (h.s >= h.len && h.v > 0) h.v = 0;
         if (h.s <= 0 && h.v < 0) h.st = 'out';
       }
-      const M = h.local.clone(), p0 = new THREE.Vector3().setFromMatrixPosition(h.local), p = h.to ? p0.clone().lerp(h.to, h.s / h.len) : p0; M.setPosition(p);
+      if (h.st === 'tip') { h.tip += dt; h.s = h.len * 0.35 * Math.min(1, h.tip / 0.3); if (h.tip >= 0.3) { h.st = 'lip'; h.v = 0; app.sfx?.play?.('stone', { at: m.position, vol: 0.35 }); } }   // (over the lip, flat on the floor by it: then in as the floor tilts)
+      const M = h.local.clone(), p0 = new THREE.Vector3().setFromMatrixPosition(h.local), u = h.len ? h.s / h.len : 0;
+      let p = p0; if (h.to) p = h.lipL ? (u < 0.35 ? p0.clone().lerp(h.lipL, u / 0.35) : h.lipL.clone().lerp(h.to, (u - 0.35) / 0.65)) : p0.clone().lerp(h.to, u);
+      if (h.qT) { const sc = new THREE.Vector3(); h.local.decompose(new THREE.Vector3(), new THREE.Quaternion(), sc); M.compose(p, h.q0.clone().slerp(h.qT, Math.min(1, u / 0.35)), sc); }
+      M.setPosition(p);
       new THREE.Matrix4().multiplyMatrices(node.matrixWorld, M).decompose(m.position, m.quaternion, m.scale);
       // (one by one: one off the lip, the next no sooner than 0,15–0,3 s after — it comes down behind it)
       if (h.st === 'out' && this._lumpT - (this._lumpOut ?? -9) < (h.gapOut ??= 0.15 + Math.random() * 0.15)) { h.st = 'in'; h.s = 0; h.v = -1e-6; continue; }
@@ -2051,6 +2055,11 @@ export class MachineTool {
       // (does it pass the mouth — across it, along it)
       const across = lumpExtent(r, cx, cz), along = lumpExtent(r, -cz, cx);
       if (across > w * (by === 'exc' ? 0.85 : 0.9) || along > deep + R(0.25)) { this._bear(dt, r, edge, by === 'exc' ? E.bucketW : w, 0.5); return; }
+      // (taken only when the teeth are under at least half of it — its weight behind the lip; less, it stays on the ground, the bucket
+      // scrapes under its edge: the realist, 386 — it was lifted whole by its edge, most of it hanging outside)
+      { const ix = inside.x - edge.x, iz = inside.z - edge.z, il = Math.hypot(ix, iz) || 1, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0); let inn = 0;
+        for (const c of r.cells) { const wx = m.position.x + R(c[0] / 1000) * cs + R(c[1] / 1000) * sn, wz = m.position.z - R(c[0] / 1000) * sn + R(c[1] / 1000) * cs; if ((wx - edge.x) * ix / il + (wz - edge.z) * iz / il > 0) inn++; }
+        if (inn < r.cells.length * 0.5) continue; }
       // (room in it: the soil in it and the lumps — the bucket's load)
       const vol = sz.vol * R(1) ** 3 / t.cellArea; if (gl + this._lumpL(by) + vol > cap * 1.1) continue;
       m.updateMatrixWorld(true);
@@ -2061,7 +2070,12 @@ export class MachineTool {
       for (const h of LV.holds) if (h.wp) cands.push(h.wp.clone().add(new THREE.Vector3(0, h.hh + sz.h / 2 + R(0.02), 0)));   // (or on another, lying over it)
       for (const wp of cands) if (LV.holds.every((h) => !h.wp || h.wp.distanceTo(wp) >= 0.8 * (h.half + half) || Math.abs(h.wp.y - wp.y) >= 0.9 * (h.hh + sz.h / 2))) { to = wp; break; }
       const thrIn = 0.52 + Math.random() * 0.1, thrOut = 0.61 + Math.random() * 0.1, len = to ? Math.max(R(0.05), to.clone().sub(new THREE.Vector3().setFromMatrixPosition(m.matrixWorld)).length()) : 1;
-      LV.holds.push({ id: r.id, by, local, to: to ? to.clone().applyMatrix4(inv) : null, wp: to, half, hh: sz.h / 2, st: 'lip', s: 0, v: 0, len, thrIn, thrOut, t0: performance.now() / 1000 });
+      // (taken: over the lip and down flat on the floor in 0,3 s — turned about the lip, its face to the floor (±5°), not through the steel:
+      // it went in a straight line from under the lip to its place, as it had lain on the ground — the realist, 386)
+      const toL = to ? to.clone().applyMatrix4(inv) : null, lipL = edge.clone().add(new THREE.Vector3(0, sz.h / 2 + R(0.03), 0)).applyMatrix4(inv);
+      const q0 = new THREE.Quaternion().setFromRotationMatrix(local), upW = new THREE.Vector3().crossVectors(new THREE.Vector3().crossVectors(fd, new THREE.Vector3(0, 1, 0)), fd).normalize(); if (upW.y < 0) upW.negate();
+      const nq = new THREE.Quaternion(); node.getWorldQuaternion(nq); const upL = upW.applyQuaternion(nq.invert()), myUp = new THREE.Vector3(0, 1, 0).applyQuaternion(q0), qT = new THREE.Quaternion().setFromUnitVectors(myUp, upL).multiply(q0);
+      LV.holds.push({ id: r.id, by, local, to: toL, lipL, q0, qT, wp: to, half, hh: sz.h / 2, st: toL ? 'tip' : 'lip', tip: 0, s: 0, v: 0, len, thrIn, thrOut, t0: performance.now() / 1000 });
       LV.stain(r);
       app.sfx?.play?.('stone', { at: m.position, vol: 0.5 });
       break;
@@ -2082,9 +2096,9 @@ export class MachineTool {
     const b = this._bearing; if (now - b.last > 1.5) b.t *= 0.7;   // (let off a while: the cracks begun stay, a little)
     b.t += Math.min(0.15, Math.max(dt, now - b.last)); b.last = now; b.at.copy(at); this._bearNow = performance.now() / 1000;   // (borne on through the frames the front rose between: the whole time)
     app.sfx?.play?.('chisel', { gap: 0.35, at, vol: 0.45 });   // (steel teeth on concrete)
-    if (b.t < pressNeed(r) * k) return false;
+    if (b.t < pressNeed(r, app.clock) * k) return false;
     this._bearing = null;
-    breakLump(app, r.id, chipR(r, w), Math.random, at);
+    breakLump(app, r.id, chipR(r, w, app.clock), Math.random, at);
     const E = this.exc; if (E && E.heave > 0.005) this._bounce = { t: 0, h: E.heave };
     return true;
   }

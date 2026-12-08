@@ -242,7 +242,7 @@ if (want("0w")) {
 if (want("2fp")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const o = await page.evaluate(async () => {
-    const tc = window.__tc, S = 1 / 1000 / 10.4651, MM = (v) => v * S, PJ = await import('/src/tools/pitJob.js'), out = {};
+    const tc = window.__tc, S = 1 / 1000 / 10.4651, MM = (v) => v * S, PJ = await import('/src/tools/pitJob.js'), out = {}, MAT_S = (await import('/src/config.js')).MAT.stake.s;
     for (const r of tc.objects.all().filter((q) => ['outline', 'form', 'unit', 'belt'].includes(q.type))) tc.objects.remove(r.id);
     await (await import('/src/world/physics.js')).loadPhysics();
     const pit = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1500), z0: MM(-1000), x1: MM(1500), z1: MM(1000), depth: 400 / 10.4651 });   // (depth: model mm — 0,4 m)
@@ -285,12 +285,45 @@ if (want("2fp")) {
     const ins = [[[MM(-1200), MM(-700)], [MM(-1200), MM(700)], [-1, 0]], [[MM(-1200), MM(700)], [MM(1200), MM(700)], [0, 1]], [[MM(1200), MM(700)], [MM(1200), MM(-700)], [1, 0]], [[MM(1200), MM(-700)], [MM(-1200), MM(-700)], [0, -1]]]
       .map(([a2, b2, n]) => tc.objects.add({ type: 'form', a: a2, b: b2, n, y0: floor, y1: floor + MM(350), inside: true, outlineId: inn.id, seed: 7 }));
     out.clashIn = clash();
+    // (the realist, 386) lines 0–300 mm inside the pit's wall and 50 / 150 mm outside it: on the bank only with the ground under the board (both
+    // faces, every 0,1 m) within 15 mm of its bottom on ≥ 80 % of it, else down on the floor ± 40 mm; no stake's point in the air of the pit
+    for (const r of tc.objects.all('form')) tc.objects.remove(r.id);
+    const FW = await import('/src/world/formwork.js'), t = tc.terrain, T = 0.025 / 10.4651;
+    const under = (r) => { let n = 0, ok = 0; const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]); for (let s2 = MM(50); s2 < L - MM(50); s2 += MM(100)) { n++; let lo = Infinity; for (const d of [MM(2), T - MM(2)]) { const sd = r.inside ? -1 : 1, x = r.a[0] + (r.b[0] - r.a[0]) * s2 / L + r.n[0] * d * sd, z = r.a[1] + (r.b[1] - r.a[1]) * s2 / L + r.n[1] * d * sd; lo = Math.min(lo, t.heightAt(x, z)); } if (lo >= r.y0 - MM(15)) ok++; } return ok / Math.max(1, n); };
+    out.lines = [];
+    for (const off of [0, 30, 60, 100, 140, 300, -50, -150]) {
+      const o2 = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1500 + off), z0: MM(-1000 + off), x1: MM(1500 - off), z1: MM(1000 - off), depth: 400 / 10.4651 });
+      const F = form(o2), runs = tc.objects.all('form');
+      let air = 0, stakes = 0;
+      for (const r of F) for (const pc of FW.runPieces(r, t, runs)) if (pc.k === 'stake' && !pc.peg) { stakes++; const dn = r.n, x = pc.p.x - dn[0] * (MAT_S / 2 + MM(30)), z = pc.p.z - dn[1] * (MAT_S / 2 + MM(30)); if (t.heightAt(x, z) < pc.p.y + MM(20)) air++; }
+      out.lines.push({ off, bank: F.map((r) => +under(r).toFixed(2)), y0: F.map((r) => mm(r.y0 - floor)), air, stakes });
+      for (const r of F) tc.objects.remove(r.id); tc.objects.remove(o2.id);
+    }
+    // a rectangle on a 10 % slope (0,4 m over 4 m): no two boards in one place, each corner of each course closed by one board; boards ≤ 6 m,
+    // the joints of courses next to each other ≥ 1 m apart, a stake ≤ 0,1 m from each joint; the end stakes 100–150 mm from the corners; a peg
+    // at each brace's heel
+    { const S2 = MM(4000); for (let iz = 0; iz <= t.rz; iz++) for (let ix = 0; ix <= t.rx; ix++) { const x = t.toWorldX(ix), z = t.toWorldZ(iz); if (Math.abs(x - MM(3000)) < S2 && Math.abs(z) < S2) { const i = iz * t.nx + ix; t.nat[i] = g0 + (x - MM(3000)) * 0.1; t.orig[i] = t.nat[i]; t.loose[i] = 0; } } t.markAll?.(); t.active = null;
+      const ol = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(1000), z0: MM(-1500), x1: MM(8500), z1: MM(1500), depth: 0 });
+      const F = form(ol), runs = tc.objects.all('form'); out.slope = clash();
+      let maxLen = 0, jointGap = Infinity, jointStake = 0, joints = 0, endSt = [], pegs = 0, braces = 0;
+      for (const r of F) { const P = FW.runPieces(r, t, runs), L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), ux = (r.b[0] - r.a[0]) / L, uz = (r.b[1] - r.a[1]) / L, along = (v) => (v.x - r.a[0]) * ux + (v.z - r.a[1]) * uz;
+        const bs = P.filter((q) => q.k === 'board'), st = P.filter((q) => q.k === 'stake' && !q.peg), byY = new Map();
+        for (const b2 of bs) { maxLen = Math.max(maxLen, b2.s.x / S); const key = Math.round(b2.p.y / MM(10)); (byY.get(key) || byY.set(key, []).get(key)).push(b2); }
+        const ys = [...byY.keys()].sort((p, q) => p - q), jAt = (k) => (byY.get(k) || []).map((b2) => along(b2.p) + b2.s.x / 2).sort((p, q) => p - q).slice(0, -1);
+        for (let q = 0; q < ys.length; q++) { const J = jAt(ys[q]); for (const j of J) { joints++; if (st.some((s3) => Math.abs(along(s3.p) - j) <= MM(100))) jointStake++; if (q > 0) for (const j2 of jAt(ys[q - 1])) jointGap = Math.min(jointGap, Math.abs(j - j2) / S); } }
+        const sa = st.map((s3) => along(s3.p)).sort((p, q) => p - q); if (sa.length) endSt.push(Math.round(sa[0] / S), Math.round((L - sa.at(-1)) / S));
+        braces += P.filter((q) => q.k === 'brace' && !q.block).length; pegs += P.filter((q) => q.peg).length; }
+      out.slopeRuns = { maxLen: Math.round(maxLen), joints, jointStake, jointGap: Math.round(jointGap), endSt, braces, pegs };
+      for (const r of F) tc.objects.remove(r.id); tc.objects.remove(ol.id); }
     return out;
   });
   const c = o.crest, i = o.inner;
   check('a dug pit, the formwork by its own outline (on the crest): the boards on the bank (bottom at the ground ± 30 mm, not down in the pit), outside, the top the slab\'s thickness over the ground', c.n === 4 && c.y0.every((v) => Math.abs(v) <= 30) && !c.inside && c.y1.every((v) => Math.abs(v - c.slab) <= 35), JSON.stringify(o));
   check('…an outline well inside the pit: down on its floor as before', i.n === 4 && i.y0.every((v) => Math.abs(v - c.floor) <= 40), JSON.stringify(o));
   for (const [k, v] of [['crest', o.clashCrest], ['floor', o.clashInner], ['cut to a pit\'s line', o.clashIn]]) check(`formwork boards (${k}): no two in one place (overlap ≤ 0,05 mm), upright, every corner of every course closed by exactly one board (the owner: the boards flicker)`, v.boards >= 8 && v.pairs === 0 && v.tiltDeg < 0.01 && v.corners >= 4 && v.notOne === 0, JSON.stringify(v));
+  for (const L2 of o.lines) check(`a setting-out ${L2.off} mm ${L2.off >= 0 ? 'inside' : 'outside'} the pit's wall: each side on the bank only with the ground under its board within 15 mm on ≥ 80 % of it, else on the floor ± 40 mm; no stake's point in the pit's air (the realist)`, L2.bank.every((b2, k) => b2 >= 0.8 || Math.abs(L2.y0[k]) <= 40) && L2.air === 0, JSON.stringify(L2));
+  check('formwork on a 10 % slope: no two boards in one place, each corner of each course closed by one board (the realist)', o.slope.pairs === 0 && o.slope.notOne === 0 && o.slope.corners >= 4, JSON.stringify(o.slope));
+  { const q = o.slopeRuns; check('…boards ≤ 6 m, the joints of courses next to each other ≥ 1 m apart, a stake ≤ 0,1 m from each joint, the end stakes 100–150 mm from the corners, a peg at each brace\'s heel', q.maxLen <= 6000 && q.joints > 0 && q.jointStake === q.joints && q.jointGap >= 1000 && q.endSt.every((v) => v >= 100 && v <= 150) && q.pegs === q.braces && q.braces > 0, JSON.stringify(q)); }
   check('formwork by a pit: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
@@ -1791,7 +1824,7 @@ if (want('2q')) {
       const alpha = () => { const a = E.teethWorld(new V()), c = E.mouthWorld(new V()), d = a.clone().sub(c); return Math.asin(d.y / d.length()); };
       const curlFor = (want) => { let best = E.curl, bd = 9; for (let c = -1.28; c <= 1.59; c += 0.01) { E.curl = c; E._apply(); const d = Math.abs(alpha() - want); if (d < bd) bd = d, best = c; } E.curl = E.curlGoal = best; E._apply(); return +alpha().toFixed(2); };
       const rel = () => m.position.distanceTo(E.teethWorld(new V()));
-      o.e = { aLow: curlFor(0.35) }; mt._lumps(1 / 30); const q0 = rel(); for (let k = 0; k < 30; k++) mt._lumps(1 / 30); o.e.lowMoveMm = +(Math.abs(rel() - q0) / M * 1000).toFixed(1);
+      o.e = { aLow: curlFor(0.35) }; for (let k = 0; k < 15; k++) mt._lumps(1 / 30); const q0 = rel();   /* (taken: over the lip and flat by it in 0,3 s — then it stays while the floor is flat: the realist, 386) */ for (let k = 0; k < 30; k++) mt._lumps(1 / 30); o.e.lowMoveMm = +(Math.abs(rel() - q0) / M * 1000).toFixed(1);
       o.e.aHigh = curlFor(1.0); for (let k = 0; k < 60; k++) mt._lumps(1 / 30); const h = LV.holds[0]; o.e.in = h ? +(h.s / h.len).toFixed(2) : null;
       // (a second one taken, then both tipped out)
       E.curl = E.curlGoal = 0.3; E._apply(); const b2 = E.teethWorld(new V()), [id2] = plate(b2.x + 1.2 * M, b2.z, 0.4, 0.4, 0.08); const m2 = LV.meshes.get(id2); m2.position.copy(b2).y -= 0.02 * M; mt._excCut = true; mt._lumps(1 / 30); mt._excCut = false;
