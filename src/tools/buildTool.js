@@ -117,6 +117,17 @@ export class BuildTool {
       const ok = hs.filter((h, k) => Math.min(lm[k], rm[k]) - h <= MAT.board.h * 0.5);
       if (ok.length) y0 = Math.max(y0, Math.min(...ok) - 0.001 * K);
     }
+    // (the line on a pit's crest — the ground past it (150 mm) up on the bank (the owner, 2026-12-06: «опалубка встаёт в
+    // котлован, а должна вставать по краю грунта сверху»): the boards stand on the bank, outside, not down on the pit's floor; a line well
+    // inside the pit (40 mm and more off its wall) — against the wall inside, as before)
+    {
+      const hb = [];
+      for (let k = 0; k <= N; k++) { const f = k / N, x = a[0] + (b[0] - a[0]) * f + n[0] * MM(150), z = a[1] + (b[1] - a[1]) * f + n[1] * MM(150); if (t.inside(x, z)) hb.push(t.heightAt(x, z)); }   // (150 out: the bank as it was — its edge slumps into the pit)
+      if (hb.length > 2) {
+        const bank = Math.min(...hb.slice(1, -1));
+        if (bank - y0 > MAT.board.h * 0.5) return { type: 'form', a, b, n, y0: bank, y1: Math.max(y1, bank + MAT.board.h * 0.5), bank: true, ...extra };
+      }
+    }
     let out = 0, cnt = 0;
     for (let k = 0; k <= 8; k++) {
       const f = 0.1 + 0.8 * k / 8, x = a[0] + (b[0] - a[0]) * f + n[0] * T * 1.5, z = a[1] + (b[1] - a[1]) * f + n[1] * T * 1.5;
@@ -130,6 +141,9 @@ export class BuildTool {
     const { app } = this;
     if (app.objects.all('form').some((r) => r.outlineId === o.id)) { app.ui.toast('Опалубка по этому контуру уже стоит'); return; }
     const y1 = this.topFor(o), runs = edges(o).map((e) => this.run(e.a, e.b, e.n, y1, { outlineId: o.id }));
+    // (runs on a pit's crest: the top the slab's thickness over the bank — all the runs of the outline to it)
+    const banks = runs.filter((r) => r.bank);
+    if (banks.length) { const top = Math.max(...banks.map((r) => r.y0)) + MM(app.settings.slab); for (const r of runs) { r.y1 = Math.max(r.y1, top); delete r.bank; } }
     this._fitRuns(runs, false, () => {
       app.journal.act('formwork', { outlineId: o.id }, app.clock, () => { for (const r of runs) app.objects.add(r); });
       app.ui.toast('Опалубка установлена');

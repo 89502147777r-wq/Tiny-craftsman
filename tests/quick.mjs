@@ -237,6 +237,38 @@ if (want("0w")) {
   await browser.close();
 }
 
+// ---- 2fp. Chromium: formwork by a dug pit's outline (the owner, 2026-12-06: «опалубка встаёт в котлован, а должна вставать по краю грунта
+// сверху») — on the crest: on the bank, its top the slab's thickness over it; an outline well inside the pit: down on the floor, as before
+if (want("2fp")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, S = 1 / 1000 / 10.4651, MM = (v) => v * S, PJ = await import('/src/tools/pitJob.js'), out = {};
+    for (const r of tc.objects.all().filter((q) => ['outline', 'form', 'unit', 'belt'].includes(q.type))) tc.objects.remove(r.id);
+    await (await import('/src/world/physics.js')).loadPhysics();
+    const pit = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1500), z0: MM(-1000), x1: MM(1500), z1: MM(1000), depth: 400 / 10.4651 });   // (depth: model mm — 0,4 m)
+    const g0 = tc.terrain.heightAt(MM(-2500), 0);
+    PJ.digPit(tc, pit);
+    for (let i = 0; i < 900 && (tc.physJob || i < 30); i++) tc.simulate(1 / 30);
+    const floor = tc.terrain.heightAt(0, 0);
+    const form = (o2) => { tc.setTool('form'); tc.formTool.setMode('outline'); tc.formTool.formAround(o2); for (let i = 0; i < 900 && (tc.physJob || tc.formTool.busy || i < 60); i++) tc.simulate(1 / 30); return tc.objects.all('form').filter((f) => f.outlineId === o2.id); };
+    const mm = (v) => Math.round(v / S);
+    // on the crest (the pit's own outline)
+    const A = form(tc.objects.get(pit.id));
+    out.crest = { n: A.length, y0: A.map((r) => mm(r.y0 - g0)), y1: A.map((r) => mm(r.y1 - g0)), inside: A.filter((r) => r.inside).length, floor: mm(floor - g0), slab: tc.settings.slab };
+    for (const r of A) tc.objects.remove(r.id);
+    // well inside it (300 in from its walls): on the floor, as before
+    const inn = tc.objects.add({ type: 'outline', kind: 'rect', x0: MM(-1200), z0: MM(-700), x1: MM(1200), z1: MM(700), depth: 400 / 10.4651 });
+    const B = form(inn);
+    out.inner = { n: B.length, y0: B.map((r) => mm(r.y0 - g0)), y1: B.map((r) => mm(r.y1 - g0)) };
+    return out;
+  });
+  const c = o.crest, i = o.inner;
+  check('a dug pit, the formwork by its own outline (on the crest): the boards on the bank (bottom at the ground ± 30 mm, not down in the pit), outside, the top the slab\'s thickness over the ground', c.n === 4 && c.y0.every((v) => Math.abs(v) <= 30) && !c.inside && c.y1.every((v) => Math.abs(v - c.slab) <= 35), JSON.stringify(o));
+  check('…an outline well inside the pit: down on its floor as before', i.n === 4 && i.y0.every((v) => Math.abs(v - c.floor) <= 40), JSON.stringify(o));
+  check('formwork by a pit: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2mk. Chromium: setting-out — a trench closed round, joined, continued (361) -----------------
 if (want("2mk")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
