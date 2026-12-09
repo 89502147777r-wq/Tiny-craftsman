@@ -60,7 +60,7 @@ export class Streams {
       s.on = s.set ? Math.min(1, s.on + dt * 6) : Math.max(0, s.on - dt * 4);
       s.g.visible = s.on > 0.01;
       if (!s.g.visible) { s.set = false; continue; }
-      s.mat.opacity = s.on * Math.min(1, 0.45 + 0.55 * (s.rate ?? 1));
+      s.mat.opacity = s.dense ? s.on : s.on * Math.min(1, 0.45 + 0.55 * (s.rate ?? 1));   // (a bucketful of wet sand: opaque at the lip — see-through it read as glass or water: the realist)
       s.mat.map.offset.y += dt * 2.6;   // (it runs down)
       s.set = false;
     }

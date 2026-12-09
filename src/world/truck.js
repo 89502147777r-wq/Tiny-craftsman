@@ -330,7 +330,7 @@ export class Truck {
       if (all || it.t <= 0) {
         // (what it fell on: the bare steel floor or what already lies there)
         const steel = this._hAt(it.q.x, it.q.z) < R(0.015);
-        this._heap(it.q, it.f); this.air -= it.f;
+        this._heap(it.q, it.f, it.src?.fast ? 1.4 : 3.0); this.air -= it.f;   // (a bucketful at once: a mound from its first touch, not a disc that grows — the realist)
         if (!all) { this._blow(it.q, it.f, (it.v || 0) * (it.src && it.src.fast === false ? 0.3 : 1));   // (a stream let out slowly: its blows small — it follows the load down, no bounce)
 
           if (it.src) { land ||= { f: 0, v: 0, steel: false, q: it.q.clone(), src: it.src }; land.f += it.f; land.v = Math.max(land.v, it.v || 0); land.steel ||= steel; } }
@@ -470,8 +470,8 @@ export class Truck {
       const pos = this.soil.geometry.attributes.position;
       // (where nothing lies the sheet goes under the floor: the floor shows, the heap rises out of it)
       // (the edge eased down to the floor over its last 15 mm, not cut cell by cell — the realist: «pixels» at 9 cm)
-      const e0 = R(0.015), under = -this.hx * 0.004;
-      for (let i = 0; i < pos.count; i++) { const hh = this.hf[i], u = Math.min(1, hh / e0), sm = u * u * (3 - 2 * u); pos.setY(i, hh > 1e-9 ? under + (this.surf(i) - under) * sm : under); }
+      const e0 = R(0.015), under = -this.hx * 0.004, nz = this._nz;
+      for (let i = 0; i < pos.count; i++) { const hh = this.hf[i], u = Math.min(1, hh / (e0 * (1 + 0.9 * nz[i]) + 1e-9)), sm = u * u * (3 - 2 * u); pos.setY(i, hh > 1e-9 ? under + (this.surf(i) - under) * sm : under); }
       pos.needsUpdate = true; this.soil.geometry.computeVertexNormals();
     }
     if (this._mixDirty) { this._mixDirty = false; this._mixShown = this.mixW(); this.soil.material.setMix?.(this._mixShown); }

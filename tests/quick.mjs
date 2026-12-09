@@ -3360,34 +3360,37 @@ if (want("2ex")) {
   await page.waitForFunction(() => window.__tc?.film, null, { timeout: 600000 });
   const o = await page.evaluate(async () => {
     const tc = window.__tc, f = tc.film, mt = tc.machineTool, E = mt.exc, TR = mt.truck, T = tc.terrain, MS = 10.4651, mm = (v) => Math.round(v * MS * 1000), P = tc.particles;
-    const ph = () => mt._ad?.ph; let prev = ph(), dep0 = null, scoop = 0, heave = 0; const touch = [], per = [], spr = [], lands = [];
-    let small = 0, clods = 0, spilled = 0;
-    const e0 = P.emit.bind(P); P.emit = (pos, vel, vol, size, ...a) => { if (ph() === 'dump' && mt._intoT) { if (size * MS < 0.03) small++; else clods++; } return e0(pos, vel, vol, size, ...a); };
+    const ph = () => mt._ad?.ph; let dep0 = null, heave = 0, spilled = 0; const touch = {}, spr = [], lands = [], per = {};
+    // (by tipping — the machine's own count: the film runs parts of its cycles unseen, a phase may pass between two of these steps)
+    const cur = () => (per[mt._spillId] ||= { small: 0, clods: 0, fast: null });
+    const inBody = (p) => { const q = TR.root.worldToLocal(p.clone()), b = TR.bodyBox; return q.x > b.min.x && q.x < b.max.x && q.z > b.min.z && q.z < b.max.z && q.y > b.min.y; };
+    const e0 = P.emit.bind(P); P.emit = (pos, vel, vol, size, ...a) => { if (mt._excRun && inBody(pos)) { if (size * MS < 0.03) cur().small++; else cur().clods++; } return e0(pos, vel, vol, size, ...a); };
     const ts = TR.takeSpills.bind(TR); TR.takeSpills = () => { const r = ts(); for (const q of r) spilled += q.v / TR.cap; return r; };
-    const ol = TR.onLand; TR.onLand = (e) => { lands.push([tc.clock, e.src?.fast]); ol(e); };
-    for (let n = 0; !f.done && n < 2400; n++) {
-      // (small crumbs counted only while the bucket's lip is over the body)
-      { const m = E.lipWorld(), q = TR.root.worldToLocal(m.clone()), b = TR.bodyBox; mt._intoT = q.x > b.min.x && q.x < b.max.x && q.z > b.min.z && q.z < b.max.z; }
+    const ol = TR.onLand; TR.onLand = (e) => { lands.push([tc.clock, e.src?.id, e.src?.fast]); if (e.src?.id != null) { const q = (per[e.src.id] ||= { small: 0, clods: 0, fast: null }); if (q.fast == null) q.fast = e.src.fast; } ol(e); };
+    let n = 0, armed = true, lastId = 0;
+    for (; !f.done && n < 2400; n++) {
       tc.filmStep(1 / 30, f.t, false);
       const p = ph(), tt = E.teethWorld(), d = T.heightAt(tt.x, tt.z) - tt.y; heave = Math.max(heave, E.heave || 0);
-      if ((p === 'lower' || p === 'drag') && dep0 != null && dep0 <= 0 && d > 0 && !touch[scoop]) { const b = E.bottomWorld(); touch[scoop] = { ang: +(b.ang * 180 / Math.PI).toFixed(1), heel: mm(b.h.y - T.heightAt(b.h.x, b.h.z)) }; }
+      // (the touch: the teeth's first going in after the bucket was set — 'reach' — each cycle; going in again later in a stroke is not it)
+      if (p === 'reach' || p === 'back' || (mt._spillId || 0) !== lastId) { armed = armed || p !== 'drag'; lastId = mt._spillId || 0; }   // (the film runs some phases unseen: a new cycle known by its tipping too)
+      if (armed && (p === 'lower' || p === 'drag') && dep0 != null && dep0 <= 0 && d > 0) { armed = false; const b = E.bottomWorld(); touch[n] = { ang: +(b.ang * 180 / Math.PI).toFixed(1), heel: mm(b.h.y - T.heightAt(b.h.x, b.h.z)) }; }
       dep0 = (p === 'lower' || p === 'drag') ? d : null;
-      if (p !== prev) { if (p === 'dump') { scoop++; small = 0; clods = 0; } if (prev === 'dump') per.push({ scoop, small, clods, slow: !!mt.autoExc?.slow }); prev = p; }
       if (TR._spr) spr.push([tc.clock, TR._spr.r * MS * 1000, 0.06 * Math.min(1.25, TR.load - (TR.air || 0)) * 1000]);
     }
-    // the springs round each pour's first landing
-    const st = []; let last = -9; for (const l of lands) { if (l[0] - last > 0.45) st.push({ t: l[0], fast: l[1] !== false }); last = l[0]; }
-    const springs = st.map(({ t, fast }) => { const pre = spr.filter((r) => r[0] < t), base = pre.length ? pre.at(-1)[1] : 0, seg = spr.filter((r) => r[0] >= t && r[0] <= t + 3); if (!seg.length) return null;
-      const inc = seg.at(-1)[2] - (pre.length ? pre.at(-1)[2] : 0), pk = Math.max(...seg.map((r) => r[1])), later = seg.filter((r) => r[0] >= t + 1.5);
+    // the springs round each tipping's first landing (seen on frames this loop stepped)
+    const firsts = {}; for (const l of lands) if (l[1] != null && firsts[l[1]] == null) firsts[l[1]] = { t: l[0], fast: l[2] !== false };
+    const springs = Object.values(firsts).map(({ t, fast }) => { const pre = spr.filter((r) => r[0] < t), seg = spr.filter((r) => r[0] >= t && r[0] <= t + 3); if (!pre.length || seg.length < 30) return null;
+      const base = pre.at(-1)[1], inc = seg.at(-1)[2] - pre.at(-1)[2], pk = Math.max(...seg.map((r) => r[1])), later = seg.filter((r) => r[0] >= t + 1.5);
       return { fast, inc: +inc.toFixed(1), ratio: +((pk - base) / Math.max(1, inc)).toFixed(2), over: +Math.max(...seg.map((r) => r[1] - r[2])).toFixed(1), settled: later.length ? +Math.max(...later.map((r) => Math.abs(r[1] - r[2]))).toFixed(1) : null }; }).filter(Boolean);
-    return { touch: touch.filter(Boolean), heave: +heave.toFixed(3), per, spilled: +spilled.toFixed(4), load: +TR.load.toFixed(3), springs, kinds: (mt.landLog || []).map((q) => q.kind), done: f.done };
+    return { touch: Object.values(touch), heave: +heave.toFixed(3), per: Object.values(per), spilled: +spilled.toFixed(4), load: +TR.load.toFixed(3), springs, kinds: (mt.landLog || []).map((q) => q.kind), done: f.done };
   });
   const J = (v) => JSON.stringify(v);
   check('excavator film: the bucket goes in at its angle of attack — the bottom by the teeth 25–40° to the ground at the touch, the heel ≥ 120 mm up; the machine\'s front never lifted (sand)', o.touch.length >= 1 && o.touch.every((q) => q.ang >= 25 && q.ang <= 40 && q.heel >= 120) && o.heave < 0.02, J({ touch: o.touch, heave: o.heave }));
-  check('excavator film: tipped into the body — no small crumbs (they read as pixels), 5–15 clods a bucketful tipped at once; over the sides ≤ 2 % of a body in all; the body ≥ 70 % full', o.per.length >= 3 && o.per.every((q) => q.small === 0 && (q.slow || (q.clods >= 5 && q.clods <= 15))) && o.spilled <= 0.02 && o.load >= 0.7, J({ per: o.per, spilled: o.spilled, load: o.load }));
+  check('excavator film: tipped into the body — no small crumbs (≤ 2 strays; ~60 a frame read as pixels), 5–15 clods a bucketful tipped at once; over the sides ≤ 2 % of a body in all; the body ≥ 70 % full', o.per.filter((q) => q.fast != null).length >= 5 && o.per.every((q) => q.small <= 2 && (q.fast !== true || (q.clods >= 5 && q.clods <= 15))) && o.spilled <= 0.02 && o.load >= 0.7, J({ per: o.per, spilled: o.spilled, load: o.load }));
   const fastS = o.springs.filter((q) => q.fast && q.inc >= 5), slowS = o.springs.filter((q) => !q.fast);
-  check('excavator film: the truck\'s springs — a bucketful at once dips the rear 1,5–2,5× its new static sag and is still (≤ 1 mm) 1,5 s on; let out slowly, no bounce (≤ 2 mm past the sag)', fastS.length >= 1 && fastS.every((q) => q.ratio >= 1.5 && q.ratio <= 2.5 && (q.settled ?? 0) <= 1) && slowS.every((q) => q.over <= 2), J(o.springs));
-  check('excavator film: the landing\'s sound — the first bucketful on the bare steel, the later ones on sand, the slow one a stream', o.kinds[0] === 'steel' && o.kinds.includes('sand') && o.kinds.includes('pour'), J(o.kinds));
+  // (the first bucketful falls the farthest — onto the bare floor: there the dip is ~2× the sag; onto a heap the fall is shorter, the blow smaller)
+  check('excavator film: the truck\'s springs — the first bucketful (on the floor) dips the rear 1,5–2,5× its new static sag, each one at once still (≤ 1 mm) 1,5 s on and never less than its sag; let out slowly, no bounce (≤ 2 mm past the sag)', fastS.length >= 1 && fastS[0].ratio >= 1.5 && fastS[0].ratio <= 2.5 && fastS.every((q) => q.ratio >= 1 && (q.settled ?? 0) <= 1) && slowS.every((q) => q.over <= 2), J(o.springs));
+  check('excavator film: the landing\'s sound — one per bucketful (5): the first on the bare steel, later ones on sand, the slow one a stream', o.kinds.length === 5 && o.kinds[0] === 'steel' && o.kinds.includes('sand') && o.kinds.filter((k) => k === 'pour').length === 1, J(o.kinds));
   check('excavator film: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }

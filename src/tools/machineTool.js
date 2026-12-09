@@ -364,13 +364,13 @@ export class MachineTool {
   _onLand(e) {
     const app = this.app, sfx = app.sfx, now = app.clock || 0, P = (this.puffs ||= new Puffs(app.scene));
     const S = (this._landS ||= { last: -9, t0: -9, steel: false });
-    const fresh = now - S.last > 0.45; S.last = now;
+    const fresh = e.src?.id != null ? e.src.id !== S.id : now - S.last > 0.45; S.last = now; S.id = e.src?.id;
     const fast = e.src?.fast ?? (e.src?.rate || 0) > LAND.fast, at = e.p;
     if (fresh) { S.t0 = now; S.steel = e.steel; S.fast = fast; S.n = (S.n || 0) + 1;
       if (fast) {
         if (e.steel) { sfx.play('thud', { vol: 1, rate: 0.8, at, gap: 0 }); sfx.play('metal_hit', { vol: 0.3, rate: 0.65, at, gap: 0 }); sfx._after(0.1, () => sfx.play('sand_pour', { vol: 0.35, at, gap: 0 })); sfx.play('creak', { vol: 0.2, at, gap: 0 }); }
         else { sfx.play('soil_dump', { vol: 0.65, at, gap: 0 }); sfx.play('sand_pour', { vol: 0.3, at, gap: 0 }); sfx.play('creak', { vol: 0.12, at, gap: 0 }); }
-        (this.landLog ||= []).push({ t: now, kind: e.steel ? 'steel' : 'sand' });
+        (this.landLog ||= []).push({ t: now, kind: ['sand', 'steel'][e.steel ? 1 : 0] });
         // (a skirt of dust running out from where it hit, then a veil rising and drifting: on the steel more — the grains bounce off it)
         const n = e.steel ? 14 : 9, sp = e.steel ? 1.7 : 1.3;
         for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + Math.random() * 0.4, c = Math.cos(a), sn = Math.sin(a);
@@ -1784,6 +1784,7 @@ export class MachineTool {
     const holdNow = Math.max(0, cap * E.holdShare() - this._lumpL());   // (the lumps in it take their room: the soil over runs out)
     if (g.load <= holdNow + 1e-9) { this._excRun = false; this._lipPrev = null; }
     if (g.load > holdNow + (this._excRun ? 1e-9 : cap * 0.04)) {
+      if (!this._excRun) this._spillId = (this._spillId || 0) + 1;   // (one tipping: its landing is one blow, one sound — however its flow pauses)
       this._excRun = true;
       const m = E.lipWorld(new THREE.Vector3()), T = this.truck, part = g.load - holdNow < cap * 0.006 ? (g.load - holdNow) / g.load : Math.min(1, ((g.load - holdNow) / g.load) * Math.min(1, dt * 6) + (holdNow < cap * 0.02 ? dt * 1.5 : 0));   // (the last of it at once — no endless trickle)
       let into = false;
@@ -1797,14 +1798,14 @@ export class MachineTool {
         const inT = v * t.cellArea * MODEL_SCALE ** 3, fr = inT / TRUCK_LOAD, rate = fr / Math.max(dt, 1e-3);
         T.addMix(take, fr);
         const across = new THREE.Vector3(Math.sin(E.yaw + E.swing), 0, Math.cos(E.yaw + E.swing));
-        T.pourLine(m, across, E.bucketW / 2, fr, { kind: 'exc', rate, fast: (this._rxNow ?? 1) > 0.6 });   // (at once or let out: by how the bucket is opened — the stick)
+        T.pourLine(m, across, E.bucketW / 2, fr, { kind: 'exc', rate, fast: (this._rxNow ?? 1) > 0.6, id: this._spillId });   // (at once or let out: by how the bucket is opened — the stick)
         // (a curtain the lip's width down to where it lands — sand leaves a bucket as one mass, not as grains: the realist, 2026-12-09;
         // as thick as it flows: 0,08–0,25 m tipped at once, 0,03–0,06 m let out slowly)
         { const land = m.clone(); land.y = T.surfaceAt(land); const col = this._mixOf(take).clone();
           const th = Math.max(R(0.03), Math.min(R(0.25), R(0.03) + rate * R(0.6)));
           const SS = (this.streams ||= new Streams(app.scene)); SS.dense(1); SS.set(1, m, land, E.bucketW * 0.9, col.multiplyScalar(0.6), Math.min(1, 0.3 + rate * 3), across, th); }   // (lit as the heap is: ×0,6 — it came out pale, a sheet of light)
         // (clods 50–200 mm, 6–15 a bucketful, falling with it and breaking where they land — their volume is in the curtain's)
-        this._clodAcc = (this._clodAcc || 0) + 10 * fr / 0.2;
+        this._clodAcc = (this._clodAcc || 0) + 9 * fr / 0.2;
         const cc = this._mixOf(take), ccol = [cc.r * 0.8, cc.g * 0.8, cc.b * 0.8];   // (their own colour, plain — the heap's wet sand; drawn ×2,2 over the photo they came white)
         for (; this._clodAcc >= 1; this._clodAcc--) { const lp = E.lipWorld(new THREE.Vector3(), Math.random() * 2 - 1); let mm = 0, u = Math.random() * v; for (; mm < 4 && u > take[mm]; mm++) u -= take[mm];
           app.particles?.emit(lp, new THREE.Vector3((Math.random() - 0.5) * R(0.3), -R(0.4 + Math.random() * 0.6), (Math.random() - 0.5) * R(0.3)), 0, R(0.025 + Math.random() * 0.075), 0, 0, mm, true, ccol); }
@@ -2436,7 +2437,7 @@ export class MachineTool {
     if (!(tot > 0)) return;
     // (a few crumbs a frame however much: each spill a crumb or two, a big one more — fine sand as a curtain of many grains;
     // no more than ~160 bits a frame)
-    const per = Math.max(tot / 40, R(0.025) ** 3), many = 1 + w[1];   // (sand: not a cloud of grains — read as pixels: the realist, 2026-12-09)
+    const per = Math.max(tot / 40, R(0.025) ** 3), many = 1 + 5 * w[1];
     let want = 0; for (const s of sp) want += Math.max(1, Math.min(4, Math.round(s.v / per))) * many;
     const k = Math.min(1, 160 / Math.max(1, want));
     for (const s of sp) {
