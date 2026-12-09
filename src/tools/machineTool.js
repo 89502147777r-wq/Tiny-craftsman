@@ -49,7 +49,12 @@ export function crumbR(m, r = Math.random) {
   return d / 2 / MODEL_SCALE;
 }
 export const CRUMB_N = [1, 6, 2, 1, 1];
-const BUCKET_COL = [0x6f5137, 0xc9a46a, 0xa3a29e, 0x86847f, 0x33271f].map((c) => new THREE.Color(c));   // soil, sand, gravels
+// (sand: wet beach sand, 15–25 % darker than its dry face — sRGB ~160/130/92; 0xc9a46a read as flour — the realist, 2026-12-09)
+// (a landing faster than this — share of a body a second — is a bucketful tipped at once: a blow; slower — let out, a stream)
+export const LAND = { fast: 0.12 };
+// (the bucket's angle of attack for a film's driver: at the touch, and at a stroke's end)
+export const ATTACK = { touch: 33 * Math.PI / 180, end: 12 * Math.PI / 180 };
+const BUCKET_COL = [0x6f5137, 0xa0825c, 0xa3a29e, 0x86847f, 0x33271f].map((c) => new THREE.Color(c));   // soil, sand, gravels
 
 export class MachineTool {
   constructor(app) {
@@ -103,6 +108,7 @@ export class MachineTool {
       T.soil.material = makeLoadMaterial(app.terrainMat); T.soil.material.objScale.set(T.soil.scale.x, 1, T.soil.scale.z); T._mixDirty = true;
       // (whatever falls into its body — off a shovel, a bucket, a stream of crumbs — is in it, not through it onto the ground)
       app.particles.catcher = (p, vol, mat, force) => T.catchCrumb(p, vol, mat, force);
+      T.onLand = (e) => this._onLand(e);   // (a bucketful landing in the body: its sound and its dust, when and where it lands)
       const r = this.recOf('truck');
       if (r) { T.place(app.terrain, r.x, r.z, r.yaw); T.load = r.load || 0; T.setMix(r.mix); T.root.visible = !r.away; } else T.root.visible = false;
     });
@@ -351,6 +357,35 @@ export class MachineTool {
     this.truck?.update(dt); this._overTop();
     this._life(dt);
   }
+  // what an excavator tips lands in the truck's body (Truck.onLand, a frame's landing: f — share of a body, v — m/s, steel — on the bare
+  // floor, p — world, src.rate — how fast it left the bucket, body/s): the realist, 2026-12-09 — the sound and the dust when it lands,
+  // not when the bucket opens; a bucketful at once — a blow (a boom on the steel, a soft «whump» on sand), a dust skirt 1–2 m; let out
+  // slowly — the hiss of the stream as loud as it flows, a little haze
+  _onLand(e) {
+    const app = this.app, sfx = app.sfx, now = app.clock || 0, P = (this.puffs ||= new Puffs(app.scene));
+    const S = (this._landS ||= { last: -9, t0: -9, steel: false });
+    const fresh = now - S.last > 0.45; S.last = now;
+    const fast = e.src?.fast ?? (e.src?.rate || 0) > LAND.fast, at = e.p;
+    if (fresh) { S.t0 = now; S.steel = e.steel; S.fast = fast; S.n = (S.n || 0) + 1;
+      if (fast) {
+        if (e.steel) { sfx.play('thud', { vol: 1, rate: 0.8, at, gap: 0 }); sfx.play('metal_hit', { vol: 0.3, rate: 0.65, at, gap: 0 }); sfx._after(0.1, () => sfx.play('sand_pour', { vol: 0.35, at, gap: 0 })); sfx.play('creak', { vol: 0.2, at, gap: 0 }); }
+        else { sfx.play('soil_dump', { vol: 0.65, at, gap: 0 }); sfx.play('sand_pour', { vol: 0.3, at, gap: 0 }); sfx.play('creak', { vol: 0.12, at, gap: 0 }); }
+        (this.landLog ||= []).push({ t: now, kind: e.steel ? 'steel' : 'sand' });
+        // (a skirt of dust running out from where it hit, then a veil rising and drifting: on the steel more — the grains bounce off it)
+        const n = e.steel ? 14 : 9, sp = e.steel ? 1.7 : 1.3;
+        for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + Math.random() * 0.4, c = Math.cos(a), sn = Math.sin(a);
+          P.emit('sandring', at.clone().add(new THREE.Vector3(c * R(0.25), R(0.15), sn * R(0.25))), new THREE.Vector3(c * R(sp), 0, sn * R(sp)), e.steel ? 1 : 0.75); }
+        for (let k = 0; k < (e.steel ? 4 : 3); k++) P.emit('sandveil', at.clone().add(new THREE.Vector3((Math.random() - 0.5) * R(0.6), R(0.3), (Math.random() - 0.5) * R(0.6))), new THREE.Vector3(R(0.4), 0, R(0.2)), 0.8);
+      } else (this.landLog ||= []).push({ t: now, kind: 'pour' });
+    }
+    if (!fast) {
+      // (the stream's hiss as loud as it flows; on the bare steel at first, a rattle of grains on metal)
+      const r = (e.f / Math.max(e.dt || 1 / 30, 1e-3)) / LAND.fast, vol = Math.min(0.4, 0.15 + 0.25 * r);
+      sfx.loop('exc-pour', 'sand_pour', vol, 0.95 + 0.1 * Math.random(), at, true);
+      if (S.steel && now - S.t0 < 0.5) sfx.loop('exc-pour-steel', 'gravel_pour', 0.12, 1.1, at, true);
+      if (Math.random() < 0.15) P.emit('sandveil', at.clone().add(new THREE.Vector3(0, R(0.1), 0)), new THREE.Vector3(R(0.2), 0, R(0.1)), 0.35);
+    }
+  }
   // the engines (their sound), the exhaust and the dust off the wheels — while the machines work
   _life(dt) {
     const app = this.app, L = this.loader, T = this.truck, cam = app.camera.position;
@@ -388,7 +423,9 @@ export class MachineTool {
       const [a, b] = this.stick?.l ?? [0, 0], [c, d] = this.stick?.r ?? [0, 0], work = inE ? Math.min(1, Math.abs(a) + Math.abs(b) + Math.abs(c) + Math.abs(d)) : 0;
       const loud = inE ? 1 / (1 + cam.distanceTo(E.root.position) / R(14)) : 0;
       const bear = this._bearNow && performance.now() / 1000 - this._bearNow < 0.25;   // (bearing on concrete: the engine under load, +30 %)
-      app.sfx.engine('excavator', loud * 0.6 * (bear ? 1.3 : 1), bear ? 0.95 : 0.15 + 0.7 * work);
+      // (a full bucket lifted and swung: the engine under load, +3–5 dB and its note up — the realist, 2026-12-09)
+      const heavy = (E.load || 0) > 0.3 && (d < -0.2 || Math.abs(a) > 0.2) ? 1.5 : 1;
+      app.sfx.engine('excavator', loud * 0.6 * (bear ? 1.3 : heavy), bear ? 0.95 : Math.min(1, 0.15 + 0.7 * work + (heavy > 1 ? 0.08 : 0)));
       app.sfx.engine('hydraulic', inE && this.excMode !== 'drive' ? loud * 0.5 * work : 0);
     }
     if (T?.loaded) app.sfx.engine('backup', this.state === 'drive' && this.drv === 'truck' && this.v < -R(0.1) ? 0.35 : 0);
@@ -1524,14 +1561,17 @@ export class MachineTool {
     const teeth = E.teethWorld(new THREE.Vector3()), depth = t.inside(teeth.x, teeth.z) ? (t.heightAt(teeth.x, teeth.z) - teeth.y) : -1;
     const g = this.digG, cap = (1 / MODEL_SCALE) ** 3 * 0.4 / t.cellArea, full = g && g.load >= cap * 0.9;   // (not by holdShare: open, the bucket «holds» nothing yet)
     let lx = 0, ly = 0, rx = 0, ry = 0;
-    const go = (ph) => { A.ph = ph; A.t = 0; aim?.onPhase?.(ph); };
+    const go = (ph) => { A.ph = ph; A.t = 0; A.open = false; A.relief = false; aim?.onPhase?.(ph); };
     const rad = () => Math.hypot(teeth.x - E.x, teeth.z - E.z), reachLy = () => { const d = rad() - mm(aim.reach); return d < -mm(150) ? -1 : d > mm(150) ? 0.6 : 0; };   // (a film counts its scoops by it — also in the steps it skips)
     A.t += dt;
     switch (A.ph) {
-      case 'reach': ly = E.stick > L.stick[0] + 0.08 ? -1 : 0; rx = E.curl > (this.adCurl ?? 0.2) + 0.04 ? 1 : E.curl < (this.adCurl ?? 0.2) - 0.04 ? -1 : 0; ry = depth > -mm(450) ? -1 : depth < -mm(900) ? 0.4 : 0; if ((!ly && !rx) || A.t > 2.6) go('lower'); break;   /* (the bucket kept clear of the ground while it reaches: near it, the stick going out was held by it) */
-      case 'lower': ry = depth > -mm(250) ? 0.3 : 1; ly = depth > -mm(250) ? 0.5 : 0;   // (slowly the last bit: the teeth set in, the heel never pressed)
+      // (the bucket set to its angle of attack: the bottom by the teeth ~30° to the ground, the heel up — the realist, 2026-12-09: it went in
+      // «stood on its teeth», 60–75°; a film's driver only — a player sets it with the stick)
+      case 'reach': { ly = E.stick > L.stick[0] + 0.08 ? -1 : 0; const at = aim ? this._attack(E, ATTACK.touch) : null; rx = at ? at.rx : E.curl > (this.adCurl ?? 0.2) + 0.04 ? 1 : E.curl < (this.adCurl ?? 0.2) - 0.04 ? -1 : 0; ry = depth > -mm(450) ? -1 : depth < -mm(900) ? 0.4 : 0; if ((!ly && (at ? Math.abs(at.err) < 0.06 : !rx)) || A.t > 2.6) go('lower'); break; }   /* (the bucket kept clear of the ground while it reaches: near it, the stick going out was held by it) */
+      case 'lower': ry = depth > -mm(250) ? 0.3 : 1; ly = depth > -mm(250) ? (aim ? 0.6 : 0.5) : 0;   // (slowly the last bit: the teeth set in, the heel never pressed)
+        if (aim) rx = this._attack(E, ATTACK.touch).rx;   // (in at a slant, the stick drawing in as the boom comes down: along ≥ down — the realist)
          if (depth > mm(120) || E.heave > 0 || E.boom <= L.boom[0] + 0.02 || A.t > 2.5) go('drag'); break;
-      case 'drag': ly = 0.45 * (aim?.drag ?? 1); rx = -0.25; ry = depth < mm(100) ? 0.4 : depth > mm(250) ? -0.5 : 0; if (E.heave > 0) ry = -1;   // (a 2 m stroke, 100–250 deep: ~1,5 s to fill)
+      case 'drag': ly = 0.45 * (aim?.drag ?? 1); rx = aim ? Math.min(-0.25, this._attack(E, ATTACK.touch + (ATTACK.end - ATTACK.touch) * Math.min(1, A.t / 2)).rx) : -0.25;   // (the bucket turning in as it goes: the teeth 30–35° to the way at the start, 10–15° at the end, the heel off the cut) ry = depth < mm(aim ? 200 : 100) ? 0.4 : depth > mm(aim ? 330 : 250) ? -0.5 : 0; if (E.heave > 0) ry = -1;   // (a film's driver: 200–330 deep in sand — a 0,4 m³ bucket fills in 1,5–2,5 m of stroke: the realist)   // (a 2 m stroke, 100–250 deep: ~1,5 s to fill)
         // (the cut ends ~1 m before the tracks' front idler — under the machine the edge would fall in: the realist)
         if (full || E.stick >= L.stick[1] - 0.08 || Math.hypot(teeth.x - E.x, teeth.z - E.z) < mm(1850 + 1000) || A.t > 3) go('curl'); break;
       // (curled, lifted and swung together — a driver's one movement: the swing starts once the teeth are 0,3 m out of the ground,
@@ -1541,7 +1581,7 @@ export class MachineTool {
       case 'dump': ly = E.stick > -0.1 ? -1 : 0; ry = depth > -mm(aim?.lift || 1500) && E.boom < L.boom[1] - 0.05 ? -1 : 0; rx = depth < -mm(900) && E.stick < 0.15 ? 1 : 0;
         // (loading a truck: the teeth brought down to `dumpH` over the ground — 0,4 m over its sides — and out to `reach`, then opened: tipped from
         // 3 m it splashed over the sides, a heap by the wheel — the realist)
-        if (aim?.dumpH) { const dh = -depth - mm(aim.dumpH); ry = dh > mm(80) ? 0.6 : dh < -mm(80) ? -0.6 : 0; if (aim.reach) ly = reachLy(); const there = Math.abs(dh) < mm(250) && (!aim.reach || Math.abs(rad() - mm(aim.reach)) < mm(300)); rx = there || A.t > 2.5 ? 1 : 0; }   /* (the stick out and the bucket high first: opened close in, its teeth swung into the ground) */   /* (held over the heap it grows: the bucket tips right out) */ if (((E.curl <= L.curl[0] + 0.25 || (this.digG?.load ?? 0) < cap * 0.03) && A.t > 0.6) || A.t > 4) { A.sw = 0; go('back'); } break;
+        if (aim?.dumpH) { const dh = -depth - mm(aim.dumpH); ry = dh > mm(80) ? 0.6 : dh < -mm(80) ? -0.6 : 0; if (aim.reach) ly = reachLy(); const there = Math.abs(dh) < mm(250) && (!aim.reach || Math.abs(rad() - mm(aim.reach)) < mm(300)); if (!A.open && (there || A.t > 2.5)) { A.open = true; this._openAt = { t: +A.t.toFixed(2), there, dh: Math.round(dh * MODEL_SCALE * 1000), r: Math.round((rad() - mm(aim.reach || 0)) * MODEL_SCALE * 1000) }; } if (A.open && !A.relief && E.curl <= L.curl[0] + 0.03) { A.relief = true; this.app.sfx?.play?.('hydraulic', { vol: 0.2, at: E.root.position, gap: 0 }); }   /* (the ram at its end: the relief valve's hiss) */ rx = A.open ? (aim.slow ? 0.35 : 1) : 0; if (A.open) { ry = 0; ly = 0; } }   /* (held still while it opens: one heap, not two with the floor between — the realist; aim.slow: let out, a stream for 2–4 s) */   /* (the stick out and the bucket high first: opened close in, its teeth swung into the ground) */   /* (held over the heap it grows: the bucket tips right out) */ if (((E.curl <= L.curl[0] + 0.25 || (this.digG?.load ?? 0) < cap * 0.03) && A.t > 0.6) || A.t > 4) { A.sw = 0; go('back'); } break;
       // (swung back with the boom coming down and the stick going out on the way)
       case 'back': lx = aim ? -Math.min(1, Math.max(0.15, (aim.dig - E.swingGoal) * 4)) : -1; A.sw += 1.0 * dt; ry = depth < -mm(700) && !(aim?.lift && E.swingGoal < aim.dump + 0.7) ? 0.5 : 0; ly = E.stick > L.stick[0] + 0.08 ? -1 : 0; rx = E.curl > (this.adCurl ?? 0.2) + 0.04 ? 1 : 0; if (aim ? E.swingGoal >= aim.dig - 0.01 : A.sw >= swing) go('reach'); break;
     }
@@ -1550,7 +1590,16 @@ export class MachineTool {
     return A.ph;
   }
 
+  // the stick to give the bucket to bring its angle of attack (the bottom by the teeth to the ground, rad) to `goal`: { rx, err, ang }
+  _attack(E, goal) {
+    const b0 = E.bottomWorld(); if (!b0) return { rx: 0, err: 0, ang: 0 };
+    const c = E.curl; E.bucketP.rotation.x = c + 0.02; const b1 = E.bottomWorld(); E.bucketP.rotation.x = c; E.root.updateMatrixWorld(true);
+    const g = (b1.ang - b0.ang) / 0.02, err = b0.ang - goal;
+    // (curlGoal goes by −rx·1,2·dt: the angle back to the goal at ~3/s)
+    return { rx: Math.abs(g) > 1e-3 ? Math.max(-1, Math.min(1, err / g * 6)) : 0, err, ang: b0.ang };
+  }
   _excStep(dt, lx, ly, rx, ry) {
+    this._rxNow = rx;
     const app = this.app, t = app.terrain, E = this.exc;
     const g = (this.digG ||= new Grader(app));
     g.free = (i, x, z) => t.zone[i] !== 1 && (t.conc[i] <= 1e-6 || t.thinStain(i) || t.wetSpill(i)) && t.top[i] <= 0 && (!this.out || this.out(x, z) === true);
@@ -1741,12 +1790,24 @@ export class MachineTool {
       if (T?.loaded && T.root.visible) { const q = T.root.worldToLocal(m.clone()), b = T.bodyBox; into = q.x > b.min.x && q.x < b.max.x && q.z > b.min.z && q.z < b.max.z && m.y > T.y + b.min.y; }
       const take = [0, 0, 0, 0, 0]; for (let k = 0; k < 5; k++) { take[k] = g.carry[k] * (g.load * part < 1e-9 ? 1 : part); g.carry[k] -= take[k]; }
       const v = take.reduce((a, b) => a + b, 0);
-      app.sfx.play(into ? 'dump_truck' : 'soil_dump', { gap: 1.6, at: m });
+      // (into the body: its sound where it lands, as it lands — the truck's `onLand`; on the ground, as it leaves the lip)
+      if (!into) app.sfx.play('soil_dump', { gap: 1.6, at: m });
       if (into) {
         // (all of it into the body: what the body does not hold at its angle runs over its sides — the truck's own)
-        const inT = v * t.cellArea * MODEL_SCALE ** 3;
-        T.addMix(take, inT / TRUCK_LOAD);
-        T.pourLine(m, new THREE.Vector3(Math.sin(E.yaw + E.swing), 0, Math.cos(E.yaw + E.swing)), E.bucketW / 2, inT / TRUCK_LOAD);
+        const inT = v * t.cellArea * MODEL_SCALE ** 3, fr = inT / TRUCK_LOAD, rate = fr / Math.max(dt, 1e-3);
+        T.addMix(take, fr);
+        const across = new THREE.Vector3(Math.sin(E.yaw + E.swing), 0, Math.cos(E.yaw + E.swing));
+        T.pourLine(m, across, E.bucketW / 2, fr, { kind: 'exc', rate, fast: (this._rxNow ?? 1) > 0.6 });   // (at once or let out: by how the bucket is opened — the stick)
+        // (a curtain the lip's width down to where it lands — sand leaves a bucket as one mass, not as grains: the realist, 2026-12-09;
+        // as thick as it flows: 0,08–0,25 m tipped at once, 0,03–0,06 m let out slowly)
+        { const land = m.clone(); land.y = T.surfaceAt(land); const col = this._mixOf(take).clone();
+          const th = Math.max(R(0.03), Math.min(R(0.25), R(0.03) + rate * R(0.6)));
+          const SS = (this.streams ||= new Streams(app.scene)); SS.dense(1); SS.set(1, m, land, E.bucketW * 0.9, col.multiplyScalar(0.6), Math.min(1, 0.3 + rate * 3), across, th); }   // (lit as the heap is: ×0,6 — it came out pale, a sheet of light)
+        // (clods 50–200 mm, 6–15 a bucketful, falling with it and breaking where they land — their volume is in the curtain's)
+        this._clodAcc = (this._clodAcc || 0) + 10 * fr / 0.2;
+        const cc = this._mixOf(take), ccol = [cc.r * 0.8, cc.g * 0.8, cc.b * 0.8];   // (their own colour, plain — the heap's wet sand; drawn ×2,2 over the photo they came white)
+        for (; this._clodAcc >= 1; this._clodAcc--) { const lp = E.lipWorld(new THREE.Vector3(), Math.random() * 2 - 1); let mm = 0, u = Math.random() * v; for (; mm < 4 && u > take[mm]; mm++) u -= take[mm];
+          app.particles?.emit(lp, new THREE.Vector3((Math.random() - 0.5) * R(0.3), -R(0.4 + Math.random() * 0.6), (Math.random() - 0.5) * R(0.3)), 0, R(0.025 + Math.random() * 0.075), 0, 0, mm, true, ccol); }
       } else {
         // (onto the ground: it falls off all the lip's width as clods and crumbs, each with its share — the ridge under it
         // grows where they land, not before they get there)
@@ -1764,10 +1825,7 @@ export class MachineTool {
           const vel = dir.clone().multiplyScalar(R(0.5 + Math.random() * 0.7)).add(lv).add(new THREE.Vector3((Math.random() - 0.5) * R(0.2), 0, (Math.random() - 0.5) * R(0.2)));
           P.emit(lp, vel, share, sz[q] / 1.0, m === 1 ? 0 : 0.06, 0, m, true); }
       }
-      // (into the truck: crumbs falling into its body, only for the look)
-      if (into) { const tw = take.reduce((a, b) => a + b, 0) || 1, nb = Math.round(10 * (1 + 5 * take[1] / tw));
-        for (let j = 0; j < nb; j++) { const lp = E.lipWorld(new THREE.Vector3(), Math.random() * 2 - 1); let m = 0, u = Math.random() * tw; for (; m < 4 && u > take[m]; m++) u -= take[m];
-          app.particles?.emit(lp, new THREE.Vector3((Math.random() - 0.5) * R(0.15), -R(0.3 + Math.random() * 0.4), (Math.random() - 0.5) * R(0.15)), 0, crumbR(m), 0, 0, m, true); } }
+      // (into the truck: no small crumbs — 4–10 mm grains seen from 8 m were pixels, ~1000 a bucketful: the curtain and the clods above)
       if (g.load < cap * 0.01) g.carry.fill(0);
     }
     E.load = Math.min(1, (g.load + this._lumpL()) / cap);
@@ -2378,7 +2436,7 @@ export class MachineTool {
     if (!(tot > 0)) return;
     // (a few crumbs a frame however much: each spill a crumb or two, a big one more — fine sand as a curtain of many grains;
     // no more than ~160 bits a frame)
-    const per = Math.max(tot / 40, R(0.025) ** 3), many = 1 + 5 * w[1];
+    const per = Math.max(tot / 40, R(0.025) ** 3), many = 1 + w[1];   // (sand: not a cloud of grains — read as pixels: the realist, 2026-12-09)
     let want = 0; for (const s of sp) want += Math.max(1, Math.min(4, Math.round(s.v / per))) * many;
     const k = Math.min(1, 160 / Math.max(1, want));
     for (const s of sp) {

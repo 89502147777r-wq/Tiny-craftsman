@@ -597,7 +597,7 @@ export function makeLoadMaterial(ground) {
         {
           vec2 q = vObj.xz;
           vec3 cSoil = mix(uWallMean.rgb, texture2D(tWall, q * uWallScale).rgb, 0.6) * vec3(0.78, 0.70, 0.62) * 0.78;
-          vec3 cS = texture(tMat, vec3(q * uMatScale.x, 0.0)).rgb * vec3(1.05, 1.0, 0.86);
+          vec3 cS = texture(tMat, vec3(q * uMatScale.x, 0.0)).rgb * vec3(0.46, 0.34, 0.215);   // (dug, wet sand: ~sRGB 160/130/92, darker than a dry face — it read as flour, ~230/212/175: the realist, 2026-12-09)
           vec3 c5 = texture(tMat, vec3(q * uMatScale.y, 1.0)).rgb * vec3(0.56, 0.56, 0.58);
           vec3 c20 = texture(tMat, vec3(q * uMatScale.z + 0.37, 1.0)).rgb * vec3(0.46, 0.45, 0.44);
           vec3 cB = cSoil * vec3(0.26, 0.24, 0.23);

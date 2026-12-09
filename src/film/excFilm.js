@@ -25,15 +25,16 @@ export function* excFilm(d, app) {
   mt.setView('cab'); mt.lookYaw = 0; mt.lookPitch = 0.08;
   // (each scoop the next strip: the house's swing it digs at — across the pit, the truck at a quarter slew)
   const DIGS = [0, -0.2, 0.2, -0.38, 0.38, 0, -0.2];
-  const DUMPS = [0.26, 0, 0.13, -0.07, 0.2];   // (and tipped along the body, front to back — one heap in one place ran over its sides)
-  mt.autoExc = { swing: Math.PI / 2, dig: DIGS[0], dump: -Math.PI / 2, lift: 3000, dumpH: 1900, reach: 4000, drag: 0.65 };   // (dumpH: the teeth 0,4–0,5 m over the body's sides when it opens; reach: out over the body's middle; drag: a 2 s stroke — the realist)   // (lift: the teeth over the ground while swung to the truck and tipped — clear of its sides)
+  const DUMPS = [0.2, -0.18, 0.02, -0.08, 0.12];   // (spread along the body: the bucket now held still while it opens — one heap each; on one another they ran over the sides)   // (and tipped along the body, front to back — one heap in one place ran over its sides)
+  mt.autoExc = { swing: Math.PI / 2, dig: DIGS[0], dump: -Math.PI / 2, lift: 3000, dumpH: 1900, reach: 3500, drag: 0.65 };   // (reach 3500, not 4000: held still while it opens now — at 4000 the second bucketful ran over the far side; measured: over the sides 0,4 % of a body in five)   // (dumpH: the teeth 0,4–0,5 m over the body's sides when it opens; reach: out over the body's middle; drag: a 2 s stroke — the realist)   // (lift: the teeth over the ground while swung to the truck and tipped — clear of its sides)
   d.machine(true); d.logo();
   // (the phase of the cycle the driver is in, and the scoops tipped)
   const ph = () => mt._ad?.ph;
   let scoops = 0;
   mt.autoExc.onPhase = (p) => { const q = E.teethWorld(new V()); say(`ph ${p} teeth→machine ${(Math.hypot(q.x - E.x, q.z - E.z) / S / 1000).toFixed(2)} m, depth ${((T.heightAt(q.x, q.z) - q.y) / S / 1000).toFixed(2)} m, load ${(mt.digG?.load ?? 0).toFixed(4)}`);
-    if (p === 'swing') { mt.autoExc.dig = DIGS[Math.min(DIGS.length - 1, scoops + 1)]; mt.autoExc.dump = -Math.PI / 2 + DUMPS[scoops % DUMPS.length]; }
-    if (p === 'dump') { scoops++; const v = scoops === 5 ? 1 : 0.7; app.sfx?.play?.('soil_dump', { vol: v, at: TR.root.position }); app.sfx?.play?.('thud', { vol: v, at: TR.root.position }); if (scoops === 5) app.sfx?.play?.('creak', { vol: 0.6, at: TR.root.position }); }
+    if (p === 'swing') { mt.autoExc.dig = DIGS[Math.min(DIGS.length - 1, scoops + 1)]; mt.autoExc.dump = -Math.PI / 2 + DUMPS[scoops % DUMPS.length]; mt.autoExc.slow = scoops === 3; }   // (the fourth let out slowly: a stream, the other way of tipping — the realist)
+    // (the blow's sound is the truck's own, when the sand lands — here it came ~1,5 s early, as the bucket was only lowered: the realist)
+    if (p === 'dump') scoops++;
     if (p === 'back') say('truck ' + TR.load.toFixed(3)); };
   // (the rest of a cycle cut — run on, not drawn, to the phase the next shot opens on: a 30th at a time, not the director's half-seconds)
   const skipTo = (f) => { for (let n = 0; n < 900 && !f(); n++) app.simulate(1 / 30, 1 / 30); };
@@ -126,6 +127,6 @@ excFilm.prepare = async (app) => {
   mt.setView('cab'); mt._cabInside(true);
   for (let n = 0; n < 400 && !mt.cab?.man; n++) await new Promise((r) => setTimeout(r, 25));
 };
-excFilm.seconds = 19;
+excFilm.seconds = 24;
 excFilm.place = 'beach';
-excFilm.sounds = ['excavator', 'hydraulic', 'soil_dump', 'thud', 'creak', 'tap', 'screed', 'soil_pour'];
+excFilm.sounds = ['excavator', 'hydraulic', 'soil_dump', 'thud', 'creak', 'tap', 'screed', 'soil_pour', 'sand_pour', 'metal_hit', 'gravel_pour'];

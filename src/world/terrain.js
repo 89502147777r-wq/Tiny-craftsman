@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRAY, SOIL_TILE, TERRAIN_CELL, REPOSE_NATIVE, MATERIALS, M_SOIL, CONCRETE, MODEL_SCALE } from '../config.js';
+import { TRAY, SOIL_TILE, TERRAIN_CELL, REPOSE_NATIVE, MATERIALS, M_SOIL, M_SAND, CONCRETE, MODEL_SCALE } from '../config.js';
 
 // loose layers per cell (bottom → top), each of one material (config MATERIALS)
 export const LAYERS = 3;
@@ -717,7 +717,9 @@ export class Terrain {
   _relaxOnce() {
     const a = this.active;
     const { nx: n, cell, nat, loose, orig, rx, rz, conc, top, topM } = this;
-    const tN = REPOSE_NATIVE;
+    // (native ground holds a wall near upright; a beach's sand does not: it runs down to ~38° — the realist, 2026-12-09: no wall over
+    // 150 mm steeper than 40° two seconds after the bucket; what runs down is the place's own material)
+    const sandy = this.natMat === M_SAND, tN = sandy ? Math.tan(38 * Math.PI / 180) : REPOSE_NATIVE, natM = sandy ? M_SAND : M_SOIL;
     const fwd = (this._sweep = !this._sweep);
     const D1 = cell, D2 = cell * Math.SQRT2;
     const x0 = a.x0, z0 = a.z0, x1 = a.x1, z1 = a.z1;
@@ -781,7 +783,7 @@ export class Terrain {
             const mN = Math.min((adN - limN) * 0.5, nat[src] - this.floorY);
             if (mN > 0) {
               const dN = orig[src] - nat[src] + mN / 2;
-              nat[src] -= mN; this._push(dst, mN, M_SOIL, dN); moved += mN;
+              nat[src] -= mN; this._push(dst, mN, natM, dN); moved += mN;
             }
           }
           if (moved > 1e-7) {

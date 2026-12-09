@@ -17,6 +17,10 @@ const KIND = {
   // (concrete cracked by a bucket: a little grey dust, low, gone in a second — damp ground hardly dusts: the realist)
   crush: { color: 0xcfcac0, opacity: 0.4, size0: 0.12, size1: 0.5, rise: 0.06, life: 1.5 },   // (a unit crushed under a machine: 0,3–0,5 m, 1–2 s)
   chip: { color: 0xa8a49c, opacity: 0.35, size0: 0.15, size1: 0.9, rise: 0.08, life: 0.9 },
+  // (beach sand tipped into a truck — washed sand dusts little: a low skirt 1–2 m running out from the blow, then a thin veil rising to
+  // ~1,5 m and drifting, 2–3 s; dry sand's colour, lighter than the heap; the heap seen through it — the realist, 2026-12-09)
+  sandring: { color: 0xd2be9b, opacity: 0.3, size0: 0.35, size1: 1.4, rise: 0.12, life: 2.2, damp: 2.4 },
+  sandveil: { color: 0xd8c6a5, opacity: 0.22, size0: 0.5, size1: 2.0, rise: 0.25, life: 2.8, damp: 0.6 },
   ring: { color: 0xb8a58a, opacity: 0.8, size0: 1.2, size1: 6, rise: 0.08, life: 3.5, damp: 2.6 },
 };
 

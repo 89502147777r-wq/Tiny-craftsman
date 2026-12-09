@@ -9,6 +9,9 @@ import { loadModel, normalise } from './machines/models.js';
 const R = (m) => m / MODEL_SCALE;
 export const TRUCK_LOAD = 2.0;    // m³ the body takes (≈ 3 t of soil)
 
+// the leaf springs (the realist, 2026-12-09): 1,8 Hz, ζ 0,27; k — the dip speed per share of a body landed at 1 m/s (tuned: a
+// bucketful, 0,2 of a body, from ~0,7 m — the rear dips ~2× its new static sag); roll — the same for a landing off the middle (rad/s)
+export const SPRING = { hz: 1.8, zeta: 0.27, k: 0.5 / MODEL_SCALE, roll: 0.05 };
 export class Truck {
   constructor() {
     this.root = new THREE.Group(); this.root.name = 'truck';
@@ -52,7 +55,8 @@ export class Truck {
     // what it carries: a little ground of its own over the body's floor (~14 % up its sides) — a grid
     // of heights: a bucketful lands as a heap where it is tipped and slumps to its angle of repose
     const L = bb.max.x - bb.min.x, W = bb.max.z - bb.min.z, H = bb.max.y - bb.min.y;
-    this.NX = 32; this.NZ = 18;   // (a cell ≈ 9 cm: a first bucketful is a small heap, not a layer)
+    this.NX = 64; this.NZ = 36;   // (a cell ≈ 4,5 cm: a first bucketful is a small heap, not a layer; at 9 cm the heap's edge read as pixels — the realist, 2026-12-09)
+    this.CK = (this.NX - 1) / 31;   // (cells per the old 9 cm cell: the heaps' radii in cells scale with it)
     this.hx = L * 0.9; this.hz = W * 0.86; this.x0 = L * 0.04; this.floor = H * 0.14; this.hMax = H * 1.05;
     // (the floor where it really is: felt from above down the middle of the body — what lies on it
     // starts on it, its thin edges are not hidden under it)
@@ -205,10 +209,11 @@ export class Truck {
   // the body on its springs: loaded, it sits down 60 mm × load over the rear axle and 15 mm × load over the front one (a
   // tipper's leaf springs: the load is over the rear) — the wheels stay on the ground where they are
   _pose() {
-    const l = Math.max(0, Math.min(1.25, this._sq ?? this.load)), dB = R(0.06) * l, dF = R(0.015) * l;
+    const l = Math.max(0, Math.min(1.25, this._sq ?? this.load)), S = this._spr;
+    const dB = S ? S.r : R(0.06) * l, dF = S ? S.f : R(0.015) * l;   // (the springs' state — `_springs`; before any, the static sag)
     const xb = this.axB ?? -R(1.15), xf = this.axF ?? R(1.34), k = (dF - dB) / (xf - xb), drop = (x) => dB + k * (x - xb);
     this.root.position.set(this.x, this.y - drop(0), this.z);
-    this.root.rotation.set(0, 0, 0); this.root.rotateY(this.yaw); this.root.rotateZ(this.pitch - Math.atan(k)); this.root.rotateX(this.roll);
+    this.root.rotation.set(0, 0, 0); this.root.rotateY(this.yaw); this.root.rotateZ(this.pitch - Math.atan(k)); this.root.rotateX(this.roll + (S ? S.ro : 0));
     if (this._upH) for (const [n, w] of (this.wheels || []).entries()) { const sg = w.g.parent, c = this.contacts[n]; if (sg.userData.p0 && c) sg.position.copy(sg.userData.p0).addScaledVector(this._upH, drop(c.x)); }
     this._posed = l;
   }
@@ -218,6 +223,29 @@ export class Truck {
   surf(i) {
     const w = this._mixShown || (this._mixShown = this.mixW()), A = R(0.016) * w[0] + R(0.01) * w[1] + R(0.012) * w[2] + R(0.015) * w[3] + R(0.016) * w[4];
     const h = this.hf[i]; return h + (A * this._nz[i] + this.bump[i]) * Math.min(1, h / R(0.06));
+  }
+  // the springs' state: rear and front dips (model units, + down) and roll (rad), with their speeds
+  _springs(dt) {
+    // (what has landed weighs on the springs — not what is still in the air)
+    const l = Math.min(1.25, Math.max(0, this.load - (this.air || 0))), S = (this._spr ||= { r: R(0.06) * l, f: R(0.015) * l, ro: 0, vr: 0, vf: 0, vro: 0 });
+    const w = 2 * Math.PI * SPRING.hz, z = SPRING.zeta, n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;
+    const tr = R(0.06) * l, tf = R(0.015) * l;
+    for (let k = 0; k < n; k++) {
+      S.vr += (-w * w * (S.r - tr) - 2 * z * w * S.vr) * h; S.r += S.vr * h;
+      S.vf += (-w * w * (S.f - tf) - 2 * z * w * S.vf) * h; S.f += S.vf * h;
+      S.vro += (-w * w * S.ro - 2 * z * w * S.vro) * h; S.ro += S.vro * h;
+    }
+    this._springMoving = Math.abs(S.vr) + Math.abs(S.vf) > R(0.0005) || Math.abs(S.vro) > 1e-4 || Math.abs(S.r - tr) > R(0.0003);
+  }
+  // a portion `frac` of a body landed at q (the bed's frame) at v m/s: its blow on the springs, shared by the axles by where it
+  // landed (between the rear and the front), and in roll by how far off the middle
+  _blow(q, frac, v) {
+    if (!(frac > 0) || !(v > 0)) return;
+    const l = Math.min(1.25, this.load), S = (this._spr ||= { r: R(0.06) * l, f: R(0.015) * l, ro: 0, vr: 0, vf: 0, vro: 0 });
+    const xb = this.axB ?? -R(1.15), xf = this.axF ?? R(1.34), u = Math.max(0, Math.min(1, (this.bed.localToWorld(q.clone()).sub(this.root.position).applyQuaternion(this.root.quaternion.clone().invert()).x - xb) / (xf - xb)));
+    const J = SPRING.k * frac * v;   // (a dip speed, model units/s, per share landed)
+    S.vr += J * (1 - u) * 1.6; S.vf += J * u * 1.6 * 0.25;
+    S.vro += SPRING.roll * frac * v * (q.z / Math.max(1e-6, this.hz / 2));
   }
   // the tyres on the ground keep what falls by them from under them (the terrain's obstacles), while it stands on the plot
   _syncStops() {
@@ -235,14 +263,15 @@ export class Truck {
   // records), but the heap grows when it has fallen from p to what lies there — √(2h/g), not before it gets there
   // (now: at once — the grid made to match a load)
   // (no limit here: the body holds what lies in it at its angle of repose, the rest runs over its sides — `_slump`)
-  pourAt(p, frac, now = false) {
+  pourAt(p, frac, now = false, src = null) {
     if (!this.bed || !(frac > 0)) return;
     const q = this.bed.worldToLocal(p.clone());
     this._unsettled = true;
     if (now) { this._heap(q, frac); this.load += frac; this._hfLoad = this.load; return; }
     const h = Math.max(0, p.y - this.surfaceAt(p));
     this.load += frac; this._hfLoad = this.load;
-    (this.falling ||= []).push({ q, f: frac, t: Math.min(1.5, Math.sqrt(2 * h / (9.81 / MODEL_SCALE))) }); this.air = (this.air || 0) + frac;
+    const tf = Math.min(1.5, Math.sqrt(2 * h / (9.81 / MODEL_SCALE)));
+    (this.falling ||= []).push({ q, f: frac, t: tf, v: 9.81 * tf, src }); this.air = (this.air || 0) + frac;   // (v: m/s at the landing — the springs' blow, the sound, the dust)
   }
   // what is in it, by material: `w` a material's index or shares of each, `frac` of a body of it came in
   addMix(w, frac) {
@@ -279,14 +308,14 @@ export class Truck {
   takeSpills() { const s = this.spills; this.spills = []; return s; }
   // a heap of `frac` of a body round q (the bed's own frame)
   _heap(q, frac, r = 3.0) {
-    const NX = this.NX, NZ = this.NZ;
+    const NX = this.NX, NZ = this.NZ; r *= this.CK || 1;
     const cx = Math.max(1, Math.min(NX - 2, (q.x - this.x0) / this.hx * (NX - 1))), cz = Math.max(1, Math.min(NZ - 2, (q.z / this.hz + 0.5) * (NZ - 1)));
     const vol = frac * this.cap, w = [];
     let sum = 0;
     for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) { const d2 = ((ix - cx) ** 2 + (iz - cz) ** 2) / (r * r), k = Math.exp(-d2); w.push(k); sum += k; }
     for (let i = 0; i < w.length; i++) this.hf[i] += vol * w[i] / sum / this.cA;
     // (a portion leaves a lump where it lands: as big as it, up to 20 mm — it shows on the face only)
-    if (r < 5) { const ix = Math.round(cx), iz = Math.round(cz), a = Math.min(R(0.02), Math.cbrt(vol) * 0.5);
+    if (r < 5 * (this.CK || 1)) { const ix = Math.round(cx), iz = Math.round(cz), a = Math.min(R(0.02), Math.cbrt(vol) * 0.5);
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const i = (iz + dz) * NX + ix + dx; if (i >= 0 && i < this.bump.length) this.bump[i] = Math.min(R(0.02), this.bump[i] + a * (dx || dz ? 0.4 : 1)); } }
     this._hfDirty = true;
   }
@@ -295,12 +324,25 @@ export class Truck {
     const F = this.falling; if (!F?.length) { this.air = 0; return; }
     // (emptied or set from a record meanwhile: what was in the air went with it)
     if (this.load < (this.air || 0) - 1e-6) { F.length = 0; this.air = 0; return; }
-    let w = 0; for (const it of F) { it.t -= dt; if (all || it.t <= 0) { this._heap(it.q, it.f); this.air -= it.f; } else F[w++] = it; }
+    let w = 0, land = null;
+    for (const it of F) {
+      it.t -= dt;
+      if (all || it.t <= 0) {
+        // (what it fell on: the bare steel floor or what already lies there)
+        const steel = this._hAt(it.q.x, it.q.z) < R(0.015);
+        this._heap(it.q, it.f); this.air -= it.f;
+        if (!all) { this._blow(it.q, it.f, (it.v || 0) * (it.src && it.src.fast === false ? 0.3 : 1));   // (a stream let out slowly: its blows small — it follows the load down, no bounce)
+
+          if (it.src) { land ||= { f: 0, v: 0, steel: false, q: it.q.clone(), src: it.src }; land.f += it.f; land.v = Math.max(land.v, it.v || 0); land.steel ||= steel; } }
+      } else F[w++] = it;
+    }
     F.length = w; if (!w) this.air = 0;
+    if (land) { land.p = this.bed.localToWorld(new THREE.Vector3(land.q.x, this.floor + this._hAt(land.q.x, land.q.z), land.q.z)); land.dt = dt; this.onLand?.(land); }
   }
   // a bucketful falling off a lip `hw` wide along `dir` (world) round p: heaps along it
-  pourLine(p, dir, hw, frac) {
-    for (let k = 0; k < 5; k++) this.pourAt(p.clone().addScaledVector(dir, hw * (k / 2 - 1) * 0.8), frac / 5);
+  pourLine(p, dir, hw, frac, src = null) {
+    // (along the whole lip, a continuous curtain: one ridge, not little heaps — the realist)
+    for (let k = 0; k < 9; k++) this.pourAt(p.clone().addScaledVector(dir, hw * (k / 4 - 1) * 0.9), frac / 9, false, src);
   }
   // the body tipped: what is in it slides back and runs out under the open tailgate. → the model
   // volume that ran out this frame (it falls behind the truck)
@@ -413,9 +455,12 @@ export class Truck {
   update(dt) {
     if (!this.bed) return;
     this._syncStops();
-    // (the springs follow the load in a moment, not at once)
-    this._sq = (this._sq ?? this.load) + (this.load - (this._sq ?? this.load)) * (1 - Math.exp(-dt * 5));
-    if (Math.abs(this._sq - (this._posed ?? -1)) > 2e-4 && this.terrain) this._pose();
+    // (the body on its leaf springs: a damped spring over each axle and in roll — a load set down slowly it follows; a bucketful
+    // landing at once (its blow, `_blow`) dips it ~2× the new static sag, back up past it once by a few mm and still in ~1,5 s —
+    // 1,8 Hz, ζ 0,27: the realist, 2026-12-09; a first-order follow gave no blow and no rebound)
+    this._springs(dt);
+    this._sq = this.load;
+    if (this.terrain && (this._springMoving || Math.abs(this._sq - (this._posed ?? -1)) > 2e-4)) this._pose();
     this._landing(dt, this.tip >= 0.12);
     this.outflow = (this.outflow || 0) + this._flowOut(dt);
     this._sync();
@@ -424,7 +469,9 @@ export class Truck {
       for (let i = 0; i < this.bump.length; i++) this.bump[i] *= 0.985;   // (it slides on: the lumps of the portions go flatter)
       const pos = this.soil.geometry.attributes.position;
       // (where nothing lies the sheet goes under the floor: the floor shows, the heap rises out of it)
-      for (let i = 0; i < pos.count; i++) pos.setY(i, this.hf[i] > this.hx * 0.0015 ? this.surf(i) : -this.hx * 0.004);
+      // (the edge eased down to the floor over its last 15 mm, not cut cell by cell — the realist: «pixels» at 9 cm)
+      const e0 = R(0.015), under = -this.hx * 0.004;
+      for (let i = 0; i < pos.count; i++) { const hh = this.hf[i], u = Math.min(1, hh / e0), sm = u * u * (3 - 2 * u); pos.setY(i, hh > 1e-9 ? under + (this.surf(i) - under) * sm : under); }
       pos.needsUpdate = true; this.soil.geometry.computeVertexNormals();
     }
     if (this._mixDirty) { this._mixDirty = false; this._mixShown = this.mixW(); this.soil.material.setMix?.(this._mixShown); }
