@@ -1,10 +1,8 @@
 // English for every Russian line of the game (the key: the Russian, {n} — what a template puts in)
 export default {
-"🎥 Ролик: «Ибица» 3 — плита-«парус», коробка, отделка (ваш участок не тронется)": "🎥 Film: «Ibiza» 3 — the «sail» slab, the box, the finish (your plot stays as it is)",
 "Опалубку уже снимают — от края консоли к стенам": "The formwork is coming off already — from the cantilever's edge to the walls",
 "Снимают стойки, балки и фанеру — по одной, от края к стенам, в штабель": "Props, beams and plywood coming off — one by one, from the edge to the walls, onto the stack",
 "; консоль будет держаться сама": "; the cantilever will hold by itself",
-"🎥 Ролик: «Ибица» 2 — стена-лестница и павильон (ваш участок не тронется)": "🎥 Film: «Ibiza» 2 — the stair wall and the pavilion (your plot stays as it is)",
 "Бордовый": "Burgundy",
 "Серо-оливковый": "Grey-olive",
 "Флэш красный": "Red flashed",
@@ -1653,8 +1651,6 @@ export default {
 "🎥 Ролик: кладка цоколя (ваш участок не тронется)": "🎥 Film: laying a brick plinth (your site is left alone)",
 "🎥 Ролик: плита 10 × 10 и колонны (ваш участок не тронется)": "🎥 Film: a slab 10 × 10 m and columns (your site is left alone)",
 "🎥 Ролик: экскаватор — «работа мечты» (ваш участок не тронется)": "🎥 Film: the excavator — «the dream job» (your site is left alone)",
-"🎥 Ролик: «Ибица» 1 — фундаменты и чаша бассейна (ваш участок не тронется)": "🎥 Film: «Ibiza» 1 — the foundations and the pool's shell (your site is left alone)",
-"🎥 Ролик: «Ибица» — стена-лестница к морю (ваш участок не тронется)": "🎥 Film: «Ibiza» — the staircase wall to the sea (your site is left alone)",
 "🎬 Тихий режим — одна кнопка вместо панелей": "🎬 Quiet mode — one button instead of the panels",
 "💰 Бюджет:": "💰 Budget:",
 "📏 Замер": "📏 Measure",

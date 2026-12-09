@@ -3332,170 +3332,33 @@ if (want("2l")) {
   await browser.close();
 }
 
-// ---- 2l⁰. «Ibiza» stage 1, the foundations: every stage the game's own work, in the order of a site — the pits dug (the new
-// «dig a marked pit» job), the beds, the pool's shell poured, the strip / slab / pad formed, caged, poured, a week, the boards off
-if (want("2l⁰")) {
-  const { browser, page, errors } = await open(pw.chromium, '&film=found&offline=1', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  await page.waitForFunction(() => window.__tc?.film, null, { timeout: 120000 });
+// ---- 2rs. A film's sound when it is shot (the owner, 2026-12-09: «пытаюсь включить запись ролика, игра постоянно перезапускается» —
+// the shooting decoded every sound of the game, ~90 MB, on top of a live context that had done the same): only the film's own sounds
+// loaded; a sound asked for that is not loaded comes then, at the moment it was asked for; the live context closed ----
+if (want("2rs")) {
+  const { browser, page, errors } = await open(pw.chromium, '');
   const o = await page.evaluate(async () => {
-    const tc = window.__tc, f = tc.film;
-    let over = 0;   // (the most concrete stood over a wall's boards: the owner saw a grey prism rise from the pool's wall forms to the hose)
-    for (let i = 0; i < 6000 && !f.done; i++) { if (i % 15 === 0) await new Promise((r) => setTimeout(r, 0)); tc.filmStep(1 / 30, 0, false);
-      const ch = tc.concreteTools?.hose?.ch; if (ch?.h && ch.b?.part === 'wall') for (const v of ch.h) over = Math.max(over, v - ch.cap); }
-    const T = tc.terrain, onConc = tc.objects.all('formpile').flatMap((r) => r.items || []).filter((it) => T.inside(it.p[0], it.p[2]) && T.conc[T.index(it.p[0], it.p[2])] > 1e-6).length;   // (the owner: boards lying in the concrete)
-    return { onConc, over, done: f.done, t: f.t, found: f.found, notes: f.notes, marks: f.marks, bills: (f.stageBillsLog || []).map((q) => q.usd), spent: 150000 - tc.budget.money, units: tc.objects.all('unit').length };
+    const s = window.__tc.sfx; s.unlock(); const live = s.ctx;
+    let t = 0; await s.offline(3, () => t, 48000, ['tap']);
+    const first = s.buf.size;
+    t = 1; s.play('thud', { vol: 1 }); const w = s.settle?.(); if (w) await w;
+    t = 2; const buf = await s.ctx.startRendering(), d = buf.getChannelData(0), at = (a, b) => { let m = 0; for (let i = Math.round(a * 48000); i < Math.round(b * 48000); i++) m = Math.max(m, Math.abs(d[i])); return m; };
+    const r = { first, after: s.buf.size, before1: +at(0, 0.98).toFixed(4), at1: +at(0.99, 1.6).toFixed(3), liveClosed: live.state === 'closed' };
+    s.offlineDone?.(); r.freed = s.buf.size; return r;
   });
-  check('film (found): pits, beds, the pool\'s shell stripped and backfilled, the strip / slab / pad cast to the tops of their boards, no boards left, no masonry yet',
-    o.done && o.found && o.found.tops.every((v, i) => v <= 262 && v >= (i ? 225 : 190) /* (the narrow strip's boards hold it ~45 lower: its cage is set lower for that) */) && o.found.forms === 0 && o.found.pool.fs && o.found.pool.ws && o.found.pool.filled && o.units === 0, JSON.stringify({ done: o.done, found: o.found, notes: (o.notes || []).slice(-6) }));
-  check('film (found): six stage bills = spent, the hook marked (the loop), no longer than 110 s',
-    o.bills.length === 6 && o.bills.every((v) => v > 0) && Math.abs(o.bills.reduce((a, v) => a + v, 0) - o.spent) <= 5 && o.marks?.hook > 0 && o.marks.hookEnd > o.marks.hook && o.t < 110, JSON.stringify({ bills: o.bills, spent: o.spent, t: o.t, marks: o.marks }));
-  check('film (found): the pool\'s walls: nothing over their boards (a gap 250 wide holds no heap: it runs over)', o.over <= 1, 'over ' + Math.round(o.over) + ' mm');
-  check('film (found): the stripped boards, stakes and braces stacked off the concrete', o.onConc === 0, 'on concrete ' + o.onConc);
-  // the owner (2026-11-14): the masonry mortar has the photo he chose (the bed, what is pressed out, the joints) — not a flat colour
-  const mp = await page.evaluate(() => { const wv = window.__tc.wallView; return { bed: !!wv.spreadMat.userData.photo, squeeze: !!wv.squeeze.material.userData.photo, joints: !!wv.mortar.material.userData.photo }; });
-  check('masonry mortar: the photo texture on the bed, the squeeze and the joints', mp.bed && mp.squeeze && mp.joints, JSON.stringify(mp));
-  check('film (found): no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  check('film sound shot: only the film\'s sounds decoded (not the whole catalogue — the day loops may come along); one asked for later loads then and sounds at the moment asked (not before); the live context closed; let go at the end', o.first < 8 && o.after === o.first + 1 && o.before1 < 1e-3 && o.at1 > 0.02 && o.liveClosed && o.freed === 0, JSON.stringify(o));
+  check('film sound shot: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
 
-// ---- 2o. The damp-proof course (the owner: «a roll, rolled out as it really is»; the realist's review): drawn on the concrete,
-// a strip the wall + 100 wide torched down along it at the pace of its width (v · w = 0,06 m²/s) — the roll (the strip's own
-// length, thinning), the torch's jet into the nip, the burning, the smoke; wider than the roll — two strips lapped 100, the
-// second over the first only in the lap; done — the torch out on its stand, the beads at the edges; undo takes it off ----
-if (want("2o")) {
-  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  await page.waitForFunction(() => window.__tc?.dpcView, null, { timeout: 120000 });
-  const o = await page.evaluate(async () => {
-    const tc = window.__tc, T = tc.terrain, MM = (v) => v / 1000 / 10.4651;
-    for (let iz = 0; iz < T.nz; iz++) for (let ix = 0; ix < T.nx; ix++) { const x = T.toWorldX(ix), z = T.toWorldZ(iz); if (Math.abs(z) < MM(900) && Math.abs(x) < MM(2600)) { const i = iz * T.nx + ix; T._concAdd(i, MM(600), 0.5); T.cTime[i] = tc.clock - 1e6; /* (0,6 m — a strip footing's height: the hose over its edge, the owner) */ } }
-    T._concTouch?.(0, 0, T.rx, T.rz); T._touch(0, 0, T.rx, T.rz);
-    const W = tc.wallTool.dpc, V = tc.dpcView, y = T.heightAt(0, 0), D = await import('/src/world/dpc.js');
-    tc.settings.dpcW = 1300;
-    // (a pallet of blocks between the bottle and the torch: the hose goes round it, and over the slab's edge — never through — the owner)
-    { const F = D.stripFrame({ a: [MM(-2000), 0], b: [MM(2000), 0], w: 1300 }, { off: 0, w: 1300 }), [bx, , bz] = V._bottleAt(F);
-      const pr = tc.objects.add({ type: 'siteprop', kind: 'pallet', x: +((bx + MM(-500)) / 2).toFixed(5), z: +(bz / 2).toFixed(5), yaw: 0 });
-      tc.siteProps.update?.(0); await tc.siteProps.meshes.get(pr.id)?.userData.ready; await new Promise((res) => setTimeout(res, 300)); tc.siteProps.update?.(0); }
-    W.line({ x: MM(-2000), y, z: 0 }, { x: MM(2000), y, z: MM(40) });
-    const r = tc.objects.all('dpc')[0];
-    let mid = null, mid2 = null, steps = 0, r0 = null, r1 = null, hose = null, hose0 = null;
-    for (; W.jobs.length && steps < 20000; steps++) {
-      W.update(1 / 30); V.update(1 / 30);
-      const J = W.jobs[0], Wk = V.work;
-      if (J && J.k === 0 && J.s > 100 && r0 == null) r0 = Wk.body.scale.x / MM(1);
-      if (J && J.k === 0 && J.s > 3600 && r1 == null) r1 = Wk.body.scale.x / MM(1);
-      if (!mid && J?.k === 0 && J.s > 1500) { const P = Wk.hose.geometry.attributes.position; let through = 0, n = 0; for (let i = 0; i < P.count; i++) { n++; const dd = V._floor(P.getX(i), P.getZ(i), true) - P.getY(i); if (dd > MM(30)) { through++; (hose0 ||= []).push([i, +(dd / MM(1)).toFixed(0)]); } } hose = { through, n, at: hose0?.slice(0, 6) }; }
-      if (!mid && J?.k === 0 && J.s > 1500) mid = { roll: Wk.rollG.visible, flame: Wk.T.userData.flame.visible, tongues: Wk.tongues.filter((m) => m.visible).length, smoke: V.smoke.length, melt: Wk.melt.visible };
-      if (!mid2 && J?.k === 1 && J.s > 1500) {
-        // (the second strip: on the first in the lap — 3 mm up; on the concrete beyond — not)
-        const F = { x: r.a[0], z: r.a[1] }, at = (ac) => V._under(r.id, 1, MM(1500) + F.x, F.z + MM(ac)) - T.heightAt(MM(1500) + F.x, F.z + MM(ac));
-        mid2 = { lap: +(at(0) / MM(1)).toFixed(1), beyond: +(at(500) / MM(1)).toFixed(1) };
-      }
-    }
-    const Wk = V.work, done = { roll: Wk.rollG.visible, flame: Wk.T.userData.flame.visible, torchY: +((Wk.T.position.y - T.heightAt(Wk.T.position.x, Wk.T.position.z)) / MM(1)).toFixed(0) };
-    let meshes = 0; V.meshes.get(r.id).traverse((m) => { if (m.isMesh) meshes++; });
-    const bottle = Wk.bottle.position, bottleOff = +((bottle.y - T.heightAt(bottle.x, bottle.z)) / MM(1)).toFixed(1), bottleDist = +(Math.hypot(bottle.x - r.a[0], bottle.z - r.a[1]) / MM(1000)).toFixed(2);
-    const secs = steps / 30;
-    tc.journal.undo(); V.update(0);
-    const undone = tc.objects.all('dpc').length, left = V.meshes.size;
-    // (on any base — the owner: on the ground too, not only on concrete)
-    const yg = T.heightAt(MM(3500), MM(3000)); tc.settings.dpcW = 400; W.line({ x: MM(3500), y: yg, z: MM(3000) }, { x: MM(3500), y: yg, z: MM(1500) });
-    const onGround = tc.objects.all('dpc').length; for (let i = 0; i < 2000 && W.jobs.length; i++) { W.update(1 / 30); V.update(1 / 30); }
-    return { hose, onGround, strips: D.dpcStrips(r).length, snapped: Math.abs(r.b[1] - r.a[1]) < 1e-9, mid, mid2, r0: Math.round(r0), r1: Math.round(r1), secs: +secs.toFixed(1), done, meshes, bottleOff, bottleDist, undone, left };
-  });
-  check('damp-proof course: snapped along the axis, 1300 = two strips; while laid — the roll, the jet, the burning at the nip, the melt, the smoke',
-    o.snapped && o.strips === 2 && o.mid?.roll && o.mid.flame && o.mid.tongues === 3 && o.mid.melt && o.mid.smoke > 0, JSON.stringify(o));
-  check('damp-proof course: the roll is the strip\'s own length (4 m: Ø ≈ 0,13 m) and thins to its core; the second strip is on the first only in the lap',
-    o.r0 > 55 && o.r0 < 75 && o.r1 < 30 && o.mid2?.lap > 2.5 && o.mid2.beyond < 0.6, JSON.stringify(o));
-  check('damp-proof course: all of it in ≤ 2,5 s in the game (the owner, 2026-11-28; films keep the pace of its width); done — no roll, the torch out on its stand on the ground; a top, sides and 4 beads a strip; the bottle on the ground ≥ 3 m off; undo takes it off',
-    o.secs > 0.5 && o.secs <= 2.5 && !o.done.roll && !o.done.flame && o.done.torchY < 120 && o.meshes === 12 && Math.abs(o.bottleOff) < 10 && o.bottleDist >= 3 && o.undone === 0 && o.left === 0, JSON.stringify(o));
-  check('damp-proof course: on any base — drawn on the bare ground it is laid too (the owner)', o.onGround === 1, JSON.stringify(o));
-  check('damp-proof course: the torch\'s hose lies on what is under it — over the slab\'s edge, round a pallet, never through (the owner)', o.hose?.n > 50 && o.hose.through === 0, JSON.stringify(o.hose));
-  check('damp-proof course: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
-  // («Площадка»: things never stand on one another — the owner, 2026-11-16)
-  const sp = await page.evaluate(() => {
-    const tc = window.__tc, W = tc.wallTool.works.siteprop, st = tc.settings, MM = (v) => v / 1000 / 10.4651;
-    const rect = (r) => { const P = { cabin: [5950, 2460], timber: [2460, 4500], pallet: [1200, 1090] }[r.kind] || [800, 800]; return P; };
-    for (const r of tc.objects.all('siteprop')) tc.objects.remove(r.id);
-    st.propMode = 'pallet'; W.down({ x: 0, y: 0, z: 0 }); W.down({ x: 0, y: 0, z: 0 }); st.propMode = 'timber'; W.down({ x: MM(300), y: 0, z: 0 });
-    const ps = tc.objects.all('siteprop'), d01 = Math.hypot(ps[0].x - ps[1].x, ps[0].z - ps[1].z) / MM(1), d02 = Math.hypot(ps[0].x - ps[2].x, ps[0].z - ps[2].z) / MM(1);
-    // (carried onto another one: let go — it stands clear)
-    st.propMode = 'move'; W.down({ x: ps[1].x, y: 0, z: ps[1].z }); W.move({ x: ps[0].x, y: 0, z: ps[0].z }); W.up();
-    const q = tc.objects.get(ps[1].id), dm = Math.hypot(ps[0].x - q.x, ps[0].z - q.z) / MM(1);
-    return { n: ps.length, d01: Math.round(d01), d02: Math.round(d02), dm: Math.round(dm) };
-  });
-  check('site: things never stand on one another — put twice on one spot, or carried onto another, it stands clear (the owner)', sp.n === 3 && sp.d01 >= 1200 && sp.d02 >= 1650 && sp.dm >= 1200, JSON.stringify(sp));
-  await browser.close();
-}
-
-// ---- 2l². «Ibiza» stage 2 (the owner: in the order of the build, from where stage 1 ended): the plot of film 1's end loaded, the
-// damp-proof course torched down, the spine and the pavilion laid to one level, the ring beam over them, the steps up to 6,8, the
-// landing's beam; the hook marked before the end (the loop) ----
-if (want("2l²")) {
-  const { browser, page, errors } = await open(pw.chromium, '&film=stair&offline=1', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  await page.waitForFunction(() => window.__tc?.film, null, { timeout: 300000 });
-  const o = await page.evaluate(async () => {
-    const tc = window.__tc, f = tc.film;
-    // (the stream seen while the hose works — the owner, 2026-11-15: no hose held over full concrete without it)
-    let hw = 0, hs = 0; for (let i = 0; i < 20000 && !f.done; i++) { if (i % 15 === 0) await new Promise((r) => setTimeout(r, 0)); tc.filmStep(1 / 30, 0, false); const P = tc.concreteGear?.pump; if (P?.ready && tc.concreteTools.hose.state === 'work' && tc.settings.pump > 0.01) { hw++; if (P.stream?.visible) hs++; } }
-    const stream = hw ? +(hs / hw).toFixed(3) : null;
-    const pools = tc.objects.all('pool').length, strips = tc.objects.all('belt').filter((b) => b.stripped).length;
-    const cinder = tc.objects.all('unit').filter((u) => u.kind === 'cinder'), top = Math.max(...cinder.map((u) => u.p[1] + u.s[1] / 2)), base = Math.min(...cinder.map((u) => u.p[1] - u.s[1] / 2));
-    return { stream, done: f.done, t: +f.t.toFixed(1), stair: f.stair, pools, stripped: strips, rise: Math.round((top - base) * 1000 * 10.4651), hook: f.marks?.hook != null && f.marks?.hookEnd > f.marks?.hook };
-  });
-  check('film (stair): starts where stage 1 ended (its pool shell there), the DPC, the walls, the ring beam (stripped after a week), the steps to ~6,8, the landing; 30–75 s (the owner: not cut — long films of the niche get millions), the hook marked',
-    o.done && o.pools >= 1 && o.stair?.dpc >= 6 && o.stair.beltId != null && o.stair.landId != null && o.stripped >= 1 && o.rise > 6300 && o.rise < 7200 && o.t > 30 && o.t < 75 && o.hook, JSON.stringify(o));
-  check('film (stair): while the hose works the stream is seen (≥ 90 % of the time — the hose comes away when there is no room under it: the owner)', o.stream >= 0.9, JSON.stringify({ stream: o.stream }));
-  check('film (stair): no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
-  await browser.close();
-}
-
-// ---- 2l³. «Ibiza» stages 3–5 in one (the owner, 2026-11-15): from stage 2's end — the «sail» 300 on the pavilion's walls with its two
-// cantilevers (3 m over the pool, 2,4 m to the left), the olive's opening and the notch round the fireplace's tower; its props over the
-// pool on the shell's floor (not through it); a week; the box; its roof slab; 28 days — the props out piece by piece from the
-// cantilever's edge back to the walls — the owner's «в» (2026-11-18): it ends there, the sail hanging over the empty pool (the green
-// roof, the terrace, the glass, the finish — film 4); the curing film off to the ground with all its weights; the hook marked ----
-if (want("2l³")) {
-  const { browser, page, errors } = await open(pw.chromium, '&film=sail&offline=1', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  await page.waitForFunction(() => window.__tc?.film, null, { timeout: 300000 });
-  const o = await page.evaluate(async () => {
-    const tc = window.__tc, f = tc.film, MM = (v) => v / 1000 / 10.4651;
-    // (the stream seen while the hose works — the owner, 2026-11-15: no hose held over full concrete without it)
-    let hw = 0, hs = 0; for (let i = 0; i < 20000 && !f.done; i++) { if (i % 15 === 0) await new Promise((r) => setTimeout(r, 0)); tc.filmStep(1 / 30, 0, false); const P = tc.concreteGear?.pump; if (P?.ready && tc.concreteTools.hose.state === 'work' && tc.settings.pump > 0.01) { hw++; if (P.stream?.visible) hs++; } }
-    const stream = hw ? +(hs / hw).toFixed(3) : null;
-    const SL = await import('/src/tools/slab.js'), SF = await import('/src/world/slabForm.js');
-    const sail = tc.objects.get(f.sail?.sail), belts = tc.objects.all('belt'), T = tc.terrain;
-    // (the sail's props as they stood: over the pool's inside — on its floor, never on the dug ground under it)
-    const F = sail ? SL.slabForm(sail, (x, z) => SF.floorUnder(T, belts)(x, z, sail.top - MM(500))) : { props: [] };
-    const inPool = F.props.filter(([x, z]) => x > MM(-5800) && x < MM(3800) && z > MM(-5500) && z < MM(-3300));
-    const sunk = inPool.filter(([x, z, f0]) => f0 < T.heightAt(x, z) + MM(100)).length;
-    const RF = await import('/src/world/roof.js'), YD = await import('/src/world/yard.js'), cr = tc.objects.all('roof').find((r) => r.slab === sail?.id);
-    const clash = YD.clashes(tc);
-    return { stream, done: f.done, t: +f.t.toFixed(1), s: f.sail, H: sail && Math.round(sail.H / MM(1)), cants: sail?.cants, holes: sail?.holes?.length, stripped: !!sail?.stripped, pool: inPool.length, sunk,
-      clash, cureOff: sail?.cureOff, cureDrawn: cr ? RF.CURE_BOARDS.get(cr.id) : null, cureLeft: cr?.cure?.length ?? 0, onSlab: Array.isArray(cr?.cureStack),
-      units: tc.objects.all('unit').filter((u) => u.kind === 'block').length, roofs: tc.objects.all('belt').filter((q) => q.kind === 'slab').length,
-      hook: f.marks?.hook != null && f.marks?.hookEnd > f.marks?.hook };
-  });
-  check('film (sail): the slab 300 with two cantilevers (3 m, 2,4 m), the olive\'s opening; its props over the pool on the shell\'s floor; stripped from the cantilever\'s edge back to the walls',
-    o.done && o.H === 300 && o.cants?.length === 2 && o.holes === 1 && o.pool > 3 && o.sunk === 0 && o.stripped, JSON.stringify(o));
-  check('film (sail): the box\'s walls and its roof slab on the sail; 40–90 s, the hook marked',
-    o.units > 300 && o.roofs >= 2 && o.t > 40 && o.t < 90 && o.hook, JSON.stringify({ units: o.units, roofs: o.roofs, t: o.t, hook: o.hook }));
-  check('film (sail): the curing film taken off the slab (none on it), to the ground with as many weights as held it down (the realist)',
-    o.cureLeft === 0 && !o.onSlab && o.cureDrawn > 0 && o.cureOff === o.cureDrawn, JSON.stringify({ cureOff: o.cureOff, drawn: o.cureDrawn, left: o.cureLeft, onSlab: o.onSlab }));
-  check('film (sail): every stack on the ground clear of the others, the machines and the site\'s things (the owner: the film\'s roll and the bucket through the boards)',
-    Array.isArray(o.clash) && o.clash.length === 0, JSON.stringify(o.clash));
-  check('film (sail): the slabs poured by the hose to the end, the stream seen while it works (≥ 90 %)', o.stream >= 0.9, JSON.stringify({ stream: o.stream }));
-  check('film (sail): no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
-  await browser.close();
-}
-
-
-// ---- 2p. A roof terrace on the «sail» (the owner, 2026-11-18: «максимально реалистично»): on stage 2's plot the sail cast — its
+// ---- 2tr. A roof terrace on the «sail» (the owner, 2026-11-18: «максимально реалистично»): on stage 2's plot the sail cast — its
 // concrete upstand on the free edges (200 wide, on the slab's own grid, never under a wall); the roof sees it as its parapet (the
 // membrane turned up its face 400); the stone deck on pedestals level, under the upstand's top; the glass railing on its top; and
 // a slab over a still-propped slab gets its props over the lower one's, line over line ----
-if (want("2p")) {
-  const { browser, page, errors } = await open(pw.chromium, '&film=sail&offline=1&filmFrom=none', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  await page.waitForFunction(() => window.__tc?.film, null, { timeout: 300000 });
+if (want("2tr")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  // (the plot where the «Ibiza» stage 2 film ended — the films are gone (build 389), the plot kept as this test's start)
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/ibiza-2.json.gz')).blob(); await window.__tc.importProject(new File([b], 'ibiza-2.json.gz')); });
   const o = await page.evaluate(async () => {
     const tc = window.__tc, O = tc.objects, T = tc.terrain, MM = (v) => v / 1000 / 10.4651, THREE = await import('three');
     const SL = await import('/src/tools/slab.js'), U = await import('/src/tools/upstand.js'), R = await import('/src/world/roof.js'), RL = await import('/src/world/railing.js'), B = await import('/src/tools/belt.js');

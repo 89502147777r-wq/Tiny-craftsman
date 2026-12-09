@@ -439,15 +439,17 @@ function step(dt, time, render = true) {
 // the film mode: the director's frame, then the work `speed` times as fast (in steps of a 30th
 // at most), drawn once
 async function startFilm(name) {
-  const [{ Director }, films] = await Promise.all([import('./film/director.js'), import(name === 'stair' ? './film/stairFilm.js' : name === 'sail' ? './film/sailFilm.js' : name === 'exc' ? './film/excFilm.js' : './film/foundFilm.js')]);
-  const script = { found: films.foundFilm, stair: films.stairFilm, sail: films.sailFilm, exc: films.excFilm }[name] || films.foundFilm;   // (the Ibiza stages, in order — the owner, 2026-11-14: the older films are in git before build 308)
+  // (the films: the new format — the owner, 2026-12-08; the «Ibiza» stage films removed, 2026-12-09 — in git before build 389)
+  const FILMS = { exc: () => import('./film/excFilm.js').then((m) => m.excFilm) };
+  const [{ Director }, script] = await Promise.all([import('./film/director.js'), FILMS[name] ? FILMS[name]() : null]);
   if (!script) { app.ui.toast('Нет такого ролика: ' + name); return; }
   app.rig.shake = false;
   // (a back garden: a meadow round the plot, not the construction yard's blocks of flats)
   const place = script.place || 'meadow';   // (the film's own place: rule 3 — worth looking at)
   app.settings.backdrop = place;
   try { await app.backdrop.set(place); } catch (e) { console.warn(e); }
-  app.sfx.unlock?.();
+  // (no sound context here: the start screen makes it — «watch» a live one, «shoot» the offline one; a live one made now loaded
+  // every sound of the game, ~90 MB, and the shooting made its own on top: the owner's phone restarted the game)
   // (what a film needs fetched before its first frame — a machine's model: loading it while the film runs is a still frame)
   // (a stage film starts where the one before ended — the owner: «the same plot, the same records»: that film's last state,
   // made offline once — scripts/film-start.mjs — and shipped with the game)

@@ -73,7 +73,8 @@ export async function recordFilm(app, o = {}) {
   document.body.classList.add('rec');
   app.resize();
   // the sound on the film's clock (a frame's sounds at the frame's start)
-  await app.sfx.offline(MAX + 2, () => Math.max(0, f.t - 1 / fps), RATE);
+  // (the film's own sounds — its list and the day's — not the whole catalogue: the phone's memory; any other the film plays is loaded then)
+  await app.sfx.offline(MAX + 2, () => Math.max(0, f.t - 1 / fps), RATE, f.script?.sounds ? [...f.script.sounds, 'birds', 'wind', 'crickets'] : null);
   // (the pictures the words use: loaded before — a frame does not wait for them)
   await Promise.all(['assets/brand/logo-line-dark.png', 'assets/brand/logo-stack-light.png', ...[...f.el.querySelectorAll('img')].map((m) => m.src)].map((u) => new Promise((r) => { const m = new Image(); m.onload = m.onerror = r; m.src = u; })));
   const out = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
@@ -93,6 +94,7 @@ export async function recordFilm(app, o = {}) {
     for (; ; i++) {
       if (err) throw err;
       app.filmStep(1 / fps, f.t, true);
+      { const w = app.sfx.settle?.(); if (w) await w; }   // (a sound asked for and still loading: it waits, the next frame does not run ahead)
       // the picture (a cut's blur and zoom punch as the director set them on the canvas), then the words
       const lk = f.look || { blur: 0, scale: 1 };
       ctx.filter = lk.blur > 0.2 && 'filter' in ctx ? `blur(${(lk.blur * k).toFixed(1)}px)` : 'none';

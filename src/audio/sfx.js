@@ -16,12 +16,22 @@ export class Sfx {
   _cancel(T) { if (!T) return; if (!this.clock) clearTimeout(T); else T.f = null; }
   // the sound of a film shot frame by frame: an offline context `seconds` long on the film's clock (all the
   // sounds loaded first — none may come too late); render() → the AudioBuffer
-  async offline(seconds, clock, rate = 48000) {
+  // (only the film's own sounds first — `names`; every sound of the game decoded at once was ~90 MB of the tab's memory on top of the
+  // shooting: the owner's phone restarted the game when the recording began. A sound the film asks for that is not loaded yet is
+  // loaded then and put at the moment it was asked for — the offline context is rendered only at the end; the recorder waits
+  // for such loads before the next frame: `settle()`)
+  async offline(seconds, clock, rate = 48000, names = null) {
+    // (a live context made before — a touch, the film's start: closed, its decoded sounds let go)
+    if (this.ctx && !(this.ctx instanceof OfflineAudioContext)) { for (const L of this.loops.values()) { try { L.src.stop(); } catch { /* stopped */ } } this.ctx.close?.().catch(() => {}); }
     this.ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
-    this.clock = clock; this.buf.clear(); this.loops.clear(); this._last = {};
+    this.clock = clock; this.buf.clear(); this.loops.clear(); this._last = {}; this._inflight = new Set();
     this._chain();
-    await Promise.all(Object.keys(SOUNDS).map((n) => this._load(n)));
+    await Promise.all((names || Object.keys(SOUNDS)).filter((n) => SOUNDS[n]).map((n) => this._load(n)));
   }
+  // the loads still on their way (the shooting waits for them: a sound is never late)
+  settle() { return this._inflight?.size ? Promise.all([...this._inflight]) : null; }
+  // the film shot: its decoded sounds let go (the phone's memory, before the mp4 is made)
+  offlineDone() { this.buf.clear(); this.loops.clear(); this._timers.length = 0; this._inflight = null; }
   _chain() {
     this.master = this.ctx.createGain(); this.master.gain.value = 0.8;
     // (a gentle limiter: many sounds at once do not clip)
@@ -39,7 +49,7 @@ export class Sfx {
     // (the sounds most heard come first; the rest after them, quietly in the background)
     const first = ['shovel_dig', 'soil_dump', 'brick', 'block', 'tap', 'click', 'mallet', 'birds'];
     for (const n of first) this._load(n);
-    setTimeout(() => { for (const n of Object.keys(SOUNDS)) this._load(n); }, 2500);
+    setTimeout(() => { if (!this.clock) for (const n of Object.keys(SOUNDS)) this._load(n); }, 2500);   // (not when a film is being shot meanwhile: its own sounds only)
   }
   // the camera: what is near it is loud (set every frame)
   listen(pos) {
@@ -56,8 +66,9 @@ export class Sfx {
     const S = SOUNDS[name];
     if (!S || this.buf.has(name) || !this.ctx) return this.buf.get(name);
     const p = Promise.all(S.f.map((f) => fetch(`assets/sounds/${f}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f)))).then((a) => new Promise((res, rej) => this.ctx.decodeAudioData(a, res, rej))).catch(() => null)))
-      .then((list) => { const ok = list.filter(Boolean); this.buf.set(name, ok); return ok; });
+      .then((list) => { const ok = list.filter(Boolean); if (this.buf.get(name) === p) this.buf.set(name, ok); return ok; });
     this.buf.set(name, p);
+    if (this._inflight) { this._inflight.add(p); p.finally(() => this._inflight?.delete(p)); }
     return p;
   }
   _ready(name) { const b = this.buf.get(name); return Array.isArray(b) && b.length ? b : null; }
@@ -75,8 +86,17 @@ export class Sfx {
     const now = this.now, gap = opt.gap ?? S.gap ?? 0.05;
     if (now - (this._last[name] ?? -9) < gap) return;
     const list = this._ready(name);
-    if (!list) { this._load(name); return; }
     this._last[name] = now;
+    if (!list) {
+      // (shot frame by frame: loaded now, played at the moment it was asked for)
+      const p = this._load(name);
+      if (this.clock && p?.then) { const ctx = this.ctx; p.then((ok) => { if (ok?.length && this.ctx === ctx) this._start(S, ok, opt, now); }); }
+      else delete this._last[name];
+      return;
+    }
+    return this._start(S, list, opt, now);
+  }
+  _start(S, list, opt, now) {
     const b = list[Math.floor(Math.random() * list.length)];
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
     src.buffer = b; src.playbackRate.value = (opt.rate ?? 1) * (S.rate ?? 1) * (1 + (Math.random() * 2 - 1) * (S.jit ?? 0.06));
