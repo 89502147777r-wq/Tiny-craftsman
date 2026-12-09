@@ -3436,24 +3436,28 @@ if (want("2st")) {
     // struck too early: refused; later: struck
     sw._strip(O.get(st.id)); out.early = !O.get(st.id).stripped;
     O.update(st.id, { pourT: tc.clock - 1e6 }); sw._strip(O.get(st.id)); tc.physJob?.finish(); out.stripped = !!O.get(st.id).stripped;
-    // a ready one: a model fitted to the storey
-    // (the oak has 13 risers: on this 3,66 m storey a 281 mm rise — refused, said why; the timber one, 18 — fits)
+    // (the cage's numbers — the realist 391: chairs ≥ 4 per m², starters at both ends, the heel ≥ 80 mm, no feather edge)
+    { const rr0 = O.get(st.id), N0 = ST.stairNums(rr0), ch = ST.stairChairs(rr0).length, area = N0.w / 1000 * (N0.L - N0.aF) / N0.cs / 1000, bars = ST.stairBars(rr0);
+      out.chairs = +(ch / area).toFixed(1); out.starts = bars.filter((q) => q[3] === 'start').length; out.heel = Math.round(Math.max(0, ...ST.stairProfile(rr0).filter((q) => Math.abs(q[0] - N0.aF) < 1).map((q) => q[1])));
+      // (the side boards 30 over each nosing; every telescopic prop 1,6–3,6 m)
+      const F0 = ST.stairForm(rr0); out.sides = F0.filter((q) => q.kind === 'side').length; out.risersAfter = F0.filter((q) => q.kind === 'riser').length >= N0.n - 1; }
+    // (the oak has 13 risers: on this 3,66 m storey — refused, said for what storey it is made; a ready one goes in only under a struck
+    // slab; on a 3,0 m storey the timber one (18) fits, scaled ≤ ±10 %)
     O.remove(st.id); Object.assign(tc.settings, { stairKind: 'ready', stairModel: 'oak' }); out.oakWhy = sw.plan(p).why || null;
-    tc.settings.stairModel = 'wood'; await sw.V.models.load('wood');
-    const R = sw.plan(p), RN = ST.stairNums(R.rec); out.ready = { why: R.why, n: R.rec.n, h: Math.round(RN.h), g: RN.g, k2: Math.round(2 * RN.h + RN.g) };
+    Object.assign(tc.settings, { stairModel: 'wood', stairH: 3000 }); await sw.V.models.load('wood');
+    const p2 = new THREE.Vector3(MM(-3500), T.heightAt(MM(-3500), MM(1000)), MM(1000));
+    const R = sw.plan(p2), RN = ST.stairNums(R.rec); out.ready = { why: R.why, n: R.rec.n, h: Math.round(RN.h), g: RN.g, k2: Math.round(2 * RN.h + RN.g), kx: +(RN.g / 257).toFixed(3), ky: +(RN.H / 3000).toFixed(3) };
     sw._ready(R); tc.physJob?.finish(); const rr = O.all('stair')[0]; out.readyRec = rr?.kind === 'ready' && rr.model === 'wood';
-    // (its run stretched to its going: the model's top step at the well's edge)
-    { const N2 = ST.stairNums(rr), tp = ST.stairPoint(rr, N2.L, N2.H, 0), [s0, t0, s1, t1] = b.holes.at(-1).map((v) => v * b.c), ts = (tp.x - b.o[0]) * b.u[0] + (tp.z - b.o[1]) * b.u[1], tt = -(tp.x - b.o[0]) * b.u[1] + (tp.z - b.o[1]) * b.u[0];
-      out.readyEdge = Math.round(Math.min(Math.abs(ts - s0), Math.abs(ts - s1), Math.abs(tt - t0), Math.abs(tt - t1)) / MM(1)); }
     tc.wallView.stairs.update(O); const it = tc.wallView.stairs.items.get(rr.id); let bb = new THREE.Box3(); if (it) bb.setFromObject(it.g);
-    out.readyTop = Math.round((bb.max.y - (b.top + b.H)) / MM(1)); out.readyBot = Math.round((bb.min.y - rr.y0) / MM(1));
+    out.readyTop = Math.round((bb.max.y - rr.y1) / MM(1)); out.readyBot = Math.round((bb.min.y - rr.y0) / MM(1));
     return out;
   });
   const J = (v) => JSON.stringify(v);
   check('stairs: a touch in the well — the flight under it along its long side, the top riser at its edge (≤ 60 mm), level with the slab\'s top, on the floor; 2h + b 600–640, width from the menu', !o.why && o.edge <= 60 && Math.abs(o.topY) <= 2 && o.floor && o.k2 >= 600 && o.k2 <= 640 && o.w === 1000 && o.n >= 15 && o.n <= 22, J(o));
   check('stairs: the slab over the flight still on its props — none of them through the flight', o.props.all > 20 && o.props.on === 0, J(o.props));
   check('stairs: formwork, then the cage (bars ≥ 100); the hose fills it by volume from the bottom up (half the volume — under half the height), full; struck only once it has the strength', o.form && o.cage && o.bars >= 100 && o.halfFill < 0.5 && o.halfFill > 0.25 && o.fill === 1 && o.early && o.stripped, J(o));
-  check('stairs: a ready one — its own count of steps, made to the storey (rise ≤ 210, the going by 2h + b 600–660 — the run stretched, not the slope steepened): its bottom on the floor (±10 mm), its top step reaching the upper floor (the newel over it ≤ 1,6 m); too few risers for the storey — refused, said why', o.ready && !o.ready.why && o.ready.h <= 210 && o.ready.k2 >= 600 && o.ready.k2 <= 660 && o.readyRec && Math.abs(o.readyBot) <= 10 && o.readyTop >= -20 && o.readyTop <= 1600 && o.readyEdge <= 60 && !!o.oakWhy, J(o));
+  check('stairs: the cage — chairs ≥ 4 per m², starters at both ends (2 bars × 2 legs × each bottom bar), the heel ≥ 80 mm; the side boards; the riser boards — a piece each', o.chairs >= 4 && o.starts >= 20 && o.heel >= 80 && o.sides === 2 && o.risersAfter, J({ chairs: o.chairs, starts: o.starts, heel: o.heel, sides: o.sides }));
+  check('stairs: a ready one — its own count of steps, made to the storey (scaled ≤ ±10 %, rise ≤ 200, 2h + b 600–650): its bottom on the floor (±10 mm), its top step reaching the upper floor (the newel over it ≤ 1,6 m); a model not made for the storey — refused, said why', o.ready && !o.ready.why && o.ready.h <= 200 && o.ready.k2 >= 600 && o.ready.k2 <= 650 && o.ready.kx >= 0.9 && o.ready.kx <= 1.12 && o.readyRec && Math.abs(o.readyBot) <= 10 && o.readyTop >= -20 && o.readyTop <= 1600 && !!o.oakWhy, J(o));
   check('stairs: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }

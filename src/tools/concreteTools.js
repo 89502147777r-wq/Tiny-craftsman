@@ -99,7 +99,7 @@ export class StairChannel {
     this.r = r; this.app = app;
     const N = stairNums(r), P = stairProfile(r), area = (Q) => { let a = 0; for (let i = 0; i < Q.length; i++) { const p = Q[i], q = Q[(i + 1) % Q.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
     // (the volume (litres) under each level, 60 levels: the level from the volume by interpolation)
-    this.H = N.H; this.tab = []; for (let k = 0; k <= 60; k++) { const y = N.H * k / 60; this.tab.push(area(k === 60 ? P : stairClip(P, y)) * N.w / 1e6); }
+    this.H = N.H; this.tab = []; for (let k = 0; k <= 60; k++) { const y = N.H * k / 60; this.tab.push(area(k === 60 ? P : stairClip(P, y, N)) * N.w / 1e6); }
     this.cap = this.tab[60]; this.v = this.volAt(r.fill || 0); this.v0 = this.v;
   }
   volAt(f) { const x = Math.max(0, Math.min(60, f * 60)), i = Math.min(59, Math.floor(x)); return this.tab[i] + (this.tab[i + 1] - this.tab[i]) * (x - i); }
