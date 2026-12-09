@@ -363,6 +363,24 @@ export class Excavator {
   }
   get loaded() { return !!this.bucketP; }
   soilColor(c) { this.soil?.material.color.copy(c); }
+  // the bottom plate by the teeth (world): the teeth and a point of the bottom ~0,35 m back along its outline — its angle to the ground is the
+  // bucket's angle of attack (the realist, 2026-12-09: at the touch 25–40°, the heel ≥ 120–150 mm over the ground — not «stood on its teeth»)
+  bottomWorld() {
+    if (!this.lips) this._section();
+    const M = this._mouthRun; if (!M) return null;
+    if (!this._bottom) {
+      const { hull, s, e } = M, n = hull.length, path = [];
+      for (let k = 0, i = e; k < n; k++, i = (i + 1) % n) { path.push(hull[i]); if (i === s) break; }
+      const teethFirst = Math.hypot(...hull[s]) > Math.hypot(...hull[e]); if (teethFirst) path.reverse();   // (from the teeth along the bottom)
+      const ws = this.bucketP.getWorldScale(new THREE.Vector3()).x || 1, D = R(0.35) / ws;
+      let acc = 0, heel = path[path.length - 1];
+      for (let k = 1; k < path.length; k++) { acc += Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]); if (acc >= D) { heel = path[k]; break; } }
+      this._bottom = [path[0], heel];
+    }
+    this.root.updateMatrixWorld(true); const m = this.bucketP.matrixWorld, x = this.secX ?? this.teeth.x;
+    const t = new THREE.Vector3(x, this._bottom[0][0], this._bottom[0][1]).applyMatrix4(m), h = new THREE.Vector3(x, this._bottom[1][0], this._bottom[1][1]).applyMatrix4(m);
+    return { t, h, ang: Math.atan2(h.y - t.y, Math.hypot(h.x - t.x, h.z - t.z)) };   // (ang > 0: the heel higher than the teeth)
+  }
   teethWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.copy(this.teeth).applyMatrix4(this.bucketP.matrixWorld); }
   mouthWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.copy(this.mouth).applyMatrix4(this.bucketP.matrixWorld); }
   // the points that may not go into the ground: the bucket's shell (not its teeth) and the stick's end

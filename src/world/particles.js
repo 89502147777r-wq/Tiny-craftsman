@@ -43,6 +43,8 @@ export class SoilParticles {
     // (bits of their own colour — concrete crumbs: a plain grey stone material, not the soil photo the clods are drawn with)
     this.grit = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, envMapIntensity: 0.3 }), 1500);
     this.grit.castShadow = true; this.grit.receiveShadow = true; this.grit.frustumCulled = false; this.grit.count = 0;
+    // (its instance colours made now: made after its first draw, the shader had none — every bit came out white: clods of sand in a truck, 2026-12-09)
+    for (const M of [this.mesh, this.clods, this.grit]) if (!M.instanceColor) M.setColorAt(0, new THREE.Color(1, 1, 1));
     this._seenVersion = -1;
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._e = new THREE.Euler();
   }
