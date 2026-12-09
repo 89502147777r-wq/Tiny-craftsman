@@ -70,17 +70,28 @@ export class StairWork {
       const { b, rect } = W, [s0, t0, s1, t1] = rect, alongS = s1 - s0 >= t1 - t0;
       // the long side of the well: the run; the top step at the short edge nearer the finger (↻ — the other one)
       const mid = [(s0 + s1) / 2, (t0 + t1) / 2], near = alongS ? (W.sp < mid[0] ? s0 : s1) : (W.tp < mid[1] ? t0 : t1), far = alongS ? (near === s0 ? s1 : s0) : (near === t0 ? t1 : t0);
-      const topE = flip ? far : near, up = Math.sign(topE - (alongS ? mid[0] : mid[1])) || 1;
-      const [ex, ez] = alongS ? toWorld(b, topE, mid[1]) : toWorld(b, mid[0], topE);
-      const ux0 = alongS ? b.u[0] * up : -b.u[1] * up, uz0 = alongS ? b.u[1] * up : b.u[0] * up;
+      // (the foot must land on the floor: the edge nearer the finger first (↻ — the other one); if the flight's foot there is off the
+      // floor (through a wall, past the slab under it), the other edge)
+      const at0 = (E) => {
+        const up = Math.sign(E - (alongS ? mid[0] : mid[1])) || 1, [ex, ez] = alongS ? toWorld(b, E, mid[1]) : toWorld(b, mid[0], E);
+        return { ex, ez, ux0: alongS ? b.u[0] * up : -b.u[1] * up, uz0: alongS ? b.u[1] * up : b.u[0] * up };
+      };
       const across = (alongS ? t1 - t0 : s1 - s0) / S, w = Math.min(this.width, Math.round((across - 60) / 10) * 10);
-      const y1 = b.top + b.H, y0 = this.floorAt(ex - ux0 * MM(1500), ez - uz0 * MM(1500), b.top);   // (the floor under the flight's lower part)
-      const H = y0 == null ? this.height : (y1 - y0) / S, F = this._fit(H, w), L = (F.n - 1) * F.g;
+      const y1 = b.top + b.H;
+      const cand = (flip ? [far, near] : [near, far]).map((E) => {
+        const c = at0(E), y0 = this.floorAt(c.ex - c.ux0 * MM(1500), c.ez - c.uz0 * MM(1500), b.top), H = y0 == null ? this.height : (y1 - y0) / S, F = this._fit(H, w), L = (F.n - 1) * F.g;
+        // (every 250 mm from 0,4 of the run to past its foot: one floor, no gap — the pavilion and the ridge stand 0,7 m apart)
+        const footOn = F.spiral || (y0 != null && Array.from({ length: Math.ceil((L * 0.6 + 300) / 250) + 1 }, (_, k) => Math.min(L + 150, L * 0.4 + k * 250)).every((d) => { const y = this.floorAt(c.ex - c.ux0 * MM(d), c.ez - c.uz0 * MM(d), b.top); return y != null && Math.abs(y - y0) < MM(30); }));
+        return { ...c, y0, H, F, L, footOn };
+      });
+      const C = cand.find((c) => c.footOn) || cand[0], { ex, ez, ux0, uz0, y0, H, F, L } = C;
       // (a spiral: its post in the well's middle, arriving toward the edge)
       const [cx, cz] = toWorld(b, mid[0], mid[1]), at = F.spiral ? [cx, cz] : [ex - ux0 * MM(L), ez - uz0 * MM(L)];
       if (F.spiral && Math.min(s1 - s0, t1 - t0) / S < F.D + 50) why = T(`Проём мал для винтовой Ø${dec(F.D / 1000, 1)} м — нужен ${F.D + 100} × ${F.D + 100} мм`, `The well is small for a Ø${dec(F.D / 1000, 1)} m spiral — ${F.D + 100} × ${F.D + 100} mm needed`);
       rec = { ...base, x: +at[0].toFixed(6), z: +at[1].toFixed(6), dir: [+ux0.toFixed(6), +uz0.toFixed(6)], y0: y0 ?? y1 - MM(H), y1, n: F.n, g: F.g, w: F.w, slabT: Math.round(b.H / S), slab: b.id };
+      why = why || F.why || null;
       if (why) { /* (said) */ } else if (y0 == null) why = T('Под лестницей нет залитого пола — сначала бетон внизу (плита, перекрытие)', 'No cast floor under the stair — the concrete below first (a slab, a floor)');
+      else if (!C.footOn) why = T(`Марш ${dec(L / 1000, 1)} м не помещается: его низ — за полом (стена, край плиты) с обеих сторон проёма. Проём длиннее, ступени круче или Г-образная`, `The ${dec(L / 1000, 1)} m flight does not fit: its foot is off the floor (a wall, the slab's edge) on both sides of the well. A longer well, steeper steps or an L-stair`);
       else if (!F.spiral && rec.w < STAIR.width[0] - 0.5 && this.kind !== 'ready') why = T(`Проём узкий: марш ${w} мм — нужно не меньше ${STAIR.width[0]}; расширьте проём`, `The well is narrow: the flight ${w} mm — at least ${STAIR.width[0]}; widen the well`);
       else {
         // the headroom: from each nosing to the slab's soffit over it (outside the well), at least 2,0 m
@@ -98,6 +109,7 @@ export class StairWork {
       if (flip) { ux = -ux; uz = -uz; }
       rec = { ...base, x: +p.x.toFixed(6), z: +p.z.toFixed(6), dir: [ux, uz], y0: y0 ?? p.y, y1: (y0 ?? p.y) + MM(H), n: F.n, g: F.g, w: F.w, slabT: 200 };
       if (y0 == null) why = T('Лестница — на залитый пол: сначала бетон', 'A stair goes on a cast floor: the concrete first');
+      else if (F.why) why = F.why;
       else note = T(' Над ней нет перекрытия с проёмом — марш повиснет консолью: сначала перекрытие и проём («Монолит → Перекрытие», «Проём»).', ' No slab with a well over it — the flight would hang as a cantilever: the slab and its well first.');
       void L;
     }
@@ -108,11 +120,18 @@ export class StairWork {
   // the steps for a storey H (mm): the sliders' rise and going — or a ready model's own count, scaled to the storey
   _fit(H, w) {
     if (this.kind !== 'ready') return { n: Math.max(3, Math.round(H / this.rise)), g: this.going, w };
-    const M = STAIR_MODELS[this.model], k = H / 1000 / M.H;
-    return { n: M.risers, g: Math.round((M.going || 0.25) * k * 1000), w: Math.round((M.width || 1) * 1000), spiral: !!M.spiral, D: Math.round((M.D || 0) * k * 1000) };
+    // a ready stair is made to the storey: its rise = H / its risers, its going by the step rule 2h + b ≈ 630 (the run
+    // stretched, not the slope steepened — the oak at 3 m scaled whole gave 223 / 256, 2h + b = 702); too few risers — said
+    const M = STAIR_MODELS[this.model], n = M.risers, h = H / n, lim = M.spiral ? 230 : 210;
+    const g = M.spiral ? 0 : Math.round(Math.min(300, Math.max(220, 630 - 2 * h)) / 5) * 5;
+    const why = h > lim ? T(`«${M.name}» — ${n} подъёмов: на этаж ${dec(H / 1000, 2)} м подъём ${Math.round(h)} мм > ${lim}; она — для этажа до ${dec(n * lim / 1000, 2)} м. Возьмите другую или бетонную`,
+      `«${M.en}» has ${n} risers: for a ${dec(H / 1000, 2)} m storey the rise is ${Math.round(h)} mm > ${lim}; it suits a storey up to ${dec(n * lim / 1000, 2)} m. Pick another or a cast one`) : null;
+    return { n, g, w: Math.round((M.width || 1) * 1000), spiral: !!M.spiral, D: Math.round((M.D || 0) * 1000), why };
   }
   // what the numbers are: «17 × 171, проступь 280, 2h + b = 622»
   words(r) {
+    const M = r.kind === 'ready' ? STAIR_MODELS[r.model] : null;
+    if (M?.spiral) { const N = stairNums(r); return T(`винтовая Ø${dec(M.D, 2)} м, ${N.n} × ${Math.round(N.h)} мм`, `spiral Ø${dec(M.D, 2)} m, ${N.n} × ${Math.round(N.h)} mm`); }
     const N = stairNums(r), k = 2 * N.h + N.g, ok = k >= 600 && k <= 640 ? '' : T(' (удобно 600–640)', ' (comfortable 600–640)');
     return T(`${N.n} × ${Math.round(N.h)} мм, проступь ${N.g}, 2h + b = ${Math.round(k)}${ok}, ширина ${r.w}, марш ${dec(N.L / 1000, 2)} м`, `${N.n} × ${Math.round(N.h)} mm, going ${N.g}, 2h + b = ${Math.round(k)}${ok}, width ${r.w}, run ${dec(N.L / 1000, 2)} m`);
   }

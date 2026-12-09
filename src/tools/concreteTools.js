@@ -94,7 +94,7 @@ class ColumnChannel {
   }
 }
 // a cast stair's formwork (stair.js): filled from the bottom step up — its level found from the volume poured
-class StairChannel {
+export class StairChannel {
   constructor(app, r) {
     this.r = r; this.app = app;
     const N = stairNums(r), P = stairProfile(r), area = (Q) => { let a = 0; for (let i = 0; i < Q.length; i++) { const p = Q[i], q = Q[(i + 1) % Q.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };

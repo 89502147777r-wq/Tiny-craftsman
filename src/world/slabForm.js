@@ -3,6 +3,8 @@ import { MODEL_SCALE } from '../config.js';
 import { toWorld, toFrame, cellAt, plan, beltContains } from '../tools/belt.js';
 import { SLAB, isSlab, slabForm, deckOf } from '../tools/slab.js';
 import { variant } from './assets.js';
+import { stairNums } from './stair.js';
+import { STAIR_MODELS } from './stairModels.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // The formwork under a floor slab (slab.js): the deck of film-faced plywood, the timber
@@ -99,7 +101,8 @@ export class SlabFormView {
       } else for (const [s0, t0, s1, t1] of F.deck) for (let s = s0; s < s1 - MM(1); s += SH[0]) for (let t = t0; t < t1 - MM(1); t += SH[1]) items.push({ k: 'deck', r: [s, t, Math.min(s1, s + SH[0]), Math.min(t1, t + SH[1])] });
       const cut = (list, yTop, L) => { for (const [s0, t0, s1, t1, tim] of list) { const len = Math.hypot(s1 - s0, t1 - t0), n = Math.max(1, Math.ceil(len / L)); for (let q = 0; q < n; q++) items.push({ k: 'beam', r: [s0 + (s1 - s0) * q / n, t0 + (t1 - t0) * q / n, s0 + (s1 - s0) * (q + 1) / n, t0 + (t1 - t0) * (q + 1) / n], yTop, tim: !!tim }); } };
       cut(F.sec, F.yDeck, MM(2450)); cut(F.prim, F.ySec, MM(3900));
-      for (const [x, z, f0, top, alongT] of F.props) items.push({ k: 'prop', x, z, f0, top, sy: alongT ? Math.PI / 2 : 0 });
+      const onStair = stairFoot(this.stairs?.() || []);
+      for (const [x, z, f0, top, alongT] of F.props) if (!onStair(x, z)) items.push({ k: 'prop', x, z, f0, top, sy: alongT ? Math.PI / 2 : 0 });
       // a piece at rest where it stands: its place [x, y, z] (the deck sheet's / beam's middle, the prop's foot)
       for (const it of items) {
         if (it.k === 'prop') { it.at = [it.x, it.f0, it.z]; continue; }
@@ -377,4 +380,15 @@ export function floorUnder(terrain, belts) {
     }
     return h;
   };
+}
+
+// the plan of the stairs (their flights, the formwork's sides, a spiral's circle): (x, z) => on one of them
+function stairFoot(stairs) {
+  const fs = stairs.map((r) => {
+    const M = r.kind === 'ready' ? STAIR_MODELS[r.model] : null;
+    if (M?.spiral) return (x, z) => Math.hypot(x - r.x, z - r.z) < MM(M.D * 500 + 150);
+    const N = stairNums(r), [ux, uz] = r.dir;
+    return (x, z) => { const dx = x - r.x, dz = z - r.z, a = (dx * ux + dz * uz) / MM(1), b = (dz * ux - dx * uz) / MM(1); return a > -200 && a < N.L + 200 && Math.abs(b) < r.w / 2 + 200; };
+  });
+  return (x, z) => fs.some((f) => f(x, z));
 }

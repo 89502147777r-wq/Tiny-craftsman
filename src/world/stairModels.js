@@ -5,8 +5,8 @@ import { loadModel } from './machines/models.js';
 // Ready stairs (the «Готовая» tab, the foreman 2026-12-09: put in at the finishing stage, onto the finished floor, fixed to
 // it by angles and anchors and at the top to the slab's edge by a steel plate): Sketchfab models, CC BY (CREDITS.md),
 // prepared offline (metres; a straight one — its first riser at the origin, up along +x, across z; a spiral one —
-// its post at the origin, its top tread toward +x). Fitted to the storey: scaled to its height (the run with it, the
-// slope kept), set on the floor at the foot.
+// its post at the origin, its top tread toward +x). Fitted to the storey: its height scaled to it, its run to the
+// going by 2h + b ≈ 630 (stairTool `_fit`), the width / diameter as made, set on the floor at the foot.
 //   risers — its own count; H — its floor-to-floor height (m); going (m); width (m); spiral: the diameter (m)
 export const STAIR_MODELS = {
   oak: { name: 'Дубовая на косоурах', en: 'Oak on cut stringers', file: 'stairs/oak', risers: 13, H: 2.69, going: 0.237, width: 0.9,
@@ -30,8 +30,9 @@ export class StairModels {
     const M = STAIR_MODELS[r.model], src = this.got.get(r.model);
     if (!M) return null;
     if (!src) { this.load(r.model); return null; }
-    const g = src.clone(true), k = (r.y1 - r.y0) * MODEL_SCALE / M.H, holder = new THREE.Group(), turn = new THREE.Group();
-    g.scale.set(k / MODEL_SCALE, k / MODEL_SCALE, (M.spiral ? k : 1) / MODEL_SCALE);
+    // the height to the storey; the run to the record's going (a straight one), the width / diameter as made
+    const g = src.clone(true), k = (r.y1 - r.y0) * MODEL_SCALE / M.H, kx = M.spiral ? 1 : (r.g || M.going * 1000) / 1000 / M.going, holder = new THREE.Group(), turn = new THREE.Group();
+    g.scale.set(kx / MODEL_SCALE, k / MODEL_SCALE, 1 / MODEL_SCALE);
     turn.add(g); turn.rotation.y = Math.atan2(-r.dir[1], r.dir[0]); holder.add(turn);
     holder.position.set(r.x, r.y0, r.z);
     g.traverse((o) => { if (o.isMesh) { o.userData.shared = true; o.castShadow = !mat; o.receiveShadow = true; if (mat) o.material = mat; } });
