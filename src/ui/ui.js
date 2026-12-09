@@ -18,6 +18,8 @@ import { PORCH_LAYERS, PORCH_TILES, CANOPIES } from '../world/porch.js';
 import { FLIGHTS, FLIGHT_TEMPS } from '../world/facadeLights.js';
 import { COURSES, COL_TYPES, courseH, minCourses } from '../world/columns.js';
 import { COL_TABS, DIRS, TYPE_NAMES } from '../tools/columnTool.js';
+import { STAIR_TABS } from '../tools/stairTool.js';
+import { STAIR_MODELS } from '../world/stairModels.js';
 import { LAWN_LAYERS2 } from '../tools/lawnTool.js';
 import { F2_TABS } from '../tools/fenceTool.js';
 import { RAIL_SECS } from '../world/fence2.js';
@@ -715,6 +717,23 @@ export class UI {
         })(), null, C('', has('fence'), () => lay({ wallKind: 'fence' })))),
         hid(G('land', 'Благоустройство', [G('path', 'Дорожка', paths, null, C('', has('land') && !isLawn, () => lset({}))), G('lawn', 'Газон', lawn, null, C('', has('land') && isLawn, () => gset({}))), G('plants', 'Растения', [['tree', 'Деревья'], ['bush', 'Кустарники'], ['flower', 'Цветы и клумбы'], ['pot', 'В кашпо']].map(([gq, gn]) => { const ks = Object.entries(PLANTS).filter(([, P]) => P.grp === gq); return G('pl' + gq, gn, ks.map(([q, P]) => C(P.name, has('land') && lw.what === 'plant' && lw.plantKind === q, () => lay({ wallKind: 'land', landWhat: 'plant', plantKind: q }))), null, C('', has('land') && lw.what === 'plant' && PLANTS[lw.plantKind].grp === gq, () => lay({ wallKind: 'land', landWhat: 'plant', plantKind: ks[0][0] }))); }), null, C('', has('land') && lw.what === 'plant' && !PLANTS[lw.plantKind].light, () => lay({ wallKind: 'land', landWhat: 'plant', plantKind: 'tree' }))), G('lights', 'Освещение', [['path', 'У дорожки'], ['accent', 'Подсветка'], ['deco', 'Декоративные'], ['post', 'Фонарные столбы']].map(([gq, gn]) => { const ks = Object.entries(PLANTS).filter(([, P]) => P.lgrp === gq); return G('li' + gq, gn, ks.map(([q, P]) => C(P.name, has('land') && lw.what === 'plant' && lw.plantKind === q, () => lay({ wallKind: 'land', landWhat: 'plant', plantKind: q }))), null, C('', has('land') && lw.what === 'plant' && PLANTS[lw.plantKind].lgrp === gq, () => lay({ wallKind: 'land', landWhat: 'plant', plantKind: ks[0][0] }))); }), null, C('', has('land') && lw.what === 'plant' && !!PLANTS[lw.plantKind].light, () => lay({ wallKind: 'land', landWhat: 'plant', plantKind: 'bollard' }))), del()], null, C('', has('land'), () => lay({ wallKind: 'land' })))),
         dpcG,
+        // (the stairs — the owner, 2026-12-09: a tab of the walls; cast (its sizes, its stages) or a ready model)
+        (() => {
+          const sw = wt.stair, sk = (o) => lay({ wallKind: 'stair', ...o }), on = has('stair'), ST = sw.stage, cast = sw.kind === 'conc';
+          const flip = C('↻ Другая сторона', !!s.stairFlip, () => set({ stairFlip: !s.stairFlip }));
+          return G('stair', 'Лестница', [
+            G('stairC', 'Бетонная', [
+              G('stsize', 'Размеры', [flip], null, C('', on && cast && ST === 'size', () => sk({ stairKind: 'conc', stairStage: 'size' }))),
+              ...STAIR_TABS.map(([k, l], i) => C(`${i + 1} · ${l}`, on && cast && ST === k, () => sk({ stairKind: 'conc', stairStage: k }))),
+              C('Удалить', on && cast && ST === 'del', () => sk({ stairKind: 'conc', stairStage: 'del' }), 'warn'),
+            ], null, C('', on && cast, () => sk({ stairKind: 'conc' }))),
+            G('stairR', 'Готовая', [
+              ...Object.entries(STAIR_MODELS).map(([k, M]) => C(M.name, on && !cast && sw.model === k, () => sk({ stairKind: 'ready', stairModel: k }))),
+              flip,
+              C('Удалить', on && !cast && ST === 'del', () => sk({ stairKind: 'ready', stairStage: 'del' }), 'warn'),
+            ], null, C('', on && !cast, () => sk({ stairKind: 'ready' }))),
+          ], null, C('', on, () => sk({})));
+        })(),
         G('masonry', 'Кладка', masonry, null, C('', has('block', 'brick', 'ublock', 'cinder'))),
         G('lintel', 'Перемычки', [K('lintel', 'Готовая перемычка'), K('lform', 'Опалубка перемычки'), K('prop', 'Подпорка'), K('ucage', 'Каркас')], null, C('', has('lintel', 'lform', 'prop', 'ucage'))),
         G('mono', 'Монолит', [K('belt', 'Опалубка пояса'), K('studs', 'Шпильки'), G('slab', 'Перекрытие', [C('По контуру стен', has('slab') && s.slabShape !== 'solid', () => lay({ wallKind: 'slab', slabShape: 'walls' })), C('Прямоугольником', has('slab') && s.slabShape === 'solid', () => lay({ wallKind: 'slab', slabShape: 'solid' })), C('Свес с одной стороны', has('slab') && s.slabSides !== 'all', () => lay({ wallKind: 'slab', slabSides: 'one' })), C('Свес со всех сторон', has('slab') && s.slabSides === 'all', () => lay({ wallKind: 'slab', slabSides: 'all' })), C('Скруглить все углы', has('slab') && s.slabRoundSides !== 'one', () => lay({ wallKind: 'slab', slabRoundSides: 'all' })), C('Скруглить угол касанием', has('slab') && s.slabRoundSides === 'one', () => lay({ wallKind: 'slab', slabRoundSides: 'one' }))], null, K('slab', 'Перекрытие')), K('upstand', 'Парапет')], null, C('', has('belt', 'studs', 'slab', 'upstand'))),
@@ -788,6 +807,7 @@ export class UI {
     if (this._fenceSlider(el)) return;
     if (this._pathSliders(el)) return;
     if (this._colSliders(el)) return;
+    if (this._stairSliders(el)) return;
     if (this._slabSlider(el)) return;
     if (this._upSlider(el)) return;
     const o = app.tool === 'mark' ? app.markTool.rec : null;
@@ -859,6 +879,32 @@ export class UI {
     const r = $('p-up-r'), v = app.settings.upstandH || 600;
     if (document.activeElement !== r && +r.value !== v) r.value = v;
     $('p-up').textContent = out(v);
+    return true;
+  }
+
+  // «Лестница → Бетонная → Размеры»: the rise, the going, the width, the waist (and the storey's height for a stair with no slab over it)
+  _stairSliders(el) {
+    const app = this.app, sw = app.wallTool?.stair, on = app.tool === 'wall' && sw && app.settings.wallKind === 'stair' && sw.kind === 'conc' && this.navLevel === 'chips' && this.navPath.includes('stsize');
+    if (!on) { if (this._paramKey === 'stair') { this._paramKey = null; el.hidden = true; } return false; }
+    const en = LANG === 'en', mm = en ? 'mm' : 'мм';
+    const specs = [
+      { k: 'stairRise', t: en ? 'Rise' : 'Высота ступени', min: 150, max: 200, step: 5, v: () => sw.rise, out: (v) => `${v} ${mm} (2h + b = ${2 * v + sw.going})` },
+      { k: 'stairGoing', t: en ? 'Going' : 'Проступь', min: 250, max: 320, step: 10, v: () => sw.going, out: (v) => `${v} ${mm}` },
+      { k: 'stairW', t: en ? 'Width' : 'Ширина марша', min: 800, max: 1400, step: 50, v: () => sw.width, out: (v) => `${v} ${mm}` },
+      { k: 'stairT', t: en ? 'Waist' : 'Толщина марша', min: 120, max: 220, step: 10, v: () => sw.waist, out: (v) => `${v} ${mm}` },
+      { k: 'stairH', t: en ? 'Storey (no slab over)' : 'Этаж (без плиты над)', min: 2400, max: 3600, step: 50, v: () => sw.height, out: (v) => `${v} ${mm}` },
+    ];
+    el.hidden = false;
+    if (this._paramKey !== 'stair') {
+      this._paramKey = 'stair';
+      el.innerHTML = specs.map((q, i) => `<label data-notr><span>${q.t}</span> <output id="p-s${i}"></output><input id="p-s${i}-r" type="range" min="${q.min}" max="${q.max}" step="${q.step}"></label>`).join('');
+      specs.forEach((q, i) => {
+        const r = $(`p-s${i}-r`);
+        r.addEventListener('input', () => { app.settings[q.k] = +r.value; $(`p-s${i}`).textContent = q.out(+r.value); });
+        r.addEventListener('change', () => { app.settings[q.k] = +r.value; app.applySettings?.(); this.refresh(); });
+      });
+    }
+    specs.forEach((q, i) => { const r = $(`p-s${i}-r`); if (document.activeElement !== r && +r.value !== q.v()) r.value = q.v(); $(`p-s${i}`).textContent = q.out(q.v()); });
     return true;
   }
 

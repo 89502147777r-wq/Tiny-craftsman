@@ -1,3 +1,4 @@
+import { StairWork } from './stairTool.js';
 import * as THREE from 'three';
 import { MODEL_SCALE, K, KT } from '../config.js';
 import { KINDS, OPENINGS, axis, rows, rowY, course, slotPose, wallState, taken, cutName, openingRows, beddable, layable, palletStock, level, topY } from '../world/walls.js';
@@ -83,11 +84,12 @@ export class WallTool {
     this.col = new ColumnWork(app);
     this.proof = new PitchedWork(app);
     this.rwin = new RoofWindowWork(app);
-    this.dpc = new DpcWork(app);   // (the damp-proof course rolled out before the first course — dpcTool.js)
+    this.dpc = new DpcWork(app);
+    this.stair = new StairWork(app);   // (the stairs: cast or ready — stairTool.js)   // (the damp-proof course rolled out before the first course — dpcTool.js)
     // the works this tool does besides the masonry, by the menu's «wallKind»: each has down / move / up
     // (a finger on its own work), status, and some: carryMove / carryDrop (a piece from the tray),
     // interrupt, update, remove. The masonry itself (blocks, bricks, lintels…) is this file's.
-    this.works = { roof: this.roof, facade: this.facade, blind: this.blind, pool: this.pool, land: this.land, fence: this.fence, ext: this.ext, column: this.col, proof: this.proof, rwin: this.rwin, siteprop: this.prop, dpc: this.dpc };
+    this.works = { roof: this.roof, facade: this.facade, blind: this.blind, pool: this.pool, land: this.land, fence: this.fence, ext: this.ext, column: this.col, proof: this.proof, rwin: this.rwin, siteprop: this.prop, dpc: this.dpc, stair: this.stair };
     this.mode = 'lay';
     this.drag = null;
     // the tray of blocks in the corner of the screen: drag a block out of it onto a wall
@@ -149,7 +151,7 @@ export class WallTool {
     }
   }
 
-  get busy() { return !!this.drag || !!this.carry || !!this.rowDrag || !!this.rowJob || [this.pool, this.land, this.ext, this.col, this.fence, this.dpc].some((w) => this._held(w)) || this.dpc.busy; }
+  get busy() { return !!this.drag || !!this.carry || !!this.rowDrag || !!this.rowJob || [this.pool, this.land, this.ext, this.col, this.fence, this.dpc, this.stair].some((w) => this._held(w)) || this.dpc.busy; }
   // the work under the menu's choice (null: the masonry); a work a finger is on now
   get work() { return this.works[this.kind] || null; }
   // a brick laid now: the facing one's colour (the filler brick has none — «Кирпич» → «Забутовочный» / «Облицовочный»)
@@ -1572,7 +1574,7 @@ export class WallTool {
       pool: () => this.pool.remove(r.id), path: () => this.land.remove(r.id), lawn: () => this.land.removeLawn(r.id), plant: () => this.land.removePlant(r.id),
       fence: () => (r.v === 2 && app.lastPick?.point ? this.fence.removePart(r, app.lastPick.point) : this.land.removeFence(r.id)),
       porch: () => this.ext.remove(r.id), canopy: () => this.ext.remove(r.id), flight: () => this.ext.remove(r.id),
-      column: () => this.col.remove(r.id), stock: () => app.budget.remove(r.id), proof: () => this.proof.remove(r.id),
+      column: () => this.col.remove(r.id), stair: () => this.stair.remove(r.id), stock: () => app.budget.remove(r.id), proof: () => this.proof.remove(r.id),
     }[r.type] || null;
   }
   _delete(p, e) {

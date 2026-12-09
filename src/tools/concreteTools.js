@@ -1,3 +1,4 @@
+import { stairNums, stairProfile, stairPoint, stairClip } from '../world/stair.js';
 import * as THREE from 'three';
 import { lumpAt, lumpThick, leverOff } from '../world/lumps.js';
 import { PUMP, MODEL_SCALE, CONCRETE } from '../config.js';
@@ -14,7 +15,7 @@ import { isV2, pegXZ, HOLE, HOLE_R, gOf, pourSpot } from '../world/fence2.js';
 import { COL_SECS, secOf, colTop, colBot, axisAt, fillOf, formOn, cageOn, castDone } from '../world/columns.js';
 
 // the concrete cast in place on the walls: a run of U-blocks or a ring beam (or a column's formwork)
-const makeChannel = (app, t) => (t.type === 'fpost' ? new PostChannel(app, t) : t.type === 'column' ? new ColumnChannel(app, t) : t.type === 'belt' ? new BeltChannel(app, t) : t.type === 'blind' ? new BlindChannel(app, t) : new Channel(app, t));
+const makeChannel = (app, t) => (t.type === 'fpost' ? new PostChannel(app, t) : t.type === 'column' ? new ColumnChannel(app, t) : t.type === 'stair' ? new StairChannel(app, t) : t.type === 'belt' ? new BeltChannel(app, t) : t.type === 'blind' ? new BlindChannel(app, t) : new Channel(app, t));
 const topOf = (t) => (t.type === 'fpost' ? t.g + MM_(150) : t.type === 'column' ? colTop(t) : t.type === 'belt' ? t.top + t.H : t.type === 'blind' ? t.g + BLIND.top / 1000 / MODEL_SCALE : t.p[1] + t.s[1] / 2);
 
 const MM_ = (v) => v / 1000 / MODEL_SCALE;
@@ -92,6 +93,35 @@ class ColumnChannel {
     if (full) app.ui?.toast(secOf(this.r).pile ? 'Свая залита до отметки — верх по уровню, выпуски по оси. Бетон набирает прочность, потом «Распалубка» (Фундамент → Колонны и сваи)' : 'Колонна залита до отметки среза — верх ровный, выпуски по оси. Бетон набирает прочность, потом «Распалубка» (Фундамент → Колонны и сваи)');
   }
 }
+// a cast stair's formwork (stair.js): filled from the bottom step up — its level found from the volume poured
+export class StairChannel {
+  constructor(app, r) {
+    this.r = r; this.app = app;
+    const N = stairNums(r), P = stairProfile(r), area = (Q) => { let a = 0; for (let i = 0; i < Q.length; i++) { const p = Q[i], q = Q[(i + 1) % Q.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+    // (the volume (litres) under each level, 60 levels: the level from the volume by interpolation)
+    this.H = N.H; this.tab = []; for (let k = 0; k <= 60; k++) { const y = N.H * k / 60; this.tab.push(area(k === 60 ? P : stairClip(P, y, N)) * N.w / 1e6); }
+    this.cap = this.tab[60]; this.v = this.volAt(r.fill || 0); this.v0 = this.v;
+  }
+  volAt(f) { const x = Math.max(0, Math.min(60, f * 60)), i = Math.min(59, Math.floor(x)); return this.tab[i] + (this.tab[i + 1] - this.tab[i]) * (x - i); }
+  fillOf(v) { let i = 0; while (i < 59 && this.tab[i + 1] < v) i++; const d = this.tab[i + 1] - this.tab[i]; return (i + (d > 0 ? (v - this.tab[i]) / d : 0)) / 60; }
+  has(t) { return t?.id === this.r.id; }
+  at() { return 0; }
+  get full() { return this.v >= this.cap - 1; }
+  room() { return !this.full; }
+  pour(i, l) { this.v = Math.min(this.cap, this.v + l); }
+  step() { return 0; }
+  show(view) { view.stairs?.live.set(this.r.id, { fill: this.full ? 1 : this.fillOf(this.v), t: this.r.pourT ?? this.t0 ?? (this.t0 = this.app.clock) }); }
+  // where the stream lands: on the step the concrete has reached, at its middle
+  point() { const N = stairNums(this.r), f = this.fillOf(this.v), y = N.H * f, k = Math.min(N.n - 2, Math.floor(y / N.h)); return stairPoint(this.r, k * N.g + N.g * 0.5, Math.max(y, k * N.h + 5), 0); }
+  write(app) {
+    app.wallView.stairs?.live.delete(this.r.id);
+    if (this.v <= this.v0 + 0.5) return;
+    const full = this.full, f = full ? 1 : this.fillOf(this.v);
+    app.objects.update(this.r.id, { fill: +Math.min(1, f).toFixed(4), ...(this.r.pourT == null ? { pourT: +app.clock.toFixed(3) } : {}) });
+    app.ui?.toast(full ? (LANG === 'en' ? 'The flight is cast to the top: vibrated step by step, the treads trowelled. It cures 7 days under film; the riser boards come off in 1–2 days, the deck at 70–80 % — «Strike»' : 'Марш залит доверху: провибрирован по ступеням, проступи затёрты. Уход 7 суток под плёнкой; подступенки — через 1–2 суток, днище — при 70–80 % прочности: «Распалубка»')
+      : (LANG === 'en' ? `In the flight: ${Math.round(f * 100)} % — pour on, from the bottom up` : `В марше ${Math.round(f * 100)} % — лейте дальше, снизу вверх`));
+  }
+}
 const _ray = new THREE.Raycaster();
 
 // Concrete work, as on a real slab:
@@ -146,7 +176,7 @@ class ConcreteTool {
     if (!e || !v || e.clientX === undefined) return null;
     _ray.setFromCamera(app.gestures.ndc(e.clientX, e.clientY), app.camera);
     if (cols) { const f = this._postAt(); if (f) return f; }
-    const hit = _ray.intersectObjects([v.ublocks, ...v.ucut.children, v.fill, v.wood, v.beltBoards, ...v.slabForm.decks.children, v.blocks, v.bricks, v.cinders, v.lintels, v.blinds, ...(cols && v.columns ? [v.columns.group] : [])], true)[0];
+    const hit = _ray.intersectObjects([...(v.stairs ? [v.stairs.group] : []), v.ublocks, ...v.ucut.children, v.fill, v.wood, v.beltBoards, ...v.slabForm.decks.children, v.blocks, v.bricks, v.cinders, v.lintels, v.blinds, ...(cols && v.columns ? [v.columns.group] : [])], true)[0];
     // (a ring beam's / a lintel's formwork by its open top: the ray through it, between its boards and clamps, met the deck, the floor
     // under it or nothing it knows — the owner, 2026-11-24: «шланг не видит опалубку»; the first formwork top it crosses on its way)
     { let best = null, bt = hit ? hit.distance + 0.002 : Infinity;
@@ -175,6 +205,12 @@ class ConcreteTool {
       return r;
     }
     if (r?.type === 'belt') return r;
+    // a cast stair's formwork: once its cage is in, until it is full; the stream on the step the concrete has reached
+    if (r?.type === 'stair') {
+      const why = r.kind === 'ready' ? 'Готовую лестницу не заливают' : (r.fill || 0) >= 0.999 ? 'Марш уже залит' : !r.form || r.stripped ? 'Сначала опалубка марша' : !r.cage ? 'Сначала каркас марша («Лестница → Каркас»)' : null;
+      if (why) { if (!this._bSaid) { this._bSaid = true; app.ui?.toast(why); } return null; }
+      return r;
+    }
     // the blind area: once its gravel is down (under the mesh) and it is not paved
     if (r?.type === 'blind') {
       if (!layerSet(r, 'grav').size) { if (!this._bSaid) { this._bSaid = true; app.ui?.toast('Отмостка: бетон — по щебню и сетке, сначала их'); } return null; }
@@ -283,7 +319,7 @@ class ConcreteTool {
 
   abort() {
     if (this.state === 'idle') return false;
-    if (this.uw) { this.uw = null; this.app.wallView.fillLive = this.app.wallView.fillLiveSm = this.app.wallView.beltLive = this.app.wallView.blindLive = null; this.app.wallView.fillDirty = true; this.app.wallView.columns?.live.clear(); }
+    if (this.uw) { this.uw = null; this.app.wallView.fillLive = this.app.wallView.fillLiveSm = this.app.wallView.beltLive = this.app.wallView.blindLive = null; this.app.wallView.fillDirty = true; this.app.wallView.columns?.live.clear(); this.app.wallView.stairs?.live.clear(); }
     this.app.sfx.scrapeStop();
     this.app.particles.flush();
     this.app.journal.cancel();
@@ -358,7 +394,7 @@ export class HoseTool extends ConcreteTool {
     else pump.setStream(false);
     // (a ring beam takes the hose near its pump rate: 37 … 60 l/s; the narrow channel of the
     // U-blocks 8 l/s)
-    const lps = this.uT.type === 'fpost' ? Math.min(8, (app.settings.pump || PUMP[1]) * 300) : this.uT.type === 'column' ? Math.min(20, (app.settings.pump || PUMP[1]) * 300) : isSlab(this.uT) || this.uT.kind === 'pool' || this.uT.type === 'blind' ? (app.settings.pump || PUMP[1]) * (this.uT.type === 'blind' ? 300 : 1000) : this.uT.type === 'belt' ? Math.min(60, (app.settings.pump || PUMP[1]) * 300) : 8;   // (a slab: the pump's whole rate)
+    const lps = this.uT.type === 'fpost' ? Math.min(8, (app.settings.pump || PUMP[1]) * 300) : this.uT.type === 'stair' ? Math.min(30, (app.settings.pump || PUMP[1]) * 300) : this.uT.type === 'column' ? Math.min(20, (app.settings.pump || PUMP[1]) * 300) : isSlab(this.uT) || this.uT.kind === 'pool' || this.uT.type === 'blind' ? (app.settings.pump || PUMP[1]) * (this.uT.type === 'blind' ? 300 : 1000) : this.uT.type === 'belt' ? Math.min(60, (app.settings.pump || PUMP[1]) * 300) : 8;   // (a slab: the pump's whole rate)
     const pu = pump.ready ? pump.pulse() : 1;   // (the pump's strokes: a lull, a surge)
     if (!fullHere && !ch.full && (ch.room ? ch.room(i) : ch.h[i] < (ch.brim ? ch.brim(i) : ch.cap) - 2)) { ch.pour(i, lps * dt * pu); this.poured += lps * pu / 1000 * dt / MODEL_SCALE ** 3; }
     else if (this.uT.type === 'column' || this.uT.type === 'fpost') { /* (full: the channel says so when it is written) */ }
@@ -368,9 +404,9 @@ export class HoseTool extends ConcreteTool {
     ch.show(app.wallView);
     return fullHere ? null : ch.point(i);
   }
-  abort() { this.ch = null; this.app.wallView.fillLive = this.app.wallView.fillLiveSm = this.app.wallView.beltLive = this.app.wallView.blindLive = null; this.app.wallView.fillDirty = true; this.app.wallView.columns?.live.clear(); return super.abort(); }
+  abort() { this.ch = null; this.app.wallView.fillLive = this.app.wallView.fillLiveSm = this.app.wallView.beltLive = this.app.wallView.blindLive = null; this.app.wallView.fillDirty = true; this.app.wallView.columns?.live.clear(); this.app.wallView.stairs?.live.clear(); return super.abort(); }
   finish() {
-    if (this.state !== 'idle' && this.ch) { this.ch.write(this.app); this.ch = null; this.app.wallView.fillLive = this.app.wallView.fillLiveSm = this.app.wallView.beltLive = this.app.wallView.blindLive = null; this.app.wallView.fillDirty = true; this.app.wallView.columns?.live.clear(); }
+    if (this.state !== 'idle' && this.ch) { this.ch.write(this.app); this.ch = null; this.app.wallView.fillLive = this.app.wallView.fillLiveSm = this.app.wallView.beltLive = this.app.wallView.blindLive = null; this.app.wallView.fillDirty = true; this.app.wallView.columns?.live.clear(); this.app.wallView.stairs?.live.clear(); }
     super.finish();
   }
 
@@ -529,7 +565,7 @@ export class PailTool extends ConcreteTool {
 
   abort() {
     if (this.state === 'idle') return false;
-    this.ch = null; this.app.wallView.fillLive = this.app.wallView.fillLiveSm = this.app.wallView.beltLive = this.app.wallView.blindLive = null; this.app.wallView.fillDirty = true; this.app.wallView.columns?.live.clear();
+    this.ch = null; this.app.wallView.fillLive = this.app.wallView.fillLiveSm = this.app.wallView.beltLive = this.app.wallView.blindLive = null; this.app.wallView.fillDirty = true; this.app.wallView.columns?.live.clear(); this.app.wallView.stairs?.live.clear();
     this.gear.pailStream = null;
     this.app.journal.cancel();
     this.state = 'idle';

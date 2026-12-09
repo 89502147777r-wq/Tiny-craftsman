@@ -3395,6 +3395,73 @@ if (want("2ex")) {
   await browser.close();
 }
 
+// ---- 2st. Stairs (the owner, 2026-12-09: «лестницу — отдельной вкладкой во вкладке стены: заливка или готовые; у бетонной — размеры,
+// опалубка, каркас; у готовой — несколько готовых 3D-моделей»; the foreman's order and numbers): a slab with a stair well over the
+// pavilion's floor — a touch in the well: the flight stands under it along its long side, the top riser at the well's edge, on the floor;
+// 2h + b in 600–640; formwork → cage → the hose's channel fills it bottom up by volume → struck once it has the strength; a ready model
+// fitted to the storey ----
+if (want("2st")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/ibiza-2.json.gz')).blob(); await window.__tc.importProject(new File([b], 'ibiza-2.json.gz')); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, O = tc.objects, T = tc.terrain, MM = (v) => v / 1000 / 10.4651, THREE = await import('three');
+    const SL = await import('/src/tools/slab.js'), B = await import('/src/tools/belt.js'), ST = await import('/src/world/stair.js'), CT = await import('/src/tools/concreteTools.js');
+    const g = T.heightAt(MM(-9000), MM(9000));
+    const ring = O.all('belt').find((b) => b.kind !== 'pool' && b.kind !== 'slab' && b.top - g > MM(3000) && B.beltContains(b, MM(0), MM(4171 - 150)));
+    const F = SL.findSlab(tc, new THREE.Vector3(0, ring.top + ring.H - MM(20), MM(4021)), null, null, 0, { H: 300, bridge: 6000, cants: [[0, -1, 3000], [-1, 0, 2400]], within: [MM(-5000), MM(-2378), MM(4717), MM(4231)] });
+    const fill = (r) => ({ ...r, lv: r.lv.map(() => r.H / MM(1)), sm: r.lv.map(() => 0.9), fill: 1 });
+    const sl = O.add(fill(F.rec)); const Hh = SL.slabHole(O.get(sl.id), MM(-200), MM(2600), MM(3800), MM(3800), false); if (Hh.patch) O.update(sl.id, Hh.patch);
+    O.update(sl.id, fill(O.get(sl.id)));
+    tc.setTool('wall'); Object.assign(tc.settings, { wallKind: 'stair', stairKind: 'conc', stairStage: 'form', stairFlip: false }); tc.applySettings();
+    const sw = tc.wallTool.stair, cx = MM(1800), cz = MM(3200), p = new THREE.Vector3(cx, T.heightAt(cx, cz), cz);
+    const P = sw.plan(p), r = P.rec, N = ST.stairNums(r), b = O.get(sl.id), out = { why: P.why, note: P.note, n: N.n, h: +N.h.toFixed(1), g: N.g, w: r.w, k2: +(2 * N.h + N.g).toFixed(0) };
+    // the top riser at the well's edge (one of its short sides), the foot on the floor's concrete
+    const top = ST.stairPoint(r, N.L, N.H, 0), [s0, t0, s1, t1] = b.holes.at(-1).map((v) => v * b.c), [ts, tt] = [(top.x - b.o[0]) * b.u[0] + (top.z - b.o[1]) * b.u[1], -(top.x - b.o[0]) * b.u[1] + (top.z - b.o[1]) * b.u[0]];
+    out.edge = Math.round(Math.min(Math.abs(ts - s0), Math.abs(ts - s1), Math.abs(tt - t0), Math.abs(tt - t1)) / MM(1));
+    out.topY = Math.round((top.y - (b.top + b.H)) / MM(1)); out.floor = sw.floorAt(r.x + r.dir[0] * MM(300), r.z + r.dir[1] * MM(300), b.top) != null;
+    out.dbg = { x: Math.round(r.x / MM(1)), z: Math.round(r.z / MM(1)), dir: r.dir, y0: Math.round((r.y0 - g) / MM(1)), fs: [0, 500, 1000, 2000, 3000, 4000, 5000].map((d) => { const y = sw.floorAt(r.x + r.dir[0] * MM(d), r.z + r.dir[1] * MM(d), b.top); return y == null ? null : Math.round((y - g) / MM(1)); }) };
+    // the stages, as the finger would
+    sw._form(P); tc.physJob?.finish(); const st = O.all('stair')[0]; out.form = !!st?.form;
+    // (the slab over it still on its props: none of them through the flight)
+    tc.wallView.dirty = true; for (let i = 0; i < 3; i++) tc.simulate(1 / 30);
+    { const tl = tc.wallView.slabForm.tubeLo, m = new THREE.Matrix4(), q = new THREE.Vector3(); let on = 0, all = 0;
+      for (let i = 0; i < tl.count; i++) { tl.getMatrixAt(i, m); q.setFromMatrixPosition(m); all++; const dx = q.x - r.x, dz = q.z - r.z, a = (dx * r.dir[0] + dz * r.dir[1]) / MM(1), bb = (dz * r.dir[0] - dx * r.dir[1]) / MM(1); if (a > -100 && a < N.L + 100 && Math.abs(bb) < r.w / 2 + 100) on++; }
+      out.props = { all, on }; }
+    tc.settings.stairStage = 'cage'; sw._cage(O.get(st.id)); tc.physJob?.finish(); out.cage = !!O.get(st.id).cage;
+    out.bars = ST.stairBars(O.get(st.id)).length;
+    // the hose's channel: by volume, bottom up — half the volume is below half the height (the waist and the lower steps)
+    const ch = new CT.StairChannel(tc, O.get(st.id)); out.cap = +(ch.cap / 1000).toFixed(2);
+    ch.pour(0, ch.cap / 2); out.halfFill = +ch.fillOf(ch.v).toFixed(2); const lp = ch.point(); out.landY = Math.round((lp.y - r.y0) / MM(1));
+    ch.pour(0, ch.cap); ch.write(tc); out.fill = O.get(st.id).fill;
+    // struck too early: refused; later: struck
+    sw._strip(O.get(st.id)); out.early = !O.get(st.id).stripped;
+    O.update(st.id, { pourT: tc.clock - 1e6 }); sw._strip(O.get(st.id)); tc.physJob?.finish(); out.stripped = !!O.get(st.id).stripped;
+    // (the cage's numbers — the realist 391: chairs ≥ 4 per m², starters at both ends, the heel ≥ 80 mm, no feather edge)
+    { const rr0 = O.get(st.id), N0 = ST.stairNums(rr0), ch = ST.stairChairs(rr0).length, area = N0.w / 1000 * (N0.L - N0.aF) / N0.cs / 1000, bars = ST.stairBars(rr0);
+      out.chairs = +(ch / area).toFixed(1); out.starts = bars.filter((q) => q[3] === 'start').length; out.heel = Math.round(Math.max(0, ...ST.stairProfile(rr0).filter((q) => Math.abs(q[0] - N0.aF) < 1).map((q) => q[1])));
+      // (the side boards 30 over each nosing; every telescopic prop 1,6–3,6 m)
+      const F0 = ST.stairForm(rr0); out.sides = F0.filter((q) => q.kind === 'side').length; out.risersAfter = F0.filter((q) => q.kind === 'riser').length >= N0.n - 1; }
+    // (the oak has 13 risers: on this 3,66 m storey — refused, said for what storey it is made; a ready one goes in only under a struck
+    // slab; on a 3,0 m storey the timber one (18) fits, scaled ≤ ±10 %)
+    O.remove(st.id); Object.assign(tc.settings, { stairKind: 'ready', stairModel: 'oak' }); out.oakWhy = sw.plan(p).why || null;
+    Object.assign(tc.settings, { stairModel: 'wood', stairH: 3000 }); await sw.V.models.load('wood');
+    const p2 = new THREE.Vector3(MM(-3500), T.heightAt(MM(-3500), MM(1000)), MM(1000));
+    const R = sw.plan(p2), RN = ST.stairNums(R.rec); out.ready = { why: R.why, n: R.rec.n, h: Math.round(RN.h), g: RN.g, k2: Math.round(2 * RN.h + RN.g), kx: +(RN.g / 257).toFixed(3), ky: +(RN.H / 3000).toFixed(3) };
+    sw._ready(R); tc.physJob?.finish(); const rr = O.all('stair')[0]; out.readyRec = rr?.kind === 'ready' && rr.model === 'wood';
+    tc.wallView.stairs.update(O); const it = tc.wallView.stairs.items.get(rr.id); let bb = new THREE.Box3(); if (it) bb.setFromObject(it.g);
+    out.readyTop = Math.round((bb.max.y - rr.y1) / MM(1)); out.readyBot = Math.round((bb.min.y - rr.y0) / MM(1));
+    return out;
+  });
+  const J = (v) => JSON.stringify(v);
+  check('stairs: a touch in the well — the flight under it along its long side, the top riser at its edge (≤ 60 mm), level with the slab\'s top, on the floor; 2h + b 600–640, width from the menu', !o.why && o.edge <= 60 && Math.abs(o.topY) <= 2 && o.floor && o.k2 >= 600 && o.k2 <= 640 && o.w === 1000 && o.n >= 15 && o.n <= 22, J(o));
+  check('stairs: the slab over the flight still on its props — none of them through the flight', o.props.all > 20 && o.props.on === 0, J(o.props));
+  check('stairs: formwork, then the cage (bars ≥ 100); the hose fills it by volume from the bottom up (half the volume — under half the height), full; struck only once it has the strength', o.form && o.cage && o.bars >= 100 && o.halfFill < 0.5 && o.halfFill > 0.25 && o.fill === 1 && o.early && o.stripped, J(o));
+  check('stairs: the cage — chairs ≥ 4 per m², starters at both ends (2 bars × 2 legs × each bottom bar), the heel ≥ 80 mm; the side boards; the riser boards — a piece each', o.chairs >= 4 && o.starts >= 20 && o.heel >= 80 && o.sides === 2 && o.risersAfter, J({ chairs: o.chairs, starts: o.starts, heel: o.heel, sides: o.sides }));
+  check('stairs: a ready one — its own count of steps, made to the storey (scaled ≤ ±10 %, rise ≤ 200, 2h + b 600–650): its bottom on the floor (±10 mm), its top step reaching the upper floor (the newel over it ≤ 1,6 m); a model not made for the storey — refused, said why', o.ready && !o.ready.why && o.ready.h <= 200 && o.ready.k2 >= 600 && o.ready.k2 <= 650 && o.ready.kx >= 0.9 && o.ready.kx <= 1.12 && o.readyRec && Math.abs(o.readyBot) <= 10 && o.readyTop >= -20 && o.readyTop <= 1600 && !!o.oakWhy, J(o));
+  check('stairs: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
 // ---- 2tr. A roof terrace on the «sail» (the owner, 2026-11-18: «максимально реалистично»): on stage 2's plot the sail cast — its
 // concrete upstand on the free edges (200 wide, on the slab's own grid, never under a wall); the roof sees it as its parapet (the
 // membrane turned up its face 400); the stone deck on pedestals level, under the upstand's top; the glass railing on its top; and

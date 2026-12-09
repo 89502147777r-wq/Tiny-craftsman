@@ -1,3 +1,4 @@
+import { StairView } from './stair.js';
 import * as THREE from 'three';
 import { boxOf } from '../tools/freeBrick.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -438,9 +439,12 @@ export class WallView {
     this.beltBoards.castShadow = this.beltBoards.receiveShadow = true; this.beltBoards.frustumCulled = false; this.beltBoards.count = 0; this.group.add(this.beltBoards);
     // the formwork under a floor slab: deck, beams, props (slabForm.js)
     this.slabForm = new SlabFormView(this.group, tex);
+    // (a stair under a slab still on its props: no prop through the flight — the props there are left out, as the crew sets them round it)
+    this.slabForm.stairs = () => this.objects.all('stair');
     this.slabForm.boxes = () => this.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);   // (the masonry the slab's props and beams keep off)
     // the cast columns and the piles (columns.js)
     this.columns = new ColumnView(this.group, this.slabForm.plyMat, tex); this.columns.setConcreteUniforms(this.concU);
+    this.stairs = new StairView(this.group, this.columns.mats, makeCastConcreteMaterial(this.concU, { steel: true }));   // (no board joints printed: its risers and sides are cast against single boards and plywood — the realist 391)   // (cast stairs and ready ones — stair.js)
     // the bitumen mastic brushed on any of it (bitumen.js)
     for (const m of [block, brick, this.lintels.material, this.fill.material, this.columns.concMat]) withBitumen(m);
     // corner U-blocks: the side wall cut where the channel across comes in (one mesh each)
@@ -514,6 +518,8 @@ export class WallView {
       if (rec?.type === 'stock' || this._stockIds?.has(id)) { this.dirty = true; return; }
       // (a column cast, or one gone: the frame's faces in «Фасад» change — its cladding — 376; not on every pour step)
       if (rec?.type === 'column' || this._colCast?.has(id)) { const c = !!rec && rec.fill > 0.5; if (c !== !!this._colCast?.get(id)) { (this._colCast || (this._colCast = new Map())).set(id, c); this._faces = null; this.facadeDirty = true; } }
+      // (a stair placed, moved or gone: the props of a slab still on them keep off its plan — not on every pour step)
+      if (rec?.type === 'stair' || this._stairKey?.has(id)) { const k = rec ? [rec.x, rec.z, rec.dir, rec.n, rec.g, rec.w, rec.model].join() : null; if ((this._stairKey ||= new Map()).get(id) !== k) { if (k) this._stairKey.set(id, k); else this._stairKey.delete(id); this.dirty = true; } return; }
       if (rec?.type === 'belt' && this._liftG?.size) this.railDirty = true;   // (a slab over a lift: its stops)
       if (['wall', 'unit', 'bed', 'opening', 'belt', 'window', 'roof'].includes(rec?.type) || this._known?.has(id)) { this.dirty = true; this._faces = null; if (rec?.type === 'unit' || !rec) this._byUnits = true; }
     });
