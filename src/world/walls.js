@@ -1,3 +1,4 @@
+import { StairView } from './stair.js';
 import * as THREE from 'three';
 import { boxOf } from '../tools/freeBrick.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -441,6 +442,7 @@ export class WallView {
     this.slabForm.boxes = () => this.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);   // (the masonry the slab's props and beams keep off)
     // the cast columns and the piles (columns.js)
     this.columns = new ColumnView(this.group, this.slabForm.plyMat, tex); this.columns.setConcreteUniforms(this.concU);
+    this.stairs = new StairView(this.group, this.columns.mats, this.columns.concMat);   // (cast stairs and ready ones — stair.js)
     // the bitumen mastic brushed on any of it (bitumen.js)
     for (const m of [block, brick, this.lintels.material, this.fill.material, this.columns.concMat]) withBitumen(m);
     // corner U-blocks: the side wall cut where the channel across comes in (one mesh each)

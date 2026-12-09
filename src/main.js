@@ -399,6 +399,7 @@ function step(dt, time, render = true) {
   app.poolView.update(dt, app);
   app.gardenView.update(dt, app);
   app.wallView.columns.update(app.objects);
+  app.wallView.stairs.update(app.objects);
   app.bitumenSync();
   app.shovel.update(dt);
   app.rake.update(dt);

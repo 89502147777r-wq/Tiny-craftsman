@@ -1,0 +1,40 @@
+import * as THREE from 'three';
+import { MODEL_SCALE } from '../config.js';
+import { loadModel } from './machines/models.js';
+
+// Ready stairs (the «Готовая» tab, the foreman 2026-12-09: put in at the finishing stage, onto the finished floor, fixed to
+// it by angles and anchors and at the top to the slab's edge by a steel plate): Sketchfab models, CC BY (CREDITS.md),
+// prepared offline (metres; a straight one — its first riser at the origin, up along +x, across z; a spiral one —
+// its post at the origin, its top tread toward +x). Fitted to the storey: scaled to its height (the run with it, the
+// slope kept), set on the floor at the foot.
+//   risers — its own count; H — its floor-to-floor height (m); going (m); width (m); spiral: the diameter (m)
+export const STAIR_MODELS = {
+  oak: { name: 'Дубовая на косоурах', en: 'Oak on cut stringers', file: 'stairs/oak', risers: 13, H: 2.69, going: 0.237, width: 0.9,
+    fix: 'Косоуры внизу — на уголках с анкерами в пол, вверху — на стальной пластине к кромке плиты, анкеры M12.', fixEn: 'Stringers on angles anchored to the floor, at the top on a steel plate to the slab edge, M12 anchors.' },
+  wood: { name: 'Деревянная с балясинами', en: 'Timber with balusters', file: 'stairs/wood', risers: 18, H: 3.0, going: 0.257, width: 1.0,
+    fix: 'Косоуры — на анкерах к полу и к кромке плиты, к стене — анкеры через метр; перила на балясинах.', fixEn: 'Stringers anchored to the floor and the slab edge, to the wall every metre; a handrail on balusters.' },
+  spiral_steel: { name: 'Винтовая стальная Ø1,6 м', en: 'Steel spiral Ø1.6 m', file: 'stairs/spiral_steel', risers: 15, H: 2.7, spiral: true, D: 1.6,
+    fix: 'Центральная стойка — на фланце с 4 анкерами в пол, верхняя площадка — к кромке проёма.', fixEn: 'The post on a flange with 4 anchors to the floor, the top landing to the well’s edge.' },
+  spiral_wood: { name: 'Винтовая деревянная Ø1,5 м', en: 'Timber spiral Ø1.5 m', file: 'stairs/spiral_wood', risers: 12, H: 2.44, spiral: true, D: 1.46,
+    fix: 'Стойка — на фланце с анкерами, ступени на стойке и по перилам; вверху — к кромке проёма.', fixEn: 'The post on an anchored flange, the treads on it and the rail; at the top to the well’s edge.' },
+};
+export class StairModels {
+  constructor(onLoad) { this.ver = 0; this.got = new Map(); this.wait = new Map(); this.onLoad = onLoad; }
+  load(key) {
+    const M = STAIR_MODELS[key]; if (!M) return Promise.resolve(null);
+    if (!this.wait.has(key)) this.wait.set(key, loadModel(M.file).then((g) => { this.got.set(key, g.scene); this.ver++; this.onLoad?.(); return g.scene; }).catch(() => null));
+    return this.wait.get(key);
+  }
+  // the model fitted to the record (null while it loads); mat: one material for all (a ghost)
+  mesh(r, mat = null) {
+    const M = STAIR_MODELS[r.model], src = this.got.get(r.model);
+    if (!M) return null;
+    if (!src) { this.load(r.model); return null; }
+    const g = src.clone(true), k = (r.y1 - r.y0) * MODEL_SCALE / M.H, holder = new THREE.Group(), turn = new THREE.Group();
+    g.scale.set(k / MODEL_SCALE, k / MODEL_SCALE, (M.spiral ? k : 1) / MODEL_SCALE);
+    turn.add(g); turn.rotation.y = Math.atan2(-r.dir[1], r.dir[0]); holder.add(turn);
+    holder.position.set(r.x, r.y0, r.z);
+    g.traverse((o) => { if (o.isMesh) { o.userData.shared = true; o.castShadow = !mat; o.receiveShadow = true; if (mat) o.material = mat; } });
+    return holder;
+  }
+}
