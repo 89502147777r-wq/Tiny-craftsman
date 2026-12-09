@@ -46,6 +46,7 @@ export const over = (at, yaw, dist, eye, down, away) => { const v = low(at, yaw,
 export class Director {
   constructor(app, script, offline = false) {
     this.estimate = script.seconds || 40;   // (s of film: the shooting's progress)
+    this.script = script;
     this.app = app; this.t = 0; this.dt = 0; this.speed = 1; this.done = false;
     this.w = null; this.shot = null; this.tasks = new Set(); this.items = []; this.fx = [];
     this.stepAt = 0; this.stepT = 0; this.fin = null;
