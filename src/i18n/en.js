@@ -1969,6 +1969,7 @@ export default {
 "Ролик": "Film",
 "Снять видео": "Shoot the video",
 "Игра снимет ролик сама, кадр за кадром: плавно, 1080×1920, 60 кадров/с, со звуком. Займёт несколько минут.": "The game shoots the film itself, frame by frame: smooth, 1080×1920, 60 fps, with sound. It takes a few minutes.",
+"Игра снимет ролик сама, кадр за кадром: плавно, 1080×960, 60 кадров/с, со звуком. Займёт несколько минут.": "The game shoots the film itself, frame by frame: smooth, 1080×960, 60 fps, with sound. It takes a few minutes.",
 "Смотреть вживую": "Watch it live",
 "Для записи экрана: сначала включите её.": "For a screen recording: start it first.",
 "Нажмите, чтобы начать": "Tap to start",

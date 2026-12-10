@@ -70,7 +70,7 @@ export class Director {
       // (two ways: shot by the game frame by frame into an mp4 — smooth whatever the phone; or played
       // live for the phone's screen recording)
       const rec = typeof VideoEncoder === 'function' && typeof VideoFrame === 'function' && typeof OfflineAudioContext === 'function';
-      g.innerHTML = (rec ? '<b>Ролик</b><button class="f-rec">🎬 Снять видео</button><span>Игра снимет ролик сама, кадр за кадром: плавно, 1080×1920, 60 кадров/с, со звуком. Займёт несколько минут.</span><button class="f-live">▶ Смотреть вживую</button><span>Для записи экрана: сначала включите её.</span>'
+      g.innerHTML = (rec ? `<b>Ролик</b><button class="f-rec">🎬 Снять видео</button><span>Игра снимет ролик сама, кадр за кадром: плавно, ${(script.size || [1080, 1920]).join('×')}, 60 кадров/с, со звуком. Займёт несколько минут.</span><button class="f-live">▶ Смотреть вживую</button><span>Для записи экрана: сначала включите её.</span>`
         : '<b>Нажмите, чтобы начать</b><span>Сначала включите запись экрана.<br>Ролик снимается сам — ваш участок не тронется.</span>');
       el.appendChild(g);
       el.style.pointerEvents = 'auto';

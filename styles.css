@@ -483,3 +483,19 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .rec-ui .rec-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .rec-ui button { font: inherit; font-size: 15px; font-weight: 700; padding: 10px 14px; border-radius: 12px; border: 0; background: rgba(255,255,255,0.14); color: #fff; flex: 1 1 auto; }
 .rec-ui button.rec-save { background: #f2b134; color: #1b1406; flex-basis: 100%; }
+/* the «$10K vs $1M» films' money (src/film/ledger.js): the sum big, «of $budget» and the day small, the bar, the bill's line, the hidden line */
+#film .f-ledger { position: absolute; left: 4%; top: 4.5%; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.65), 0 0 2px rgba(0,0,0,0.8); font-variant-numeric: tabular-nums; }
+#film .f-ledger .lg-sum { font-size: clamp(26px, 10.5cqw, 120px); font-weight: 900; line-height: 1; letter-spacing: -0.01em; }
+#film .f-ledger.over .lg-sum { color: #ff5b4a; }
+#film .f-ledger .lg-of { margin-top: 0.25em; font-size: clamp(10px, 3.6cqw, 40px); font-weight: 800; opacity: 0.88; }
+#film .f-ledger .lg-bar { position: relative; margin-top: 0.35em; width: clamp(120px, 42cqw, 460px); height: clamp(5px, 1.1cqw, 12px); border-radius: 99px; background: rgba(255,255,255,0.28); box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+#film .f-ledger .lg-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: #9fe39a; }
+#film .f-ledger .lg-bar.over i { background: #ff5b4a; width: 100% !important; box-shadow: 0 0 0 3px rgba(255,91,74,0.45); }
+#film .f-ledger .lg-line { margin-top: 0.55em; font-size: clamp(13px, 5.2cqw, 58px); font-weight: 900; color: #ffd76a; opacity: 0; white-space: nowrap; }
+#film .f-ledger .lg-hidden { margin-top: 0.4em; font-size: clamp(11px, 4cqw, 44px); font-weight: 800; white-space: nowrap; opacity: 0.92; }
+#film .f-ledger .lg-hidden b { padding: 0 0.3em; border-radius: 6px; background: rgba(0,0,0,0.55); color: #fff; }
+#film .f-ledger .lg-hidden.open b { background: #e0392b; }
+#film .f-ledger .lg-verdict { margin-top: 0.35em; font-size: clamp(14px, 6cqw, 66px); font-weight: 900; opacity: 0; white-space: nowrap; }
+#film .f-ledger .lg-verdict.ok { color: #9fe39a; }
+#film .f-ledger .lg-verdict.over { color: #ff5b4a; }
+#film .f-day { position: absolute; right: 4%; top: 4.5%; font-size: clamp(12px, 4.4cqw, 50px); font-weight: 900; color: #fff; letter-spacing: 0.06em; text-shadow: 0 2px 8px rgba(0,0,0,0.65), 0 0 2px rgba(0,0,0,0.8); font-variant-numeric: tabular-nums; }

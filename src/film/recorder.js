@@ -58,7 +58,7 @@ function blobStore(SIZE = 8 * 2 ** 20) {
 // app: the game (film mode, the director made, its gate gone); o: { fps, w, h, max (s of film at most), onProgress(info) }
 // → { blob (mp4), wav (when the sound is not in it), seconds, frames }
 export async function recordFilm(app, o = {}) {
-  const f = app.film, fps = o.fps || 60, W = o.w || 1080, H = o.h || 1920, RATE = 48000;
+  const f = app.film, fps = o.fps || 60, W = o.w || f.script?.size?.[0] || 1080, H = o.h || f.script?.size?.[1] || 1920, RATE = 48000;   // (a film's own frame: the «$10K vs $1M» halves are 1080 × 960 — the owner joins them in CapCut)
   // (the film held at once — before anything is awaited: main.js's frame loop stepped it on while the encoder was asked
   // about, and the film's first frames were gone from the video)
   app.filmOffline = true;

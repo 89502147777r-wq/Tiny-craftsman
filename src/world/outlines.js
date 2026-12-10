@@ -200,6 +200,7 @@ export class OutlineView {
     if (old) { this.group.remove(old.group); this.items.delete(id); }
     if (!rec || rec.type !== 'outline') return;
     const g = new THREE.Group();
+    g.visible = !rec.hide;   // (a film's helper outline — the pits of a strip's trench dug by sides: no pegs, no cord of their own)
     const loop = polygon(rec, this.offset);
     const stakes = loop.flatMap(() => [0, 1]).map(() => {
       const s = new THREE.Group();
