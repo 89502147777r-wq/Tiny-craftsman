@@ -441,7 +441,7 @@ function step(dt, time, render = true) {
 // at most), drawn once
 async function startFilm(name) {
   // (the films: the new format — the owner, 2026-12-08; the «Ibiza» stage films removed, 2026-12-09 — in git before build 389)
-  const FILMS = { exc: () => import('./film/excFilm.js').then((m) => m.excFilm), house: () => import('./film/houseFilm.js').then((m) => m.houseFilm) };   // (house / villa — the «$10K vs $1M» halves, 1080 × 960 each)
+  const FILMS = { exc: () => import('./film/excFilm.js').then((m) => m.excFilm), house: () => import('./film/houseFilm.js').then((m) => m.houseFilm), villa: () => import('./film/villaFilm.js').then((m) => m.villaFilm) };   // (house / villa — the «$10K vs $1M» halves, 1080 × 960 each)
   const [{ Director }, script] = await Promise.all([import('./film/director.js'), FILMS[name] ? FILMS[name]() : null]);
   if (!script) { app.ui.toast('Нет такого ролика: ' + name); return; }
   app.rig.shake = false;

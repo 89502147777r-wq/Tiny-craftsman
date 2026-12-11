@@ -102,6 +102,10 @@ export function* houseFilm(d, app) {
     yield d.until(() => { u += d.dt * d.speed / 22; hose.move(round(u)); return T.concVolume() - vol0 >= want || d.t >= SLOTS.pour[1] - 0.2; });
     hose.up(); say('strip poured ' + ((T.concVolume() - vol0) / want * 100).toFixed(0) + ' %'); }
   ++shotN;
+  // (the strip to its boards' top: the hose's pass seen, the rest of the mixer at once — no bar standing out of it)
+  { const ring = (x, z) => { const X = Math.abs(x / S), Z = Math.abs(z / S); return X <= ax + o + 2 && Z <= az + o + 2 && !(X < ax - o - 2 && Z < az - o - 2); };
+    let n = 0; for (let i = 0; i < T.conc.length; i++) { const x = T.toWorldX(i % T.nx), z = T.toWorldZ(Math.floor(i / T.nx)); if (!ring(x, z)) continue; const add = y1 - MM(5) - T.heightAt(x, z); if (add > 1e-6) { T._concAdd(i, add, 0.9, 0); n++; } }
+    if (n) { T._concTouch(0, 0, T.rx, T.rz); T._touch?.(0, 0, T.rx, T.rz); } }
   yield until('pour');
   if (!idle()) finish();
   // a week: the clock
@@ -110,6 +114,9 @@ export function* houseFilm(d, app) {
   yield* d.lapse(7, SLOTS.cure1[1] - SLOTS.cure1[0], () => { app.clock += 9000 * d.dt; });
   // the strip struck: its boards to the side (the game's striking at once — seen in a cut)
   for (const r of O.all('form')) O.remove(r.id);
+  // the trench beside the strip backfilled with the sand (the boards gone)
+  T.levelTo((x, z) => Math.abs(x / S) <= W2 + 260 && Math.abs(z / S) <= D2 + 260, g, [MM(-W2 - 400), MM(-D2 - 400), MM(W2 + 400), MM(D2 + 400)]);   // (the concrete's cells are kept: only the trench's gaps and the bed in them)
+  T._touch?.(0, 0, T.rx, T.rz);
   const top = g + MM(H.plinth);   // (the strip's top: the plinth)
   ++shotN;
 
