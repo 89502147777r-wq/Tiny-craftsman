@@ -34,7 +34,7 @@ export class StairModels {
       const f = new THREE.Mesh(new THREE.CylinderGeometry(mm(140), mm(140), mm(10), 24), STEEL); f.position.y = mm(5); f.castShadow = true; G.add(f);
       for (let k = 0; k < 4; k++) { const t = k * Math.PI / 2 + Math.PI / 4; bolt(105 * Math.cos(t), 15, 105 * Math.sin(t)); }
     } else {
-      const H = (r.y1 - r.y0) / mm(1), n = r.n, L = (n - 1) * r.g, w = (M.width || 1) * 1000;
+      const H = (r.y1 - r.y0) / mm(1), n = r.n, L = (n - 1) * r.g, w = r.w || (M.width || 1) * 1000;
       for (const b of [-(w / 2 - 30), w / 2 - 30]) {
         for (const sg of [-1, 1]) {
           add(150, 4, b + sg * 50, 100, 8, 100); add(150 - 46, 50, b + sg * 50, 8, 100, 100);   // (each side of the stringer)
@@ -53,7 +53,8 @@ export class StairModels {
     if (!src) { this.load(r.model); return null; }
     // the height to the storey; the run to the record's going (a straight one), the width / diameter as made
     const g = src.clone(true), k = (r.y1 - r.y0) * MODEL_SCALE / M.H, kx = M.spiral ? 1 : (r.g || M.going * 1000) / 1000 / M.going, holder = new THREE.Group(), turn = new THREE.Group();
-    g.scale.set(kx / MODEL_SCALE, k / MODEL_SCALE, 1 / MODEL_SCALE);
+    const kz = M.spiral || !r.w || !M.width ? 1 : r.w / 1000 / M.width, kd = M.spiral && r.D ? r.D / 1000 / M.D : 1;   // (its width / a spiral's diameter to the well: the owner, 2026-12-12)
+    g.scale.set(kx * kd / MODEL_SCALE, k / MODEL_SCALE, kz * kd / MODEL_SCALE);
     turn.add(g); turn.rotation.y = Math.atan2(-r.dir[1], r.dir[0]); holder.add(turn);
     // its fixings (the realist 391): a straight one — an angle 100 × 100 × 8 with two M12 anchors at each stringer's foot, a steel
     // plate 8 on the well's edge under its top with 4 anchors; a spiral — its post on a flange Ø280 with 4 anchors

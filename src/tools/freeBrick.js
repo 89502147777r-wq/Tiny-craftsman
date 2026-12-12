@@ -81,10 +81,13 @@ function bedOf(u, D) { return u.bedT ?? (u.row === 0 && !u.free ? D.B0 : D.B); }
 
 // The concrete of a ring beam (армопояс) over (x, z): its top, or -Infinity. The next
 // course goes on it (on mortar, like the first course on a slab), never into it.
-export function beltTopAt(app, x, z) {
+// (maxBase: only what is cast from that height down — a slab whose underside is over it is a roof over the masonry being laid, not the
+// surface it goes on: the owner, 2026-12-12 «кладку и под уже готовой крышей»)
+export function beltTopAt(app, x, z, maxBase = Infinity, spans = null) {
   let h = -Infinity;
   for (const b of app.objects.all('belt')) {
     if (!(b.fill > 0)) continue;
+    if (b.top > maxBase && !spans) continue;
     const k = cellAt(b, x, z), P = k < 0 ? null : plan(b), i = k < 0 ? -1 : P.index[k];
     if (i < 0) continue;
     // (an edge cell: the cast edge where it really is — its boards on the masonry's faces (snapS), not the 100 mm cell: the owner,
@@ -94,45 +97,53 @@ export function beltTopAt(app, x, z) {
     if (off(-1, 0) && s0 < snapS(b, ci * b.c, t0)[0] + 3 * S) continue;
     if (off(0, 1) && t0 > snapS(b, s0, (cj + 1) * b.c)[1] - 3 * S) continue;
     if (off(0, -1) && t0 < snapS(b, s0, cj * b.c)[1] + 3 * S) continue;
-    h = Math.max(h, b.top + (b.lv[i] || 0) * S);
+    const top = b.top + (b.lv[i] || 0) * S;
+    if (spans) spans.push([b.top, top]); else h = Math.max(h, top);
   }
   return h;
 }
 // The top of a cast column / pile over (x, z) (columns.js), or -Infinity: masonry goes on it
-export function colTopAt(app, x, z) {
+export function colTopAt(app, x, z, maxBase = Infinity, spans = null) {
   let h = -Infinity;
   for (const r of app.objects.all('column')) {
     if (!castDone(r)) continue;
+    if ((r.y0 ?? -Infinity) > maxBase && !spans) continue;
     const top = colTop(r), [cx, cz] = axisAt(r, top), sec = secOf(r), a = sec.a / 2 / 1000 / MODEL_SCALE;
-    if (sec.round ? Math.hypot(x - cx, z - cz) <= a : Math.abs(x - cx) <= a && Math.abs(z - cz) <= a) h = Math.max(h, top);
+    if (sec.round ? Math.hypot(x - cx, z - cz) <= a : Math.abs(x - cx) <= a && Math.abs(z - cz) <= a) { if (spans) spans.push([r.y0 ?? -Infinity, top]); else h = Math.max(h, top); }
   }
   return h;
 }
-// the cast concrete over (x, z) things are laid on: a ring beam / a slab, a column's top
-export function castTopAt(app, x, z) { return Math.max(beltTopAt(app, x, z), colTopAt(app, x, z)); }
+// the cast concrete over (x, z) things are laid on: a ring beam / a slab, a column's top (maxBase: not what is cast over that height)
+export function castTopAt(app, x, z, maxBase = Infinity) { return Math.max(beltTopAt(app, x, z, maxBase), colTopAt(app, x, z, maxBase)); }
+// all the cast concrete over (x, z) as [bottom, top] spans — what a unit must not cut into, under it or over it
+export function castSpansAt(app, x, z) { const out = []; beltTopAt(app, x, z, Infinity, out); colTopAt(app, x, z, Infinity, out); return out; }
 // the surface free masonry goes on: the ground / a slab, a ring beam's concrete on the walls, the
 // top of a cast column / pile
-function surface(app) {
+// (refY: the level being worked at — concrete cast higher (a slab, a roof over it) is not its surface, only something not to cut into)
+function surface(app, refY = Infinity) {
   const t = app.terrain;
   if (!app.objects.all('belt').some((b) => b.fill > 0) && !app.objects.all('column').some(castDone)) return t;
+  const mb = refY + 60 * S;
   return {
-    inside: (x, z) => t.inside(x, z) || castTopAt(app, x, z) > -Infinity, index: (x, z) => t.index(x, z), conc: t.conc, cell: t.cell,
-    heightAt: (x, z) => Math.max(t.heightAt(x, z), castTopAt(app, x, z)),
-    belt: (x, z) => castTopAt(app, x, z),
+    inside: (x, z) => t.inside(x, z) || castTopAt(app, x, z, mb) > -Infinity, index: (x, z) => t.index(x, z), conc: t.conc, cell: t.cell,
+    heightAt: (x, z) => Math.max(t.heightAt(x, z), castTopAt(app, x, z, mb)),
+    spans: (x, z) => castSpansAt(app, x, z),
   };
 }
 // a place cuts into a ring beam's concrete (its bottom under the top of the concrete there)
+// (any cast concrete over its footprint between its bottom and its top: a ring beam it would cut into — or a slab over it, its top under the
+// slab's underside: under a roof, laid up to it, not into it)
 function inBelt(t, c) {
-  if (!t.belt) return false;
+  if (!t.spans) return false;
   for (const a of [-0.9, 0, 0.9]) for (const b of [-0.9, 0, 0.9]) {
-    if (t.belt(c.x + c.ux * c.hl * a - c.uz * c.hw * b, c.z + c.uz * c.hl * a + c.ux * c.hw * b) > c.bot + 1e-5) return true;
+    for (const [lo, hi] of t.spans(c.x + c.ux * c.hl * a - c.uz * c.hw * b, c.z + c.uz * c.hl * a + c.ux * c.hw * b)) if (lo < c.top + (lo > c.bot ? 10 * S : 0) - 1e-5 && hi > c.bot + 1e-5) return true;   // (under a slab: 10 mm off its underside at least — the gap packed later, not butted: the realist)
   }
   return false;
 }
 
 // opts.ground = false: only places by / on masonry (none on the bare ground)
 export function placeUnit(app, kind, p, screen, finger, turn, opts = {}) {
-  const t = surface(app), D = dims(kind, opts.half), { L, H, W, J, B, B0 } = D;
+  const t = surface(app, p?.y ?? Infinity), D = dims(kind, opts.half), { L, H, W, J, B, B0 } = D;
   const cand = (x, z, yaw, bot, bed, how) => ({ x, z, yaw, ux: Math.cos(yaw), uz: -Math.sin(yaw), hl: L / 2, hw: W / 2, bot, top: bot + H, bed, how });
   const boxes = unitBoxes(app), around = (c, r = 0) => boxesNear(app, c.x, c.z, Math.max(c.hl, c.hw) * 1.42 + r);
   let cands = [];
@@ -260,6 +271,26 @@ export function placeUnit(app, kind, p, screen, finger, turn, opts = {}) {
       }
     }
     void best;
+  }
+  // against a wall of another kind (bricks to a block wall, a block to a brick one — a facing leaf, a lining inside, a pier at a wall): a place
+  // on the ground or a top that runs into it is set square to it and out of it, one joint off its face (the owner, 2026-12-12: «вплотную к
+  // стене и снаружи и внутри со всех сторон»); twice — a corner of two walls
+  for (const c of cands) {
+    if (c.how === 'beside' || c.snap || c.gone) continue;
+    let m = c, moved = false;
+    for (let it = 0; it < 2; it++) {
+      const n = around(m, L).find((o) => o.kind !== D.grp && o.kind !== 'lintel' && o.u.free && m.bot < o.top - 1e-5 && m.top > o.bot + 1e-5 && overlap2(m, o));
+      if (!n) break;
+      const dx = m.x - n.x, dz = m.z - n.z, side = -dx * n.uz + dz * n.ux, along = dx * n.ux + dz * n.uz;
+      const par = Math.abs(Math.sin(m.yaw - n.yaw)) < 0.35, yaw = par ? n.yaw : n.yaw + Math.PI / 2, ux = Math.cos(yaw), uz = -Math.sin(yaw);
+      const half = par ? m.hw : m.hl, out = Math.abs(side) / n.hw >= Math.abs(along) / n.hl;   // (out of its long face, or past its end)
+      let x, z;
+      const Jw = Math.max(J, dims(n.kind).J || 0, 10 * S);   // (a mortar joint between two kinds: the bigger, ≥ 10 mm — the realist)
+      if (out) { const ts = Math.sign(side || 1) * (n.hw + Jw + half); x = n.x + n.ux * along - n.uz * ts; z = n.z + n.uz * along + n.ux * ts; }
+      else { const ta = Math.sign(along || 1) * (n.hl + Jw + (par ? m.hl : m.hw)); x = n.x + n.ux * ta - n.uz * side; z = n.z + n.uz * ta + n.ux * side; }
+      m = { ...m, x, z, yaw, ux, uz }; moved = true;
+    }
+    if (moved && Math.hypot(m.x - c.x, m.z - c.z) < L * 0.8) { snapped.push({ ...m, snap: 1, walled: true }); c.gone = true; }
   }
   cands = cands.filter((c) => !c.gone);
   cands.push(...snapped);

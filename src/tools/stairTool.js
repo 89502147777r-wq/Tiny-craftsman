@@ -76,19 +76,26 @@ export class StairWork {
         const up = Math.sign(E - (alongS ? mid[0] : mid[1])) || 1, [ex, ez] = alongS ? toWorld(b, E, mid[1]) : toWorld(b, mid[0], E);
         return { ex, ez, ux0: alongS ? b.u[0] * up : -b.u[1] * up, uz0: alongS ? b.u[1] * up : b.u[0] * up };
       };
-      const across = (alongS ? t1 - t0 : s1 - s0) / S, w = Math.min(this.width, Math.round((across - 60) / 10) * 10);
+      // (the width to the well: 30 mm off each side of it — the owner, 2026-12-12: «автоматически по высоте, по размеру проёма»)
+      const across = (alongS ? t1 - t0 : s1 - s0) / S, w = Math.min(STAIR.width[1], Math.round((across - 60) / 10) * 10);
       const y1 = b.top + b.H;
       const cand = (flip ? [far, near] : [near, far]).map((E) => {
-        const c = at0(E), y0 = this.floorAt(c.ex - c.ux0 * MM(1500), c.ez - c.uz0 * MM(1500), b.top), H = y0 == null ? this.height : (y1 - y0) / S, F = this._fit(H, w), L = (F.n - 1) * F.g;
+        const c = at0(E), y0 = this.floorAt(c.ex - c.ux0 * MM(1500), c.ez - c.uz0 * MM(1500), b.top), H = y0 == null ? this.height : (y1 - y0) / S;
+        // (the steps to the storey and to the floor there: the comfortable one first, then a shorter run — a steeper rise, a narrower going —
+        // till its foot is on the floor: auto, the owner 2026-12-12)
+        const fits = this._fits(H, w);
+        let F = fits[0], L = (F.n - 1) * F.g, footOn = false;
+        for (const F1 of fits) { const L1 = (F1.n - 1) * F1.g;
         // (every 250 mm from 0,4 of the run to past its foot: one floor, no gap — the pavilion and the ridge stand 0,7 m apart)
-        const footOn = F.spiral || (y0 != null && Array.from({ length: Math.ceil((L * 0.6 + 300) / 250) + 1 }, (_, k) => Math.min(L + 150, L * 0.4 + k * 250)).every((d) => { const y = this.floorAt(c.ex - c.ux0 * MM(d), c.ez - c.uz0 * MM(d), b.top); return y != null && Math.abs(y - y0) < MM(30); }));
+        const on1 = F1.spiral || (y0 != null && Array.from({ length: Math.ceil((L1 * 0.6 + 300) / 250) + 1 }, (_, k) => Math.min(L1 + 150, L1 * 0.4 + k * 250)).every((d) => { const y = this.floorAt(c.ex - c.ux0 * MM(d), c.ez - c.uz0 * MM(d), b.top); return y != null && Math.abs(y - y0) < MM(30); }));
+          if (on1) { F = F1; L = L1; footOn = true; break; } }
         return { ...c, y0, H, F, L, footOn };
       });
       const C = cand.find((c) => c.footOn) || cand[0], { ex, ez, ux0, uz0, y0, H, F, L } = C;
       // (a spiral: its post in the well's middle, arriving toward the edge)
       const [cx, cz] = toWorld(b, mid[0], mid[1]), at = F.spiral ? [cx, cz] : [ex - ux0 * MM(L), ez - uz0 * MM(L)];
-      if (F.spiral && Math.min(s1 - s0, t1 - t0) / S < F.D + 50) why = T(`Проём мал для винтовой Ø${dec(F.D / 1000, 1)} м — нужен ${F.D + 100} × ${F.D + 100} мм`, `The well is small for a Ø${dec(F.D / 1000, 1)} m spiral — ${F.D + 100} × ${F.D + 100} mm needed`);
-      rec = { ...base, x: +at[0].toFixed(6), z: +at[1].toFixed(6), dir: [+ux0.toFixed(6), +uz0.toFixed(6)], y0: y0 ?? y1 - MM(H), y1, n: F.n, g: F.g, w: F.w, slabT: Math.round(b.H / S), slab: b.id };
+      if (F.spiral && Math.min(s1 - s0, t1 - t0) / S < F.D + 50 - 1) why = T(`Проём мал для винтовой Ø${dec(F.D / 1000, 1)} м — нужен ${F.D + 100} × ${F.D + 100} мм`, `The well is small for a Ø${dec(F.D / 1000, 1)} m spiral — ${F.D + 100} × ${F.D + 100} mm needed`);
+      rec = { ...base, x: +at[0].toFixed(6), z: +at[1].toFixed(6), dir: [+ux0.toFixed(6), +uz0.toFixed(6)], y0: y0 ?? y1 - MM(H), y1, n: F.n, g: F.g, w: F.w, ...(F.spiral ? { D: F.D } : {}), slabT: Math.round(b.H / S), slab: b.id };
       why = why || F.why || null;
       if (!why && this.kind === 'ready' && b.fill > 0.3 && !b.stripped) why = T('Готовую лестницу ставят на отделке: сначала распалубка перекрытия над проёмом', 'A ready stair goes in at the finishing: strike the slab over the well first');
       if (why) { /* (said) */ } else if (y0 == null) why = T('Под лестницей нет залитого пола — сначала бетон внизу (плита, перекрытие)', 'No cast floor under the stair — the concrete below first (a slab, a floor)');
@@ -119,19 +126,37 @@ export class StairWork {
     return { rec, why, note };
   }
   // the steps for a storey H (mm): the sliders' rise and going — or a ready model's own count, scaled to the storey
+  // the steps for a storey H and a well's width w — auto (the owner, 2026-12-12: «все лестницы автоматически подбирались по высоте, по размеру
+  // проёма»): a cast one — the rise nearest 170 within 150–200, the going by 2h + b = 630 (250–320); then shorter runs (a narrower going, a
+  // steeper rise) for a well or a floor too short; a ready one — its own count, stretched to the storey and the well
+  _fits(H, w) {
+    if (this.kind === 'ready') return [this._fit(H, w)];
+    const out = [], nHi = Math.max(3, Math.floor(H / STAIR.rise[0])), nLo = Math.max(3, Math.ceil(H / STAIR.rise[1])), n0 = Math.min(nHi, Math.max(nLo, Math.round(H / 170)));
+    for (let n = n0; n >= nLo; n--) {
+      const h = H / n, gc = Math.min(STAIR.going[1], Math.max(STAIR.going[0], Math.round((630 - 2 * h) / 5) * 5));
+      for (const g of [gc, 280, 265, 250]) if (g <= gc && !out.some((f) => f.n === n && f.g === g)) out.push({ n, g, w });
+    }
+    return out.length ? out : [{ n: n0, g: 280, w }];
+  }
   _fit(H, w) {
-    if (this.kind !== 'ready') return { n: Math.max(3, Math.round(H / this.rise)), g: this.going, w };
+    if (this.kind !== 'ready') return this._fits(H, w)[0];
     // a ready stair is made to the storey: its own risers, the model scaled ≤ ±10 % each way (the realist 391: further, the turned
     // balusters and the rail give the stretch away), the rise ≤ 200 (a spiral 230), the going by 2h + b ≈ 630, ≥ 240; else — said
     // for what storey it is made
-    const M = STAIR_MODELS[this.model], n = M.risers, h = H / n, lim = M.spiral ? 230 : 200, ky = H / 1000 / M.H;
-    const gLo = Math.max(240, M.going * 900), gHi = Math.min(300, M.going * 1120);
+    // (auto: stretched to the storey — the rise 140 … 200 (a spiral 230); the going by 2h + b = 630 (240–300); its width to the well, ±20 % of
+    // its own — the owner, 2026-12-12)
+    const M = STAIR_MODELS[this.model], n = M.risers, h = H / n, lim = M.spiral ? 230 : 200, ky = Math.min(1.12, Math.max(0.9, H / 1000 / M.H));
+    const gLo = Math.max(240, M.going * 900), gHi = Math.max(gLo, Math.min(300, M.going * 1120));   // (its going stretched ≤ +12 %: the treads and balusters keep their look — the realist 391)
     const g = M.spiral ? 0 : Math.floor(Math.min(gHi, Math.max(gLo, Math.round((630 - 2 * h) / 5) * 5)));
-    const lo = Math.max(0.9 * M.H, M.spiral ? 0 : (600 - gHi) / 2 * n / 1000), hi = Math.min(1.12 * M.H, lim * n / 1000, M.spiral ? 9 : (650 - gLo) / 2 * n / 1000);
-    const bad = ky < 0.9 || ky > 1.12 || h > lim || (!M.spiral && (gLo > gHi || 2 * h + g < 600 || 2 * h + g > 650));
+    // (stretched in height ±12 % at most — further, its rails and balusters give it away (rails 900 → 610 / 1150): the realist 2026-12-12)
+    const lo = Math.max(140 * n / 1000, 0.88 * M.H), hi = Math.min(lim * n / 1000, 1.12 * M.H), kH = H / 1000 / M.H;
+    const bad = h > lim || h < 140 || kH < 0.88 || kH > 1.12;
     const why = bad ? T(`«${M.name}» сделана под этаж ${dec(lo, 2)}–${dec(hi, 2)} м (${n} подъёмов), а здесь ${dec(H / 1000, 2)} м. Возьмите другую или бетонную`,
       `«${M.en}» is made for a ${dec(lo, 2)}–${dec(hi, 2)} m storey (${n} risers); this one is ${dec(H / 1000, 2)} m. Pick another or a cast one`) : null;
-    return { n, g, w: Math.round((M.width || 1) * 1000), spiral: !!M.spiral, D: Math.round((M.D || 0) * 1000), why };
+    const w0 = Math.round((M.width || 1) * 1000), ww = M.spiral ? w0 : Math.round(Math.min(w0 * 1.2, Math.max(w0 * 0.8, w || w0)) / 10) * 10;
+    // (a spiral: its diameter to the well — 100 mm less than its short side, 0,85 … 1,15 of its own, not under Ø1,2 m)
+    const D0 = Math.round((M.D || 0) * 1000), D = M.spiral && w ? Math.round(Math.min(D0 * 1.15, Math.max(D0 * 0.85, 1200, w + 60 - 100)) / 10) * 10 : D0;   // (≥ Ø1,2 m and 0,85 of its own: a tread ≥ 550 — the realist)
+    void ky; return { n, g, w: ww, spiral: !!M.spiral, D, why };
   }
   // what the numbers are: «17 × 171, проступь 280, 2h + b = 622»
   words(r) {

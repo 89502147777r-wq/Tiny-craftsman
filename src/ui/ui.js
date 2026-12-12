@@ -901,9 +901,7 @@ export class UI {
     if (!on) { if (this._paramKey === 'stair') { this._paramKey = null; el.hidden = true; } return false; }
     const en = LANG === 'en', mm = en ? 'mm' : 'мм';
     const specs = [
-      { k: 'stairRise', t: en ? 'Rise' : 'Высота ступени', min: 150, max: 200, step: 5, v: () => sw.rise, out: (v) => `${v} ${mm} (2h + b = ${2 * v + sw.going})` },
-      { k: 'stairGoing', t: en ? 'Going' : 'Проступь', min: 250, max: 320, step: 10, v: () => sw.going, out: (v) => `${v} ${mm}` },
-      { k: 'stairW', t: en ? 'Width' : 'Ширина марша', min: 800, max: 1400, step: 50, v: () => sw.width, out: (v) => `${v} ${mm}` },
+      // (the rise, the going, the width — no sliders: auto from the storey and the well, the owner 2026-12-12)
       { k: 'stairT', t: en ? 'Waist' : 'Толщина марша', min: 120, max: 220, step: 10, v: () => sw.waist, out: (v) => `${v} ${mm}` },
       { k: 'stairH', t: en ? 'Storey (no slab over)' : 'Этаж (без плиты над)', min: 2400, max: 3600, step: 50, v: () => sw.height, out: (v) => `${v} ${mm}` },
     ];
