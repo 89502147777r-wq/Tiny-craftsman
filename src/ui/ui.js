@@ -846,7 +846,11 @@ export class UI {
       this._paramKey = 'slab';
       // (and the corners' radius — the owner, 2026-12-06: the curved villas; 0 — square)
       el.innerHTML = `<label data-notr><span>${en ? 'Overhang' : 'Свес'}</span> <output id="p-sc"></output><input id="p-sc-r" type="range" min="0" max="3500" step="50"></label>`
-        + `<label data-notr><span>${en ? 'Corner radius' : 'Скругление углов'}</span> <output id="p-sr"></output><input id="p-sr-r" type="range" min="0" max="4000" step="100"></label>`;
+        + `<label data-notr><span>${en ? 'Corner radius' : 'Скругление углов'}</span> <output id="p-sr"></output><input id="p-sr-r" type="range" min="0" max="4000" step="100"></label>`
+        + `<label data-notr><span>${en ? 'Slab thickness' : 'Толщина плиты'}</span> <output id="p-sh"></output><input id="p-sh-r" type="range" min="160" max="300" step="10"></label>`;
+      const hr = $('p-sh-r');
+      hr.addEventListener('input', () => { app.settings.slabH = +hr.value; $('p-sh').textContent = `${hr.value} ${en ? 'mm' : 'мм'}`; });
+      hr.addEventListener('change', () => { app.settings.slabH = +hr.value; app.applySettings?.(); this.refresh(); });
       const rr = $('p-sr-r');
       rr.addEventListener('input', () => { app.settings.slabRound = +rr.value; $('p-sr').textContent = outR(+rr.value); });
       rr.addEventListener('change', () => { app.settings.slabRound = +rr.value; app.applySettings?.(); this.refresh(); });
@@ -860,6 +864,9 @@ export class UI {
     const rr = $('p-sr-r'), w = app.settings.slabRound || 0;
     if (document.activeElement !== rr && +rr.value !== w) rr.value = w;
     $('p-sr').textContent = outR(w);
+    const hr = $('p-sh-r'), hv = app.settings.slabH || 200;
+    if (document.activeElement !== hr && +hr.value !== hv) hr.value = hv;
+    $('p-sh').textContent = `${hv} ${en ? 'mm' : 'мм'}`;
     return true;
   }
 

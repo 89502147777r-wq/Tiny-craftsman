@@ -225,7 +225,7 @@ export class WallTool {
       const C = cantsOf(old), had = (a, b) => (C.find((q) => q[0] === a && q[1] === b) || [0, 0, 0])[2];
       Object.assign(G, this._slabOpts(old));
       // (another shape picked in the menu: the shape changes, its overhangs kept; all corners on another radius)
-      if ((old.shape || 'walls') !== G.shape || (app.settings.slabRoundSides !== 'one' && (old.roundR || 0) !== G.round)) { const B = findSlab(app, p, scr, fing, 0, { ...G, fcants: four(had) }); return B ? { ...B, exists: false, replace: old.id } : B0; }
+      if ((old.shape || 'walls') !== G.shape || Math.abs(old.H - MM(G.H)) > MM(1) || (app.settings.slabRoundSides !== 'one' && (old.roundR || 0) !== G.round)) { const B = findSlab(app, p, scr, fing, 0, { ...G, fcants: four(had) }); return B ? { ...B, exists: false, replace: old.id } : B0; }
       const f = all ? four(() => mm) : four((a, b) => (a === B0.side[0] && b === B0.side[1] ? mm : had(a, b)));
       if (f.every(([a, b, v]) => v === had(a, b))) return { ...B0, why: all ? (mm ? `Здесь опалубка перекрытия уже стоит, ${cantText(old)}` : 'Здесь опалубка перекрытия уже стоит, без свеса') : 'Здесь опалубка перекрытия уже стоит — свес меняется касанием у той стороны (ползунок «Свес»)' };
       const B = findSlab(app, p, scr, fing, 0, { ...G, fcants: f });
@@ -240,7 +240,7 @@ export class WallTool {
   // (slabRoundSides 'one' — corners by a touch (the owner: «а если нужно скруглить не все углы?»): the slider's radius goes to the corner
   // touched; the others keep theirs — old: the slab whose corners to keep)
   _slabOpts(old = null) {
-    const st = this.app.settings, one = st.slabRoundSides === 'one', G = { follow: true, shape: st.slabShape === 'solid' ? 'solid' : 'walls', round: one ? 0 : Math.max(0, st.slabRound || 0) };
+    const st = this.app.settings, one = st.slabRoundSides === 'one', G = { follow: true, shape: st.slabShape === 'solid' ? 'solid' : 'walls', round: one ? 0 : Math.max(0, st.slabRound || 0), H: Math.min(300, Math.max(160, st.slabH || SLAB.H)) };
     if (one && old) G.roundAt = this._roundKeep(old);
     return G;
   }
