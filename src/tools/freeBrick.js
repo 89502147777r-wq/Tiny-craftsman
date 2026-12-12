@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { KINDS } from '../world/walls.js';
-import { cellAt, plan } from './belt.js';
+import { cellAt, plan, toFrame, snapS } from './belt.js';
 import { COL_SECS, secOf, axisAt, colTop, castDone } from '../world/columns.js';
 
 // Free masonry: bricks (and blocks next to other blocks) are laid one by one, anywhere —
@@ -85,8 +85,16 @@ export function beltTopAt(app, x, z) {
   let h = -Infinity;
   for (const b of app.objects.all('belt')) {
     if (!(b.fill > 0)) continue;
-    const k = cellAt(b, x, z), i = k < 0 ? -1 : plan(b).index[k];
-    if (i >= 0) h = Math.max(h, b.top + (b.lv[i] || 0) * S);
+    const k = cellAt(b, x, z), P = k < 0 ? null : plan(b), i = k < 0 ? -1 : P.index[k];
+    if (i < 0) continue;
+    // (an edge cell: the cast edge where it really is — its boards on the masonry's faces (snapS), not the 100 mm cell: the owner,
+    // 2026-12-12 — a block butted to a wall under a slab went red, the slab's last cell 82 mm past the wall's face)
+    const [s0, t0] = toFrame(b, x, z), ci = k % b.ni, cj = (k / b.ni) | 0, off = (di, dj) => { const q = ci + di, r = cj + dj; return q < 0 || r < 0 || q >= b.ni || r >= b.nj || P.index[r * b.ni + q] < 0; };
+    if (off(1, 0) && s0 > snapS(b, (ci + 1) * b.c, t0)[0] - 3 * S) continue;
+    if (off(-1, 0) && s0 < snapS(b, ci * b.c, t0)[0] + 3 * S) continue;
+    if (off(0, 1) && t0 > snapS(b, s0, (cj + 1) * b.c)[1] - 3 * S) continue;
+    if (off(0, -1) && t0 < snapS(b, s0, cj * b.c)[1] + 3 * S) continue;
+    h = Math.max(h, b.top + (b.lv[i] || 0) * S);
   }
   return h;
 }
@@ -431,8 +439,13 @@ export function mortarOf(units) {
       if (y1 - y0 < 0.6 * Math.min(b.top - b.bot, o.top - o.bot)) continue;
       const c = Math.abs(Math.cos(o.yaw - b.yaw)), sn = Math.abs(Math.sin(o.yaw - b.yaw));
       if (!(c > 0.998 || sn > 0.998)) continue;   // (square to each other only)
-      const Jmax = b.kind === 'lintel' || o.kind === 'lintel' ? 60 * S : Math.max(dims(b.kind).J, dims(o.kind).J) * 1.8 + 1.5 * S;   // (at the end of a lintel: filled up to 60 mm)
+      // (a facing leaf to the wall behind it — brick to block: the collar joint filled up to 30 mm (the owner, 2026-12-12: three bricks against
+      // the wall had it, the closer at the row's end, 22 mm off a wall 0,5° out of line, had none))
+      const Jmax0 = b.kind === 'lintel' || o.kind === 'lintel' ? 60 * S : Math.max(dims(b.kind).J, dims(o.kind).J) * 1.8 + 1.5 * S;   // (at the end of a lintel: filled up to 60 mm)
       for (const [nx, nz, mx, mz, yaw] of [[b.ux, b.uz, -b.uz, b.ux, b.yaw + Math.PI / 2], [-b.uz, b.ux, b.ux, b.uz, b.yaw]]) {
+        // (the collar joint only — across the brick, its long face to the wall: up to 30 mm; a head joint to the other kind as ever (≤ 15): the realist)
+        const br = b.kind === 'brick' ? b : o.kind === 'brick' ? o : null, collar = !!br && b.kind !== o.kind && b.kind !== 'lintel' && o.kind !== 'lintel' && Math.abs(nx * br.ux + nz * br.uz) < 0.1;   // (the brick's long face to the wall — its face or a corner block's end in that plane)
+        const Jmax = collar ? 30 * S : Jmax0;
         const pb = b.x * nx + b.z * nz, po = o.x * nx + o.z * nz, rb = half(b, nx, nz), ro = half(o, nx, nz);
         const gap = Math.abs(po - pb) - rb - ro;
         if (gap < -0.3 * S || gap > Jmax) continue;
