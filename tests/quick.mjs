@@ -3456,6 +3456,26 @@ if (want("2wm")) {
   check('walls menu: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2br — the owner's project 2026-12-12 (tests/fixtures/owner-bricks.json.gz): a closer at the end of a facing row 22 mm off the wall behind
+// it had no collar joint (the three bricks 12–18 mm off had); a block butted to the wall under the cast slab went red — the slab's last
+// 100 mm cell 82 mm past the wall's face counted as concrete in the block's way
+if (want("2br")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-bricks.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 6; k++) window.__tc.simulate(0.05); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, FB = await import('/src/tools/freeBrick.js'), K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, MM = (v) => v * K, O = tc.objects, THREE = await import('three');
+    const js = FB.mortarOf(O.all('unit')).filter((j) => Math.abs(j.x / K + 3276) < 30 && j.y / K < 1350 && j.y / K > 1200).map((j) => [Math.round(j.z / K), Math.round(j.l / K), Math.round(j.w / K)]);
+    // (the block: by the extension's side wall, its top course, against the house's back wall under the slab)
+    const tops = O.all('unit').map(FB.boxOf).filter((b) => Math.abs(b.x / K - 705) < 60 && Math.abs(b.z / K + 5586) < 120);
+    const top = Math.max(...tops.map((b) => b.top)), r = FB.placeUnit(tc, 'block', new THREE.Vector3(MM(705), top, MM(-5586)), null, null, false);
+    const slabTop = FB.beltTopAt(tc, MM(712), MM(-5320)), inSlab = FB.beltTopAt(tc, MM(712), MM(-5200));
+    return { joints: js, closer: js.some((q) => Math.abs(q[0] - 1636) < 70), block: r && { ok: r.ok, how: r.how, p: [Math.round(r.p.x / K), Math.round(r.p.y / K), Math.round(r.p.z / K)] }, top: Math.round(top / K), pastFace: slabTop > -1e9, under: Math.round(inSlab / K) };
+  });
+  check('bricks: the closer at the facing row\'s end has its collar joint to the wall (22 mm), as the three bricks', o.closer, JSON.stringify(o));
+  check('a block on the top course butted to the wall under the slab — green; the slab\'s edge at the wall\'s face (not 82 mm past it)', o.block?.ok && !o.pastFace && o.under > 3000, JSON.stringify(o));
+  check('bricks and blocks: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 if (want("2st")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/ibiza-2.json.gz')).blob(); await window.__tc.importProject(new File([b], 'ibiza-2.json.gz')); });
