@@ -3440,6 +3440,22 @@ if (want("2fw")) {
   check('the owner\'s slab: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2wm — the walls' menu (the owner, 2026-12-12: «где поле для лестницы? … вынеси кнопку каркас из перемычек во вкладку стены»): the well in
+// the slab is the first thing of «Лестница» (the opening mode had no button since 259); «Каркас» a tab of the walls, not of the lintels
+if (want("2wm")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc; tc.setTool('wall'); const top = tc.ui.chips(), lab = (L) => (L || []).map((q) => q.label);
+    const st = top.find((q) => q.id === 'stair'), li = top.find((q) => q.id === 'lintel'), well = st?.kids?.[0];
+    well?.fn?.(); const mode = tc.wallTool.mode, kind = tc.settings.wallKind, hint = document.querySelector('#hint')?.textContent || '';
+    const back = st?.kids?.[1]?.kids?.[0]; back?.fn?.();
+    return { top: lab(top), stair: lab(st?.kids), lintel: lab(li?.kids), mode, kind, modeAfter: tc.wallTool.mode, hint: hint.slice(0, 60) };
+  });
+  check('walls: «Лестница» begins with «Проём в перекрытии» — the walls\' opening mode on the slab\'s plywood, the stair kind; a stair chip after it — back to laying', o.stair[0] === 'Проём в перекрытии' && o.mode === 'opening' && o.kind === 'stair' && o.modeAfter === 'lay', JSON.stringify(o));
+  check('walls: «Каркас» a tab of the walls, not in «Перемычки»', o.top.includes('Каркас') && !o.lintel.includes('Каркас'), JSON.stringify(o));
+  check('walls menu: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 if (want("2st")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/ibiza-2.json.gz')).blob(); await window.__tc.importProject(new File([b], 'ibiza-2.json.gz')); });
