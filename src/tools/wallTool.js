@@ -326,6 +326,7 @@ export class WallTool {
         this.drag = { slab: sl.id, a: [p.x, p.z], b: [p.x, p.z] };
         return true;
       }
+      if (this.kind === 'stair') { app.ui.toast('Проём под лестницу — на фанере опалубки перекрытия, до бетона'); return true; }
       const n = this.nearest(p);
       if (!n) { app.ui.toast('Ведите вдоль стены — от одного края проёма до другого (или по фанере опалубки перекрытия — проём в плите)'); return true; }
       this.drag = { w: n.w, s0: n.s, s1: n.s, a: n.s };

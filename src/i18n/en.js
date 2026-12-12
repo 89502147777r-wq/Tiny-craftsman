@@ -2050,4 +2050,7 @@ export default {
 "Марш уже залит": "The flight is cast already",
 "Сначала опалубка марша": "The stair formwork first",
 "Сначала каркас марша («Лестница → Каркас»)": "The stair cage first (“Stairs → Cage”)",
+"Проём в перекрытии": "Opening in the slab",
+"Проём под лестницу: на фанере опалубки перекрытия (до бетона) проведите пальцем от угла до угла проёма": "Stair opening: on the plywood of the slab formwork (before the concrete) drag your finger from corner to corner of the opening",
+"Проём под лестницу — на фанере опалубки перекрытия, до бетона": "A stair opening goes on the plywood of the slab formwork, before the concrete",
 };
