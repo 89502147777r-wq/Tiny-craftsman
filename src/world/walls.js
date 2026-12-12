@@ -806,14 +806,14 @@ export class WallView {
           aB.setXYZ(nbb, rnd(), Math.floor(rnd() * 8) / 8, (L * MODEL_SCALE) / 1.87);
           this.owner.beltBoards[nbb++] = b.id ?? null;
         }
-        if (slabU && ov === 0 && nw < this.max.wood - 2) { const [fx, fz] = toWorld(b, cs + ns * (th + 25 * S), ct + nt * (th + 25 * S)); this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 20 * S, fz), Q, Sv.set(along ? L : 50 * S, 40 * S, along ? 50 * S : L))); this.owner.wood[nw++] = b.id ?? null; }
+        if (slabU && ov === 0 && nw < this.max.wood - 2) { const [fx, fz] = toWorld(b, cs + ns * (th + 25 * S), ct + nt * (th + 25 * S)); this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 20 * S, fz), Q, Sv.set(L, 40 * S, 50 * S))); this.owner.wood[nw++] = b.id ?? null; }
         const n = Math.max(1, Math.round(L / (600 * S)));
         // (on the deck — the realist 384-2: a cleat 50 × 50 along the board on the plywood, its axis 250 off the board's face, nailed down;
         // a brace 50 × 50 from the board 250 up (≥ 0,6 of it) down to the cleat, about 45°, ~300 long, every 600 and 100 in from the ends)
         const htB = 0.75 * (b.H + up), cleatO = th / 2 + htB + 25 * S;   // (the brace: 3/4 up the board, as far out — 45°; the cleat at its foot)
         if (onDeck && nw < this.max.wood - 2) {
           const [fx, fz] = toWorld(b, cs + ns * cleatO, ct + nt * cleatO);
-          this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(along ? L : 50 * S, 50 * S, along ? 50 * S : L))); this.owner.wood[nw++] = b.id ?? null;
+          this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(L, 50 * S, 50 * S))); this.owner.wood[nw++] = b.id ?? null;
         }
         // (an end at an inside corner of the outline: no brace within 300 of it — it would go into the other edge's board (the realist 385))
         const P2 = b.kind === 'slab' ? plan(b) : null, inP = (s2, t2) => { const i = Math.floor(s2 / b.c), j = Math.floor(t2 / b.c); return !!P2 && i >= 0 && j >= 0 && i < b.ni && j < b.nj && !!P2.mask[j * b.ni + i]; };

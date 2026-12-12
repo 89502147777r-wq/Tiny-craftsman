@@ -747,12 +747,15 @@ export function slabForm(b, floor, below = null, boxes = null) {
     // (how far a line at s is from the masonry beside its runs — the boxes; null: none within 0,5 m)
     const faceOff = (s) => { let best = null; if (B2) for (const [a, e] of runsAlong(s, false)) for (const q of B2) { if (!(e > q[1] && a < q[3])) continue; for (const f of [q[0], q[2]]) if (Math.abs(f - s) < MM(500) && (best == null || Math.abs(f - s) < Math.abs(best - s))) best = f; } return best; };
     const lineAt = new Map();
-    const addLine = (s, under1, stagger, bracket = false) => {
+    // (span: [t0, t1] — a line for a few short pieces of secondary only (the owner's screenshot 2026-12-12: a 300 mm piece by a wall's end gave
+    // two primaries down the whole 7 m free edge, two more rows of props by the one there): it runs over those pieces ± 600, not the slab)
+    const addLine = (s, under1, stagger, bracket = false, span = null) => {
       for (let [a, e] of runsAlong(s, false)) {
         // (a run that ends at the masonry (not at the slab's edge): the beam stops 70 mm short of its face)
         const k = Math.floor(s / c);
         if (wall(k, Math.floor(a / c) - 1) || (B2 && B2.some((q) => s > q[0] && s < q[2] && Math.abs(q[3] - a) < MM(60)))) a += MM(70);
         if (wall(k, Math.ceil(e / c)) || (B2 && B2.some((q) => s > q[0] && s < q[2] && Math.abs(q[1] - e) < MM(60)))) e -= MM(70);
+        if (span) { a = Math.max(a, span[0]); e = Math.min(e, span[1]); }
         if (e - a < MM(200)) continue;
         prim.push([s, a, s, e]);
         let free = [[a, e]];
@@ -798,10 +801,11 @@ export function slabForm(b, floor, below = null, boxes = null) {
         if (mA && !mE) want.push([a + MM(70), true], [e - MM(125), false]);
         else if (mE && !mA) want.push([e - MM(70), true], [a + MM(125), false]);
         else for (const q of (on2.length ? [on2[0] - a > e - on2[0] ? a + inn : e - inn] : [a + inn, e - inn])) want.push([q, !clearOf(q)]);
-        for (const [q, br] of want) if (q > a + MM(40) && q < e - MM(40) && !on2.some((v) => Math.abs(v - q) < MM(85)) && !add.some((v) => Math.abs(v[0] - q) < MM(30))) add.push([q, br]);
+        for (const [q, br] of want) if (q > a + MM(40) && q < e - MM(40) && !on2.some((v) => Math.abs(v - q) < MM(85)) && !add.some((v) => Math.abs(v[0] - q) < MM(30))) add.push([q, br, t, t]);
+        for (const v of add) if (want.some(([q]) => Math.abs(v[0] - q) < MM(30))) { v[2] = Math.min(v[2], t); v[3] = Math.max(v[3], t); }
       }
       if (!add.length) break;
-      for (const [q, br] of add) addLine(q, null, [...lineAt.keys()].some((v) => Math.abs(v - q) < MM(200)), br);
+      for (const [q, br, ta, tb] of add) addLine(q, null, [...lineAt.keys()].some((v) => Math.abs(v - q) < MM(200)), br, [ta - MM(600), tb + MM(600)]);
     }
   }
   // (the props of the beams inside: soles along their primaries — along t)
