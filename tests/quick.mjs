@@ -2454,6 +2454,14 @@ if (want('2us')) {
           const ev = (type) => new PointerEvent(type, { clientX: cx, clientY: cy, bubbles: true }), e1 = ev('pointerdown'); document.dispatchEvent(e1);
           const n0 = tc.objects.all('belt').length, pp = wt._pt(P.clone(), e1); wt.down(P.clone(), e1); const T = wt._slabT && { ...wt._slabT, p: [Math.round(wt._slabT.p.x * 10465), Math.round(wt._slabT.p.y * 10465), Math.round(wt._slabT.p.z * 10465)] }; wt.up(); const b = tc.objects.all('belt'); st.slabCant = 0; out.tapDbg = { n0, T, pp: [Math.round(pp.x * 10465), Math.round(pp.y * 10465), Math.round(pp.z * 10465)], top: Math.round(b[0].top * 10465), kind: wt.kind, mode: wt.mode, toasts: [...document.querySelectorAll('.toast')].map((q) => q.textContent).slice(-2) };
           out.tap = { slabs: b.length, area: b[0] ? +(SL.plan ? 0 : 0) + +(b[0].lv.length * 0.01).toFixed(2) : null, cants: b[0]?.cants || null }; }
+        // the slab's thickness from the menu (the owner, 2026-12-12: «как регулировать толщину перекрытия?»): 250 on a new formwork; 180 on it
+        // (no cage, no concrete) — replaced; its cage's bars inside the slab, the top ones under its top by the cover
+        { for (const q of tc.objects.all('belt')) tc.objects.remove(q.id); st.slabSides = 'one'; st.slabCant = 0; st.slabH = 250;
+          const T1 = wt._slabAt(at(-1500, -2000), null, null); put(T1); st.slabH = 180; const T2 = wt._slabAt(at(-1500, -2000), null, null); put(T2);
+          const b2 = tc.objects.all('belt')[0], cg = SL.slabCage(b2, tc.objects), ys = cg.bars.flatMap((r) => [r.a?.[1] ?? r[1], r.b?.[1] ?? r[4]]).filter((v) => typeof v === 'number');
+          out.thick = { h1: T1 && Math.round(T1.rec.H / S), h2: T2 && Math.round(T2.rec.H / S), replace: !!T2?.replace, n: tc.objects.all('belt').length, h: Math.round(b2.H / S),
+            low: Math.round((Math.min(...ys) - b2.top) / S), high: Math.round((b2.top + b2.H - Math.max(...ys)) / S), bars: cg.bars.length, bar0: JSON.stringify(cg.bars[0]).slice(0, 120) };
+          delete st.slabH; }
         out.ways = { flush: F0 && +F0.area.toFixed(2), side: F1 && [F1.replace != null, +F1.area.toFixed(2), F1.rec.cants, F1.why || null, F1.side, F1.exists], two: F2 && [F2.replace != null, +F2.area.toFixed(2), (F2.rec.cants || []).length], back: F3 && [F3.replace != null, +F3.area.toFixed(2), (F3.rec.cants || []).length], all: F4 && [+F4.area.toFixed(2), (F4.rec.cants || []).length], slabs: tc.objects.all('belt').length };
       }
     }
@@ -2467,6 +2475,7 @@ if (want('2us')) {
   check('…an overhang of 300 on the side touched — then on another, then taken off the first; 300 all round = 4,9 × 4,9 m (one formwork, replaced)', o.ways.flush && Math.abs(o.ways.side[1] - 18.49 - 1.29) < 0.3 && o.ways.side[0] && o.ways.two[0] && o.ways.two[2] === 2 && o.ways.back[2] === 1 && Math.abs(o.ways.all[0] - 24.01) < 0.6 && o.ways.all[1] === 4 && o.ways.slabs === 1, JSON.stringify(o.ways));
   check('…its formwork (flush, a side, all round): no prop (its sole) or primary beam in the masonry, every piece of a secondary on two primaries, a beam by a wall on brackets on its face (≤ 2 mm)', o.form.every((r) => r.props > 0 && r.propIn === 0 && r.primIn === 0 && r.secOne === 0 && r.brOff <= 2) && o.form.slice(1).every((r) => r.brackets >= 2), JSON.stringify(o.form));
   check('…a touch on the formwork by a side (not the tray): the overhang there — 400 on the front, one formwork (18,5 + 1,7 m²)', o.tap.slabs === 1 && JSON.stringify(o.tap.cants) === '[[0,1,400]]' && Math.abs(o.tap.area - 20.21) < 0.3, JSON.stringify({ ...o.tap, dbg: o.tapDbg }));
+  check('the slab\'s thickness slider: a new formwork 250 mm; 180 on it (nothing in it yet) — replaced, one formwork; its bars inside, the top ones ≥ 25 mm under the top', o.thick && o.thick.h1 === 250 && o.thick.h2 === 180 && o.thick.replace && o.thick.n === 1 && o.thick.h === 180 && o.thick.low >= 20 && o.thick.high >= 25, JSON.stringify(o.thick));
   check('a house with a part standing out (the owner\'s picture): the slab by the walls 55,6 m² (steps kept), as a rectangle 60,6 m²; 300 all round goes round the step — 65,3 m², over the recessed front walls, not in the air before them (the old way put it there)', Math.abs(o.step.walls - 55.59) < 1.5 && Math.abs(o.step.solid - 60.59) < 1.5 && Math.abs(o.step.walls300 - 65.31) < 1.8 && o.step.overRecess && !o.step.airBefore && o.step.oldAir, JSON.stringify(o.step));
   { const R = o.round || {}, a = R['1500/2000'], b = R['300/2000'], z = R['1500/0'];
     check('rounded corners R 2000 on 1500 all round: 6 corners on it (two of the projection R 1000 — its side 1 m to the step), the edge on the arc, the walls untouched, area less by (1 − π/4)·R² a corner (± 0,2 m²), boards on the arc, plywood to the arc + 280, bars ≥ 25 inside it; the realist 385: steel ≥ 25 in by the radius, bar ends 25–60, U-bars radial every 200, edge bars bent with 600 tails, plywood R + 300 ± 25 on every ray (not over another edge), secondaries radial to R + 200 on ≥ 2 rings, props ≥ 100 off the face, chords on props, no two beams of a level into each other (385-2); a thin overhang (300, R 1 m) — one ring 100 in (the 384-2 rule), every secondary on it, ≤ 400 past it, props ≥ 100 off the face; on 300 — R ≤ 1030 (the arc would cut the walls); no radius — no record',
@@ -3400,6 +3409,37 @@ if (want("2ex")) {
 // pavilion's floor — a touch in the well: the flight stands under it along its long side, the top riser at the well's edge, on the floor;
 // 2h + b in 600–640; formwork → cage → the hose's channel fills it bottom up by volume → struck once it has the strength; a ready model
 // fitted to the storey ----
+// 2fw — the owner's screenshot 2026-12-12 (his project, tests/fixtures/owner-slab.json.gz): a slab «Прямоугольником» 250 over block walls, one
+// side open — three rows of props by its free edge (a 300 mm stub of a secondary by a wall's end made two primaries down all 7 m), a cleat
+// 7 m long across the edge (scaled on the wrong axis), the plywood past the edge on nothing, its boards off the walls' faces (the realist, 2 rounds)
+if (want("2fw")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-slab.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 8; k++) window.__tc.simulate(0.05); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, SL = await import('/src/tools/slab.js'), B = await import('/src/tools/belt.js'), FB = await import('/src/tools/freeBrick.js'), S = 1 / 1000 / (await import('/src/config.js')).MODEL_SCALE, THREE = await import('three');
+    const b = tc.objects.all('belt').find((q) => q.kind === 'slab'), ub = FB.unitBoxes(tc).filter((q) => q.u.kind !== 'prop' && Math.abs(q.top - b.top) < 60 * S);
+    const f = SL.slabForm(b, (x, z) => tc.terrain.heightAt(x, z), null, ub), mm = (v) => Math.round(v / S);
+    const ps = [...new Set(f.prim.filter((q) => q[0] === q[2]).map((q) => mm(q[0])))].sort((p, q) => p - q), gaps = ps.slice(1).map((v, k) => v - ps[k]);
+    // (every piece of a secondary on two primaries; none in the masonry (its box, 80 wide))
+    const B2 = ub.map((q) => { const a = B.toFrame(b, q.x - q.ux * q.hl + q.uz * q.hw, q.z - q.uz * q.hl - q.ux * q.hw), c2 = B.toFrame(b, q.x + q.ux * q.hl - q.uz * q.hw, q.z + q.uz * q.hl + q.ux * q.hw); return [Math.min(a[0], c2[0]), Math.min(a[1], c2[1]), Math.max(a[0], c2[0]), Math.max(a[1], c2[1])]; });
+    let secOne = 0, secIn = 0, secAt = null;
+    for (const [a, t, e] of f.sec) { const n = f.prim.filter((p2) => p2[0] === p2[2] && p2[0] > Math.min(a, e) + 20 * S && p2[0] < Math.max(a, e) - 20 * S && t >= Math.min(p2[1], p2[3]) - 1e-9 && t <= Math.max(p2[1], p2[3]) + 1e-9).length; if (n < 2) secOne++;
+      { const hit = B2.find((q) => t + 40 * S > q[1] + 5 * S && t - 40 * S < q[3] - 5 * S && Math.max(a, e) > q[0] + 5 * S && Math.min(a, e) < q[2] - 5 * S); if (hit) { secIn++; (secAt ||= []).push([a, t, e].map(mm).concat(hit.map(mm))); } } }
+    // (the plywood past the edge: its ends on the walls' ends; the corner's square)
+    const lips = f.deck.filter((r) => r[3] > b.nj * b.c + 1e-6 || r[2] > b.ni * b.c + 1e-6).map((r) => r.map(mm));
+    // (the cleats on the deck — the wood of the walls' view: none longer than the slab's side)
+    const wv = tc.wallView, M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(); let longWood = 0;
+    for (let k = 0; k < wv.wood.count; k++) { wv.wood.getMatrixAt(k, M); M.decompose(P, Q, Sc); if (Math.max(Sc.x, Sc.z) > 7200 * S && P.y > b.top - 100 * S) longWood++; }
+    const bd = B.boardsOf(b).map((q) => q.slice(0, 4).map(mm));
+    return { ps, gaps, props: f.props.length, secOne, secIn, secAt: secAt && secAt.slice(0, 6), lips, longWood, clip: b.clip.map(mm), boards: bd };
+  });
+  check('the owner\'s slab: one line of props by the free edge (150 in), no two lines of primaries within 600, ≤ 1,5 m apart; ≤ 30 props', o.ps.includes(4050) && o.gaps.every((g) => g >= 600 && g <= 1500) && o.props <= 30, JSON.stringify(o));
+  check('…every piece of a secondary on two primaries, none in the masonry', o.secOne === 0 && o.secIn === 0, JSON.stringify(o));
+  check('…the plywood past the free edges from the walls\' ends (± 5 mm: 2712, 903) and the corner\'s square; the cleat no longer than the edge', o.lips.some((r) => Math.abs(r[0] - 2712) <= 5) && o.lips.some((r) => Math.abs(r[1] - 903) <= 5) && o.lips.some((r) => r[0] >= 4200 && r[1] >= 7000) && o.longWood === 0, JSON.stringify(o));
+  check('…its edge boards on the masonry\'s faces (the clip: 4218, 6933), not on the 100 mm cells', o.boards.every((q) => [q[0], q[2]].every((v) => v === 0 || v === o.clip[2]) && [q[1], q[3]].every((v) => v === 0 || v === o.clip[3])), JSON.stringify(o.boards));
+  check('the owner\'s slab: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 if (want("2st")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/ibiza-2.json.gz')).blob(); await window.__tc.importProject(new File([b], 'ibiza-2.json.gz')); });

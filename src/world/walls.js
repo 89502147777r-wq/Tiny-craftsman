@@ -812,8 +812,9 @@ export class WallView {
         // a brace 50 × 50 from the board 250 up (≥ 0,6 of it) down to the cleat, about 45°, ~300 long, every 600 and 100 in from the ends)
         const htB = 0.75 * (b.H + up), cleatO = th / 2 + htB + 25 * S;   // (the brace: 3/4 up the board, as far out — 45°; the cleat at its foot)
         if (onDeck && nw < this.max.wood - 2) {
-          const [fx, fz] = toWorld(b, cs + ns * cleatO, ct + nt * cleatO);
-          this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(L, 50 * S, 50 * S))); this.owner.wood[nw++] = b.id ?? null;
+          // (its length the edge's own, its ends with the plywood's — no further: at a corner the two crossed in the square (the realist 2026-12-12))
+          const [fx, fz] = toWorld(b, (s0 + s1) / 2 + ns * (th / 2 + cleatO), (t0 + t1) / 2 + nt * (th / 2 + cleatO));
+          this.wood.setMatrixAt(nw, m.compose(P.set(fx, b.top + 25 * S, fz), Q, Sv.set(Math.hypot(s1 - s0, t1 - t0) - 60 * S, 50 * S, 50 * S))); this.owner.wood[nw++] = b.id ?? null;
         }
         // (an end at an inside corner of the outline: no brace within 300 of it — it would go into the other edge's board (the realist 385))
         const P2 = b.kind === 'slab' ? plan(b) : null, inP = (s2, t2) => { const i = Math.floor(s2 / b.c), j = Math.floor(t2 / b.c); return !!P2 && i >= 0 && j >= 0 && i < b.ni && j < b.nj && !!P2.mask[j * b.ni + i]; };
