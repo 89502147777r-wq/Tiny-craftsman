@@ -97,6 +97,35 @@ export function toJSON(project) {
   });
 }
 
+// The same JSON as a Blob built piece by piece (the owner's phone reloaded on «export»: the project as one string — 64 MB of text, 130 MB
+// in the page, and the copies for packing it on top of the game's own 270 MB): the frame of the project small, every typed array
+// written into the Blob in base64 chunks of 96 KB, the pieces folded into the Blob every 4 MB — the bytes held by the browser, not the page
+export function toBlob(project, type = 'application/json') {
+  const arrays = [], MARK = '\u0001TC';
+  const frame = JSON.stringify(project, (_k, v) => {
+    if (ArrayBuffer.isView(v) && !(v instanceof DataView)) { arrays.push(v); return { __typed: v.constructor.name, data: MARK + (arrays.length - 1) + MARK }; }
+    return v;
+  });
+  const chunks = []; let pend = [], size = 0;   // (a flat list of 4 MB Blobs — not a Blob nested in a Blob: read back slowly)
+  const put = (s) => { pend.push(s); size += s.length; if (size > 4e6) { chunks.push(new Blob(pend)); pend = []; size = 0; } };
+  const re = /\\u0001TC(\d+)\\u0001TC/g;   // (as JSON.stringify wrote the mark: escaped)
+  let at = 0, m;
+  while ((m = re.exec(frame))) {
+    put(frame.slice(at, m.index));
+    const v = arrays[+m[1]], u8 = new Uint8Array(v.buffer, v.byteOffset, v.byteLength), CH = 0x8000 * 3;
+    for (let i = 0; i < u8.length; i += CH) put(btoa(String.fromCharCode.apply(null, u8.subarray(i, Math.min(u8.length, i + CH)))));
+    at = m.index + m[0].length;
+  }
+  put(frame.slice(at));
+  return new Blob([...chunks, ...pend], { type });
+}
+
+// packed (gzip) when the browser can, as a stream — never whole in the page
+export async function gzipBlob(blob) {
+  if (typeof CompressionStream === 'undefined') return null;
+  return new Blob([await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob()], { type: 'application/gzip' });
+}
+
 export function fromJSON(text) {
   return JSON.parse(text, (_k, v) => {
     if (v && typeof v === 'object' && v.__typed && TYPES[v.__typed]) {
