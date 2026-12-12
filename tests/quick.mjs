@@ -3484,6 +3484,31 @@ if (want("2br")) {
   check('bricks and blocks: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2gp — the owner's project 2026-12-12 (tests/fixtures/owner-gap.json.gz): the end of a block wall's two top courses by the cross wall under
+// the upper slab — «в нижний ряд ровно заходит половинка, а в верхнем целый не влезет — должна вставать половинка, а по краям равномерно
+// заполняться раствором»: the lower gap 304 mm (its course 14 mm higher than the slab's underside — went red), the upper ~406 mm to the slab's edge
+if (want("2gp")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-gap.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 6; k++) window.__tc.simulate(0.05); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, FB = await import('/src/tools/freeBrick.js'), K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, O = tc.objects, THREE = await import('three');
+    const yaw = FB.boxOf(O.get(899)).yaw, at = (y, z) => { const r = FB.placeUnit(tc, 'block', new THREE.Vector3(740 * K, y * K, z * K), null, null, false, { yaw }); return r && { ok: r.ok, how: r.how, jt: r.jt, L: Math.round(r.s.x / K), H: Math.round(r.s.y / K), z: Math.round(r.p.z / K), top: Math.round((r.p.y + r.s.y / 2) / K), r }; };
+    const low = at(4556, -4832), up = at(4809, -4580);
+    // laid: their end joints and the gap under the slab drawn with mortar
+    const lay = (q) => O.add({ type: 'unit', free: true, kind: 'block', row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT: q.r.bedT, s: q.r.s.toArray(), p: q.r.p.toArray(), q: q.r.q.toArray(), cut: true, jt: q.r.jt });
+    if (low?.ok) lay(low); if (up?.ok) lay(up);
+    const M = FB.mortarOf(O.all('unit'), (x, z) => FB.castSpansAt(tc, x, z)), near = (z0, z1, y0, y1) => M.filter((j) => Math.abs(j.x / K - 730) < 40 && j.z / K > z0 && j.z / K < z1 && j.y / K > y0 && j.y / K < y1);
+    const ends = near(-5000, -4350, 4560, 5100).filter((j) => j.l / K < 80 && j.w / K > 250).map((j) => [Math.round(j.z / K), Math.round(j.l / K)]);
+    const under = near(-4990, -4780, 4770, 4800).map((j) => [Math.round(j.h / K), Math.round(j.l / K)]);
+    for (const q of [low, up]) if (q) delete q.r;
+    return { low, up, ends, under };
+  });
+  check('a gap a whole block does not go into, under the slab: a half (299 mm), joints 3 mm, cut down to 20 mm under the slab (packed: the realist)', o.low?.ok && o.low.how === 'fit' && o.low.L === 299 && Math.abs(o.low.jt - 3) < 1 && o.low.top <= 4772 && o.low.top >= 4769, JSON.stringify(o.low));
+  check('…the upper gap (~406 mm to the slab\'s edge): a half, the mortar even at its two ends (~54 mm each)', o.up?.ok && o.up.how === 'fit' && o.up.L === 299 && o.up.jt > 45 && o.up.jt < 60, JSON.stringify(o.up));
+  check('…their end joints drawn with mortar (4: 3 + 3 mm, 2 × ~54 mm), the 20 mm under the slab packed', o.ends.length >= 4 && o.ends.filter((e) => e[1] > 45).length === 2 && o.under.some((u) => u[0] >= 18 && u[0] <= 22), JSON.stringify({ ends: o.ends, under: o.under }));
+  check('gap fill: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 // 2sw — the game's own cache (the owner, 2026-12-12: «почему всё загружается каждый раз? можно, чтобы загружались только изменения?»):
 // sw.js keeps every file of files.json under its fingerprint; once kept, a load asks the server only for the page and the list; a file
 // whose fingerprint changes is the only one fetched again

@@ -24,7 +24,7 @@ import { makeBoardMaterial } from './formwork.js';
 import { variant } from './assets.js';
 import { MODEL_SCALE, CONCRETE } from '../config.js';
 import { makeCastConcreteMaterial, mortarPhoto } from './terrainMaterial.js';
-import { mortarOf } from '../tools/freeBrick.js';
+import { mortarOf, castSpansAt } from '../tools/freeBrick.js';
 
 // Masonry walls, laid the way they are on site.
 // Records (objects store):
@@ -735,7 +735,7 @@ export class WallView {
     // free masonry: the units, the bed under each and a head joint only between neighbours
     for (const u of O.all('unit')) if (u.free) put(u, u.id);
     // (the joints worked out once for each state of the plot — not for each move of a unit in the hand)
-    if (!this._mort || this._mort.v !== O.ver) this._mort = { v: O.ver, list: mortarOf(O.all('unit')) };
+    if (!this._mort || this._mort.v !== O.ver) this._mort = { v: O.ver, list: mortarOf(O.all('unit'), this.app ? (x, z) => castSpansAt(this.app, x, z) : null) };
     for (const j of this._mort.list) {
       if (nm >= this.max.mortar) break;
       P.set(j.x, j.y, j.z); Q.setFromAxisAngle(_Y, j.yaw); Sv.set(j.l, j.h, j.w);

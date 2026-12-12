@@ -651,7 +651,7 @@ export class WallTool {
       return;
     }
     if (!app.budget.has(r.kind)) { this._rowStop(); app.budget.noStock(r.kind); return; }
-    const u = { type: 'unit', t: +(this.app.clock || 0).toFixed(2), free: true, kind: r.kind, ...this._face(r.kind), row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT: +r.bedT.toFixed(6), s: r.s.toArray().map((x) => +x.toFixed(6)), ...(r.half ? { cut: true } : {}) };
+    const u = { type: 'unit', t: +(this.app.clock || 0).toFixed(2), free: true, kind: r.kind, ...this._face(r.kind), row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT: +r.bedT.toFixed(6), s: r.s.toArray().map((x) => +x.toFixed(6)), ...(r.half ? { cut: true } : {}), ...(r.jt ? { jt: r.jt } : {}) };
     const piece = D.kind === 'brick' ? J.bed?.[J.n - J.bedFrom] : null; if (piece) app.wallView.takeSpread(piece);
     app.physJob = new LayJob(app, null, u, { p: r.p, q: r.q, s: r.s, bedY: r.bedY, bedT: r.bedT }, null, [], null, null, true, piece || false);   // (a course: quick — one tap; a brick on its spread bed: the mortar pressed out, cut off)
     // the rest of the plan follows where this one really went (and at its height)
@@ -1480,9 +1480,10 @@ export class WallTool {
         return;
       }
       if (!app.budget.has(free.kind)) { app.budget.noStock(free.kind); return; }
-      const u = { type: 'unit', t: +(this.app.clock || 0).toFixed(2), free: true, kind: free.kind, ...this._face(free.kind), row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT: +free.bedT.toFixed(6), s: free.s.toArray().map((x) => +x.toFixed(6)), ...(free.half ? { cut: true } : {}),
+      const u = { type: 'unit', t: +(this.app.clock || 0).toFixed(2), free: true, kind: free.kind, ...this._face(free.kind), row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT: +free.bedT.toFixed(6), s: free.s.toArray().map((x) => +x.toFixed(6)), ...(free.half ? { cut: true } : {}), ...(free.jt ? { jt: free.jt } : {}),
         ...(free.kind === 'lintel' ? { lintel: true } : {}), ...(free.post != null ? { post: +free.post.toFixed(6) } : {}) };
       if (free.kind === 'lintel') app.ui.toast(free.cut ? `Перемычка ${free.lenMm} мм (обрезана по месту — до соседнего блока) над проёмом ${free.gapMm} мм — опора ${free.bL} / ${free.bR} мм` : `Перемычка ${free.lenMm} мм над проёмом ${free.gapMm} мм — опора ${free.bL} / ${free.bR} мм`);
+      if (free.jt) app.ui.toast(LANG === 'en' ? `Fitted: ${free.lenMm} mm, joints ${Math.round(free.jt)} mm each side, ${free.jt <= 3.5 ? 'on glue' : 'filled with mortar'}` : `По месту: ${free.lenMm} мм, швы по ${Math.round(free.jt)} мм с обеих сторон, ${free.jt <= 3.5 ? 'на клею' : 'на растворе'}`);
       if (free.kind === 'prop') app.ui.toast('Подпорка стоит — кладите на неё U-блоки (стыкуются с кладкой по бокам)');
       const pose = { p: free.p, q: free.q, s: free.s, bedY: free.bedY, bedT: free.bedT };
       // the next one goes the same way; «Повернуть» was for this one
