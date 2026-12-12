@@ -3409,6 +3409,37 @@ if (want("2ex")) {
 // pavilion's floor — a touch in the well: the flight stands under it along its long side, the top riser at the well's edge, on the floor;
 // 2h + b in 600–640; formwork → cage → the hose's channel fills it bottom up by volume → struck once it has the strength; a ready model
 // fitted to the storey ----
+// 2fw — the owner's screenshot 2026-12-12 (his project, tests/fixtures/owner-slab.json.gz): a slab «Прямоугольником» 250 over block walls, one
+// side open — three rows of props by its free edge (a 300 mm stub of a secondary by a wall's end made two primaries down all 7 m), a cleat
+// 7 m long across the edge (scaled on the wrong axis), the plywood past the edge on nothing, its boards off the walls' faces (the realist, 2 rounds)
+if (want("2fw")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-slab.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 8; k++) window.__tc.simulate(0.05); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, SL = await import('/src/tools/slab.js'), B = await import('/src/tools/belt.js'), FB = await import('/src/tools/freeBrick.js'), S = 1 / 1000 / (await import('/src/config.js')).MODEL_SCALE, THREE = await import('three');
+    const b = tc.objects.all('belt').find((q) => q.kind === 'slab'), ub = FB.unitBoxes(tc).filter((q) => q.u.kind !== 'prop' && Math.abs(q.top - b.top) < 60 * S);
+    const f = SL.slabForm(b, (x, z) => tc.terrain.heightAt(x, z), null, ub), mm = (v) => Math.round(v / S);
+    const ps = [...new Set(f.prim.filter((q) => q[0] === q[2]).map((q) => mm(q[0])))].sort((p, q) => p - q), gaps = ps.slice(1).map((v, k) => v - ps[k]);
+    // (every piece of a secondary on two primaries; none in the masonry (its box, 80 wide))
+    const B2 = ub.map((q) => { const a = B.toFrame(b, q.x - q.ux * q.hl + q.uz * q.hw, q.z - q.uz * q.hl - q.ux * q.hw), c2 = B.toFrame(b, q.x + q.ux * q.hl - q.uz * q.hw, q.z + q.uz * q.hl + q.ux * q.hw); return [Math.min(a[0], c2[0]), Math.min(a[1], c2[1]), Math.max(a[0], c2[0]), Math.max(a[1], c2[1])]; });
+    let secOne = 0, secIn = 0, secAt = null;
+    for (const [a, t, e] of f.sec) { const n = f.prim.filter((p2) => p2[0] === p2[2] && p2[0] > Math.min(a, e) + 20 * S && p2[0] < Math.max(a, e) - 20 * S && t >= Math.min(p2[1], p2[3]) - 1e-9 && t <= Math.max(p2[1], p2[3]) + 1e-9).length; if (n < 2) secOne++;
+      { const hit = B2.find((q) => t + 40 * S > q[1] + 5 * S && t - 40 * S < q[3] - 5 * S && Math.max(a, e) > q[0] + 5 * S && Math.min(a, e) < q[2] - 5 * S); if (hit) { secIn++; (secAt ||= []).push([a, t, e].map(mm).concat(hit.map(mm))); } } }
+    // (the plywood past the edge: its ends on the walls' ends; the corner's square)
+    const lips = f.deck.filter((r) => r[3] > b.nj * b.c + 1e-6 || r[2] > b.ni * b.c + 1e-6).map((r) => r.map(mm));
+    // (the cleats on the deck — the wood of the walls' view: none longer than the slab's side)
+    const wv = tc.wallView, M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(); let longWood = 0;
+    for (let k = 0; k < wv.wood.count; k++) { wv.wood.getMatrixAt(k, M); M.decompose(P, Q, Sc); if (Math.max(Sc.x, Sc.z) > 7200 * S && P.y > b.top - 100 * S) longWood++; }
+    const bd = B.boardsOf(b).map((q) => q.slice(0, 4).map(mm));
+    return { ps, gaps, props: f.props.length, secOne, secIn, secAt: secAt && secAt.slice(0, 6), lips, longWood, clip: b.clip.map(mm), boards: bd };
+  });
+  check('the owner\'s slab: one line of props by the free edge (150 in), no two lines of primaries within 600, ≤ 1,5 m apart; ≤ 30 props', o.ps.includes(4050) && o.gaps.every((g) => g >= 600 && g <= 1500) && o.props <= 30, JSON.stringify(o));
+  check('…every piece of a secondary on two primaries, none in the masonry', o.secOne === 0 && o.secIn === 0, JSON.stringify(o));
+  check('…the plywood past the free edges from the walls\' ends (± 5 mm: 2712, 903) and the corner\'s square; the cleat no longer than the edge', o.lips.some((r) => Math.abs(r[0] - 2712) <= 5) && o.lips.some((r) => Math.abs(r[1] - 903) <= 5) && o.lips.some((r) => r[0] >= 4200 && r[1] >= 7000) && o.longWood === 0, JSON.stringify(o));
+  check('…its edge boards on the masonry\'s faces (the clip: 4218, 6933), not on the 100 mm cells', o.boards.every((q) => [q[0], q[2]].every((v) => v === 0 || v === o.clip[2]) && [q[1], q[3]].every((v) => v === 0 || v === o.clip[3])), JSON.stringify(o.boards));
+  check('the owner\'s slab: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 if (want("2st")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/ibiza-2.json.gz')).blob(); await window.__tc.importProject(new File([b], 'ibiza-2.json.gz')); });

@@ -715,12 +715,23 @@ export function slabForm(b, floor, below = null, boxes = null) {
   // (one by a face, 100 off it — over the primaries that stop 70 short of it; a regular one nearer the face than that (50 off) ran in front
   // of those primaries' ends, on one only: moved out to the 100)
   const secT = [];
+  const inBand = (t) => { const j = Math.floor(t / c); for (let i = 0; i + 4 < ni; i++) if (wall(i, j) && wall(i + 1, j) && wall(i + 2, j) && wall(i + 3, j) && wall(i + 4, j)) return true; return false; };
   for (let t = MM(150); t < nj * c; t += MM(SLAB.sec)) secT.push(t);
   for (let j = 0; j < nj; j++) for (const dj of [1, -1]) {
     let any = false; for (let i = 0; i < ni && !any; i++) any = on(i, j) && wall(i, j + dj);
     if (!any) continue;
     const t = dj > 0 ? (j + 1) * c - MM(100) : j * c + MM(100), face = dj > 0 ? (j + 1) * c : j * c, k = secT.findIndex((q) => Math.abs(q - t) <= MM(150));
-    if (k < 0) secT.push(t); else if (Math.abs(secT[k] - face) < MM(100) && (secT[k] - face) * (t - face) > 0) secT[k] = t;
+    if (k < 0) secT.push(t); else if (inBand(secT[k]) || (Math.abs(secT[k] - face) < MM(250) && (secT[k] - face) * (t - face) > 0)) secT[k] = t;   // (onto the face's line: 100 off it — one ≤ 250 off it moved there)
+  }
+  // (a regular one whose line is in a wall's band (a wall along s): past that wall's end it was a stub on one primary, in the masonry — the
+  // realist 2026-12-12; the plywood there is on the two by the wall's faces)
+  for (let k = secT.length - 1; k >= 0; k--) if (inBand(secT[k])) secT.splice(k, 1);
+  // (by the masonry's own faces, not the 100 mm cells: 100 off a face — on the cells' one a secondary was 7 mm into the back wall)
+  if (boxes) for (const q of boxes) {
+    const [cs, ct] = toFrame(b, q.x, q.z), ca = Math.abs(q.ux * b.u[0] + q.uz * b.u[1]), sa = Math.sqrt(Math.max(0, 1 - ca * ca));
+    const f0 = ct - q.hl * sa - q.hw * ca, f1 = ct + q.hl * sa + q.hw * ca, w = 2 * (q.hl * ca + q.hw * sa);
+    if (w < MM(500)) continue;
+    for (let k = 0; k < secT.length; k++) { if (secT[k] < f0 && f0 - secT[k] < MM(160)) secT[k] = f0 - MM(100); else if (secT[k] > f1 && secT[k] - f1 < MM(160)) secT[k] = f1 + MM(100); }
   }
   for (const t of secT) for (const [a, e] of runsAlong(t, true)) sec.push([a, t, e, t]);
   // primary beams along t, every 1,5 m (the first 300 mm in), the props under them
@@ -731,8 +742,14 @@ export function slabForm(b, floor, below = null, boxes = null) {
   if (below?.length) for (const q of below) { const [ps, pt] = toFrame(b, q[0], q[1]); if (ps < s0 + MM(150) || ps > s1 - MM(150)) continue; const key = Math.round(ps / MM(50)); const L = under.get(key) || under.set(key, { s: ps, ts: [] }).get(key); L.ts.push(pt); }
   const lines = under.size >= 2 ? [...under.values()].sort((p, q) => p.s - q.s) : null;
   if (s1 > s0) {
-    const n = Math.max(1, Math.round((s1 - s0 - MM(600)) / MM(SLAB.prim)));
-    const ss = lines || Array.from({ length: n + 1 }, (_, k) => ({ s: s0 + MM(300) + (s1 - s0 - MM(600)) * k / n, ts: null }));
+    // (a free edge — no masonry under the slab past its last column of deck cells (the owner's screenshot 2026-12-12, the realist): the line
+    // there 150 in from the edge, not 300 — it clears a wall's end stopping at the edge (≥ 130 from its face); the grid between it and the
+    // line by the wall, ≤ 1,5 m apart — no grid line within 600 of the edge's, no short pieces, no extra rows of props)
+    const colFree = (i, sg) => { let n0 = 0, f = 0; for (let j = 0; j < nj; j++) if (on(i, j)) { n0++; if (!wall(i + sg, j)) f++; } return n0 > 0 && f / n0 > 0.5; };
+    const flush = !cantsOf(b).some((q) => q[2] > 0), fA = flush && colFree(Math.round(s0 / c), -1), fE = flush && colFree(Math.round(s1 / c) - 1, 1), sA = s0 + MM(fA ? 150 : 300), sE = s1 - MM(fE ? 150 : 300);
+    // (≤ 1,5 m apart on a slab with no overhang; with one, as before — its strips' lines on brackets by the masonry (the realist 380))
+    const n = Math.max(1, flush ? Math.ceil((sE - sA) / MM(SLAB.prim) - 1e-6) : Math.round((sE - sA) / MM(SLAB.prim)));
+    const ss = lines || Array.from({ length: n + 1 }, (_, k) => ({ s: sA + (sE - sA) * k / n, ts: null }));
     // (a line off the masonry: its prop's axis ≥ 130 mm from a face of it — the beam 20–50 off, the plate and the sole clear — moved the
     // least way that clears; along its whole length over the deck)
     // (boxes: the masonry's own boxes (world, freeBrick.boxOf) — its faces are not on the 100 mm cells; without them, the cells)
@@ -747,12 +764,15 @@ export function slabForm(b, floor, below = null, boxes = null) {
     // (how far a line at s is from the masonry beside its runs — the boxes; null: none within 0,5 m)
     const faceOff = (s) => { let best = null; if (B2) for (const [a, e] of runsAlong(s, false)) for (const q of B2) { if (!(e > q[1] && a < q[3])) continue; for (const f of [q[0], q[2]]) if (Math.abs(f - s) < MM(500) && (best == null || Math.abs(f - s) < Math.abs(best - s))) best = f; } return best; };
     const lineAt = new Map();
-    const addLine = (s, under1, stagger, bracket = false) => {
+    // (span: [t0, t1] — a line for a few short pieces of secondary only (the owner's screenshot 2026-12-12: a 300 mm piece by a wall's end gave
+    // two primaries down the whole 7 m free edge, two more rows of props by the one there): it runs over those pieces ± 600, not the slab)
+    const addLine = (s, under1, stagger, bracket = false, span = null) => {
       for (let [a, e] of runsAlong(s, false)) {
         // (a run that ends at the masonry (not at the slab's edge): the beam stops 70 mm short of its face)
         const k = Math.floor(s / c);
         if (wall(k, Math.floor(a / c) - 1) || (B2 && B2.some((q) => s > q[0] && s < q[2] && Math.abs(q[3] - a) < MM(60)))) a += MM(70);
         if (wall(k, Math.ceil(e / c)) || (B2 && B2.some((q) => s > q[0] && s < q[2] && Math.abs(q[1] - e) < MM(60)))) e -= MM(70);
+        if (span) { a = Math.max(a, span[0]); e = Math.min(e, span[1]); }
         if (e - a < MM(200)) continue;
         prim.push([s, a, s, e]);
         let free = [[a, e]];
@@ -769,7 +789,7 @@ export function slabForm(b, floor, below = null, boxes = null) {
         }
         for (const [a2, e2] of free) {
         const ts = under1 ? under1.filter((t) => t > a2 + MM(100) && t < e2 - MM(100)).sort((p, q) => p - q) : [];
-        const m = Math.max(1, Math.round((e2 - a2 - MM(400)) / MM(SLAB.prop)));
+        const m = Math.max(1, Math.ceil((e2 - a2 - MM(400)) / MM(SLAB.prop) - 1e-6));   // (≤ 1,2 m: rounded up — to the nearest it was 1,38 m on 3,16 m runs)
         const list = ts.length ? ts : Array.from({ length: m + 1 }, (_, q) => a2 + MM(200) + (e2 - a2 - MM(400)) * (q + (stagger && m > 1 ? 0.5 : 0)) / m).filter((t) => t <= e2 - MM(150) && t >= a2 + MM(100));
         for (const t of list) {
           const [x, z] = toWorld(b, s, t), f = floor(x, z);
@@ -798,10 +818,11 @@ export function slabForm(b, floor, below = null, boxes = null) {
         if (mA && !mE) want.push([a + MM(70), true], [e - MM(125), false]);
         else if (mE && !mA) want.push([e - MM(70), true], [a + MM(125), false]);
         else for (const q of (on2.length ? [on2[0] - a > e - on2[0] ? a + inn : e - inn] : [a + inn, e - inn])) want.push([q, !clearOf(q)]);
-        for (const [q, br] of want) if (q > a + MM(40) && q < e - MM(40) && !on2.some((v) => Math.abs(v - q) < MM(85)) && !add.some((v) => Math.abs(v[0] - q) < MM(30))) add.push([q, br]);
+        for (const [q, br] of want) if (q > a + MM(40) && q < e - MM(40) && !on2.some((v) => Math.abs(v - q) < MM(85)) && !add.some((v) => Math.abs(v[0] - q) < MM(30))) add.push([q, br, t, t]);
+        for (const v of add) if (want.some(([q]) => Math.abs(v[0] - q) < MM(30))) { v[2] = Math.min(v[2], t); v[3] = Math.max(v[3], t); }
       }
       if (!add.length) break;
-      for (const [q, br] of add) addLine(q, null, [...lineAt.keys()].some((v) => Math.abs(v - q) < MM(200)), br);
+      for (const [q, br, ta, tb] of add) addLine(q, null, [...lineAt.keys()].some((v) => Math.abs(v - q) < MM(200)), br, [ta - MM(600), tb + MM(600)]);
     }
   }
   // (the props of the beams inside: soles along their primaries — along t)
@@ -818,7 +839,8 @@ export function slabForm(b, floor, below = null, boxes = null) {
   const props1 = near(props, MM(150)), brackets1 = near(brackets, MM(100));
   // the plywood 300 mm past a free edge of the slab (the realist 384-2: the edge board's braces and their cleat on it) (no wall under it): the edge board stands on it (the realist 384)
   const freeOut = (i, j) => !(i >= 0 && j >= 0 && i < ni && j < nj && M0[j * ni + i]);
-  const lip = MM(300), deck2 = deck.slice();
+  const lip = MM(300), deck2 = deck.slice(), lips = [];
+  const B2f = CORE && boxes ? boxes.map((q) => { const [cs, ct] = toFrame(b, q.x, q.z), ca = Math.abs(q.ux * b.u[0] + q.uz * b.u[1]), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); return [cs - q.hl * ca - q.hw * sa, ct - q.hl * sa - q.hw * ca, cs + q.hl * ca + q.hw * sa, ct + q.hl * sa + q.hw * ca]; }) : null;
   if (CORE) {
     // (per run of free edge cells: a strip 300 wide outward; at a concave corner of the outline the run along s stops 300 short — the strip
     // along t (and its secondaries) has that corner's plywood; no square past a convex corner)
@@ -837,9 +859,42 @@ export function slabForm(b, floor, below = null, boxes = null) {
           if (alongS && conc(a0 - 1)) u0 += lip; if (alongS && conc(a)) u1 -= lip;
           if (u1 - u0 < MM(50)) continue;
           const e0 = (dj > 0 || di > 0) ? (q + 1) * c : q * c, e1 = e0 + (dj || di) * lip;
+          // (its ends at a wall's end by the edge: on that face ± 5, not on the 100 mm cells — the realist 2026-12-12: it ran 12 past it)
+          if (B2f) {
+            const byEdge = (bx) => (alongS ? bx[1] - MM(5) <= Math.max(e0, e1) && bx[3] + MM(5) >= Math.min(e0, e1) - MM(400) : bx[0] - MM(5) <= Math.max(e0, e1) && bx[2] + MM(5) >= Math.min(e0, e1) - MM(400));
+            for (const bx of B2f) { if (!byEdge(bx)) continue; const lo = alongS ? bx[0] : bx[1], hi = alongS ? bx[2] : bx[3];
+              if (Math.abs(hi - u0) < MM(100)) u0 = hi; if (Math.abs(lo - u1) < MM(100)) u1 = lo; }
+          }
           deck2.push(alongS ? [u0, Math.min(e0, e1), u1, Math.max(e0, e1)] : [Math.min(e0, e1), u0, Math.max(e0, e1), u1]);
+          lips.push({ alongS, sg: dj || di, e0, u0, u1 });
         }
       }
+    }
+  }
+  // (a slab with no overhang only: an overhang's strips have their own beams (followForm))
+  if (CORE && lips.length && !cantsOf(b).some((q) => q[2] > 0)) {
+    // (the corner of two free edges: the square 300 × 300 past it — the two boards meet on plywood, not in the air (the realist 2026-12-12))
+    for (const L of lips.filter((q) => q.alongS)) for (const M of lips.filter((q) => !q.alongS)) {
+      const sEdge = M.e0, tEdge = L.e0, atS = Math.abs((M.sg > 0 ? L.u1 : L.u0) - sEdge) < MM(5), atT = Math.abs((L.sg > 0 ? M.u1 : M.u0) - tEdge) < MM(5);
+      if (atS && atT) deck2.push([Math.min(sEdge, sEdge + M.sg * lip), Math.min(tEdge, tEdge + L.sg * lip), Math.max(sEdge, sEdge + M.sg * lip), Math.max(tEdge, tEdge + L.sg * lip)]);
+    }
+    // (the plywood past the edge on beams, not a bare shelf: the primaries and secondaries that end at a free edge run on under it to 20
+    // short of its outer edge, and a secondary of its own along each strip across them, 200 out)
+    const lipRect = (u, v) => deck2.slice(deck.length).find((r) => u > r[0] + 1e-7 && u < r[2] - 1e-7 && v > r[1] + 1e-7 && v < r[3] - 1e-7);
+    const hop = MM(150);
+    for (const q of prim) { if (q[1] === q[3] || q[0] !== q[2]) continue; const lo = Math.min(q[1], q[3]), hi = Math.max(q[1], q[3]);
+      const rH = lipRect(q[0], hi + hop), rL = lipRect(q[0], lo - hop); if (rH) { if (q[3] >= q[1]) q[3] = rH[3] - MM(20); else q[1] = rH[3] - MM(20); } if (rL) { if (q[1] <= q[3]) q[1] = rL[1] + MM(20); else q[3] = rL[1] + MM(20); } }
+    for (const q of sec) { if (q[1] !== q[3]) continue; const lo = Math.min(q[0], q[2]), hi = Math.max(q[0], q[2]);
+      const rH = lipRect(hi + hop, q[1]), rL = lipRect(lo - hop, q[1]); if (rH) { if (q[2] >= q[0]) q[2] = rH[2] - MM(20); else q[0] = rH[2] - MM(20); } if (rL) { if (q[0] <= q[2]) q[0] = rL[0] + MM(20); else q[2] = rL[0] + MM(20); } }
+    for (const L of lips.filter((q) => q.alongS)) {
+      const t = L.e0 + L.sg * MM(200); let a0 = L.u0 + MM(20), a1 = L.u1 - MM(20);
+      // (on through the corner square, if there is one)
+      if (lipRect(L.u1 + hop, t)) a1 = lipRect(L.u1 + hop, t)[2] - MM(20); if (lipRect(L.u0 - hop, t)) a0 = lipRect(L.u0 - hop, t)[0] + MM(20);
+      // (on two primaries at least — those run on under the lip; ≤ 300 past the outer ones)
+      const under = prim.filter((q) => q[0] === q[2] && q[0] > a0 - MM(40) && q[0] < a1 + MM(40) && t >= Math.min(q[1], q[3]) - 1e-9 && t <= Math.max(q[1], q[3]) + 1e-9).map((q) => q[0]);
+      if (under.length < 2) continue;
+      a0 = Math.max(a0, Math.min(...under) - MM(300)); a1 = Math.min(a1, Math.max(...under) + MM(300));
+      if (a1 - a0 > MM(200)) sec.push([a0, t, a1, t]);
     }
   }
   // (the deck as convex polygons, a rounded corner's cut cells among them — the view lays the sheets over them on one grid)
