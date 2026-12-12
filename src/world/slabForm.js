@@ -28,6 +28,57 @@ function clipRect(poly, s0, t0, s1, t1) {
   return out;
 }
 
+// an H20 timber beam (the owner, 2026-12-12: «можно сделать её текстурно реалистичную»): an I in the unit box (x along, y up 200, z across
+// 80) — two flanges 80 × 40 of yellow-lacquered spruce, a web 28 thick between them; the uvs by the metre from the instance's own scale
+function h20Geometry() {
+  const parts = [[0, 0.4, 0, 1, 0.2, 1], [0, -0.4, 0, 1, 0.2, 1], [0, 0, 0, 1, 0.6, 0.35]].map(([x, y, z, sx, sy, sz]) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z));
+  return mergeGeometries(parts);
+}
+function h20Material(tex) {
+  // (the realist 2026-12-12: a clear yellow stain over the wood, its grain through it (new ≈ 225/175/35 sRGB, roughness 0,65–0,8); the web
+  // a glued three-ply panel of the same yellow, a touch darker, no grain to speak of; the ends 80 mm red, the end grain warm brown; grey
+  // splashes of old pours (5–15 %, 10–60 mm), the flanges' arrises worn light, the underside dirtier)
+  const mat = new THREE.MeshStandardMaterial({ color: 0xe1af23, roughness: 0.72 });
+  const img = tex?.plank?.diff?.image;
+  const wood = img ? new THREE.Texture(img) : null;
+  if (wood) { wood.wrapS = wood.wrapT = THREE.RepeatWrapping; wood.colorSpace = THREE.SRGBColorSpace; wood.anisotropy = 4; wood.needsUpdate = true; }
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.woodMap = { value: wood };
+    sh.vertexShader = 'varying vec2 vWood; varying vec3 vQ; varying vec3 vCross; varying float vAx; varying float vHalf; varying float vEnd; varying float vWeb;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+      #else
+        vec3 sc = vec3(1.0);
+      #endif
+      vec3 q = position * sc * ${MODEL_SCALE.toFixed(5)};
+      vec3 an = abs(normal);
+      vQ = q; vCross = vec3(position.y, position.z, normal.y);
+      vWood = (an.y > 0.5 ? vec2(q.x, q.z) : an.z > 0.5 ? vec2(q.x, q.y) : vec2(q.z, q.y)) * vec2(0.45, 1.6) + vec2(position.y * 0.37, position.z * 0.21);
+      vAx = position.x * sc.x * ${MODEL_SCALE.toFixed(5)}; vHalf = 0.5 * sc.x * ${MODEL_SCALE.toFixed(5)};
+      vEnd = an.x > 0.5 ? 1.0 : 0.0;
+      vWeb = (an.z > 0.5 && abs(position.z) < 0.3) || (an.y > 0.5 && abs(position.z) < 0.2 && abs(position.y) < 0.35) ? 1.0 : 0.0;`);
+    sh.fragmentShader = 'uniform sampler2D woodMap; varying vec2 vWood; varying vec3 vQ; varying vec3 vCross; varying float vAx; varying float vHalf; varying float vEnd; varying float vWeb;\n'
+      + 'float h20h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n'
+      + 'float h20n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h20h(i), h20h(i + vec2(1, 0)), f.x), mix(h20h(i + vec2(0, 1)), h20h(i + vec2(1, 1)), f.x), f.y); }\n'
+      + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      ${wood ? 'vec3 wc = texture2D(woodMap, vWood).rgb; float lum = dot(wc, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb *= mix(clamp(0.55 + 0.9 * lum, 0.6, 1.25), 1.0, 0.6 * vWeb);' : ''}
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.92, 0.88, 0.8), vWeb);
+      // (the arrises of the flanges worn to the pale wood)
+      float ar = max(smoothstep(0.42, 0.5, abs(vCross.y)) * smoothstep(0.38, 0.5, abs(vCross.x)), smoothstep(0.42, 0.5, abs(vCross.y)) * (1.0 - smoothstep(0.26, 0.31, abs(vCross.x))) * step(0.31, abs(vCross.x)) * 0.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.48, 0.25), 0.55 * ar * smoothstep(0.35, 0.7, h20n(vQ.xz * 40.0 + vQ.y * 13.0)));
+      // (old pours: grey splashes, more on the top and below)
+      vec2 sp = vec2(vQ.x + vQ.z * 0.7, vQ.y + vQ.z * 0.3) * 28.0;
+      float spl = smoothstep(0.73, 0.8, h20n(sp) * 0.65 + h20n(sp * 2.7) * 0.35) + 0.6 * step(0.5, -vCross.z) * smoothstep(0.62, 0.7, h20n(sp * 1.3));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.29, 0.29, 0.28), clamp(spl, 0.0, 1.0) * (1.0 - vEnd));
+      diffuseColor.rgb *= mix(1.0, 0.82, step(0.5, -vCross.z));
+      // (the ends: the last 80 mm red, the end grain warm brown)
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.022, 0.015), step(vHalf - abs(vAx), 0.08) * (1.0 - vEnd));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.155, 0.045) * (0.85 + 0.3 * h20n(vQ.zy * 120.0)), vEnd);`);
+  };
+  mat.customProgramCacheKey = () => 'h20b';
+  return mat;
+}
+
 export class SlabFormView {
   constructor(group, tex) {
     this.group = group;
@@ -42,7 +93,7 @@ export class SlabFormView {
     this.plyMat = new THREE.MeshStandardMaterial({ map: tex ? variant(tex.ply.diff, 0.2, 0.5) : null, color: 0xb8714a, roughness: 0.55 });
     this.decks = new THREE.Group(); group.add(this.decks);
     const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 12);
-    this.beams = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0xd9a632, roughness: 0.72 }), this.max.beams);
+    this.beams = new THREE.InstancedMesh(h20Geometry(), h20Material(tex), this.max.beams);
     this.tubeLo = new THREE.InstancedMesh(cyl, new THREE.MeshStandardMaterial({ color: 0xc2401f, roughness: 0.5, metalness: 0.35 }), this.max.props);
     this.tubeHi = new THREE.InstancedMesh(cyl, new THREE.MeshStandardMaterial({ color: 0xa9adb1, roughness: 0.35, metalness: 0.85 }), this.max.props);
     this.plates = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x7d8186, roughness: 0.45, metalness: 0.8 }), this.max.props * 7);

@@ -67,7 +67,9 @@ export function snapS(b, s, t) {
     if (r > R - 0.75 * b.c) return [cs + ds / r * R, ct + dt / r * R];
   }
   // (a game's slab: to its own lines — the walls' faces and «face + overhang» of each way (findSlab), a step's edges too)
-  if (b.lines) { const m = b.c * 0.8, near = (L, v) => { let best = v, bd = m; for (const x of L) { const d = Math.abs(x - v); if (d < bd) { bd = d; best = x; } } return best; }; return [near(b.lines[0], s), near(b.lines[1], t)]; }
+  // (and the masonry's outer faces, b.clip, with them — a slab «Прямоугольником» over walls kept its boards on the 100 mm cells: 67 mm off
+  // the wall's face, 18 into a block (the realist 2026-12-12))
+  if (b.lines) { const m = b.c * 0.8, near = (L, v) => { let best = v, bd = m; for (const x of L) { const d = Math.abs(x - v); if (d < bd) { bd = d; best = x; } } return best; }; const C = b.clip || []; return [near([...b.lines[0], ...(C.length ? [C[0], C[2]] : [])], s), near([...b.lines[1], ...(C.length ? [C[1], C[3]] : [])], t)]; }
   if (!b.clip) return [s, t];
   const [s0, t0, s1, t1] = b.clip, m = b.c * 0.8;
   return [Math.abs(s - s0) < m ? s0 : Math.abs(s - s1) < m ? s1 : s, Math.abs(t - t0) < m ? t0 : Math.abs(t - t1) < m ? t1 : t];
