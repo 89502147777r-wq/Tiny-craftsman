@@ -24,7 +24,8 @@ jobs:
       - name: Assemble site
         run: |
           mkdir _site
-          cp -r index.html styles.css manifest.webmanifest src vendor assets _site/
+          cp -r index.html styles.css manifest.webmanifest sw.js src vendor assets _site/
+          node scripts/files-manifest.mjs _site   # (files.json: every file's fingerprint — sw.js fetches only the changed ones)
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

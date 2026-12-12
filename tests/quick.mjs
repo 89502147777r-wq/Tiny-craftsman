@@ -22,7 +22,9 @@ const t0 = Date.now();
 // ---- static server ------------------------------------------------------------------------
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.hdr': 'application/octet-stream', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream' };
+const hits = [];   // (every path the server was asked for — the game's cache test, 2sw)
 const server = http.createServer((req, res) => {
+  hits.push(decodeURIComponent(new URL(req.url, 'http://x').pathname));
   const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   if (!p.startsWith(root)) { res.writeHead(403); res.end(); return; }
   const file = fs.existsSync(p) && fs.statSync(p).isDirectory() ? path.join(p, 'index.html') : p;
@@ -3474,6 +3476,29 @@ if (want("2br")) {
   check('bricks: the closer at the facing row\'s end has its collar joint to the wall (22 mm), as the three bricks', o.closer, JSON.stringify(o));
   check('a block on the top course butted to the wall under the slab — green; the slab\'s edge at the wall\'s face (not 82 mm past it)', o.block?.ok && !o.pastFace && o.under > 3000, JSON.stringify(o));
   check('bricks and blocks: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
+// 2sw — the game's own cache (the owner, 2026-12-12: «почему всё загружается каждый раз? можно, чтобы загружались только изменения?»):
+// sw.js keeps every file of files.json under its fingerprint; once kept, a load asks the server only for the page and the list; a file
+// whose fingerprint changes is the only one fetched again
+if (want("2sw")) {
+  const { execSync } = await import('node:child_process'); execSync('node scripts/files-manifest.mjs .', { cwd: root });
+  const { browser, page, errors } = await open(pw.chromium, '&sw=1', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const ready = async () => { await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 300000 }); await page.waitForTimeout(4000); };
+  await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 60000 }).catch(() => {});
+  const ctl = await page.evaluate(() => !!navigator.serviceWorker?.controller);
+  await page.reload(); await ready();   // (this load goes through it: kept)
+  const n0 = hits.length; await page.reload(); await ready();
+  const third = hits.slice(n0).filter((p) => !/\/(index\.html)?$|files\.json$/.test(p));
+  // (one file's fingerprint changed: only it again)
+  const man = JSON.parse(fs.readFileSync(path.join(root, 'files.json'), 'utf8')); man.files['styles.css'] = 'changed00000'; fs.writeFileSync(path.join(root, 'files.json'), JSON.stringify(man));
+  const n1 = hits.length; await page.reload(); await ready();
+  const fourth = hits.slice(n1).filter((p) => !/\/(index\.html)?$|files\.json$/.test(p));
+  const kept = await page.evaluate(async () => (await (await caches.open('tc-files')).keys()).length);
+  execSync('node scripts/files-manifest.mjs .', { cwd: root });
+  check('the game\'s cache: controlled; a load with everything kept asks the server only for the page and the list (0 other files)', ctl && third.length === 0, JSON.stringify({ ctl, third: third.slice(0, 10), n: third.length, kept }));
+  check('…one file\'s fingerprint changed: only that file fetched again', fourth.length === 1 && fourth[0].endsWith('/styles.css'), JSON.stringify(fourth.slice(0, 10)));
+  check('the game\'s cache: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
 if (want("2st")) {
