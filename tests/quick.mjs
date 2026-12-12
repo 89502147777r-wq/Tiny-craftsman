@@ -3484,6 +3484,36 @@ if (want("2br")) {
   check('bricks and blocks: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2xp — export (the owner, 2026-12-13: «не могу выгрузить проект, игра вылетает и перезапускается»): the project as one string was 64,5 M
+// characters (~130 MB in the page) plus its copies for packing; now built piece by piece into a Blob (`toBlob`) — the same bytes, the page's
+// heap barely grows; the «buildings» file opens back with every record
+if (want("2xp")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-gap.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, out = {}, sha = async (buf) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))).map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+    // (the heap while the new one is built: only its frame and a chunk — the old way held the whole text)
+    await new Promise((r) => setTimeout(r, 300));
+    // (both made at once, the same instant — savedAt and the clock in them; then hashed one after the other)
+    const iso = Date.prototype.toISOString; Date.prototype.toISOString = () => '2026-12-13T00:00:00.000Z';
+    const h0 = performance.memory?.usedJSHeapSize, b = tc.projectBlob(), h1 = performance.memory?.usedJSHeapSize;
+    let ref = tc.projectText(); Date.prototype.toISOString = iso;
+    out.heapMB = h0 ? Math.round((h1 - h0) / 1e6) : null; out.blobMB = Math.round(b.size / 1e6); out.len = ref.length;
+    { const u = new TextEncoder().encode(ref); ref = null; out.h1 = await sha(u); }
+    out.h2 = await sha(await b.arrayBuffer());
+    out.same = out.h1 === out.h2;
+    // (packing as a stream and opening back — on a small project: a 64 MB stream is slow in this browser without a GPU)
+    { const S = await import('/src/core/storage.js'), small = { a: new Float32Array([1, 2.5, -3]), b: 'x'.repeat(5e6), c: new Uint8Array(200001).fill(7) };
+      const z = await S.gzipBlob(S.toBlob(small)), back = S.fromJSON(await new Response(z.stream().pipeThrough(new DecompressionStream('gzip'))).text());
+      out.gzOk = back.a[1] === 2.5 && back.b.length === 5e6 && back.c.length === 200001 && back.c[200000] === 7 && z.size < 1e5; }
+    return out;
+  });
+  check('export: the project built piece by piece — the same bytes as the one-string way (64 M characters)', o.same && o.len > 1e7, JSON.stringify(o));   // (savedAt: the same minute)
+  check('…the page\'s heap grows ≤ 30 MB while it is built (the whole text was ~130 MB)', o.heapMB == null || o.heapMB <= 30, JSON.stringify(o));
+  check('…packed as a stream and opens back (typed arrays, long strings)', o.gzOk, JSON.stringify(o));
+  check('export: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 // 2gp — the owner's project 2026-12-12 (tests/fixtures/owner-gap.json.gz): the end of a block wall's two top courses by the cross wall under
 // the upper slab — «в нижний ряд ровно заходит половинка, а в верхнем целый не влезет — должна вставать половинка, а по краям равномерно
 // заполняться раствором»: the lower gap 304 mm (its course 14 mm higher than the slab's underside — went red), the upper ~406 mm to the slab's edge

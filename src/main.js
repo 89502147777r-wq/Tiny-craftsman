@@ -35,7 +35,7 @@ import { Gestures } from './input/gestures.js';
 import { Journal } from './core/journal.js';
 import { ObjectStore } from './core/objects.js';
 import { Recorder, TRACK_FIELDS } from './core/recorder.js';
-import { loadLocal, clearLocal, saveParts, loadParts, toJSON, fromJSON, download } from './core/storage.js';
+import { loadLocal, clearLocal, saveParts, loadParts, toJSON, fromJSON, toBlob, gzipBlob, download } from './core/storage.js';
 import { ScoopTool } from './tools/scoopTool.js';
 import { RakeTool } from './tools/rakeTool.js';
 import { MaterialTool } from './tools/materialTool.js';
@@ -707,6 +707,7 @@ function buildProject(parts = false) {
 app.buildProject = buildProject;
 // the plot as it is now, as text (no undo history, no track): a stage film's start (scripts/film-start.mjs)
 app.projectText = () => { const p = buildProject(); p.journal = { nextId: app.journal.nextId, done: [], undone: [] }; delete p.track; return toJSON(p); };
+app.projectBlob = () => { const p = buildProject(); p.journal = { nextId: app.journal.nextId, done: [], undone: [] }; delete p.track; return toBlob(p); };
 
 function applyProject(p) {
   if (p.format !== 'tiny-craftsman-project') throw new Error('not a Tiny Craftsman project');
@@ -931,9 +932,13 @@ app.exportProject = () => {
   app.shovelTool.finish();
   app.rakeTool.finish();
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  let text;
-  try { text = toJSON(buildProject()); } catch (e) { app.ui?.toast('Не удалось собрать проект: ' + (e?.message || e)); return; }
-  download(`tiny-craftsman-stage${STAGE}-${stamp}.json`, text).catch((e) => app.ui?.toast('Не удалось сохранить файл: ' + (e?.message || e)));
+  // (built piece by piece into a Blob, packed as a stream — the whole text never in the page: the owner's phone reloaded on export)
+  (async () => {
+    let blob, name = `tiny-craftsman-stage${STAGE}-${stamp}.json`;
+    try { blob = toBlob(buildProject()); } catch (e) { app.ui?.toast('Не удалось собрать проект: ' + (e?.message || e)); return; }
+    try { const z = await gzipBlob(blob); if (z) { blob = z; name += '.gz'; } } catch { /* not packed */ }
+    await download(name, blob);
+  })().catch((e) => app.ui?.toast('Не удалось сохранить файл: ' + (e?.message || e)));
 };
 
 // the buildings only (no undo history, no ground): small enough to send — what is built, to look into
@@ -942,9 +947,8 @@ app.exportObjects = async () => {
   // (the buildings and the ground they stand on — the soil, the sand, the gravel, the concrete
   // cast in it — without the history: a project that opens as it is, a few MB packed)
   const p = buildProject(); p.journal = { nextId: app.journal.nextId, done: [], undone: [] }; delete p.track;
-  const text = toJSON(p);
-  let blob = new Blob([text], { type: 'application/json' }), name = `tiny-craftsman-buildings-${stamp}.json`;
-  try { if (typeof CompressionStream !== 'undefined') { blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob(); blob = new Blob([blob], { type: 'application/gzip' }); name += '.gz'; } } catch { /* not compressed */ }
+  let blob = toBlob(p), name = `tiny-craftsman-buildings-${stamp}.json`;   // (piece by piece: see exportProject)
+  try { const z = await gzipBlob(blob); if (z) { blob = z; name += '.gz'; } } catch { /* not compressed */ }
   download(name, blob).catch((e) => app.ui?.toast('Не удалось сохранить файл: ' + (e?.message || e)));
 };
 
