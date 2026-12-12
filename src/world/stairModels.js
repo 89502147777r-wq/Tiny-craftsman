@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { loadModel } from './machines/models.js';
+import { restep } from './stairSteps.js';
 
 // Ready stairs (the «Готовая» tab, the foreman 2026-12-09: put in at the finishing stage, onto the finished floor, fixed to
 // it by angles and anchors and at the top to the slab's edge by a steel plate): Sketchfab models, CC BY (CREDITS.md),
@@ -52,8 +53,13 @@ export class StairModels {
     if (!M) return null;
     if (!src) { this.load(r.model); return null; }
     // the height to the storey; the run to the record's going (a straight one), the width / diameter as made
-    const g = src.clone(true), k = (r.y1 - r.y0) * MODEL_SCALE / M.H, kx = M.spiral ? 1 : (r.g || M.going * 1000) / 1000 / M.going, holder = new THREE.Group(), turn = new THREE.Group();
-    const kz = M.spiral || !r.w || !M.width ? 1 : r.w / 1000 / M.width, kd = M.spiral && r.D ? r.D / 1000 / M.D : 1;   // (its width / a spiral's diameter to the well: the owner, 2026-12-12)
+    // (another count of risers: the model re-stepped — its own steps repeated or dropped, not stretched; made once for each count)
+    const n = r.n || M.risers;
+    let base = src;
+    const Dn = M.spiral && r.D && Math.abs(r.D - M.D * 1000) > 5 ? r.D : null;   // (a spiral to its well: laid out again by the radius, not scaled)
+    if (n !== M.risers || Dn) { const key = r.model + ':' + n + ':' + (Dn || ''); if (!this.got.has(key)) this.got.set(key, restep(src, M, n, Dn) || src); base = this.got.get(key); }
+    const g = base.clone(true), k = (r.y1 - r.y0) * MODEL_SCALE / (M.H * (base === src ? 1 : n / M.risers)), kx = M.spiral ? 1 : (r.g || M.going * 1000) / 1000 / M.going, holder = new THREE.Group(), turn = new THREE.Group();
+    const kz = M.spiral || !r.w || !M.width ? 1 : r.w / 1000 / M.width, kd = 1;   // (a spiral's diameter: `restep` lays it out by the radius)   // (its width / a spiral's diameter to the well: the owner, 2026-12-12)
     g.scale.set(kx * kd / MODEL_SCALE, k / MODEL_SCALE, kz * kd / MODEL_SCALE);
     turn.add(g); turn.rotation.y = Math.atan2(-r.dir[1], r.dir[0]); holder.add(turn);
     // its fixings (the realist 391): a straight one — an angle 100 × 100 × 8 with two M12 anchors at each stringer's foot, a steel

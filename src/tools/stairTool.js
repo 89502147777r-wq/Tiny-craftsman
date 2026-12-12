@@ -6,6 +6,7 @@ import { isSlab } from './slab.js';
 import { plan as beltPlan, cellAt, toWorld, beltContains } from './belt.js';
 import { LANG } from '../i18n/i18n.js';
 import { STAIR, stairNums, stairPoint, stairMatrix, castDone } from '../world/stair.js';
+import { spiralTheta } from '../world/stairSteps.js';
 import { STAIR_MODELS } from '../world/stairModels.js';
 
 // «Стены → Лестница» (the owner, 2026-12-09): «Бетонная» — the cast flight, as the foreman told it (stair.js): «Размеры»
@@ -105,13 +106,16 @@ export class StairWork {
         // the headroom: from each nosing to the slab's soffit over it (outside the well), at least 2,0 m
         const N = stairNums(rec), wellLen = (alongS ? s1 - s0 : t1 - t0) / S;
         let head = Infinity; if (!F.spiral) for (let k = 0; k < N.n - 1; k++) { const a = k * N.g; if (N.L - a > wellLen) head = Math.min(head, N.H - (rec.slabT || 200) - (k + 1) * N.h); }
-        if (head < 2000) note = T(` Просвет над головой ${dec(head / 1000, 2)} м < 2,0 м — проём длиннее на ${dec((2000 - head) / (N.h / N.g) / 1000, 1)} м или ступени круче`, ` Headroom ${dec(head / 1000, 2)} m < 2.0 m — the well ${dec((2000 - head) / (N.h / N.g) / 1000, 1)} m longer or steeper steps`);
+        if (F.spiral && F.D < 1200) note += F.sp ? T(` Компактная винтовая Ø${dec(F.D / 1000, 2)} м: ступень ${dec(F.sp.tread / 1000, 2)} м, проступь на линии хода ${dec(F.sp.walk / 1000, 2)} м — ходить боком (удобно от Ø1,4 м).`, ` A compact Ø${dec(F.D / 1000, 2)} m spiral: the tread ${dec(F.sp.tread / 1000, 2)} m, the going on the walking line ${dec(F.sp.walk / 1000, 2)} m — walked sideways (comfortable from Ø1.4 m).`)
+          : T(` Компактная винтовая Ø${dec(F.D / 1000, 2)} м — ходить тесно (удобно от Ø1,4 м).`, ` A compact Ø${dec(F.D / 1000, 2)} m spiral — tight to walk (comfortable from Ø1.4 m).`);
+        if (F.sp?.head != null && F.sp.head < 2000) note += T(` Над головой под верхним витком ${dec(F.sp.head / 1000, 2)} м < 2,0 м.`, ` Headroom under the turn above ${dec(F.sp.head / 1000, 2)} m < 2.0 m.`);
+        if (head < 2000) note += T(` Просвет над головой ${dec(head / 1000, 2)} м < 2,0 м — проём длиннее на ${dec((2000 - head) / (N.h / N.g) / 1000, 1)} м или ступени круче`, ` Headroom ${dec(head / 1000, 2)} m < 2.0 m — the well ${dec((2000 - head) / (N.h / N.g) / 1000, 1)} m longer or steeper steps`);
         if (!(b.fill > 0.3)) note += T(' Плита ещё не залита — марш зальют вместе с ней.', ' The slab is not cast yet — the flight goes in with it.');
       }
     } else {
       // no well over it: a stair to nowhere — allowed, its height from the slider; said (the foreman: it hangs as a cantilever)
       const y0 = this.floorAt(p.x, p.z, p.y + MM(800));
-      const H = this.height, F = this._fit(H, this.width), L = 0;
+      const H = this.height, F = this._fit(H, null), L = 0;   // (no well: a ready one as made across)
       const cam = app.camera.position, ax = p.x - cam.x, az = p.z - cam.z, al = Math.hypot(ax, az) || 1;
       let ux = ax / al, uz = az / al; if (Math.abs(ux) > Math.abs(uz)) { ux = Math.sign(ux); uz = 0; } else { uz = Math.sign(uz); ux = 0; }
       if (flip) { ux = -ux; uz = -uz; }
@@ -140,28 +144,30 @@ export class StairWork {
   }
   _fit(H, w) {
     if (this.kind !== 'ready') return this._fits(H, w)[0];
-    // a ready stair is made to the storey: its own risers, the model scaled ≤ ±10 % each way (the realist 391: further, the turned
-    // balusters and the rail give the stretch away), the rise ≤ 200 (a spiral 230), the going by 2h + b ≈ 630, ≥ 240; else — said
-    // for what storey it is made
-    // (auto: stretched to the storey — the rise 140 … 200 (a spiral 230); the going by 2h + b = 630 (240–300); its width to the well, ±20 % of
-    // its own — the owner, 2026-12-12)
-    const M = STAIR_MODELS[this.model], n = M.risers, h = H / n, lim = M.spiral ? 230 : 200, ky = Math.min(1.12, Math.max(0.9, H / 1000 / M.H));
-    const gLo = Math.max(240, M.going * 900), gHi = Math.max(gLo, Math.min(300, M.going * 1120));   // (its going stretched ≤ +12 %: the treads and balusters keep their look — the realist 391)
+    // (by its steps — the owner, 2026-12-12 «готовые — по числу ступеней»: its own rise kept, the count of risers to the storey (the model
+    // re-stepped, `restep`), the rest ≤ ±6 % in height; the going by 2h + b = 630 within ±12 % of its own)
+    const M = STAIR_MODELS[this.model], h0 = M.H * 1000 / M.risers, lim = M.spiral ? 230 : 200;
+    let n = Math.max(3, Math.round(H / h0)); while (H / n > lim && n < 40) n++; while (H / n < 140 && n > 3) n--;
+    // (a spiral of more than one turn: the headroom under the tread a turn over ≥ 2,0 m — steeper (fewer risers) while the rise ≤ 230: the
+    // realist; its tread's angle from the model itself)
+    const th = M.spiral ? spiralTheta(this.V?.models.got.get(this.model), M) : null, perTurn = th ? 2 * Math.PI / th : 0, headOf = (k) => perTurn * H / k - 60;
+    if (th) while (headOf(n) < 2000 && H / (n - 1) <= lim && n > 3) n--;
+    const h = H / n;
+    const gLo = Math.max(240, M.going * 900), gHi = Math.max(gLo, Math.min(300, M.going * 1120));
     const g = M.spiral ? 0 : Math.floor(Math.min(gHi, Math.max(gLo, Math.round((630 - 2 * h) / 5) * 5)));
-    // (stretched in height ±12 % at most — further, its rails and balusters give it away (rails 900 → 610 / 1150): the realist 2026-12-12)
-    const lo = Math.max(140 * n / 1000, 0.88 * M.H), hi = Math.min(lim * n / 1000, 1.12 * M.H), kH = H / 1000 / M.H;
-    const bad = h > lim || h < 140 || kH < 0.88 || kH > 1.12;
-    const why = bad ? T(`«${M.name}» сделана под этаж ${dec(lo, 2)}–${dec(hi, 2)} м (${n} подъёмов), а здесь ${dec(H / 1000, 2)} м. Возьмите другую или бетонную`,
-      `«${M.en}» is made for a ${dec(lo, 2)}–${dec(hi, 2)} m storey (${n} risers); this one is ${dec(H / 1000, 2)} m. Pick another or a cast one`) : null;
+    const why = h > lim || h < 140 ? T(`«${M.name}»: этаж ${dec(H / 1000, 2)} м — ступени не подобрать`, `«${M.en}»: a ${dec(H / 1000, 2)} m storey — no step count fits`) : null;
     const w0 = Math.round((M.width || 1) * 1000), ww = M.spiral ? w0 : Math.round(Math.min(w0 * 1.2, Math.max(w0 * 0.8, w || w0)) / 10) * 10;
-    // (a spiral: its diameter to the well — 100 mm less than its short side, 0,85 … 1,15 of its own, not under Ø1,2 m)
-    const D0 = Math.round((M.D || 0) * 1000), D = M.spiral && w ? Math.round(Math.min(D0 * 1.15, Math.max(D0 * 0.85, 1200, w + 60 - 100)) / 10) * 10 : D0;   // (≥ Ø1,2 m and 0,85 of its own: a tread ≥ 550 — the realist)
-    void ky; return { n, g, w: ww, spiral: !!M.spiral, D, why };
+    // (a spiral: its diameter to the well — 100 mm less than its short side, down to Ø1,0 m (a compact one, tight to walk: said), up to
+    // 1,15 of its own — the owner, 2026-12-12)
+    const D0 = Math.round((M.D || 0) * 1000), D = M.spiral && w ? Math.round(Math.min(D0 * 1.15, Math.max(1000, w + 60 - 100)) / 10) * 10 : D0;
+    // (the numbers of a spiral for its hint: its tread from the post, its going on the walking line (2/3 out), its headroom)
+    const sp = th ? { tread: Math.round(D / 2 - 50), walk: Math.round(th * D / 2 * 0.66), head: n * h > perTurn * h ? Math.round(headOf(n)) : null } : null;
+    return { n, g, w: ww, spiral: !!M.spiral, D, why, sp };
   }
   // what the numbers are: «17 × 171, проступь 280, 2h + b = 622»
   words(r) {
     const M = r.kind === 'ready' ? STAIR_MODELS[r.model] : null;
-    if (M?.spiral) { const N = stairNums(r); return T(`винтовая Ø${dec(M.D, 2)} м, ${N.n} × ${Math.round(N.h)} мм`, `spiral Ø${dec(M.D, 2)} m, ${N.n} × ${Math.round(N.h)} mm`); }
+    if (M?.spiral) { const N = stairNums(r); return T(`винтовая Ø${dec((r.D || M.D * 1000) / 1000, 2)} м, ${N.n} × ${Math.round(N.h)} мм`, `spiral Ø${dec((r.D || M.D * 1000) / 1000, 2)} m, ${N.n} × ${Math.round(N.h)} mm`); }
     const N = stairNums(r), k = 2 * N.h + N.g, ok = k >= 600 && k <= 640 ? '' : T(' (удобно 600–640)', ' (comfortable 600–640)');
     return T(`${N.n} × ${Math.round(N.h)} мм, проступь ${N.g}, 2h + b = ${Math.round(k)}${ok}, ширина ${r.w}, марш ${dec(N.L / 1000, 2)} м`, `${N.n} × ${Math.round(N.h)} mm, going ${N.g}, 2h + b = ${Math.round(k)}${ok}, width ${r.w}, run ${dec(N.L / 1000, 2)} m`);
   }

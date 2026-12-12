@@ -3593,6 +3593,22 @@ if (want("2st")) {
     sw._ready(R); tc.physJob?.finish(); const rr = O.all('stair')[0]; out.readyRec = rr?.kind === 'ready' && rr.model === 'wood';
     tc.wallView.stairs.update(O); const it = tc.wallView.stairs.items.get(rr.id); let bb = new THREE.Box3(); if (it) bb.setFromObject(it.g);
     out.readyTop = Math.round((bb.max.y - rr.y1) / MM(1)); out.readyBot = Math.round((bb.min.y - rr.y0) / MM(1));
+    // (by its steps — the owner, 2026-12-12: the oak (13 risers, 207 mm, made for 2,69 m) on a 3,07 m storey: re-stepped to 16 × 192, not
+    // stretched — its own height of a step ≤ 8 % off; the mesh from the floor to the storey; a steel spiral 15 → 17)
+    { O.remove(rr.id); const ox = MM(-3500), oz = MM(-2500), po = new THREE.Vector3(ox, T.heightAt(ox, oz), oz);
+      Object.assign(tc.settings, { stairModel: 'oak', stairH: 3070 }); await sw.V.models.load('oak');
+      const Po = sw.plan(po); out.oak = { why: Po.why, n: Po.rec.n, h: Math.round(3070 / Po.rec.n) }; sw._ready(Po); tc.physJob?.finish();
+      const ro = O.all('stair').at(-1); tc.wallView.stairs.update(O); const io = tc.wallView.stairs.items.get(ro.id); const bo = new THREE.Box3(); if (io) bo.setFromObject(io.g);
+      let tris = 0; io?.g.traverse((m) => { if (m.isMesh && !m.material?.isMeshStandardMaterial === false) tris += m.geometry.attributes.position.count / 3; });
+      out.oak.bot = Math.round((bo.min.y - ro.y0) / MM(1)); out.oak.top = Math.round((bo.max.y - ro.y1) / MM(1)); out.oak.tris = Math.round(tris); }
+    // (a compact spiral in a 1,2 m wide well: its diameter to the well (≥ Ø1,0 m), not refused; said it is tight)
+    { O.update(sl.id, { stripped: true }); Object.assign(tc.settings, { stairModel: 'spiral_steel' }); await sw.V.models.load('spiral_steel');
+      const Ps = sw.plan(new THREE.Vector3(MM(1800), T.heightAt(MM(1800), MM(3200)), MM(3200))); out.spiral = { why: Ps.why, note: Ps.note, D: Ps.rec.D, n: Ps.rec.n }; }
+    // (laid out by the radius, not scaled: its post as made (±1 mm), its outer edge moved in by exactly (Ø0 − Ø) / 2 (±5 mm) — the rail keeps its
+    // section; the screw of its treads fitted within 1°)
+    { const SS = await import('/src/world/stairSteps.js'), SM = await import('/src/world/stairModels.js'), M = SM.STAIR_MODELS.spiral_steel, src = sw.V.models.got.get('spiral_steel');
+      const g2 = SS.restep(src, M, 17, 1000), rs = (root) => { let mn = Infinity, mx = 0; root.updateMatrixWorld(true); const v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(); root.traverse((m) => { if (!m.isMesh) return; const P = m.geometry.attributes.position, mw = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(mw); if (v.y < 0.3 || v.y > 2.3) continue; const r = Math.hypot(v.x, v.z); if (r < 0.1) mn = Math.max(mn === Infinity ? 0 : mn, r); mx = Math.max(mx, r); } }); return [mn, mx]; };   // (the post: its outer radius — a cut point on a facet lies on its chord)
+      const [a0, b0] = rs(src), [a1, b1] = rs(g2); out.compact = { post: Math.round((a1 - a0) * 1000 * 10) / 10, edge: Math.round((b0 - b1) * 1000), want: Math.round((M.D * 1000 - 1000) / 2), theta: +(SS.spiralTheta(src, M) * 180 / Math.PI).toFixed(1) }; }
     return out;
   });
   const J = (v) => JSON.stringify(v);
@@ -3600,7 +3616,10 @@ if (want("2st")) {
   check('stairs: the slab over the flight still on its props — none of them through the flight', o.props.all > 20 && o.props.on === 0, J(o.props));
   check('stairs: formwork, then the cage (bars ≥ 100); the hose fills it by volume from the bottom up (half the volume — under half the height), full; struck only once it has the strength', o.form && o.cage && o.bars >= 100 && o.halfFill < 0.5 && o.halfFill > 0.25 && o.fill === 1 && o.early && o.stripped, J(o));
   check('stairs: the cage — chairs ≥ 4 per m², starters at both ends (2 bars × 2 legs × each bottom bar), the heel ≥ 80 mm; the side boards; the riser boards — a piece each', o.chairs >= 4 && o.starts >= 20 && o.heel >= 80 && o.sides === 2 && o.risersAfter, J({ chairs: o.chairs, starts: o.starts, heel: o.heel, sides: o.sides }));
-  check('stairs: a ready one — its own count of steps, made to the storey (scaled ≤ ±10 %, rise ≤ 200, 2h + b 600–650): its bottom on the floor (±10 mm), its top step reaching the upper floor (the newel over it ≤ 1,6 m); a model not made for the storey — refused, said why', o.ready && !o.ready.why && o.ready.h <= 200 && o.ready.k2 >= 600 && o.ready.k2 <= 650 && o.ready.kx >= 0.9 && o.ready.kx <= 1.12 && o.readyRec && Math.abs(o.readyBot) <= 10 && o.readyTop >= -20 && o.readyTop <= 1600 && !!o.oakWhy, J(o));
+  check('stairs: a ready one — its own count of steps, made to the storey (scaled ≤ ±10 %, rise ≤ 200, 2h + b 600–650): its bottom on the floor (±10 mm), its top step reaching the upper floor (the newel over it ≤ 1,6 m); ', o.ready && !o.ready.why && o.ready.h <= 200 && o.ready.k2 >= 600 && o.ready.k2 <= 650 && o.ready.kx >= 0.9 && o.ready.kx <= 1.12 && o.readyRec && Math.abs(o.readyBot) <= 10 && o.readyTop >= -20 && o.readyTop <= 1600, J(o));
+  check('stairs: a ready one by its steps — the oak (13 × 207, made for 2,69 m) on 3,07 m: 16 × 192 (rise ≤ 200, its own ±8 %), not refused; re-stepped mesh from the floor (±10 mm) to the storey', o.oak && !o.oak.why && o.oak.n === 16 && Math.abs(o.oak.bot) <= 10 && o.oak.top >= -20 && o.oak.top <= 1600, J(o.oak));
+  check('stairs: a compact spiral laid out by the radius — its post as made (±1 mm), its outer edge in by (Ø0 − Ø) / 2 (±5 mm)', o.compact && Math.abs(o.compact.post) <= 1 && Math.abs(o.compact.edge - o.compact.want) <= 5, J(o.compact));
+  check('stairs: a compact spiral in a 1,2 m well — its diameter to the well (1,0–1,15 m), not refused, said tight', o.spiral && !o.spiral.why && o.spiral.D >= 1000 && o.spiral.D <= 1150 && /tight|тесно|sideways|боком/.test(o.spiral.note), J(o.spiral));
   check('stairs: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
