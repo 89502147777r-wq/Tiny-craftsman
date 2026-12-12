@@ -178,6 +178,8 @@
   </aside>
 
 
+  <!-- the game's own cache: files kept on the phone, only the changed ones fetched again (sw.js; not under test automation unless ?sw=1) -->
+  <script>(function () { var q = location.search; if (!('serviceWorker' in navigator) || /[?&]nosw/.test(q) || (navigator.webdriver && !/[?&]sw=1/.test(q))) return; navigator.serviceWorker.register('sw.js').catch(function () {}); })();</script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>
