@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MODEL_SCALE, K, KT } from '../config.js';
 import { KINDS, OPENINGS, axis, rows, rowY, course, slotPose, wallState, taken, cutName, openingRows, beddable, layable, palletStock, level, topY } from '../world/walls.js';
 import { Episode, loadPhysics, physicsReady } from '../world/physics.js';
-import { placeUnit, freeTops, topAt, beltTopAt, boxOf, dims } from './freeBrick.js';
+import { placeUnit, freeTops, topAt, beltTopAt, boxOf, dims, castSpansAt } from './freeBrick.js';
 import { DpcWork } from './dpcTool.js';
 import { placeLintel, placeProp, placeLintelForm, uRun, cageRec, uStrength } from './lintels.js';
 import { Squeeze, FAT } from './mortarSqueeze.js';
@@ -1725,7 +1725,7 @@ class SpreadJob {
 // to the cord and the level; a brick's pressed-out mortar is cut off with the trowel. One
 // journal entry. In a course laid along a line (`fast`) it goes quicker: set down, one tap,
 // the joint left clean (the whole show is for the unit laid by hand).
-class LayJob {
+export class LayJob {
   constructor(app, w, unit, target, st, beds = [], newWall = null, cap = null, fast = false, onBed = false) {
     this.app = app;
     this.fast = fast;
@@ -1768,7 +1768,20 @@ class LayJob {
     // (in a course on its spread bed: set down 70 mm ahead and shoved back against the brick before it — its end takes a
     // roll of the bed's mortar along: that is what fills the upright joint; it is not let down from above)
     if (way) p0.addScaledVector(way, MM(70));
-    this.body = this.ep.box(s.x / 2, s.y / 2, s.z / 2, p0, q0, { density: unit.lintel ? 2400 : unit.kind === 'block' || unit.kind === 'ublock' || unit.kind === 'prop' ? 500 : unit.kind === 'cinder' ? 1300 : 1800, friction: 0.9 });
+    // (something over it — a slab a few cm over its top, as under a roof: it is not let down from above, it is slid in from the side,
+    // across the wall from the open face, on its bed; no mallet over it — the owner, 2026-12-12 «если сверху что-то мешает, блок должен
+    // задвигаться сбоку»)
+    if (!w && !unit.lintel && unit.kind !== 'prop') {
+      const top = p.y + s.y / 2; let lo = Infinity;
+      const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(target.q), nz = new THREE.Vector3(0, 0, 1).applyQuaternion(target.q);
+      for (const a of [-0.45, 0, 0.45]) for (const [l] of castSpansAt(app, p.x + ax.x * s.x * a, p.z + ax.z * s.x * a)) if (l > top - MM(1)) lo = Math.min(lo, l);
+      if (lo - top < MM(45)) {
+        const cam = app.camera?.position; if (cam && (cam.x - p.x) * nz.x + (cam.z - p.z) * nz.z < 0) nz.negate();
+        const from = p.clone().addScaledVector(nz, s.z + MM(30)); from.y += Math.max(0, Math.min(MM(3), lo - top - MM(2)));
+        this.slide = { from, T: fast ? 0.3 : 0.6 }; p0.copy(from); q0.copy(target.q);
+      }
+    }
+    this.body = this.ep.box(s.x / 2, s.y / 2, s.z / 2, p0, q0, { density: unit.lintel ? 2400 : unit.kind === 'block' || unit.kind === 'ublock' || unit.kind === 'prop' ? 500 : unit.kind === 'cinder' ? 1300 : 1800, friction: 0.9, kinematic: !!this.slide });
     this.t = 0;
     this.phase = 'drop';
     this.done = false;
@@ -1785,6 +1798,14 @@ class LayJob {
     const ep = this.ep;
     ep.step(dt);
     this.t += dt;
+    if (this.slide) {
+      // slid in across the wall, slowing down onto its place; done when home (a shove of the hand, no taps over it)
+      const k = Math.min(1, this.t / this.slide.T), e = 1 - (1 - k) * (1 - k);
+      ep.moveTo(this.body, this.slide.from.clone().lerp(this.target.p, e), this.target.q);
+      if (k >= 1) { this.app.sfx?.play?.(this.unit.kind === 'brick' ? 'brick' : 'block', { at: this.target.p }); this._commit(); return; }
+      this._show();
+      return;
+    }
     if (this.phase === 'drop' && (this.fast ? this.t > 0.18 && ep.still() || this.t > 0.35 : this.t > 0.35 && ep.still() || this.t > 0.9)) {
       this.phase = 'tap'; this.tapT = 0; this.taps = 0;
       ep.pose(this.body, this.from, this.fromQ);

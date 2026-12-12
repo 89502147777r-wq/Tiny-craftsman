@@ -3496,16 +3496,27 @@ if (want("2gp")) {
     const low = at(4556, -4832), up = at(4809, -4580);
     // laid: their end joints and the gap under the slab drawn with mortar
     const lay = (q) => O.add({ type: 'unit', free: true, kind: 'block', row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT: q.r.bedT, s: q.r.s.toArray(), p: q.r.p.toArray(), q: q.r.q.toArray(), cut: true, jt: q.r.jt });
-    if (low?.ok) lay(low); if (up?.ok) lay(up);
+    // (laid by the hand under the slab: slid in from the side, its top never in the slab, the mallet not over it)
+    const WT = await import('/src/tools/wallTool.js'), PH = await import('/src/world/physics.js'); await PH.loadPhysics();
+    let slide = null;
+    if (low?.ok) {
+      const r = low.r, u = { type: 'unit', free: true, kind: 'block', row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT: r.bedT, s: r.s.toArray(), cut: true, jt: r.jt };
+      const J = new WT.LayJob(tc, null, u, { p: r.p, q: r.q, s: r.s, bedY: r.bedY, bedT: r.bedT }, null, []);
+      const slabLo = 4792, pts = [];
+      for (let k = 0; k < 120 && J.busy; k++) { J.update(1 / 60); if (J.busy) { const { p } = J._pose(); pts.push([Math.hypot(p.x - r.p.x, p.z - r.p.z) / K, (p.y + r.s.y / 2) / K]); } }
+      slide = { slid: !!J.slide, off0: Math.round(pts[0]?.[0] ?? 0), maxTop: Math.round(Math.max(...pts.map((q) => q[1]))), n: pts.length, laid: O.all('unit').some((q) => q.jt && Math.abs(q.p[2] / K + 4832) < 5), slabLo };
+    }
+    if (up?.ok) lay(up);
     const M = FB.mortarOf(O.all('unit'), (x, z) => FB.castSpansAt(tc, x, z)), near = (z0, z1, y0, y1) => M.filter((j) => Math.abs(j.x / K - 730) < 40 && j.z / K > z0 && j.z / K < z1 && j.y / K > y0 && j.y / K < y1);
     const ends = near(-5000, -4350, 4560, 5100).filter((j) => j.l / K < 80 && j.w / K > 250).map((j) => [Math.round(j.z / K), Math.round(j.l / K)]);
     const under = near(-4990, -4780, 4770, 4800).map((j) => [Math.round(j.h / K), Math.round(j.l / K)]);
     for (const q of [low, up]) if (q) delete q.r;
-    return { low, up, ends, under };
+    return { low, up, ends, under, slide };
   });
-  check('a gap a whole block does not go into, under the slab: a half (299 mm), joints 3 mm, cut down to 20 mm under the slab (packed: the realist)', o.low?.ok && o.low.how === 'fit' && o.low.L === 299 && Math.abs(o.low.jt - 3) < 1 && o.low.top <= 4772 && o.low.top >= 4769, JSON.stringify(o.low));
-  check('…the upper gap (~406 mm to the slab\'s edge): a half, the mortar even at its two ends (~54 mm each)', o.up?.ok && o.up.how === 'fit' && o.up.L === 299 && o.up.jt > 45 && o.up.jt < 60, JSON.stringify(o.up));
-  check('…their end joints drawn with mortar (4: 3 + 3 mm, 2 × ~54 mm), the 20 mm under the slab packed', o.ends.length >= 4 && o.ends.filter((e) => e[1] > 45).length === 2 && o.under.some((u) => u[0] >= 18 && u[0] <= 22), JSON.stringify({ ends: o.ends, under: o.under }));
+  check('a gap a whole block does not go into, under the slab: cut to it (304 − 2 × 3 = 298 mm), cut down to 20 mm under the slab (packed: the realist)', o.low?.ok && o.low.how === 'fit' && Math.abs(o.low.L - 298) <= 1 && Math.abs(o.low.jt - 3) < 1 && o.low.top <= 4772 && o.low.top >= 4769, JSON.stringify(o.low));
+  check('…the upper gap (~406 mm to the slab\'s edge): cut to it (~404 mm), glue joints 3 mm (always cut: the owner)', o.up?.ok && o.up.how === 'fit' && o.up.L >= 395 && o.up.L <= 410 && Math.abs(o.up.jt - 3) < 1, JSON.stringify(o.up));
+  check('…their end joints drawn (4 × 3 mm), the 20 mm under the slab packed', o.ends.length >= 4 && o.ends.every((e) => e[1] <= 5) && o.under.some((u) => u[0] >= 18 && u[0] <= 22), JSON.stringify({ ends: o.ends, under: o.under }));
+  check('…laid under the slab: slid in from the side (starts ≥ 300 mm off across the wall), its top never in the slab (≤ 2 mm under it … 20 mm gap), laid', o.slide?.slid && o.slide.off0 >= 300 && o.slide.maxTop <= o.slide.slabLo - 2 && o.slide.laid, JSON.stringify(o.slide));
   check('gap fill: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }

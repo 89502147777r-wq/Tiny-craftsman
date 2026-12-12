@@ -187,11 +187,10 @@ export function placeUnit(app, kind, p, screen, finger, turn, opts = {}) {
   // a gap in the course a whole unit does not go into (the owner, 2026-12-12: «в нижний ряд ровно заходит половинка, а в верхнем целый не
   // влезет — должна вставать половинка, а по краям равномерно заполняться раствором»): from the end of a unit of the course along its line
   // to what stops it — a unit, another wall, a slab's edge or its underside (the course a little higher than under a slab: the top cut down,
-  // `trimTop`) — a half there, the joints at its two ends even, filled with mortar (`jt`); a gap shorter than a half, or one a half leaves
-  // more than 60 mm of mortar each side in: a unit cut to it (two usual joints)
+  // `trimTop`) — a unit cut to it, the usual joint at its two ends (`jt`)
   if (!opts.half) for (const n of boxes) {
     if (n.kind !== D.grp || !near(n, 240)) continue;
-    const bed = bedOf(n.u, D), Dh = dims(kind, true), Jg = Math.max(J, 2 * S);
+    const bed = bedOf(n.u, D), Jg = Math.max(J, 2 * S);
     for (const sg of [-1, 1]) {
       const at = (s0, s1) => { const m = n.hl + (s0 + s1) / 2; const cc = cand(n.x + n.ux * m * sg, n.z + n.uz * m * sg, n.yaw, n.bot, bed, 'fit'); cc.hl = (s1 - s0) / 2; trimTop(cc); return cc; };
       const clear = (cc) => cc.top - cc.bot >= Math.min(H, (D.grp === 'cinder' ? 90 : 50) * S) - 1e-6 && !boxesNear(app, cc.x, cc.z, Math.max(cc.hl, cc.hw) * 1.42).some((o) => o !== n && cc.bot < o.top - 1e-5 && cc.top > o.bot + 1e-5 && overlap2(cc, o, 0.2 * S)) && !inBelt(t, cc);
@@ -204,7 +203,9 @@ export function placeUnit(app, kind, p, screen, finger, turn, opts = {}) {
       for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (clear(at(m - 0.5 * S, m))) lo = m; else hi = m; }
       G = lo - 0.3 * S;
       const minL = (kind === 'cinder' ? KINDS.cinder.min : KINDS[blockish(kind) ? 'block' : 'brick'].min || 60) * S;
-      let Lc = (G - Dh.L) / 2 <= 60 * S && G - Dh.L >= 2 * Jg ? Dh.L : G - 2 * Jg;
+      // (always cut to the gap — two usual joints, glue 3 mm / mortar 10: the owner, 2026-12-12 «давай резать, всегда в подобных ситуациях»;
+      // a half with wide mortar read as a patch — the realist)
+      const Lc = G - 2 * Jg;
       if (Lc < minL) continue;
       const jt = (G - Lc) / 2, cc = at(jt, jt + Lc);
       if (!clear(cc)) continue;
