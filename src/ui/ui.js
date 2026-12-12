@@ -721,7 +721,11 @@ export class UI {
         (() => {
           const sw = wt.stair, sk = (o) => lay({ wallKind: 'stair', ...o }), on = has('stair'), ST = sw.stage, cast = sw.kind === 'conc';
           const flip = C('↻ Другая сторона', !!s.stairFlip, () => set({ stairFlip: !s.stairFlip }));
+          // (the well in the slab for it — the owner, 2026-12-12: «где поле для лестницы?» — it was the walls' «opening» mode on the slab's
+          // plywood, with no button since 259: here, the first thing of the stair)
+          const well = C('Проём в перекрытии', wt.mode === 'opening' && wk === 'stair', () => { Object.assign(s, { wallKind: 'stair' }); app.applySettings(); wt.setMode('opening'); app.ui.refresh(); });
           return G('stair', 'Лестница', [
+            well,
             G('stairC', 'Бетонная', [
               G('stsize', 'Размеры', [flip], null, C('', on && cast && ST === 'size', () => sk({ stairKind: 'conc', stairStage: 'size' }))),
               ...STAIR_TABS.map(([k, l], i) => C(`${i + 1} · ${l}`, on && cast && ST === k, () => sk({ stairKind: 'conc', stairStage: k }))),
@@ -735,7 +739,9 @@ export class UI {
           ], null, C('', on, () => sk({})));
         })(),
         G('masonry', 'Кладка', masonry, null, C('', has('block', 'brick', 'ublock', 'cinder'))),
-        G('lintel', 'Перемычки', [K('lintel', 'Готовая перемычка'), K('lform', 'Опалубка перемычки'), K('prop', 'Подпорка'), K('ucage', 'Каркас')], null, C('', has('lintel', 'lform', 'prop', 'ucage'))),
+        G('lintel', 'Перемычки', [K('lintel', 'Готовая перемычка'), K('lform', 'Опалубка перемычки'), K('prop', 'Подпорка')], null, C('', has('lintel', 'lform', 'prop'))),
+        // (the cage of U-blocks, lintels, ring beams: a tab of the walls — the owner, 2026-12-12)
+        K('ucage', 'Каркас'),
         G('mono', 'Монолит', [K('belt', 'Опалубка пояса'), K('studs', 'Шпильки'), G('slab', 'Перекрытие', [C('По контуру стен', has('slab') && s.slabShape !== 'solid', () => lay({ wallKind: 'slab', slabShape: 'walls' })), C('Прямоугольником', has('slab') && s.slabShape === 'solid', () => lay({ wallKind: 'slab', slabShape: 'solid' })), C('Свес с одной стороны', has('slab') && s.slabSides !== 'all', () => lay({ wallKind: 'slab', slabSides: 'one' })), C('Свес со всех сторон', has('slab') && s.slabSides === 'all', () => lay({ wallKind: 'slab', slabSides: 'all' })), C('Скруглить все углы', has('slab') && s.slabRoundSides !== 'one', () => lay({ wallKind: 'slab', slabRoundSides: 'all' })), C('Скруглить угол касанием', has('slab') && s.slabRoundSides === 'one', () => lay({ wallKind: 'slab', slabRoundSides: 'one' }))], null, K('slab', 'Перекрытие')), K('upstand', 'Парапет')], null, C('', has('belt', 'studs', 'slab', 'upstand'))),
         del(),
       ];
@@ -1047,7 +1053,7 @@ export class UI {
     if (t === 'rebar') hint = HINTS.rebar[app.rebarTool.mode];
     if (t === 'column') hint = app.wallTool.col.drag || app.physJob ? '' : app.wallTool.col.status();
     app.wallTool?.syncTray();
-    if (t === 'wall') hint = app.wallTool.mode === 'lay' ? (app.wallTool.status() || HINTS.wall.lay) : app.wallTool.busy || app.physJob ? '' : HINTS.wall[app.wallTool.mode];
+    if (t === 'wall') hint = app.wallTool.mode === 'opening' && app.settings.wallKind === 'stair' ? 'Проём под лестницу: на фанере опалубки перекрытия (до бетона) проведите пальцем от угла до угла проёма' : app.wallTool.mode === 'lay' ? (app.wallTool.status() || HINTS.wall.lay) : app.wallTool.busy || app.physJob ? '' : HINTS.wall[app.wallTool.mode];
     if (t === 'machine') hint = app.machineTool.busy() || app.machineTool.driving ? '' : app.machineTool.loader?.loaded ? (app.machineTool.mode === 'area' ? HINTS.area : app.settings.machineMode === 'haul' ? HINTS.haul : HINTS.machine) : 'Погрузчик заезжает на участок…';
     if (this._hint !== hint) { $('hint').textContent = hint; this._hint = hint; }
     this.renderGroups();
