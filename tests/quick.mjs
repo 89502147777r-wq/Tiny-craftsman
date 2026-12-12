@@ -3471,10 +3471,16 @@ if (want("2br")) {
     const tops = O.all('unit').map(FB.boxOf).filter((b) => Math.abs(b.x / K - 705) < 60 && Math.abs(b.z / K + 5586) < 120);
     const top = Math.max(...tops.map((b) => b.top)), r = FB.placeUnit(tc, 'block', new THREE.Vector3(MM(705), top, MM(-5586)), null, null, false);
     const slabTop = FB.beltTopAt(tc, MM(712), MM(-5320)), inSlab = FB.beltTopAt(tc, MM(712), MM(-5200));
-    return { joints: js, closer: js.some((q) => Math.abs(q[0] - 1636) < 70), block: r && { ok: r.ok, how: r.how, p: [Math.round(r.p.x / K), Math.round(r.p.y / K), Math.round(r.p.z / K)] }, top: Math.round(top / K), pastFace: slabTop > -1e9, under: Math.round(inSlab / K) };
+    // (bricks under the cast slab — a roof over them — and against the walls inside and out: the owner, 2026-12-12 «кладку и под уже готовой
+    // крышей, и вплотную к стене и снаружи и внутри со всех сторон» — on the floor (they went onto the slab, 3 m up), set one joint off the wall)
+    const put = (x, z, turn) => { const g = tc.terrain.heightAt(MM(x), MM(z)), q = FB.placeUnit(tc, 'brick', new THREE.Vector3(MM(x), g, MM(z)), null, null, turn); return q && { ok: q.ok, y: Math.round(q.p.y / K), x: Math.round(q.p.x / K), z: Math.round(q.p.z / K), g: Math.round(g / K) }; };
+    const lay = { inFront: put(-1000, 1280, false), inBack: put(-1000, -4950, false), inSide: put(600, -1000, false), outFacing: put(-3346, 1181, true) };
+    return { lay, joints: js, closer: js.some((q) => Math.abs(q[0] - 1636) < 70), block: r && { ok: r.ok, how: r.how, p: [Math.round(r.p.x / K), Math.round(r.p.y / K), Math.round(r.p.z / K)] }, top: Math.round(top / K), pastFace: slabTop > -1e9, under: Math.round(inSlab / K) };
   });
   check('bricks: the closer at the facing row\'s end has its collar joint to the wall (22 mm), as the three bricks', o.closer, JSON.stringify(o));
   check('a block on the top course butted to the wall under the slab — green; the slab\'s edge at the wall\'s face (not 82 mm past it)', o.block?.ok && !o.pastFace && o.under > 3000, JSON.stringify(o));
+  { const L = o.lay || {}, low = (q) => q && q.ok && q.y - q.g < 200;
+    check('bricks under the cast slab, inside, on the floor (not onto the slab): by the front wall, by the back wall set out of it one joint off its face (z ≥ −4900), by the side wall; the facing one outside', low(L.inFront) && low(L.inBack) && L.inBack.z >= -4905 && low(L.inSide) && low(L.outFacing), JSON.stringify(L)); }
   check('bricks and blocks: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
@@ -3554,7 +3560,7 @@ if (want("2st")) {
     return out;
   });
   const J = (v) => JSON.stringify(v);
-  check('stairs: a touch in the well — the flight under it along its long side, the top riser at its edge (≤ 60 mm), level with the slab\'s top, on the floor; 2h + b 600–640, width from the menu', !o.why && o.edge <= 60 && Math.abs(o.topY) <= 2 && o.floor && o.k2 >= 600 && o.k2 <= 640 && o.w === 1000 && o.n >= 15 && o.n <= 22, J(o));
+  check('stairs: a touch in the well — the flight under it along its long side, the top riser at its edge (≤ 60 mm), level with the slab\'s top, on the floor; 2h + b 600–640, width to the well (auto)', !o.why && o.edge <= 60 && Math.abs(o.topY) <= 2 && o.floor && o.k2 >= 600 && o.k2 <= 640 && o.w >= 800 && o.w <= 1400 && o.n >= 15 && o.n <= 22, J(o));
   check('stairs: the slab over the flight still on its props — none of them through the flight', o.props.all > 20 && o.props.on === 0, J(o.props));
   check('stairs: formwork, then the cage (bars ≥ 100); the hose fills it by volume from the bottom up (half the volume — under half the height), full; struck only once it has the strength', o.form && o.cage && o.bars >= 100 && o.halfFill < 0.5 && o.halfFill > 0.25 && o.fill === 1 && o.early && o.stripped, J(o));
   check('stairs: the cage — chairs ≥ 4 per m², starters at both ends (2 bars × 2 legs × each bottom bar), the heel ≥ 80 mm; the side boards; the riser boards — a piece each', o.chairs >= 4 && o.starts >= 20 && o.heel >= 80 && o.sides === 2 && o.risersAfter, J({ chairs: o.chairs, starts: o.starts, heel: o.heel, sides: o.sides }));
