@@ -3591,15 +3591,18 @@ if (want("2gc")) {
     const ft = tc.wallTool.works.facade, und = ft._under(F, { bare: true }, 'glue'), ix = Math.floor(-7400 * K / C), jy = Math.floor(6000 * K / C);
     // (the realist: coverage from ALL the open outside masonry — the planes no face of «Фасад» had (piers, wall ends) dropped out silently)
     const CR = await import('/src/world/coatRegion.js'), PH = await import('/src/tools/pitchedTool.js'), isOut = PH.houseOutside(tc);
-    let all = 0, given = 0; for (const P of CR.wallPlanes(tc)) { const am = (P.a0 + P.a1) / 2, px = P.n[0] * (P.d + 500 * K) + P.t[0] * am, pz = P.n[1] * (P.d + 500 * K) + P.t[1] * am; if (isOut?.(px, pz) !== true) continue; for (const b of P.bands) for (const [t0, t1] of b.iv) all += (t1 - t0) * (b.y1 - b.y0); }
+    // (all of it — outside, the rooms' side (the owner: «и на стенах комнат»), the ends of walls and piers: «чтобы торцы тоже промазывались»)
+    let all = 0, given = 0, ends = 0, endsGiven = 0; void isOut;
+    for (const P of CR.wallPlanes(tc)) { const A = P.bands.reduce((u, b) => u + b.iv.reduce((v, [t0, t1]) => v + (t1 - t0) * (b.y1 - b.y0), 0), 0); all += A; if (P.a1 - P.a0 <= 460 * K) ends += A; }
+    for (const F of tc.wallView.facadeFaces()) if (F.coatOnly && F.a1 - F.a0 <= 460 * K) endsGiven += area(F.region || []);
     for (const F of tc.wallView.facadeFaces()) given += area(F.region || []);
     const virt = tc.wallView.facadeFaces().filter((F) => F.coatOnly).length;
-    return { all: +(all / K / K / 1e6).toFixed(2), given: +(given / K / K / 1e6).toFixed(2), virt, faces, cover: +(inside / reg * 100).toFixed(2), outside: +((drawn - inside) / reg * 100).toFixed(3), wideM2: +(wide / K / K / 1e6).toFixed(2), onWall: +(onWall / n * 100).toFixed(2), n, air, airCell: und(FA.ck(ix, jy)) };
+    return { all: +(all / K / K / 1e6).toFixed(2), given: +(given / K / K / 1e6).toFixed(2), ends: +(ends / K / K / 1e6).toFixed(2), endsGiven: +(endsGiven / K / K / 1e6).toFixed(2), virt, faces, cover: +(inside / reg * 100).toFixed(2), outside: +((drawn - inside) / reg * 100).toFixed(3), wideM2: +(wide / K / K / 1e6).toFixed(2), onWall: +(onWall / n * 100).toFixed(2), n, air, airCell: und(FA.ck(ix, jy)) };
   });
-  check('glue on the bare walls: the masonry\'s region covered to its edges (≥ 99,5 %), nothing past it (but the coat's own thickness run on at the masonry's ends: the corners closed)', o.faces > 5 && o.cover >= 99.5 && o.cover <= 100.05 && o.outside <= 0.3, JSON.stringify(o));
+  check('glue on the bare walls: the masonry\'s region covered to its edges (≥ 99,5 %), nothing past it (but the coat\'s own thickness run on at the masonry ends: the corners closed)', o.faces > 5 && o.cover >= 99.5 && o.cover <= 100.05 && o.outside <= 0.3, JSON.stringify(o));
   check('…every 100 mm of it on masonry or a slab\'s edge (≥ 99,5 %), the strips past the old faces taken (slab edges, steps)', o.onWall >= 99.5 && o.wideM2 > 0.5, JSON.stringify(o));
   check('…the brush refuses the open corner\'s air (a cell of the old face over nothing)', o.airCell === false, JSON.stringify(o));
-  check('…every open outside plane of the masonry taken (piers, wall ends: faces of their own) — given ≥ all − 0,5 %', o.virt > 0 && o.given >= o.all * 0.995, JSON.stringify({ all: o.all, given: o.given, virt: o.virt }));
+  check('…every open plane of the masonry taken — outside, the rooms\' side, the ends of walls and piers (faces of their own): given ≥ all − 0,5 %', o.virt > 0 && o.given >= o.all * 0.995 && o.ends > 0 && o.endsGiven >= o.ends * 0.9, JSON.stringify({ all: o.all, given: o.given, ends: o.ends, endsGiven: o.endsGiven, virt: o.virt }));
   check('glue on bare walls: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }

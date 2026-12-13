@@ -491,9 +491,15 @@ export function recessAt(app, p) {
   // recess but a window in the thickness of the wall, as any — its frame 70 in from the outer face, the joints foamed and taped, on a
   // support on the bare slab, its top under the slab with a sliding joint; the depth the finger was at does not matter — the realist)
   let jamb = null;
-  { const dep = (b) => { if (!b || b.round) return null; const c = b.x * nx + b.z * nz, h = Math.abs(b.hl * (b.ux * nx + b.uz * nz)) + Math.abs(b.hw * (-b.uz * nx + b.ux * nz)); return [c - h, c + h]; };
-    const da = dep(A.b), db = dep(B.b);
-    if (da && db) { const lo = Math.max(da[0], db[0]), hi = Math.min(da[1], db[1]); if (hi - lo >= MM(100) && hi - lo <= MM(700)) jamb = [lo, hi]; } }
+  // (each side's masonry along the glass's normal, from 20 mm inside its face: a pier or a wall's end is short (≤ 700), a cheek of a recess runs
+  // on — a wall's opening needs one short side within the other)
+  { const inAny = (x, z, y) => boxes.some((b) => y >= b.bot && y <= b.top && Math.abs((x - b.x) * b.ux + (z - b.z) * b.uz) < b.hl && Math.abs(-(x - b.x) * b.uz + (z - b.z) * b.ux) < b.hw);
+    const ext = (dx, dz, d) => { const y = ys[1], bx = lx + dx * (d + MM(20)), bz = lz + dz * (d + MM(20)), c = bx * nx + bz * nz; if (!inAny(bx, bz, y)) return null;
+      let lo = 0, hi = 0; while (lo > -MM(3000) && inAny(bx + nx * (lo - MM(25)), bz + nz * (lo - MM(25)), y)) lo -= MM(25); while (hi < MM(3000) && inAny(bx + nx * (hi + MM(25)), bz + nz * (hi + MM(25)), y)) hi += MM(25);
+      return [c + lo, c + hi]; };
+    const da = !A.round && ext(-ux, -uz, A.d), db = !B.round && ext(ux, uz, B.d);
+    if (da && db) { const short = [da, db].filter((e) => e[1] - e[0] <= MM(700)).sort((p, q) => (p[1] - p[0]) - (q[1] - q[0]))[0];
+      if (short) { const lo = Math.max(da[0], db[0]), hi = Math.min(da[1], db[1]); if (hi - lo >= MM(100)) jamb = [lo, hi]; } } }
   if (jamb) { const sm = (jamb[0] + jamb[1]) / 2, here = lx * nx + lz * nz; lx += nx * (sm - here); lz += nz * (sm - here); A = side(lx, lz, -ux, -uz); B = side(lx, lz, ux, uz);
     if (!(A.d >= 0 && B.d >= 0 && Number.isFinite(A.d) && Number.isFinite(B.d))) return null; }
   const w = A.d + B.d;

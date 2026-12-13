@@ -1,7 +1,6 @@
 import { MODEL_SCALE } from '../config.js';
 import { unitBoxes } from '../tools/freeBrick.js';
 import { plan, toWorld, snapS } from '../tools/belt.js';
-import { houseOutside } from '../tools/pitchedTool.js';
 
 // Where a coat on the bare masonry may lie (the owner, 2026-12-13: «я наносил клей на стены и получался ужас — где-то он наносился на
 // воздух (в основном возле углов), где-то вообще не наносился»): a face of «Фасад» is one rectangle per wall side — over an open corner, a
@@ -180,15 +179,13 @@ function assign(app, faces, map) {
     }
   }
 }
-// the outside planes of the masonry no face of «Фасад» takes (a pier, a wall's free end, a reveal, a slab's edge over an open corner —
-// «Фасад» makes faces of lines of ≥ 3 units only): a face each of their own, for the coats (the realist: «столбики и торцы голые»)
+// the planes of the masonry no face of «Фасад» takes — a pier, a wall's free end, a reveal, a slab's edge over an open corner («Фасад» makes
+// faces of lines of ≥ 3 units, outside only), and every wall's side toward the rooms (the owner, 2026-12-13: «те же слои Фасада (клей,
+// сетка, штукатурка) и на стенах комнат; и посмотри, чтобы торцы тоже промазывались»): a face each of their own, for the coats
 export function coatFaces(app, faces) {
-  const isOut = houseOutside(app), out = [];
+  const out = [];
   for (const P of wallPlanes(app)) {
     if (faces.some((F) => !F.M && !F.ceil && P.n[0] * F.sg * F.nx + P.n[1] * F.sg * F.nz > 0.999 && Math.abs(P.d - F.sg * F.P) < MM(40))) continue;
-    const am = (P.a0 + P.a1) / 2, ym = (P.y0 + P.y1) / 2, px = P.n[0] * (P.d + MM(500)) + P.t[0] * am, pz = P.n[1] * (P.d + MM(500)) + P.t[1] * am;
-    if (!isOut || isOut(px, pz) !== true) continue;
-    void ym;
     const nx = P.n[0], nz = P.n[1], ux = nz, uz = -nx, a = (t) => -t;
     out.push({ ux, uz, nx, nz, sg: 1, P: P.d, a0: a(P.a1), a1: a(P.a0), y0: P.y0, y1: P.y1, holes: [], hw: MM(100), wrap0: false, wrap1: false, ledge: false, ru: 1, coatOnly: true });
   }
