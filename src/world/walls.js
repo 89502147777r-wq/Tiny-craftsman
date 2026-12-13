@@ -1,3 +1,4 @@
+import { faceRegion } from './coatRegion.js';
 import { StairView } from './stair.js';
 import * as THREE from 'three';
 import { boxOf } from '../tools/freeBrick.js';
@@ -1340,7 +1341,13 @@ export class WallView {
   }
 
   // the faces of the walls (cached until the masonry changes)
-  facadeFaces() { return this._faces || (this._faces = facadeFaces(this.objects)); }
+  facadeFaces() {
+    if (this._faces) return this._faces;
+    const faces = this._faces = facadeFaces(this.objects), app = this.app;
+    // (each face's masonry region — where a coat on the bare wall may lie: computed when first asked for)
+    if (app) for (const F of faces) Object.defineProperty(F, 'region', { get: () => faceRegion(app, F, faces), enumerable: true, configurable: true });
+    return faces;
+  }
   _buildFacades() {
     this.facadeDirty = false;
     for (const g of [...this.facades.children]) { this.facades.remove(g); g.traverse((o) => { if (o.isMesh) o.geometry?.dispose(); }); }

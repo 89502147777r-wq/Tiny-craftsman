@@ -1,0 +1,186 @@
+import { MODEL_SCALE } from '../config.js';
+import { unitBoxes } from '../tools/freeBrick.js';
+import { plan, toWorld, snapS } from '../tools/belt.js';
+
+// Where a coat on the bare masonry may lie (the owner, 2026-12-13: «я наносил клей на стены и получался ужас — где-то он наносился на
+// воздух (в основном возле углов), где-то вообще не наносился»): a face of «Фасад» is one rectangle per wall side — over an open corner, a
+// storey set back or a slab's edge it is wider or narrower than the masonry. The coats of a bare wall (glue, mesh, plaster, finish) lie on
+// the masonry itself: every open upright face of the units (blocks, bricks, cinder blocks, lintels; facing brick is not coated) and of the
+// slabs' edges on the walls, gathered into planes (one direction, within 30 mm in depth), what is closed by masonry in front taken off,
+// the joints bridged; a free end of a wall — one straight edge at its most protruding course (≤ 60 mm: the bond's steps filled); then each
+// piece goes to the face of «Фасад» of that plane nearest it. → faceRegion(app, F): [[a0, y0, a1, y1]…] in F's frame
+const S = 1 / 1000 / MODEL_SCALE, MM = (v) => v * S;
+export const COAT = { join: 30, bridge: 25, end: 60 };
+const DIRQ = 2000;
+const PLASTER = COAT;
+
+// every open face of the masonry and the slabs' edges, as faces {n: [nx, nz], d, a0, a1, y0, y1, kind, box}
+function rawFaces(app) {
+  const out = [], boxes = unitBoxes(app).filter((b) => b.u.kind !== 'prop');
+  for (const b of boxes) {
+    const kind = b.kind === 'lintel' ? 'lintel' : b.u.kind === 'cinder' ? 'cinder' : b.kind === 'brick' ? 'brick' : 'block', bed = b.u.bedT ?? 0, facing = !!b.u.face;
+    for (const [ux, uz, h, w] of [[b.ux, b.uz, b.hl, b.hw], [-b.ux, -b.uz, b.hl, b.hw], [-b.uz, b.ux, b.hw, b.hl], [b.uz, -b.ux, b.hw, b.hl]]) {
+      const d = b.x * ux + b.z * uz + h, tx = -uz, tz = ux, ac = b.x * tx + b.z * tz;
+      out.push({ n: [ux, uz], d, a0: ac - w, a1: ac + w, y0: b.bot - bed, y1: b.top, kind, facing, box: b });
+    }
+  }
+  // the slabs' edges (a cast slab, a ring beam): along the outline of its cells, the grid lines on the walls' faces (snapS)
+  for (const b of app.objects.all('belt')) {
+    if (!(b.fill > 0.3) || b.kind === 'pool' || b.kind === 'upstand') continue;
+    // (a slab on the walls — not a foundation on the ground: masonry under its edge)
+    if (!boxes.some((q) => Math.abs(q.top - b.top) < MM(60))) continue;
+    const P = plan(b), y0 = b.top, y1 = b.top + Math.max(...(b.lv?.length ? b.lv : [b.H / S])) * S;
+    for (const [i, j] of P.cells) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const q = i + di, r = j + dj;
+      if (q >= 0 && r >= 0 && q < b.ni && r < b.nj && P.index[r * b.ni + q] >= 0) continue;
+      // (the edge of the cell between it and the outside, in the slab's frame, snapped onto the walls' faces)
+      const s0 = (di > 0 ? i + 1 : di < 0 ? i : i) * b.c, s1 = (di > 0 ? i + 1 : di < 0 ? i : i + 1) * b.c, t0 = (dj > 0 ? j + 1 : dj < 0 ? j : j) * b.c, t1 = (dj > 0 ? j + 1 : dj < 0 ? j : j + 1) * b.c;
+      const [sa, ta] = snapS(b, s0, t0), [sb, tb] = snapS(b, s1, t1), [xa, za] = toWorld(b, sa, ta), [xb, zb] = toWorld(b, sb, tb);
+      const ux = b.u[0] * di - b.u[1] * dj, uz = b.u[1] * di + b.u[0] * dj, tx = -uz, tz = ux;
+      const ca = xa * tx + za * tz, cb = xb * tx + zb * tz;
+      out.push({ n: [ux, uz], d: xa * ux + za * uz, a0: Math.min(ca, cb), a1: Math.max(ca, cb), y0, y1, kind: 'conc', slab: b.id });
+    }
+  }
+  return { faces: out, boxes };
+}
+
+// intervals: union with gaps ≤ g bridged
+function union(iv, g) {
+  iv.sort((p, q) => p[0] - q[0]);
+  const m = [];
+  for (const v of iv) { if (m.length && v[0] <= m.at(-1)[1] + g) m.at(-1)[1] = Math.max(m.at(-1)[1], v[1]); else m.push([v[0], v[1]]); }
+  return m;
+}
+function minus(iv, cut) {
+  let out = iv;
+  for (const [c0, c1] of cut) { const nx = []; for (const [a, b] of out) { if (c1 <= a || c0 >= b) { nx.push([a, b]); continue; } if (c0 > a) nx.push([a, c0]); if (c1 < b) nx.push([c1, b]); } out = nx; }
+  return out;
+}
+
+// the planes of the masonry: {n, t, d (the most protruding face), bands: [{y0, y1, iv: [[a0, a1]…]}], a0, a1, y0, y1}
+let _cache = null;
+export function wallPlanes(app) {
+  const ver = app.objects.ver || 0;
+  if (_cache && _cache.v === ver && _cache.o === app.objects) return _cache.planes;
+  const { faces, boxes } = rawFaces(app), J = MM(PLASTER.join), G = MM(PLASTER.bridge);
+  // group by direction, then by depth
+  const byDir = new Map();
+  for (const f of faces) { const k = Math.round(Math.atan2(f.n[1], f.n[0]) * DIRQ); (byDir.get(k) || byDir.set(k, []).get(k)).push(f); }
+  // (a direction and its neighbour key are the same direction: merged)
+  const keys = [...byDir.keys()].sort((p, q) => p - q);
+  for (let i = 1; i < keys.length; i++) if (keys[i] - keys[i - 1] <= 20 && byDir.has(keys[i - 1])) { byDir.get(keys[i - 1]).push(...byDir.get(keys[i])); byDir.delete(keys[i]); keys[i] = keys[i - 1]; }
+  const planes = [];
+  for (const list of byDir.values()) {
+    const [nx, nz] = list[0].n, tx = -nz, tz = nx;
+    list.sort((p, q) => p.d - q.d);
+    // (clusters in depth)
+    const cl = [];
+    for (const f of list) { const c = cl.at(-1); if (c && f.d - c.dmax <= J) { c.fs.push(f); c.dmax = Math.max(c.dmax, f.d); } else cl.push({ fs: [f], dmax: f.d, dmin: f.d }); }
+    for (const c of cl) {
+      // the open part of each face: what is in front of it within J (masonry, not this face's own unit) taken off
+      const rects = [];
+      for (const f of c.fs) {
+        if (f.facing) continue;
+        let iv = [[f.a0, f.a1]];
+        const cuts = [];
+        for (const B of boxes) {
+          if (B === f.box || B.top <= f.y0 + MM(1) || B.bot >= f.y1 - MM(1)) continue;
+          const hn = Math.abs(B.hl * (B.ux * nx + B.uz * nz)) + Math.abs(B.hw * (-B.uz * nx + B.ux * nz)), cn = B.x * nx + B.z * nz;
+          if (cn + hn <= f.d + MM(1) || cn - hn >= c.dmax + J) continue;
+          const ht = Math.abs(B.hl * (B.ux * tx + B.uz * tz)) + Math.abs(B.hw * (-B.uz * tx + B.ux * tz)), ct = B.x * tx + B.z * tz;
+          if (ct + ht <= f.a0 || ct - ht >= f.a1) continue;
+          // (one that covers this face over the full height of it: a cut along it; one over part of its height: the face split by heights)
+          if (B.bot - (B.u.bedT ?? 0) <= f.y0 + MM(2) && B.top >= f.y1 - MM(2)) cuts.push([ct - ht, ct + ht]);
+          else { const yb = Math.max(f.y0, B.bot - (B.u.bedT ?? 0)), yt = Math.min(f.y1, B.top); if (f.y0 < yb - MM(2)) rects.push({ a0: f.a0, a1: f.a1, y0: f.y0, y1: yb, kind: f.kind, f, part: [[ct - ht, ct + ht]] }); if (yt < f.y1 - MM(2)) rects.push({ a0: f.a0, a1: f.a1, y0: yt, y1: f.y1, kind: f.kind, f, part: [[ct - ht, ct + ht]] }); cuts.push([ct - ht, ct + ht]); }
+        }
+        iv = minus(iv, cuts);
+        for (const [a0, a1] of iv) if (a1 - a0 > MM(5)) rects.push({ a0, a1, y0: f.y0, y1: f.y1, kind: f.kind, f });
+      }
+      // (the parts kept for the uncovered heights: their own cuts applied only where that unit was not)
+      // (slivers of a course laid a little higher or lower than its neighbour are kept: they close the bands — only a plane of slivers alone
+      // is dropped below)
+      const R = rects;
+      if (!R.length) continue;
+      // bands
+      const ys = [...new Set(R.flatMap((r) => [r.y0, r.y1]).map((y) => Math.round(y / MM(0.5))))].sort((p, q) => p - q).map((k) => k * MM(0.5));
+      let bands = [];
+      for (let k = 0; k + 1 < ys.length; k++) {
+        const y0 = ys[k], y1 = ys[k + 1], iv = union(R.filter((r) => r.y0 <= y0 + MM(0.3) && r.y1 >= y1 - MM(0.3)).map((r) => [r.a0, r.a1]), G);
+        if (iv.length) bands.push({ y0, y1, iv });
+      }
+      // (thin gaps between bands — a bed joint left open: bridged with what both sides share)
+      const nb = [];
+      for (const b of bands) {
+        const p = nb.at(-1);
+        if (p && b.y0 > p.y1 && b.y0 - p.y1 <= G) { const sh = []; for (const [a, bb] of p.iv) for (const [c0, c1] of b.iv) { const lo = Math.max(a, c0), hi = Math.min(bb, c1); if (hi > lo) sh.push([lo, hi]); } if (sh.length) nb.push({ y0: p.y1, y1: b.y0, iv: sh }); }
+        nb.push(b);
+      }
+      bands = [];
+      for (const b of nb) { const p = bands.at(-1); if (p && Math.abs(p.y1 - b.y0) < MM(0.3) && p.iv.length === b.iv.length && p.iv.every((v, i) => Math.abs(v[0] - b.iv[i][0]) < MM(0.5) && Math.abs(v[1] - b.iv[i][1]) < MM(0.5))) p.y1 = b.y1; else bands.push({ y0: b.y0, y1: b.y1, iv: b.iv.map((v) => [...v]) }); }
+      // (a free end: the bond's steps up to 60 mm — the coat runs on to the most protruding course, one straight edge)
+      straighten(bands, MM(COAT.end));
+      if (!bands.length) continue;
+      const a0 = Math.min(...bands.flatMap((b) => b.iv.map((v) => v[0]))), a1 = Math.max(...bands.flatMap((b) => b.iv.map((v) => v[1])));
+      planes.push({ n: [nx, nz], t: [tx, tz], d: c.dmax, bands, a0, a1, y0: bands[0].y0, y1: bands.at(-1).y1 });
+    }
+  }
+  _cache = { v: ver, o: app.objects, planes };
+  return planes;
+}
+// the ends of the intervals of neighbouring bands within g of each other: all to the outermost (each end a chain of bands that touch)
+function straighten(bands, g) {
+  for (const side of [0, 1]) {
+    for (let k = 0; k < bands.length; k++) for (const v of bands[k].iv) {
+      // (the run of ends this one belongs to: up and down through touching bands, an end within g)
+      let best = v[side];
+      for (const dir of [-1, 1]) {
+        let e = v[side], j = k;
+        for (;;) {
+          const nb = bands[j + dir]; if (!nb || Math.abs(dir < 0 ? bands[j].y0 - nb.y1 : nb.y0 - bands[j].y1) > MM(1)) break;
+          const w = nb.iv.find((q) => Math.abs(q[side] - e) <= g && q[1] > v[0] - g && q[0] < v[1] + g); if (!w) break;
+          e = w[side]; best = side ? Math.max(best, e) : Math.min(best, e); j += dir;
+        }
+      }
+      v[side] = best;
+    }
+    for (const b of bands) b.iv = union(b.iv, 0);
+  }
+}
+
+// the region of a face of «Фасад» (its frame: a = x·ux + z·uz, y) — the pieces of its plane nearest it
+// (cached with the faces: «Фасад» builds them anew when the masonry or a slab changes — not on every stroke of a coat)
+const _reg = new WeakMap();
+export function faceRegion(app, F, faces) {
+  let m = _reg.get(faces); if (!m) { m = new Map(); _reg.set(faces, m); _cache = null; assign(app, faces, m); }
+  return m.get(F) || [];
+}
+function assign(app, faces, map) {
+  for (const F of faces) map.set(F, []);
+  for (const P of wallPlanes(app)) {
+    const own = faces.filter((F) => !F.M && !F.ceil && P.n[0] * F.sg * F.nx + P.n[1] * F.sg * F.nz > 0.999 && Math.abs(P.d - F.sg * F.P) < MM(40));
+    if (!own.length) continue;
+    for (const b of P.bands) for (const [t0, t1] of b.iv) {
+      // (the piece in each face's frame: a along its ux, uz)
+      const pc = own.map((F) => { const k = P.t[0] * F.ux + P.t[1] * F.uz, o = P.d * (P.n[0] * F.ux + P.n[1] * F.uz), a0 = o + k * t0, a1 = o + k * t1;
+        const r = [Math.min(a0, a1), b.y0, Math.max(a0, a1), b.y1], cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
+        const dist = Math.max(0, F.a0 - cx, cx - F.a1) + Math.max(0, F.y0 - cy, cy - F.y1);
+        return { F, r, dist }; });
+      const w = pc.sort((p, q) => p.dist - q.dist)[0];
+      // (two clusters of one direction within 40 mm of the face may cover the same patch: what is there already is taken off — no coat twice)
+      let parts = [w.r];
+      for (const q of map.get(w.F)) parts = parts.flatMap((r) => cut(r, q));
+      map.get(w.F).push(...parts.filter((r) => r[2] - r[0] > MM(1) && r[3] - r[1] > MM(1)));
+    }
+  }
+}
+// a rect minus another: up to four rects
+function cut(r, q) {
+  if (q[0] >= r[2] || q[2] <= r[0] || q[1] >= r[3] || q[3] <= r[1]) return [r];
+  const out = [];
+  if (q[1] > r[1]) out.push([r[0], r[1], r[2], q[1]]);
+  if (q[3] < r[3]) out.push([r[0], q[3], r[2], r[3]]);
+  const y0 = Math.max(r[1], q[1]), y1 = Math.min(r[3], q[3]);
+  if (q[0] > r[0]) out.push([r[0], y0, q[0], y1]);
+  if (q[2] < r[2]) out.push([q[2], y0, r[2], y1]);
+  return out;
+}

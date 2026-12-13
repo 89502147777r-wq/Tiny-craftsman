@@ -12,7 +12,7 @@ import { COL_SECS, secOf, castDone } from '../world/columns.js';
 import { findSlab, slabCage, isSlab, cantText, roundText, cantsOf, SLAB, slabHole } from './slab.js';
 import { findUpstand, UPSTAND } from './upstand.js';
 import { PALLETS } from '../core/budget.js';
-import { findOpenings, findCorners, openingAt, recessAt, bayRejects, cornerLeg } from './windowFit.js';
+import { findOpenings, findCorners, openingAt, recessAt, recessThrough, bayRejects, cornerLeg } from './windowFit.js';
 import { LANG } from '../i18n/i18n.js';
 import { findRail, RAIL, FASCIA, FASCIA_COLOURS } from '../world/railing.js';
 import { WINDOWS, windowFits, WIN_COLOURS, buildWindow, buildCorner } from '../world/windows.js';
@@ -1107,7 +1107,10 @@ export class WallTool {
       c.lastP = p ? [p.x, p.z] : c.lastP;
       // (the finger on the floor of a recess under a slab, away from an opening's plane: the glass across the recess at that depth)
       let o = openingAt(c.openings, p, scr, fing);
-      { const R = recessAt(app, p); if (R && (!o || Math.abs((p.x - o.x) * Math.sin(o.yaw) + (p.z - o.z) * Math.cos(o.yaw)) > MM(300))) o = R; }
+      // (or the glass across a recess the finger looks through — its point hit on the wall behind; a valid one before a refused corner)
+      { let R = recessAt(app, p);
+        if (!R?.ok && p) { const T = this._thru && this._thru.p.distanceTo(p) < MM(50) ? this._thru.R : recessThrough(app, p, app.camera.position); this._thru = { p: p.clone(), R: T }; if (T) R = T; }
+        if (R && (!o || ((R.ok || !o.ok) && Math.abs((p.x - o.x) * Math.sin(o.yaw) + (p.z - o.z) * Math.cos(o.yaw)) > MM(300)))) o = R; }
       const door = c.kind === 'door', key = door ? app.settings.doorKey || 'door1' : app.settings.windowKey || 'pvc2';
       // (a straight window / a door into a corner opening: into one side of it — the side under the finger; not where the corner is glazed)
       if (o?.corner && (door || key !== 'corner') && !app.objects.all('window').some((w) => w.corner && Math.hypot(w.corner.O[0] - o.O[0], w.corner.O[1] - o.O[1]) < MM(300))) o = (p && cornerLeg(o, p)) || o;

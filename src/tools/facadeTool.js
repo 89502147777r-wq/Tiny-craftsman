@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { FitJob, bring, wait, drill, drive, hammer, part, at } from './fitJob.js';
-import { buildFacade, nOf, isXps, glueBack, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, onSolid, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
+import { buildFacade, inRegion, nOf, isXps, glueBack, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, onSolid, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
 // what each layer of the facade sounds like going on
 const FACADE_SND = { eps: 'plank', mw: 'plank', glue: 'trowel_tap', mesh: 'tap', emb: 'trowel_tap', pl: 'trowel_tap', fl: 'trowel_tap', pan: 'sheet', vp: 'sheet', mb: 'fabric', br: 'metal_hit', rl: 'metal_hit' };
 
@@ -62,7 +62,10 @@ export class FacadeWork {
       if (Math.abs(nd) < 1e-6 || (only ? false : nd * F.sg > 0)) continue;   // (from the outside)
       const t = (c - (o.x * F.nx + o.z * F.nz)) / nd;
       if (t <= 0) continue;
-      const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, a = x * F.ux + z * F.uz, e2 = ext(F, off), m = only ? MM(2000) : MM(150);
+      const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, a = x * F.ux + z * F.uz, m = only ? MM(2000) : MM(150);
+      // (a bare wall's coats: over its masonry's region, which may reach past the face — a slab's edge, a step)
+      let e2 = ext(F, off); const R = !this._rec(F)?.eps?.length && F.region?.length ? F.region : null;
+      if (R) e2 = [Math.min(e2[0], ...R.map((q) => q[0])), Math.min(e2[1], ...R.map((q) => q[1])), Math.max(e2[2], ...R.map((q) => q[2])), Math.max(e2[3], ...R.map((q) => q[3]))];
       if (a < e2[0] - m || a > e2[2] + m || y < e2[1] - m || y > e2[3] + m) continue;
       if (!best || t < best.t) best = { F, a, y, t };
     }
@@ -80,9 +83,13 @@ export class FacadeWork {
   _under(F, rec, layer, live) {
     const eps = rec?.eps || [], mesh = rec?.mesh || [];
     const glue = cellsOf(rec?.glue), emb = cellsOf(rec?.emb), pl = Object.values(rec?.pl || {}).map(cellsOf), pan = rec?.pan || [], under = this._eps(F, rec);
+    // (a bare wall: the coats on its masonry — a cell with any part over the region of this face (coatRegion.js), not the face's rectangle:
+    // over an open corner it was air, at a slab's edge or a step the coat stopped short, 2026-12-13)
+    const reg = (rec?.bare || (layer === 'glue' && !rec?.eps?.length)) && F.region?.length ? F.region : null;
     return (k) => {
       const [i, j] = cij(k), a = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
-      if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) return false;   // (an opening, off the face)
+      if (reg) { if (!inRegion(F, i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)) return false; }
+      else if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) return false;   // (an opening, off the face)
       if (layer === 'glue' && F.epsY && (y < F.epsY[0] || y > F.epsY[1])) return true;   // (a recess's ceiling past its boards: under the front's boards — 380)
       if (pan.some((p) => inR(p, a, y))) return false;
       if (layer === 'glue') return !!rec?.bare || under.some((r) => inR(r, a, y));   // (a bare wall: anywhere on the masonry)

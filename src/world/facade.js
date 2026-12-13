@@ -1229,11 +1229,27 @@ function flashing(group, F) {
 // cells cut to the face and the openings
 // (a coat's cells (31 mm) cover the face to its edges: a rect of them within a cell of an edge of the face goes on to it — the cells whose
 // middles fell outside left a strip of bare insulation up to half a cell at every edge and corner, the realist 380)
+// (a bare wall: its coats on the masonry itself — the cells drawn only over the masonry's region of this face (coatRegion.js), each one
+// that reaches a cell of the region's edge on to it: no coat in the air past an open corner, none missing at an edge, 2026-12-13)
 export function cellsCut(F, set, off) {
+  if (F.bareOf && F.region?.length) return regionCut(F, set);
   const e = ext(F, off), C = CELL * 1.01, out = [];
   for (let r of cellRects(set)) { r = [r[0] - e[0] < C ? Math.min(r[0], e[0]) : r[0], r[1] - e[1] < C ? Math.min(r[1], e[1]) : r[1], e[2] - r[2] < C ? Math.max(r[2], e[2]) : r[2], e[3] - r[3] < C ? Math.max(r[3], e[3]) : r[3]]; out.push(...cutPiece(F, r, off)); }
   return out;
 }
+function regionCut(F, set) {
+  // (the cells are allowed when any part of one is over the region (inRegion): their squares cut by it reach its edges — no stretching,
+  // which laid two rows over one strip)
+  const out = [];
+  for (const r of cellRects(set)) for (const q of F.region) {
+    const c = [Math.max(r[0], q[0]), Math.max(r[1], q[1]), Math.min(r[2], q[2]), Math.min(r[3], q[3])], e = MM(0.3);
+    // (0,3 mm over its neighbours each way: pieces meeting edge to edge left a hairline the masonry showed through)
+    if (c[2] - c[0] > 1e-7 && c[3] - c[1] > 1e-7) out.push([c[0] - e, c[1] - e, c[2] + e, c[3] + e]);
+  }
+  return out;
+}
+// a cell (its key) over the region of a bare face: any part of it
+export function inRegion(F, a0, y0, a1, y1) { return F.region.some((q) => a1 > q[0] && a0 < q[2] && y1 > q[1] && y0 < q[3]); }
 // where the dowels of a board go ([a, y] on the face): by the piece as it is on the wall (the realist: the whole board's pattern left
 // them 49 mm from a cut, its heads cut by the edge) — an envelope 100 mm in from its edges and one in the middle; a piece under 600 —
 // one column in its middle, under 300 high — one row; never within 100 mm of the masonry's end (a corner of aerated block spalls)

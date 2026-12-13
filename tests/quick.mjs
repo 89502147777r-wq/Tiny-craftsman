@@ -3534,7 +3534,65 @@ if (want("2oc")) {
   check('…both frames end on the corner connector\'s faces (140 from the corner: +10 from the middle of the other wall, ±2 mm)', Math.abs(g.endBonA - 10) <= 2 && Math.abs(g.endAonB - 10) <= 2, JSON.stringify(g));
   check('…the connector 70 × 70 past the joint end; a PVC window from the floor without a board and a flashing (shallower than with a sill)', Math.abs(g.connW - 70) <= 2 && g.connTris > 0 && g.lowDepth < g.sillDepth - 100, JSON.stringify(g));
   check('…one system in a corner: an aluminium window refused on the other side of a PVC one', /одна система|One system/.test(g.why || ''), JSON.stringify(g.why));
+  // (the owner on 403: «окно вставало в зелёный проём» — the room's open side between the back wall's end and the pier, set back from the
+  // corner, under the roof slab 1788 over the floor; the finger looks through it at the wall behind)
+  const P2 = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await P2.page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-house.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 6; k++) window.__tc.simulate(0.05); });
+  const gr = await P2.page.evaluate(async () => {
+    const tc = window.__tc, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, W = await import('/src/tools/windowFit.js'), THREE = await import('three');
+    for (const w of tc.objects.all('window')) if (w.cO) tc.objects.remove(w.id);
+    const eye = new THREE.Vector3(-2300 * K, 5900 * K, -5900 * K), far = new THREE.Vector3(50 * K, 5900 * K, -5900 * K), floor = new THREE.Vector3(-1100 * K, 5046 * K, -5900 * K);
+    const thru = W.recessThrough(tc, far, eye), onFloor = W.recessAt(tc, floor);
+    tc.camera.position.copy(eye); tc.camera.updateMatrixWorld();
+    tc.setTool('wall'); Object.assign(tc.settings, { wallKind: 'window', windowKey: 'floor' }); tc.applySettings();
+    const wt = tc.wallTool; wt.carry = { kind: 'window' }; wt._thru = null; wt._carryMove(far, null); const o = wt.carry.win; wt.carry = null;
+    const f = (R) => R && { ok: R.ok, w: R.w, h: R.h, x: Math.round(R.x / K), z: Math.round(R.z / K), recess: !!R.recess, corner: !!R.corner };
+    return { thru: f(thru), onFloor: f(onFloor), tool: o && { ...f(o), why2: o.why2 } };
+  });
+  check('…the glass across the room\'s open side (wall end to pier, 1,79 m storey): by the floor in it, through it from the corner, by the window tool', [gr.thru, gr.onFloor, gr.tool].every((R) => R?.ok && !R.corner && Math.abs(R.w - 1705) < 60 && R.h === 1788 && Math.abs(R.x + 1110) < 160) && !gr.tool.why2, JSON.stringify(gr));
+  errors.push(...P2.errors); await P2.browser.close();
   check('open corner: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
+// 2gc — the glue (base coat) on the bare walls of the owner's house (his screenshot 2026-12-12, «я наносил клей на стены и получался ужас —
+// где-то он наносился на воздух (в основном возле углов), где-то вообще не наносился»): a face of «Фасад» is a rectangle per wall side,
+// wider than the masonry over an open corner and narrower at a slab's edge or a step; the coats of a bare wall lie on its masonry region
+// (coatRegion.js): glued all over — the region covered to its edges, nothing past it, every piece of it on masonry or a slab's edge
+if (want("2gc")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-house.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 4; k++) window.__tc.simulate(0.05); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, FA = await import('/src/world/facade.js'), FB = await import('/src/tools/freeBrick.js'), B = await import('/src/tools/belt.js'), C = FA.CELL;
+    const boxes = FB.unitBoxes(tc).filter((b) => b.u.kind !== 'prop');
+    const inUnit = (x, y, z) => boxes.some((q) => y > q.bot - (q.u.bedT ?? 0) - 2 * K && y < q.top + 2 * K && Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) < q.hl + 2 * K && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) < q.hw + 2 * K);
+    const inSlab = (x, y, z) => tc.objects.all('belt').some((b) => b.fill > 0.3 && y >= b.top - 2 * K && y <= b.top + 400 * K && B.beltContains(b, x, z));
+    const area = (L) => L.reduce((u, r) => u + (r[2] - r[0]) * (r[3] - r[1]), 0), ov = (r, q) => Math.max(0, Math.min(r[2], q[2]) - Math.max(r[0], q[0])) * Math.max(0, Math.min(r[3], q[3]) - Math.max(r[1], q[1]));
+    let reg = 0, inside = 0, drawn = 0, n = 0, onWall = 0, faces = 0, wide = 0; const air = [];
+    for (const F of tc.wallView.facadeFaces()) {
+      const R = F.region; if (!R?.length) continue; faces++;
+      const set = new Set();
+      for (const q of R) for (let i = Math.floor(q[0] / C); i * C < q[2]; i++) for (let j = Math.floor(q[1] / C); j * C < q[3]; j++) if (FA.inRegion(F, i * C, j * C, (i + 1) * C, (j + 1) * C)) set.add(FA.ck(i, j));
+      const bf = FA.bareFace(F), e3 = 0.3 * K, rects = FA.cellsCut(bf, set, FA.OFF.glue).map((r) => [r[0] + e3, r[1] + e3, r[2] - e3, r[3] - e3]);   /* (each piece drawn 0,3 mm over its neighbours) */
+      reg += area(R); drawn += area(rects); for (const r of rects) for (const q of R) inside += ov(r, q);
+      // (the region past the face's rectangle: a slab's edge, a step — the old faces could not take it)
+      for (const q of R) wide += Math.max(0, area([q]) - ov(q, [F.a0, F.y0, F.a1, F.y1]));
+      // (every 100 mm of the region: masonry or a slab's edge right behind its plane — not air)
+      for (const q of R) for (let a = q[0] + 50 * K; a < q[2]; a += 100 * K) for (let y = q[1] + 50 * K; y < q[3]; y += 100 * K) {
+        // (15 mm behind the plane in a unit; a slab's edge — 60 mm in: its cells end on the walls' faces by snapS, not by the 100 mm grid)
+        // (a course laid up to 30 mm back of the plane's most protruding one is in the plane: 45 mm in too)
+        n++; const at = (dd) => [F.ux * a + F.nx * F.P - F.sg * F.nx * dd * K, F.uz * a + F.nz * F.P - F.sg * F.nz * dd * K], [px, pz] = at(15), [qx, qz] = at(45), [sx, sz] = at(60);
+        if (inUnit(px, y, pz) || inUnit(qx, y, qz) || inSlab(sx, y, sz)) onWall++; else if (air.length < 4) air.push([Math.round(px / K), Math.round(y / K), Math.round(pz / K)]);
+      }
+    }
+    // (the tool: a cell of the old face's rectangle over the open corner's air (upper storey, 1 m past the masonry's end) — refused)
+    const F = tc.wallView.facadeFaces().find((G) => Math.abs(G.P / K + 937) < 5), rec = tc.wallTool.facade ? null : null;
+    const ft = tc.wallTool.works.facade, und = ft._under(F, { bare: true }, 'glue'), ix = Math.floor(-7400 * K / C), jy = Math.floor(6000 * K / C);
+    return { faces, cover: +(inside / reg * 100).toFixed(2), outside: +((drawn - inside) / reg * 100).toFixed(3), wideM2: +(wide / K / K / 1e6).toFixed(2), onWall: +(onWall / n * 100).toFixed(2), n, air, airCell: und(FA.ck(ix, jy)) };
+  });
+  check('glue on the bare walls: the masonry\'s region covered to its edges (≥ 99,5 %), nothing past it', o.faces > 5 && o.cover >= 99.5 && o.cover <= 100.05 && o.outside <= 0.01, JSON.stringify(o));
+  check('…every 100 mm of it on masonry or a slab\'s edge (≥ 99,5 %), the strips past the old faces taken (slab edges, steps)', o.onWall >= 99.5 && o.wideM2 > 0.5, JSON.stringify(o));
+  check('…the brush refuses the open corner\'s air (a cell of the old face over nothing)', o.airCell === false, JSON.stringify(o));
+  check('glue on bare walls: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
 // 2xp — export (the owner, 2026-12-13: «не могу выгрузить проект, игра вылетает и перезапускается»): the project as one string was 64,5 M

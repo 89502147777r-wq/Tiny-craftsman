@@ -411,7 +411,7 @@ function columnCorners(app) {
 // — a corner of the slab over it, a support along each of the other two: corner glazing (no post in the corner).
 //   → an opening as findOpenings / findCorners give (recess: true), or null
 const RECESS_W = [450, 12000];   // (over 6 m: aluminium frames side by side on coupling mullions — windows.js)
-const EDGE_MIN = 200;
+const EDGE_MIN = 200, RECESS_H = 1500;
 export function recessAt(app, p) {
   if (!p) return null;
   // the floor: cast concrete with its top just under the point (the highest such); the head: the lowest soffit over it, ≥ 1,8 m up
@@ -426,7 +426,8 @@ export function recessAt(app, p) {
   // (or a slab cast in its boards on the ground: its concrete in the terrain)
   { const g = groundConcAt(app, p.x, p.z); if (g != null && g <= p.y + MM(60) && g > fy) { fy = g; floor = 'ground'; } }
   if (!floor) return null;
-  const head = slabOver(app, p.x, p.z, fy + MM(1800), fy + MM(6000));
+  // (from 1,5 m clear — as a floor-to-ceiling window goes; the owner's upper storey is 1,79 m, 2026-12-13)
+  const head = slabOver(app, p.x, p.z, fy + MM(RECESS_H), fy + MM(6000));
   if (!head) return null;
   const y0 = fy;
   // the supports: masonry units (over their bed joints: a probe at a joint is not a gap in the wall) and cast columns
@@ -504,7 +505,7 @@ export function recessAt(app, p) {
 // a ring beam, a capital flared 45° from its column) → { why, y1 }
 function recessLine(app, head, y0, lines) {
   let y1 = head.top, why = null;
-  const belts = app.objects.all('belt').filter((b) => b !== head && b.fill > 0.3 && b.top > y0 + MM(1800) && b.top < head.top - MM(5));
+  const belts = app.objects.all('belt').filter((b) => b !== head && b.fill > 0.3 && b.top > y0 + MM(RECESS_H) && b.top < head.top - MM(5));
   const caps = head.cants ? app.objects.all('column').filter((c) => fillOf(c) >= 1 && Math.abs(colTop(c) - head.top) < MM(30)) : [];
   for (const L of lines) for (let k = 0; k <= 8; k++) {
     const t = -L.w / 2 + MM(100) + (L.w - MM(200)) * k / 8, px = L.x + L.ux * t, pz = L.z + L.uz * t;
@@ -564,4 +565,28 @@ export function cornerLeg(o, p) {
   const joint = -(d[0] * Math.cos(yaw) - d[1] * Math.sin(yaw)) > 0 ? 1 : -1;
   void te;
   return { x, z, y0: o.y0, y1: o.y1, w: Math.round(w), h: o.h, t: tself, yaw, joint, ok: o.ok, why: o.why, floor: o.floor, leg: legA ? 'A' : 'B', of: o, cO: o.O, ...(o.frame ? { cols: true } : {}) };
+}
+
+// The glass across a recess the finger looks THROUGH (the owner, 2026-12-13: «окно вставало в зелёный проём» — a room's open side between
+// a wall's end and a pier, under the slab; the finger on it hits the wall behind, not the floor): from the point hit back along the line of
+// sight to the camera, a recess looked for every 100 mm (at that height: its storey's floor and slab); the one whose glass the line crosses
+// inside its outline, nearest the point hit. → as recessAt, or null
+export function recessThrough(app, p, eye) {
+  if (!p || !eye) return null;
+  const dx = p.x - eye.x, dy = p.y - eye.y, dz = p.z - eye.z, hl = Math.hypot(dx, dz);
+  if (hl < MM(300)) return null;
+  const hx = dx / hl, hz = dz / hl, seen = new Set();
+  for (let t = MM(100); t < Math.min(hl - MM(100), MM(8000)); t += MM(100)) {
+    const R = recessAt(app, { x: p.x - hx * t, y: p.y - dy / hl * t, z: p.z - hz * t });
+    if (!R?.ok || R.corner) continue;
+    const key = Math.round(R.x / MM(10)) + ':' + Math.round(R.z / MM(10)) + ':' + R.w; if (seen.has(key)) continue; seen.add(key);
+    // (the line of sight crosses its plane inside it, between the eye and the point)
+    const nx = Math.sin(R.yaw), nz = Math.cos(R.yaw), den = dx * nx + dz * nz;
+    if (Math.abs(den) < 1e-9) continue;
+    const u = ((R.x - eye.x) * nx + (R.z - eye.z) * nz) / den;
+    if (u <= 0 || u > 1 + 1e-6) continue;
+    const cx = eye.x + dx * u, cy = eye.y + dy * u, cz = eye.z + dz * u, a = (cx - R.x) * Math.cos(R.yaw) - (cz - R.z) * Math.sin(R.yaw);
+    if (Math.abs(a) <= R.w * S / 2 && cy >= R.y0 - MM(20) && cy <= R.y1 + MM(20)) return R;
+  }
+  return null;
 }
