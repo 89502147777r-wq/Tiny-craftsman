@@ -99,6 +99,8 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   // goes on over it, out to the corner (a cantilever on the two walls). At a corner of the walls'
   // outline: along its row and its column the walls begin within 2R of it — the notch between is
   // closed (a bigger one is the house's own shape: an L)
+  const topBx = wallBx || unitBoxes(app).filter((q) => q.u.kind !== 'prop' && Math.abs(q.top - T) < MM(15));
+  const real = (i, j) => { if (!sup[j * ni + i]) return false; const [x, z] = at(i, j); return topBx.some((q) => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.ux + dz * q.uz) <= q.hl + c * 0.6 && Math.abs(-dx * q.uz + dz * q.ux) <= q.hw + c * 0.6; }); };
   for (const [ci, cj, si, sj] of [[i0, j0, 1, 1], [i1, j0, -1, 1], [i0, j1, 1, -1], [i1, j1, -1, -1]]) {
     if (sup[cj * ni + ci]) continue;
     let di = 0, dj = 0;
@@ -107,9 +109,12 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
     if (di > 2 * R || dj > 2 * R) continue;
     // (a step of the plan, not a glazed corner: a wall runs along the notch's inner side — across most of its width or height — the
     // owner's house with its front part standing out; the notch is outside)
+    // (counted on the masonry itself, not the ring's cells: the ring bridges the gap between two piers — the owner's open corner with a
+    // pier at each wall's end, 2,15 m in: the bridge read as a wall along the notch, the corner was cut out of the slab and its glass had
+    // nothing over it)
     let along = 0, down = 0;
-    for (let a = 0; a < di; a++) along += sup[(cj + sj * dj) * ni + ci + si * a] ? 1 : 0;
-    for (let d = 0; d < dj; d++) down += sup[(cj + sj * d) * ni + ci + si * di] ? 1 : 0;
+    for (let a = 0; a < di; a++) along += real(ci + si * a, cj + sj * dj) ? 1 : 0;
+    for (let d = 0; d < dj; d++) down += real(ci + si * di, cj + sj * d) ? 1 : 0;
     if (along >= 0.8 * di || down >= 0.8 * dj) continue;
     for (let a = 0; a < di; a++) for (let d = 0; d < dj; d++) blk[(cj + sj * d) * ni + ci + si * a] = 1;
   }
@@ -1157,3 +1162,48 @@ export const cantText = (b) => {
   if (C.length === 4 && C.every((q) => q[2] === C[0][2])) return `${cantWord(C[0][2])} ${cantLen(C[0][2])} ${EN_() ? 'all round' : 'кругом'}`;
   return C.map((q) => `${cantWord(q[2])} ${cantLen(q[2])}`).join(', ');
 };
+
+// Slabs «по контуру стен» cast by builds before 402 with an open corner cut out of them (the owner, 2026-12-13: «почему слева сверху не
+// встаёт окно» — a pier at each wall's end 2,15 m in from the corner; the ring bridged them and the bridge read as a wall along the notch:
+// the slab went round the corner, its glass had nothing over it): on loading, a notch at a corner of the slab's outline — both ways ≤ 3,2 m,
+// the masonry at the slab's level along its inner sides under 80 % of them — is filled, as the slab is found now (its level, its smoothing
+// as the rest; its cage is laid out again with it)
+export function mendOpenCorners(app) {
+  const units = unitBoxes(app);
+  for (const b of app.objects.all('belt')) {
+    if (!isSlab(b) || !b.follow || b.round || !b.mask || !b.lv) continue;
+    const { ni, nj } = b, m = unrle(b.mask, ni * nj), R2 = Math.round(MM(3200) / b.c);
+    let i0 = Infinity, i1 = -1, j0 = Infinity, j1 = -1;
+    for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) if (m[j * ni + i]) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+    if (i1 < 0) continue;
+    const top = units.filter((q) => q.u.kind !== 'prop' && q.top <= b.top + MM(5) && q.top > b.top - MM(45));
+    const real = (i, j) => { const [x, z] = toWorld(b, (i + 0.5) * b.c, (j + 0.5) * b.c); return top.some((q) => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.ux + dz * q.uz) <= q.hl + b.c * 0.6 && Math.abs(-dx * q.uz + dz * q.ux) <= q.hw + b.c * 0.6; }); };
+    const add = [];
+    for (const [ci, cj, si, sj] of [[i0, j0, 1, 1], [i1, j0, -1, 1], [i0, j1, 1, -1], [i1, j1, -1, -1]]) {
+      if (m[cj * ni + ci]) continue;
+      let di = 0, dj = 0;
+      while (di <= R2 && !m[cj * ni + ci + si * di]) di++;
+      while (dj <= R2 && !m[(cj + sj * dj) * ni + ci]) dj++;
+      if (di > R2 || dj > R2 || di < 3 || dj < 3) continue;
+      let empty = true; for (let a = 0; a < di && empty; a++) for (let d = 0; d < dj; d++) if (m[(cj + sj * d) * ni + ci + si * a]) { empty = false; break; }
+      if (!empty) continue;
+      let along = 0, down = 0;
+      for (let a = 0; a < di; a++) along += real(ci + si * a, cj + sj * dj) ? 1 : 0;
+      for (let d = 0; d < dj; d++) down += real(ci + si * di, cj + sj * d) ? 1 : 0;
+      if (along >= 0.8 * di || down >= 0.8 * dj) continue;
+      // (both walls really run up to the notch: the masonry on the outline's edge row and column just past it)
+      if (!real(ci + si * di, cj) && !real(ci + si * (di + 1), cj)) continue;
+      if (!real(ci, cj + sj * dj) && !real(ci, cj + sj * (dj + 1))) continue;
+      for (let a = 0; a < di; a++) for (let d = 0; d < dj; d++) add.push((cj + sj * d) * ni + ci + si * a);
+    }
+    if (!add.length) continue;
+    const med = (arr) => { const s = [...arr].sort((p, q) => p - q); return s[s.length >> 1] ?? 0; };
+    const lv0 = med(b.lv), sm0 = b.sm ? med(b.sm) : 0.9, old = plan(b), m2 = m.slice();
+    for (const k of add) m2[k] = 1;
+    const lv = [], sm = [];
+    for (let k = 0; k < ni * nj; k++) if (m2[k]) { const i = old.index[k]; lv.push(i >= 0 ? b.lv[i] : lv0); sm.push(i >= 0 ? (b.sm?.[i] ?? sm0) : sm0); }
+    const patch = { mask: rle(m2), lv, ...(b.sm ? { sm } : {}) };
+    if (b.core) { const c0 = unrle(b.core, ni * nj); for (const k of add) c0[k] = 1; patch.core = rle(c0); }
+    app.objects.update(b.id, patch);
+  }
+}

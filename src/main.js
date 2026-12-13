@@ -25,7 +25,7 @@ import { kitsPending, onKits } from './world/openingKits.js';
 import { buildStacks } from './world/stacks.js';
 import { Sky } from './world/sky.js';
 import { Backdrop, PANOS, isPano } from './world/backdrop.js';
-import { slabCage, isSlab, slabClip } from './tools/slab.js';
+import { slabCage, isSlab, slabClip, mendOpenCorners } from './tools/slab.js';
 import { Shovel } from './world/shovel.js';
 import { Rake } from './world/rake.js';
 import { makeDust } from './world/dust.js';
@@ -754,6 +754,7 @@ function applyProject(p) {
   // the cages of floor slabs are laid out again by the current rules (BUILD 79: round an
   // opening, not across it; nothing sticking out of the edge)
   // slabs set out before BUILD 91: their true outline (the faces of the walls under them)
+  mendOpenCorners(app);   // (slabs «по контуру» with an open corner cut out of them by an older build: filled — tools/slab.js)
   for (const b of app.objects.all('belt')) if (isSlab(b) && !b.clip) { const clip = slabClip(b, app.objects.all('unit'), app.objects.all('belt')); if (clip) app.objects.update(b.id, { clip }); }
   for (const c of app.objects.all('cage')) {
     const b = c.beltId != null && app.objects.get(c.beltId);

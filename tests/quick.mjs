@@ -3484,6 +3484,30 @@ if (want("2br")) {
   check('bricks and blocks: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2oc — the owner's house 2026-12-13 (tests/fixtures/owner-house.json.gz): «почему слева сверху не встаёт окно» — an open corner on the upper
+// storey (the walls stop 2,0 / 1,2 m short of it, a pier at each wall's end 2,15 m in): the roof slab «по контуру стен» went round the corner
+// (the ring bridged the piers and the bridge read as a wall along the notch), the corner glass had nothing over it. Now: the notch counted on
+// the masonry itself; the cast slab of an older build filled on loading
+if (want("2oc")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-house.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 6; k++) window.__tc.simulate(0.05); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, B = await import('/src/tools/belt.js'), W = await import('/src/tools/windowFit.js'), SL = await import('/src/tools/slab.js'), THREE = await import('three');
+    const O = [-2469, -7052], b = tc.objects.get(1139);
+    let cov = 0, n = 0; for (let dx = 100; dx < 1250; dx += 100) for (let dz = 100; dz < 1950; dz += 100) { n++; if (B.beltContains(b, (O[0] + dx) * K, (O[1] + dz) * K)) cov++; }
+    const cs = W.findCorners(tc).filter((q) => Math.hypot(q.O[0] / K - O[0], q.O[1] / K - O[1]) < 300).map((q) => ({ ok: q.ok, why: q.why, wA: q.wA, wB: q.wB }));
+    // (and a slab found now over the same walls: the corner in it)
+    tc.objects.remove(1139);
+    const F = SL.findSlab(tc, new THREE.Vector3((O[0] + 1400) * K, 6830 * K, (O[1] + 100) * K), null, null, 0, { follow: true, H: 250 });
+    let cov2 = 0; if (F?.rec) for (let dx = 100; dx < 1250; dx += 100) for (let dz = 100; dz < 1950; dz += 100) if (B.beltContains(F.rec, (O[0] + dx) * K, (O[1] + dz) * K)) cov2++;
+    return { cov, cov2, n, cs };
+  });
+  check('the owner\'s open corner: the cast roof slab of an older build filled over it on loading (the notch 1,2 × 1,9 m)', o.cov === o.n, JSON.stringify(o));
+  check('…the corner glass goes in there (a slab over it)', o.cs.length === 1 && o.cs[0].ok, JSON.stringify(o.cs));
+  check('…a slab «по контуру стен» found now over these walls covers the corner (the ring\'s bridge between the piers is not a wall)', o.cov2 === o.n, JSON.stringify(o));
+  check('open corner: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 // 2xp — export (the owner, 2026-12-13: «не могу выгрузить проект, игра вылетает и перезапускается»): the project as one string was 64,5 M
 // characters (~130 MB in the page) plus its copies for packing; now built piece by piece into a Blob (`toBlob`) — the same bytes, the page's
 // heap barely grows; the «buildings» file opens back with every record
