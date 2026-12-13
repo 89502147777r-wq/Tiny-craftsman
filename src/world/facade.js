@@ -148,7 +148,7 @@ export function glueTex() {
 export function glueBareTex() {
   if (TEX.glueB) return TEX.glueB;
   const n = 1024, k = n / 1500, c = canvas(n), g = c.getContext('2d'), hc = canvas(n), h = hc.getContext('2d');
-  g.fillStyle = '#6f706c'; g.fillRect(0, 0, n, n); h.fillStyle = '#808080'; h.fillRect(0, 0, n, n);
+  g.fillStyle = '#585955'; g.fillRect(0, 0, n, n); h.fillStyle = '#808080'; h.fillRect(0, 0, n, n);
   for (let i = 0; i < 90; i++) { const x = rnd() * n, y = rnd() * n, r = (40 + rnd() * 120) * k * 1.5; blob(h, n, x, y, r, rnd() < 0.5 ? 150 : 105, 0.3); blob(g, n, x, y, r, rnd() < 0.5 ? 150 : 95, 0.07); }
   for (let i = 0; i < 26; i++) {
     const R = (600 + rnd() * 900) * k, L = (300 + rnd() * 400) * k, tilt = (rnd() < 0.5 ? -1 : 1) * (20 + rnd() * 40) * Math.PI / 180, x0 = rnd() * n, y0 = rnd() * n;
@@ -1268,6 +1268,13 @@ function sheetD(G, F, rects, off, ...rest) {
   const by = new Map();
   for (const r of rects) { const d = r.d || 0, k = Math.round(d / MM(0.5)); (by.get(k) || by.set(k, { d, l: [] }).get(k)).l.push([r[0], r[1], r[2], r[3]]); }
   for (const { d, l } of by.values()) sheet(G, F, l, off + d, ...rest);
+  // (the strips over the steps between pieces of different depth: from the one coat's face to the other's)
+  const u = [F.ux, 0, F.uz];
+  for (const c of rects.caps || []) {
+    const P = c.v ? [[c.at, c.s0, c.d0], [c.at, c.s1, c.d0], [c.at, c.s1, c.d1], [c.at, c.s0, c.d1]] : [[c.s0, c.at, c.d0], [c.s1, c.at, c.d0], [c.s1, c.at, c.d1], [c.s0, c.at, c.d1]];
+    const n = c.v ? [u[0] * c.sg, 0, u[2] * c.sg] : [0, c.sg, 0];
+    G.quad(P.map(([a, y, d]) => W(F, a, y, off + d)), P.map(([a, y, d]) => [F.ru * a / MM(500), (c.v ? y : d) / MM(500)]), n);
+  }
 }
 function regionCut(F, set, off) {
   // (the cells are allowed when any part of one is over the region (inRegion): their squares cut by it reach its edges — no stretching,
@@ -1281,6 +1288,21 @@ function regionCut(F, set, off) {
     const v = [c[0] - (q.e0 && c[0] <= q[0] + 1e-9 ? th : e), c[1] - e, c[2] + (q.e1 && c[2] >= q[2] - 1e-9 ? th : e), c[3] + e];
     v.d = q.d || 0; out.push(v);
   }
+  // (a real step between two pieces of different depth (a course set back over 20 mm, a slab's edge standing out): the coat's edge closed
+  // over it — a strip from the one plane to the other along their common edge, where both are coated; not an open side, the realist)
+  const R = F.region, has = (a, y) => set.has(ck(Math.floor(a / CELL), Math.floor(y / CELL))), caps = [], g = MM(2);
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
+    const p = R[i], q = R[j], dp = p.d || 0, dq = q.d || 0; if (Math.abs(dp - dq) < MM(1)) continue;
+    for (const [A, B, dA, dB] of [[p, q, dp, dq], [q, p, dq, dp]]) {
+      // (A's high-a edge on B's low-a edge: an upright strip)
+      if (Math.abs(A[2] - B[0]) < g) { const y0 = Math.max(A[1], B[1]), y1 = Math.min(A[3], B[3]), ym = (y0 + y1) / 2;
+        if (y1 - y0 > MM(5) && has(A[2] - MM(10), ym) && has(B[0] + MM(10), ym)) caps.push({ v: true, at: A[2], s0: y0, s1: y1, d0: Math.min(dA, dB), d1: Math.max(dA, dB), sg: dA > dB ? 1 : -1 }); }
+      // (A's top on B's bottom: a level strip)
+      if (Math.abs(A[3] - B[1]) < g) { const a0 = Math.max(A[0], B[0]), a1 = Math.min(A[2], B[2]), am = (a0 + a1) / 2;
+        if (a1 - a0 > MM(5) && has(am, A[3] - MM(10)) && has(am, B[1] + MM(10))) caps.push({ v: false, at: A[3], s0: a0, s1: a1, d0: Math.min(dA, dB), d1: Math.max(dA, dB), sg: dA > dB ? 1 : -1 }); }
+    }
+  }
+  out.caps = caps;
   return out;
 }
 // a cell (its key) over the region of a bare face: any part of it

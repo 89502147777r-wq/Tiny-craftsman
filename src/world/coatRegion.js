@@ -74,10 +74,18 @@ export function wallPlanes(app) {
   const planes = [];
   for (const list of byDir.values()) {
     const [nx, nz] = list[0].n, tx = -nz, tz = nx;
-    list.sort((p, q) => p.d - q.d);
-    // (clusters in depth)
+    // (each face in the plane's own frame — by its corners: a unit turned a few tenths of a degree stands out at one end by 1–3 mm, more
+    // than a 3 mm coat; the realist, the joints showed through)
+    for (const f of list) {
+      const tfx = -f.n[1], tfz = f.n[0], P0 = [f.n[0] * f.d + tfx * f.a0, f.n[1] * f.d + tfz * f.a0], P1 = [f.n[0] * f.d + tfx * f.a1, f.n[1] * f.d + tfz * f.a1];
+      f.dn = Math.max(P0[0] * nx + P0[1] * nz, P1[0] * nx + P1[1] * nz);
+      const t0 = P0[0] * tx + P0[1] * tz, t1 = P1[0] * tx + P1[1] * tz; f.a0 = Math.min(t0, t1); f.a1 = Math.max(t0, t1); f.d = f.dn;
+    }
+    list.sort((p, q) => q.d - p.d);
+    // (clusters in depth: from the most protruding face, all within 20 mm behind it one plane — not a chain of neighbours, which ran on
+    // and broke at random: a step round two or three blocks in the middle of a wall, the realist)
     const cl = [];
-    for (const f of list) { const c = cl.at(-1); if (c && f.d - c.dmax <= J) { c.fs.push(f); c.dmax = Math.max(c.dmax, f.d); } else cl.push({ fs: [f], dmax: f.d, dmin: f.d }); }
+    for (const f of list) { const c = cl.at(-1); if (c && c.dmax - f.d <= J) c.fs.push(f); else cl.push({ fs: [f], dmax: f.d, dmin: f.d }); }
     for (const c of cl) {
       // the open part of each face: what is in front of it within J (masonry, not this face's own unit) taken off
       const rects = [];
