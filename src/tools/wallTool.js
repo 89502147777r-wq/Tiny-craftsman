@@ -14,6 +14,7 @@ import { findUpstand, UPSTAND } from './upstand.js';
 import { PALLETS } from '../core/budget.js';
 import { findOpenings, findCorners, openingAt, recessAt, bayRejects } from './windowFit.js';
 import { LANG } from '../i18n/i18n.js';
+import { PlasterWork } from './plasterTool.js';
 import { findRail, RAIL, FASCIA, FASCIA_COLOURS } from '../world/railing.js';
 import { WINDOWS, windowFits, WIN_COLOURS, buildWindow, buildCorner } from '../world/windows.js';
 import { FitJob, drill, part, at } from './fitJob.js';
@@ -85,11 +86,12 @@ export class WallTool {
     this.proof = new PitchedWork(app);
     this.rwin = new RoofWindowWork(app);
     this.dpc = new DpcWork(app);
+    this.plaster = new PlasterWork(app);   // (plaster on the masonry: plasterTool.js)
     this.stair = new StairWork(app);   // (the stairs: cast or ready — stairTool.js)   // (the damp-proof course rolled out before the first course — dpcTool.js)
     // the works this tool does besides the masonry, by the menu's «wallKind»: each has down / move / up
     // (a finger on its own work), status, and some: carryMove / carryDrop (a piece from the tray),
     // interrupt, update, remove. The masonry itself (blocks, bricks, lintels…) is this file's.
-    this.works = { roof: this.roof, facade: this.facade, blind: this.blind, pool: this.pool, land: this.land, fence: this.fence, ext: this.ext, column: this.col, proof: this.proof, rwin: this.rwin, siteprop: this.prop, dpc: this.dpc, stair: this.stair };
+    this.works = { roof: this.roof, facade: this.facade, blind: this.blind, pool: this.pool, land: this.land, fence: this.fence, ext: this.ext, column: this.col, proof: this.proof, rwin: this.rwin, siteprop: this.prop, dpc: this.dpc, stair: this.stair, plaster: this.plaster };
     this.mode = 'lay';
     this.drag = null;
     // the tray of blocks in the corner of the screen: drag a block out of it onto a wall

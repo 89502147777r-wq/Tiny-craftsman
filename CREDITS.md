@@ -155,6 +155,8 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/canter.glb` — бортовой грузовик-самосвал | 1975 FUSO Canter T200 | thejinjinjin | CC BY 4.0 | https://sketchfab.com/3d-models/4fe39804350e463795bf5404aef22138 |
 | `assets/models/bucket.glb` — ведро для бетона | Plasticbucket | Alexander.Treiner | CC BY 4.0 | https://sketchfab.com/3d-models/10d60b25c7ac4c0c9de056686ed01002 |
 | `assets/models/trowel.glb` — кельма каменщика | Trowel | vcotta | CC BY 4.0 | https://sketchfab.com/3d-models/b22da70bd64a49539d6226950c5355ca |
+| `assets/models/plaster_trowel.glb` — гладилка штукатура | Plastering Trowel | ju_ulia | CC BY 4.0 | https://sketchfab.com/3d-models/be5d36f8776346808f8fe2624d8bc5a7 |
+| `assets/models/plaster_level.glb` — уровень 1 м (выводят плоскость штукатурки) | Spirit Level | perry_wubben | CC BY 4.0 | https://sketchfab.com/3d-models/e17c9934c850433ebf8668b9dfd79c06 |
 | `assets/models/mallet.glb` — резиновая киянка | Rubber Mallet Photoscan | evan4129 | CC BY 4.0 | https://sketchfab.com/3d-models/1179b853a6ef40cca6a4f0893a85c1ef |
 | `assets/models/scoop.glb` — совковая лопата | Old Shovel | MaX3Dd | CC BY 4.0 | https://sketchfab.com/3d-models/d8d94ee9523542fc946b56f04c725c87 |
 | `assets/models/spade.glb` — штыковая лопата | Garden Shovel | ivankov.danila | CC BY 4.0 | https://sketchfab.com/3d-models/7f13e5cfa7644cedbccd24544cf58a94 |

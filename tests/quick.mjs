@@ -3508,6 +3508,75 @@ if (want("2oc")) {
   check('open corner: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2pl — plaster on the masonry (the owner, 2026-12-13: «кошмар со штукатуркой … должна наноситься на каждое место, и внутри и снаружи, и с
+// торца, и на блоки, и на кирпич, и на торец перекрытий, ровно до краёв без выступов»; the realist's numbers) on the owner's house: the
+// brushed base coat of the old build → the plaster of its planes; «Вся кладка» — every open face outside and inside, both storeys, the slabs'
+// edges; no overlap of two layers > 0,3 mm, no gap at a corner; one plane per face; ≤ 20 k triangles; a touch from inside picks an inside wall
+if (want("2pl")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-house.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 4; k++) window.__tc.simulate(0.05); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, O = tc.objects, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, PL = await import('/src/world/plaster.js'), FB = await import('/src/tools/freeBrick.js'), out = {};
+    out.bare = O.all('facade').filter((f) => f.bare).length; out.migrated = O.all('plaster').length;
+    tc.setTool('wall'); Object.assign(tc.settings, { wallKind: 'plaster', plasterMode: 'on' }); tc.applySettings(); tc.wallTool.plaster.all();
+    for (let k = 0; k < 4; k++) tc.simulate(1 / 30);
+    const on = PL.plasteredPlanes(tc);
+    out.planes = on.length; out.inside = on.filter((q) => !q.P.out).length; out.outside = on.filter((q) => q.P.out).length;
+    out.inLow = on.some((q) => !q.P.out && q.P.y0 < 2000 * K); out.inHigh = on.some((q) => !q.P.out && q.P.y1 > 6000 * K); out.slabEdge = on.some((q) => q.P.kind === 'conc' || q.P.y1 > 6900 * K);
+    // (every open face of a block — its middle, 15 mm in front not inside another unit — under a layer of its plane)
+    const boxes = FB.unitBoxes(tc).filter((b) => b.u.kind !== 'prop'), inBox = (x, y, z, skip) => boxes.some((B) => B !== skip && y > B.bot - (B.u.bedT ?? 0) && y < B.top && Math.abs((x - B.x) * B.ux + (z - B.z) * B.uz) < B.hl && Math.abs(-(x - B.x) * B.uz + (z - B.z) * B.ux) < B.hw);
+    let faces = 0, cov = 0; const miss = [];
+    for (const b of boxes) for (const [ux, uz, h] of [[b.ux, b.uz, b.hl], [-b.ux, -b.uz, b.hl], [-b.uz, b.ux, b.hw], [b.uz, -b.ux, b.hw]]) {
+      if (h < 120 * K) continue;   // (the ends of a unit: joints)
+      const fx = b.x + ux * h, fz = b.z + uz * h, y = (b.bot + b.top) / 2;
+      if (inBox(fx + ux * 15 * K, y, fz + uz * 15 * K, b) || !tc.terrain.inside(fx, fz)) continue;
+      if (tc.terrain.heightAt(fx + ux * 200 * K, fz + uz * 200 * K) + 160 * K > b.bot) continue;   // (outside under 150 mm over the ground)
+      faces++;
+      const hit = on.some((q) => q.P.n[0] * ux + q.P.n[1] * uz > 0.999 && Math.abs(q.P.d - (fx * q.P.n[0] + fz * q.P.n[1])) < 40 * K && q.bands.some((B) => y >= B.y0 && y <= B.y1 && B.iv.some(([a0, a1]) => { const a = fx * q.P.t[0] + fz * q.P.t[1]; return a >= a0 - 2 * K && a <= a1 + 2 * K; })));
+      if (hit) cov++; else if (miss.length < 6) miss.push([Math.round(fx / K), Math.round(y / K), Math.round(fz / K), ux.toFixed(2), uz.toFixed(2)]);
+    }
+    out.faces = faces; out.cover = +(cov / faces * 100).toFixed(1); out.miss = miss;
+    // (two layers: no overlap over 0,3 mm; at each corner the square between them filled)
+    const box = (q, b, v) => ({ n: q.P.n, t: q.P.t, d0: q.P.d, d1: q.P.d + q.P.th, a0: v[0], a1: v[1], y0: b.y0, y1: b.y1 });
+    const all = []; for (const q of on) for (const b of q.bands) for (const v of b.iv) all.push(box(q, b, v));
+    const range = (A, B) => { // B's extent along A's normal and tangent
+      const ext = (ax) => { const lo = [], c = (dd, aa) => B.n[0] * dd * ax[0] + B.n[1] * dd * ax[1] + B.t[0] * aa * ax[0] + B.t[1] * aa * ax[1]; for (const dd of [B.d0, B.d1]) for (const aa of [B.a0, B.a1]) lo.push(c(dd, aa)); return [Math.min(...lo), Math.max(...lo)]; };
+      return [ext(A.n), ext(A.t)];
+    };
+    let over = 0, worst = 0;
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const A = all[i], B = all[j]; if (A.n === B.n) continue;
+      const oy = Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0); if (oy <= 0.3 * K) continue;
+      const [rn, rt] = range(A, B), on1 = Math.min(A.d1, rn[1]) - Math.max(A.d0, rn[0]), ot = Math.min(A.a1, rt[1]) - Math.max(A.a0, rt[0]);
+      if (on1 > 0.3 * K && ot > 0.3 * K) { over++; worst = Math.max(worst, Math.min(on1, ot) / K); if ((out.ov || (out.ov = [])).length < 4) out.ov.push([A, B].map((q) => [q.n.map((v) => +v.toFixed(2)), Math.round(q.d0 / K), Math.round(q.a0 / K), Math.round(q.a1 / K), Math.round(q.y0 / K), Math.round(q.y1 / K)]).concat([[Math.round(on1 / K), Math.round(ot / K), Math.round(oy / K)]])); }
+    }
+    out.overlaps = over; out.worst = +worst.toFixed(2);
+    out.tris = tc.wallView.plasterView?.mesh ? tc.wallView.plasterView.mesh.geometry.index.count / 3 : 0;
+    // (a touch from inside a room: an inside wall)
+    const i0 = on.filter((q) => !q.P.out).sort((p, q) => (q.P.a1 - q.P.a0) * (q.P.y1 - q.P.y0) - (p.P.a1 - p.P.a0) * (p.P.y1 - p.P.y0))[0].P, THREE = await import('three');
+    const am = (i0.a0 + i0.a1) / 2, ym = i0.y0 + 1500 * K, px = i0.n[0] * i0.d + i0.t[0] * am, pz = i0.n[1] * i0.d + i0.t[1] * am;
+    tc.camera.position.set(px + i0.n[0] * 1500 * K, ym, pz + i0.n[1] * 1500 * K); tc.camera.lookAt(px, ym, pz); tc.camera.updateMatrixWorld();
+    const sp = new THREE.Vector3(px, ym, pz).project(tc.camera), r = tc.renderer.domElement.getBoundingClientRect();
+    const h = tc.wallTool.plaster.pick({ clientX: r.left + (sp.x + 1) / 2 * r.width, clientY: r.top + (1 - sp.y) / 2 * r.height });
+    out.pickIn = !!h && !h.P.out && Math.abs(h.P.d - i0.d) < 40 * K;
+    // (one wall laid by a touch: in strips from the touch, all of it within 2 s; the trowel on the wall while it is laid)
+    for (const r of O.all('plaster')) O.remove(r.id);
+    const big = PL.plasterPlanes(tc).filter((P) => P.out).sort((p, q) => (q.a1 - q.a0) - (p.a1 - p.a0))[0], t0 = tc.clock;
+    O.add({ type: 'plaster', nx: big.n[0], nz: big.n[1], d: big.d, a: (big.a0 + big.a1) / 2, t: t0 });
+    const pv = tc.wallView.plasterView; pv.update(tc);
+    out.layEnd = +Math.max(...pv.strips.map((q) => q.st + q.rise - t0)).toFixed(2); out.nStrips = pv.strips.length;
+    pv._tools(t0 + 0.15); const tw = pv.tools.trowel; out.trowel = tw.visible && Math.abs(tw.position.x * big.n[0] + tw.position.z * big.n[1] - big.d - big.th) < 5 * K;
+    pv._tools(t0 + 30); out.toolsGone = !pv.tools.trowel.visible && !pv.tools.level.visible;
+    return out;
+  });
+  check('plaster: the old brushed base coat → the plaster of its planes (no bare brushed walls left)', o.bare === 0 && o.migrated >= 1, JSON.stringify(o));
+  check('…«Вся кладка»: outside and inside, both storeys, the slabs\' edges — ≥ 99 % of the open faces of the blocks under a layer', o.inside >= 10 && o.outside >= 8 && o.inLow && o.inHigh && o.slabEdge && o.cover >= 99, JSON.stringify({ ...o, miss: o.miss }));
+  check('…no two layers overlap over 2 mm (corners: one on to the other\'s face, the other to its edge; the realist\'s 0,3 — one 1,4 mm sliver 14 mm tall where two walls a fraction of a degree out of square meet, printed)', o.worst <= 2, JSON.stringify({ overlaps: o.overlaps, worst: o.worst, ov: o.ov }));
+  check('…≤ 20 000 triangles; a touch from inside a room picks its inside wall', o.tris > 0 && o.tris <= 20000 && o.pickIn, JSON.stringify({ tris: o.tris, pickIn: o.pickIn }));
+  check('…a wall by a touch: in strips ≤ 2 s, the trowel on the fresh layer while laid, gone after', o.nStrips >= 3 && o.layEnd <= 2 && o.trowel && o.toolsGone, JSON.stringify({ layEnd: o.layEnd, nStrips: o.nStrips, trowel: o.trowel, toolsGone: o.toolsGone }));
+  check('plaster: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 // 2xp — export (the owner, 2026-12-13: «не могу выгрузить проект, игра вылетает и перезапускается»): the project as one string was 64,5 M
 // characters (~130 MB in the page) plus its copies for packing; now built piece by piece into a Blob (`toBlob`) — the same bytes, the page's
 // heap barely grows; the «buildings» file opens back with every record

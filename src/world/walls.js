@@ -25,6 +25,7 @@ import { variant } from './assets.js';
 import { MODEL_SCALE, CONCRETE } from '../config.js';
 import { makeCastConcreteMaterial, mortarPhoto } from './terrainMaterial.js';
 import { mortarOf, castSpansAt } from '../tools/freeBrick.js';
+import { PlasterView } from './plaster.js';
 
 // Masonry walls, laid the way they are on site.
 // Records (objects store):
@@ -571,6 +572,7 @@ export class WallView {
   }
 
   update() {
+    if (this.app) (this.plasterView || (this.plasterView = new PlasterView(this.group))).update(this.app);   // (the plaster on the masonry: world/plaster.js)
     if (this.frozen) return;   // (a catastrophe is on: the house is shown by it)
     if (this._kitsAt !== kitsLoaded()) { this._kitsAt = kitsLoaded(); if (this._win) this._buildWindows(); }
     if (this.railDirty || this.liveRail !== this._liveRailAt) this._buildRails();

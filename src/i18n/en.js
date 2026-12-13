@@ -1,5 +1,9 @@
 // English for every Russian line of the game (the key: the Russian, {n} — what a template puts in)
 export default {
+"Штукатурка по кладке": "Plaster on masonry",
+"Стена касанием": "A wall by touch",
+"Вся кладка": "All the masonry",
+"Снять касанием": "Take off by touch",
 "Опалубку уже снимают — от края консоли к стенам": "The formwork is coming off already — from the cantilever's edge to the walls",
 "Снимают стойки, балки и фанеру — по одной, от края к стенам, в штабель": "Props, beams and plywood coming off — one by one, from the edge to the walls, onto the stack",
 "; консоль будет держаться сама": "; the cantilever will hold by itself",

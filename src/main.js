@@ -26,6 +26,7 @@ import { buildStacks } from './world/stacks.js';
 import { Sky } from './world/sky.js';
 import { Backdrop, PANOS, isPano } from './world/backdrop.js';
 import { slabCage, isSlab, slabClip, mendOpenCorners } from './tools/slab.js';
+import { migrateBare } from './world/plaster.js';
 import { Shovel } from './world/shovel.js';
 import { Rake } from './world/rake.js';
 import { makeDust } from './world/dust.js';
@@ -755,6 +756,7 @@ function applyProject(p) {
   // opening, not across it; nothing sticking out of the edge)
   // slabs set out before BUILD 91: their true outline (the faces of the walls under them)
   mendOpenCorners(app);   // (slabs «по контуру» with an open corner cut out of them by an older build: filled — tools/slab.js)
+  migrateBare(app);   // (a bare wall's brushed base coat of an older build → the plaster of its plane: world/plaster.js)
   for (const b of app.objects.all('belt')) if (isSlab(b) && !b.clip) { const clip = slabClip(b, app.objects.all('unit'), app.objects.all('belt')); if (clip) app.objects.update(b.id, { clip }); }
   for (const c of app.objects.all('cage')) {
     const b = c.beltId != null && app.objects.get(c.beltId);

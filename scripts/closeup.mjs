@@ -38,7 +38,9 @@ for (const v of S.views) {
   await page.evaluate(async ({ t, v }) => {
     const tc = window.__tc, SC = (await import('/src/config.js')).MODEL_SCALE, d = v.dist / SC;
     tc.rig.limits.minDist = 0.001; tc.rig.goal.target.set(...t); tc.rig.target.set(...t);
-    tc.rig.goal.yaw = tc.rig.yaw = v.yaw; tc.rig.goal.pitch = tc.rig.pitch = v.pitch; tc.rig.goal.dist = tc.rig.dist = d;
+    if (v.before && window['__' + v.before]) { window['__' + v.before](); tc.wallView.dirty = true; }
+    const yw = typeof v.yaw === 'string' ? (v.yaw[0] === 'I' ? window.__yawI : v.yaw[0] === 'S' ? window.__yawS : window.__yawO) + (parseFloat(v.yaw.slice(1)) || 0) : v.yaw;
+    tc.rig.goal.yaw = tc.rig.yaw = yw; tc.rig.goal.pitch = tc.rig.pitch = v.pitch; tc.rig.goal.dist = tc.rig.dist = d;
     if (tc.camera.near > d * 0.2) { tc.camera.near = Math.max(1e-4, d * 0.05); tc.camera.updateProjectionMatrix(); }
     for (let k = 0; k < 6; k++) tc.simulate(0.05);
     tc.rebarView?.lod?.(d);
