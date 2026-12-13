@@ -1,4 +1,4 @@
-import { faceRegion } from './coatRegion.js';
+import { faceRegion, coatFaces } from './coatRegion.js';
 import { StairView } from './stair.js';
 import * as THREE from 'three';
 import { boxOf } from '../tools/freeBrick.js';
@@ -17,7 +17,7 @@ import { buildLift, liftStops, ride, rideTime, rideEase } from './lift.js';
 import { buildDoor, isDoor } from './doors.js';
 import { kitsLoaded } from './openingKits.js';
 import { buildRoof, roofBelts } from './roof.js';
-import { facadeFaces, buildFacade, recOf } from './facade.js';
+import { facadeFaces, buildFacade, recOf, CELL } from './facade.js';
 import { buildPitched, flatWindow, wingShape, GROUND } from './pitched.js';
 import { outerBox, inBowl, wallTopY } from './pool.js';
 import { buildBlind, streamMesh, setStream, blindTopAt, BLIND_TEX, BLIND_GROUND, BLIND, planOf as blindPlan, cellList, concLevels, gravTop } from './blind.js';
@@ -1155,11 +1155,11 @@ export class WallView {
   _buildWindows() {
     const recs = [...this.objects.all('window'), ...(this.liveWin ? [{ id: 'live', ...this.liveWin }] : [])], seen = new Set();
     for (const r of recs) {
-      const key = `${r.key}:${r.w}:${r.h}:${r.t}:${r.col || 'white'}:${r.corner ? JSON.stringify(r.corner) : ''}:${r.recess ? 'r' : ''}:${r.frame ? JSON.stringify(r.frame) : ''}:${r.joint || ''}${r.conn ? 'c' : ''}${r.low ? 'l' : ''}:${kitsLoaded()}`;   // (built anew when the models have come)
+      const key = `${r.key}:${r.w}:${r.h}:${r.t}:${r.col || 'white'}:${r.corner ? JSON.stringify(r.corner) : ''}:${r.recess ? 'r' : ''}:${r.frame ? JSON.stringify(r.frame) : ''}:${r.joint || ''}${r.conn ? 'c' : ''}${r.low ? 'l' : ''}${r.slide ? 's' : ''}:${kitsLoaded()}`;   // (built anew when the models have come)
       let e = this._win.get(r.id);
       if (!e || e.key !== key) {
         if (e) { this.windows.remove(e.group); e.group.traverse((o) => o.geometry?.dispose()); }
-        const g = r.corner ? buildCorner(r.corner, r.h, r.col || 'anth') : (isDoor(r.key) ? buildDoor(r.key, r.w, r.h, r.t, r.col || 'white') : buildWindow(r.key, r.w, r.h, r.t, r.col || 'white', { recess: r.recess, frame: r.frame, joint: r.joint, conn: r.conn, floor: r.low }));
+        const g = r.corner ? buildCorner(r.corner, r.h, r.col || 'anth') : (isDoor(r.key) ? buildDoor(r.key, r.w, r.h, r.t, r.col || 'white') : buildWindow(r.key, r.w, r.h, r.t, r.col || 'white', { recess: r.recess, frame: r.frame, joint: r.joint, conn: r.conn, floor: r.low, slide: r.slide }));
         g.traverse((o) => { if (o.isMesh) o.userData.uOwner = r.id === 'live' ? null : r.id; });
         this.windows.add(g);
         this._win.set(r.id, (e = { key, group: g }));
@@ -1344,6 +1344,8 @@ export class WallView {
   facadeFaces() {
     if (this._faces) return this._faces;
     const faces = this._faces = facadeFaces(this.objects), app = this.app;
+    // (+ the outside planes of the masonry no face takes — piers, wall ends, reveals: faces of their own for the coats on the bare wall)
+    if (app) for (const F of coatFaces(app, faces)) { F.key = 'coat:' + Math.round(Math.atan2(F.uz, F.ux) * 1000) + ':' + Math.round(F.P / CELL) + ':' + Math.round(F.y0 / CELL); faces.push(F); }
     // (each face's masonry region — where a coat on the bare wall may lie: computed when first asked for)
     if (app) for (const F of faces) Object.defineProperty(F, 'region', { get: () => faceRegion(app, F, faces), enumerable: true, configurable: true });
     return faces;

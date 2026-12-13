@@ -454,9 +454,9 @@ export function recessAt(app, p) {
   const ys = [y0 + MM(200), y0 + MM(1300), head.top - MM(250)];
   // a side: the support found at 2 of the 3 heights at least (the third may look into a window in that wall); its nearest face
   const side = (x, z, dx, dz) => {
-    let d = Infinity, n = 0, round = false;
-    for (const y of ys) { const r = ray(x, z, dx, dz, y); if (r.d < 0) return { d: -1 }; if (Number.isFinite(r.d)) { n++; if (r.d < d) { d = r.d; round = !!r.b.round; } } }
-    return n >= 2 ? { d, round } : { d: Infinity };
+    let d = Infinity, n = 0, round = false, b = null;
+    for (const y of ys) { const r = ray(x, z, dx, dz, y); if (r.d < 0) return { d: -1 }; if (Number.isFinite(r.d)) { n++; if (r.d < d) { d = r.d; round = !!r.b.round; b = r.b; } } }
+    return n >= 2 ? { d, round, b } : { d: Infinity };
   };
   // the axes: the plan's, and the nearest wall's (a house set at an angle)
   const axes = [[1, 0], [0, 1]];
@@ -485,8 +485,17 @@ export function recessAt(app, p) {
   // the line at the finger's depth (to 50 mm), not nearer the slab's edge outside than 200 mm
   let s = snap(s0);
   { const [lx, lz] = ln(s), e = edge(lx, lz, nx * out, nz * out); if (e < MM(EDGE_MIN)) s -= out * (Math.ceil((MM(EDGE_MIN) - e) / MM(50)) * MM(50)); }
-  const [lx, lz] = ln(s), A = side(lx, lz, -ux, -uz), B = side(lx, lz, ux, uz);
+  let [lx, lz] = ln(s), A = side(lx, lz, -ux, -uz), B = side(lx, lz, ux, uz);
   if (!(A.d >= 0 && B.d >= 0 && Number.isFinite(A.d) && Number.isFinite(B.d))) return null;
+  // (an opening in a wall's line — its two sides masonry of one depth: a wall's end and a pier facing it, the owner's «зелёный проём»: not a
+  // recess but a window in the thickness of the wall, as any — its frame 70 in from the outer face, the joints foamed and taped, on a
+  // support on the bare slab, its top under the slab with a sliding joint; the depth the finger was at does not matter — the realist)
+  let jamb = null;
+  { const dep = (b) => { if (!b || b.round) return null; const c = b.x * nx + b.z * nz, h = Math.abs(b.hl * (b.ux * nx + b.uz * nz)) + Math.abs(b.hw * (-b.uz * nx + b.ux * nz)); return [c - h, c + h]; };
+    const da = dep(A.b), db = dep(B.b);
+    if (da && db) { const lo = Math.max(da[0], db[0]), hi = Math.min(da[1], db[1]); if (hi - lo >= MM(100) && hi - lo <= MM(700)) jamb = [lo, hi]; } }
+  if (jamb) { const sm = (jamb[0] + jamb[1]) / 2, here = lx * nx + lz * nz; lx += nx * (sm - here); lz += nz * (sm - here); A = side(lx, lz, -ux, -uz); B = side(lx, lz, ux, uz);
+    if (!(A.d >= 0 && B.d >= 0 && Number.isFinite(A.d) && Number.isFinite(B.d))) return null; }
   const w = A.d + B.d;
   if (w < MM(RECESS_W[0]) || w > MM(RECESS_W[1])) return null;
   const x = lx + ux * (B.d - A.d) / 2, z = lz + uz * (B.d - A.d) / 2;
@@ -497,6 +506,7 @@ export function recessAt(app, p) {
   // (behind the glass to the back wall under 0,9 m: said, not refused)
   const back = ray(x, z, -nx * out, -nz * out, ys[1]).d, note = Number.isFinite(back) && back < MM(900);
   let lux = ux, luz = uz; if (lux < -1e-6 || (Math.abs(lux) < 1e-6 && luz < 0)) { lux = -lux; luz = -luz; }
+  if (jamb) return { x, z, y0, y1, w: Math.round(w / S), h: Math.round((y1 - y0) / S), t: Math.round((jamb[1] - jamb[0]) / S), yaw, ok: !why, why, floor: true, jamb: true, cols: true, line: { ux: lux, uz: luz, d: -x * luz + z * lux, hw: (jamb[1] - jamb[0]) / 2, units: [] } };
   return { x, z, y0, y1, w: Math.round(w / S), h: Math.round((y1 - y0) / S), t: 200, yaw, ok: !why, why, note, floor: true, recess: true, line: { ux: lux, uz: luz, d: -x * luz + z * lux, hw: MM(100), units: [] } };
 }
 

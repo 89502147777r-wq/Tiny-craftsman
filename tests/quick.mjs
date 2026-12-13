@@ -3543,13 +3543,15 @@ if (want("2oc")) {
     for (const w of tc.objects.all('window')) if (w.cO) tc.objects.remove(w.id);
     const eye = new THREE.Vector3(-2300 * K, 5900 * K, -5900 * K), far = new THREE.Vector3(50 * K, 5900 * K, -5900 * K), floor = new THREE.Vector3(-1100 * K, 5046 * K, -5900 * K);
     const thru = W.recessThrough(tc, far, eye), onFloor = W.recessAt(tc, floor);
+    // (from other directions too: ±40° and from above — the glass always in the wall's thickness, not across the room where the ray went)
+    const more = [[-2600, 5900, -5300], [-2600, 5900, -6500], [-2300, 7400, -5900]].map(([x, y, z]) => W.recessThrough(tc, new THREE.Vector3(50 * K, 5700 * K, -5900 * K), new THREE.Vector3(x * K, y * K, z * K)));
     tc.camera.position.copy(eye); tc.camera.updateMatrixWorld();
     tc.setTool('wall'); Object.assign(tc.settings, { wallKind: 'window', windowKey: 'floor' }); tc.applySettings();
     const wt = tc.wallTool; wt.carry = { kind: 'window' }; wt._thru = null; wt._carryMove(far, null); const o = wt.carry.win; wt.carry = null;
-    const f = (R) => R && { ok: R.ok, w: R.w, h: R.h, x: Math.round(R.x / K), z: Math.round(R.z / K), recess: !!R.recess, corner: !!R.corner };
-    return { thru: f(thru), onFloor: f(onFloor), tool: o && { ...f(o), why2: o.why2 } };
+    const f = (R) => R && { ok: R.ok, w: R.w, h: R.h, t: R.t, x: Math.round(R.x / K), z: Math.round(R.z / K), jamb: !!R.jamb, recess: !!R.recess, corner: !!R.corner };
+    return { thru: f(thru), onFloor: f(onFloor), tool: o && { ...f(o), why2: o.why2 }, more: more.map(f) };
   });
-  check('…the glass across the room\'s open side (wall end to pier, 1,79 m storey): by the floor in it, through it from the corner, by the window tool', [gr.thru, gr.onFloor, gr.tool].every((R) => R?.ok && !R.corner && Math.abs(R.w - 1705) < 60 && R.h === 1788 && Math.abs(R.x + 1110) < 160) && !gr.tool.why2, JSON.stringify(gr));
+  check('…the window in the room\'s open side (wall end to pier, 1,79 m storey): in the wall\'s thickness, by the floor in it, through it from four sides, by the window tool', [gr.thru, gr.onFloor, gr.tool, ...gr.more].every((R) => R?.ok && !R.corner && R.jamb && !R.recess && Math.abs(R.w - 1705) < 20 && R.h === 1788 && Math.abs(R.x + 1108) < 30 && Math.abs(R.t - 300) < 20) && !gr.tool.why2, JSON.stringify(gr));
   errors.push(...P2.errors); await P2.browser.close();
   check('open corner: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
@@ -3579,19 +3581,25 @@ if (want("2gc")) {
       // (every 100 mm of the region: masonry or a slab's edge right behind its plane — not air)
       for (const q of R) for (let a = q[0] + 50 * K; a < q[2]; a += 100 * K) for (let y = q[1] + 50 * K; y < q[3]; y += 100 * K) {
         // (15 mm behind the plane in a unit; a slab's edge — 60 mm in: its cells end on the walls' faces by snapS, not by the 100 mm grid)
-        // (a course laid up to 30 mm back of the plane's most protruding one is in the plane: 45 mm in too)
-        n++; const at = (dd) => [F.ux * a + F.nx * F.P - F.sg * F.nx * dd * K, F.uz * a + F.nz * F.P - F.sg * F.nz * dd * K], [px, pz] = at(15), [qx, qz] = at(45), [sx, sz] = at(60);
-        if (inUnit(px, y, pz) || inUnit(qx, y, qz) || inSlab(sx, y, sz)) onWall++; else if (air.length < 4) air.push([Math.round(px / K), Math.round(y / K), Math.round(pz / K)]);
+        // (each piece drawn in its own plane (q.d): the masonry within 3–20 mm behind it (a thin coat follows its base), a slab's edge 60 in)
+        n++; const P0 = F.P + F.sg * (q.d || 0), at = (dd) => [F.ux * a + F.nx * P0 - F.sg * F.nx * dd * K, F.uz * a + F.nz * P0 - F.sg * F.nz * dd * K];
+        if ([3, 10, 20].some((dd) => { const [x, z] = at(dd); return inUnit(x, y, z); }) || inSlab(...[at(60)].map(([x, z]) => [x, y, z])[0])) onWall++; else if (air.length < 4) air.push([Math.round(px / K), Math.round(y / K), Math.round(pz / K)]);
       }
     }
     // (the tool: a cell of the old face's rectangle over the open corner's air (upper storey, 1 m past the masonry's end) — refused)
     const F = tc.wallView.facadeFaces().find((G) => Math.abs(G.P / K + 937) < 5), rec = tc.wallTool.facade ? null : null;
     const ft = tc.wallTool.works.facade, und = ft._under(F, { bare: true }, 'glue'), ix = Math.floor(-7400 * K / C), jy = Math.floor(6000 * K / C);
-    return { faces, cover: +(inside / reg * 100).toFixed(2), outside: +((drawn - inside) / reg * 100).toFixed(3), wideM2: +(wide / K / K / 1e6).toFixed(2), onWall: +(onWall / n * 100).toFixed(2), n, air, airCell: und(FA.ck(ix, jy)) };
+    // (the realist: coverage from ALL the open outside masonry — the planes no face of «Фасад» had (piers, wall ends) dropped out silently)
+    const CR = await import('/src/world/coatRegion.js'), PH = await import('/src/tools/pitchedTool.js'), isOut = PH.houseOutside(tc);
+    let all = 0, given = 0; for (const P of CR.wallPlanes(tc)) { const am = (P.a0 + P.a1) / 2, px = P.n[0] * (P.d + 500 * K) + P.t[0] * am, pz = P.n[1] * (P.d + 500 * K) + P.t[1] * am; if (isOut?.(px, pz) !== true) continue; for (const b of P.bands) for (const [t0, t1] of b.iv) all += (t1 - t0) * (b.y1 - b.y0); }
+    for (const F of tc.wallView.facadeFaces()) given += area(F.region || []);
+    const virt = tc.wallView.facadeFaces().filter((F) => F.coatOnly).length;
+    return { all: +(all / K / K / 1e6).toFixed(2), given: +(given / K / K / 1e6).toFixed(2), virt, faces, cover: +(inside / reg * 100).toFixed(2), outside: +((drawn - inside) / reg * 100).toFixed(3), wideM2: +(wide / K / K / 1e6).toFixed(2), onWall: +(onWall / n * 100).toFixed(2), n, air, airCell: und(FA.ck(ix, jy)) };
   });
-  check('glue on the bare walls: the masonry\'s region covered to its edges (≥ 99,5 %), nothing past it', o.faces > 5 && o.cover >= 99.5 && o.cover <= 100.05 && o.outside <= 0.01, JSON.stringify(o));
+  check('glue on the bare walls: the masonry\'s region covered to its edges (≥ 99,5 %), nothing past it (but the coat's own thickness run on at the masonry's ends: the corners closed)', o.faces > 5 && o.cover >= 99.5 && o.cover <= 100.05 && o.outside <= 0.3, JSON.stringify(o));
   check('…every 100 mm of it on masonry or a slab\'s edge (≥ 99,5 %), the strips past the old faces taken (slab edges, steps)', o.onWall >= 99.5 && o.wideM2 > 0.5, JSON.stringify(o));
   check('…the brush refuses the open corner\'s air (a cell of the old face over nothing)', o.airCell === false, JSON.stringify(o));
+  check('…every open outside plane of the masonry taken (piers, wall ends: faces of their own) — given ≥ all − 0,5 %', o.virt > 0 && o.given >= o.all * 0.995, JSON.stringify({ all: o.all, given: o.given, virt: o.virt }));
   check('glue on bare walls: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }

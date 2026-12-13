@@ -55,7 +55,9 @@ export class FacadeWork {
     _ray.setFromCamera(this.app.gestures.ndc(e.clientX, e.clientY), this.app.camera);
     const o0 = _ray.ray.origin, d0 = _ray.ray.direction;
     let best = null;
+    const coat = ['glue', 'mesh', 'emb', 'pl', 'fl'].includes(this.layer);
     for (const F of only ? [only] : this.faces()) {
+      if (F.coatOnly && !coat) continue;   // (a pier's, a wall end's own face: the coats on the masonry only — no boards, no panels)
       // (a recess's ceiling: the ray in its own upright frame)
       const o = F.Mi ? o0.clone().applyMatrix4(F.Mi) : o0, d = F.Mi ? d0.clone().transformDirection(F.Mi) : d0;
       const nd = d.x * F.nx + d.z * F.nz, c = F.P + F.sg * (off - (this._rec(F)?.bare && off > 0 ? OFF.eps : 0));   // (a bare wall: its coats on the masonry)

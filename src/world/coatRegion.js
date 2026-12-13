@@ -1,6 +1,7 @@
 import { MODEL_SCALE } from '../config.js';
 import { unitBoxes } from '../tools/freeBrick.js';
 import { plan, toWorld, snapS } from '../tools/belt.js';
+import { houseOutside } from '../tools/pitchedTool.js';
 
 // Where a coat on the bare masonry may lie (the owner, 2026-12-13: «я наносил клей на стены и получался ужас — где-то он наносился на
 // воздух (в основном возле углов), где-то вообще не наносился»): a face of «Фасад» is one rectangle per wall side — over an open corner, a
@@ -10,7 +11,9 @@ import { plan, toWorld, snapS } from '../tools/belt.js';
 // the joints bridged; a free end of a wall — one straight edge at its most protruding course (≤ 60 mm: the bond's steps filled); then each
 // piece goes to the face of «Фасад» of that plane nearest it. → faceRegion(app, F): [[a0, y0, a1, y1]…] in F's frame
 const S = 1 / 1000 / MODEL_SCALE, MM = (v) => v * S;
-export const COAT = { join: 30, bridge: 25, end: 60 };
+// (join: one plane within 20 mm in depth — a thin coat follows the base ±5 mm, a step over 20 is a plane of its own (the realist);
+// bridge: a gap in the masonry up to 50 mm closed (filled with mortar before the coat); end: a free end's bond steps up to 60 mm)
+export const COAT = { join: 20, bridge: 50, end: 60 };
 const DIRQ = 2000;
 const PLASTER = COAT;
 
@@ -154,6 +157,9 @@ export function faceRegion(app, F, faces) {
   let m = _reg.get(faces); if (!m) { m = new Map(); _reg.set(faces, m); _cache = null; assign(app, faces, m); }
   return m.get(F) || [];
 }
+// each piece: [a0, y0, a1, y1] with .d (its plane in front of the face's masonry, outward: drawn there — a course set back, a slab's edge
+// standing out) and .e0 / .e1 (its end along a is the end of the masonry there — a corner, a reveal, a wall's end: the coat runs on by its
+// own thickness to close the corner)
 function assign(app, faces, map) {
   for (const F of faces) map.set(F, []);
   for (const P of wallPlanes(app)) {
@@ -163,6 +169,7 @@ function assign(app, faces, map) {
       // (the piece in each face's frame: a along its ux, uz)
       const pc = own.map((F) => { const k = P.t[0] * F.ux + P.t[1] * F.uz, o = P.d * (P.n[0] * F.ux + P.n[1] * F.uz), a0 = o + k * t0, a1 = o + k * t1;
         const r = [Math.min(a0, a1), b.y0, Math.max(a0, a1), b.y1], cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
+        r.d = P.d - F.sg * F.P; r.e0 = r.e1 = true;
         const dist = Math.max(0, F.a0 - cx, cx - F.a1) + Math.max(0, F.y0 - cy, cy - F.y1);
         return { F, r, dist }; });
       const w = pc.sort((p, q) => p.dist - q.dist)[0];
@@ -173,14 +180,28 @@ function assign(app, faces, map) {
     }
   }
 }
+// the outside planes of the masonry no face of «Фасад» takes (a pier, a wall's free end, a reveal, a slab's edge over an open corner —
+// «Фасад» makes faces of lines of ≥ 3 units only): a face each of their own, for the coats (the realist: «столбики и торцы голые»)
+export function coatFaces(app, faces) {
+  const isOut = houseOutside(app), out = [];
+  for (const P of wallPlanes(app)) {
+    if (faces.some((F) => !F.M && !F.ceil && P.n[0] * F.sg * F.nx + P.n[1] * F.sg * F.nz > 0.999 && Math.abs(P.d - F.sg * F.P) < MM(40))) continue;
+    const am = (P.a0 + P.a1) / 2, ym = (P.y0 + P.y1) / 2, px = P.n[0] * (P.d + MM(500)) + P.t[0] * am, pz = P.n[1] * (P.d + MM(500)) + P.t[1] * am;
+    if (!isOut || isOut(px, pz) !== true) continue;
+    void ym;
+    const nx = P.n[0], nz = P.n[1], ux = nz, uz = -nx, a = (t) => -t;
+    out.push({ ux, uz, nx, nz, sg: 1, P: P.d, a0: a(P.a1), a1: a(P.a0), y0: P.y0, y1: P.y1, holes: [], hw: MM(100), wrap0: false, wrap1: false, ledge: false, ru: 1, coatOnly: true });
+  }
+  return out;
+}
 // a rect minus another: up to four rects
 function cut(r, q) {
   if (q[0] >= r[2] || q[2] <= r[0] || q[1] >= r[3] || q[3] <= r[1]) return [r];
-  const out = [];
-  if (q[1] > r[1]) out.push([r[0], r[1], r[2], q[1]]);
-  if (q[3] < r[3]) out.push([r[0], q[3], r[2], r[3]]);
+  const out = [], mk = (v, e0, e1) => { v.d = r.d; v.e0 = e0; v.e1 = e1; return v; };
+  if (q[1] > r[1]) out.push(mk([r[0], r[1], r[2], q[1]], r.e0, r.e1));
+  if (q[3] < r[3]) out.push(mk([r[0], q[3], r[2], r[3]], r.e0, r.e1));
   const y0 = Math.max(r[1], q[1]), y1 = Math.min(r[3], q[3]);
-  if (q[0] > r[0]) out.push([r[0], y0, q[0], y1]);
-  if (q[2] < r[2]) out.push([q[2], y0, r[2], y1]);
+  if (q[0] > r[0]) out.push(mk([r[0], y0, q[0], y1], r.e0, false));
+  if (q[2] < r[2]) out.push(mk([q[2], y0, r[2], y1], false, r.e1));
   return out;
 }
