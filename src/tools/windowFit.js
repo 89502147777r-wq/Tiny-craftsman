@@ -495,8 +495,10 @@ export function recessAt(app, p) {
   // on — a wall's opening needs one short side within the other)
   { const inAny = (x, z, y) => boxes.some((b) => y >= b.bot && y <= b.top && Math.abs((x - b.x) * b.ux + (z - b.z) * b.uz) < b.hl && Math.abs(-(x - b.x) * b.uz + (z - b.z) * b.ux) < b.hw);
     const ext = (dx, dz, d) => { const y = ys[1], bx = lx + dx * (d + MM(20)), bz = lz + dz * (d + MM(20)), c = bx * nx + bz * nz; if (!inAny(bx, bz, y)) return null;
-      let lo = 0, hi = 0; while (lo > -MM(3000) && inAny(bx + nx * (lo - MM(25)), bz + nz * (lo - MM(25)), y)) lo -= MM(25); while (hi < MM(3000) && inAny(bx + nx * (hi + MM(25)), bz + nz * (hi + MM(25)), y)) hi += MM(25);
-      return [c + lo, c + hi]; };
+      const at = (v) => inAny(bx + nx * v, bz + nz * v, y);
+      // (25 mm steps to the edge, then halved to 1 mm)
+      const reach = (sg) => { let v = 0; while (Math.abs(v) < MM(3000) && at(v + sg * MM(25))) v += sg * MM(25); let a = v, b = v + sg * MM(25); for (let k = 0; k < 5; k++) { const m = (a + b) / 2; if (at(m)) a = m; else b = m; } return a; };
+      return [c + reach(-1), c + reach(1)]; };
     const da = !A.round && ext(-ux, -uz, A.d), db = !B.round && ext(ux, uz, B.d);
     if (da && db) { const short = [da, db].filter((e) => e[1] - e[0] <= MM(700)).sort((p, q) => (p[1] - p[0]) - (q[1] - q[0]))[0];
       if (short) { const lo = Math.max(da[0], db[0]), hi = Math.min(da[1], db[1]); if (hi - lo >= MM(100)) jamb = [lo, hi]; } } }

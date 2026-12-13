@@ -3583,7 +3583,7 @@ if (want("2gc")) {
         // (15 mm behind the plane in a unit; a slab's edge — 60 mm in: its cells end on the walls' faces by snapS, not by the 100 mm grid)
         // (each piece drawn in its own plane (q.d): the masonry within 3–20 mm behind it (a thin coat follows its base), a slab's edge 60 in)
         n++; const P0 = F.P + F.sg * (q.d || 0), at = (dd) => [F.ux * a + F.nx * P0 - F.sg * F.nx * dd * K, F.uz * a + F.nz * P0 - F.sg * F.nz * dd * K];
-        if ([3, 10, 20].some((dd) => { const [x, z] = at(dd); return inUnit(x, y, z); }) || inSlab(...[at(60)].map(([x, z]) => [x, y, z])[0])) onWall++; else if (air.length < 4) air.push([Math.round(px / K), Math.round(y / K), Math.round(pz / K)]);
+        if ([3, 10, 20].some((dd) => { const [x, z] = at(dd); return inUnit(x, y, z); }) || inSlab(...[at(60)].map(([x, z]) => [x, y, z])[0])) onWall++; else if (air.length < 4) { const [px, pz] = at(3); air.push([Math.round(px / K), Math.round(y / K), Math.round(pz / K)]); }
       }
     }
     // (the tool: a cell of the old face's rectangle over the open corner's air (upper storey, 1 m past the masonry's end) — refused)
