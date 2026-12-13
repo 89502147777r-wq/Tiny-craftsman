@@ -156,11 +156,13 @@ export function glueBareTex() {
     const nx = -Math.sin(tilt), ny = Math.cos(tilt), sweep = L / R;
     for (const off of [0, 280 * k]) for (const [dx, dy] of [[0, 0], [n, 0], [-n, 0], [0, n], [0, -n]]) {
       const cx = x0 + nx * (R + off) + dx, cy = y0 + ny * (R + off) + dy, a0 = Math.atan2(-ny, -nx) - sweep / 2;
-      for (let s2 = 0; s2 < 24; s2++) {
-        const u = s2 / 23, a = a0 + sweep * u, w = Math.sin(Math.PI * u);   // (fading at the ends)
-        h.fillStyle = `rgba(${150 + 40 * w | 0},${150 + 40 * w | 0},${150 + 40 * w | 0},${0.12 + 0.3 * w})`;
-        const px = cx + Math.cos(a) * (R + off), py = cy + Math.sin(a) * (R + off);
-        h.beginPath(); h.arc(px, py, 1 + w, 0, Math.PI * 2); h.fill();
+      // (a soft ridge along the blade's edge: a continuous stroke in short arcs, fading toward both ends; a faint shadow beside it)
+      h.lineCap = 'round';
+      for (let s2 = 0; s2 < 16; s2++) {
+        const u0 = s2 / 16, u1 = (s2 + 1) / 16, w = Math.sin(Math.PI * (u0 + u1) / 2);
+        for (const [dr, col, lw] of [[0, `rgba(176,176,176,${0.22 * w})`, 2.2], [2.2, `rgba(100,100,100,${0.14 * w})`, 1.6]]) {
+          h.strokeStyle = col; h.lineWidth = lw * (0.6 + 0.4 * w); h.beginPath(); h.arc(cx, cy, R + off + dr, a0 + sweep * u0, a0 + sweep * u1); h.stroke();
+        }
       }
     }
   }
