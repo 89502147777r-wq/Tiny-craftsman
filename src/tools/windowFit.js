@@ -340,7 +340,11 @@ export function findCorners(app) {
     const bl = app.objects.all('belt').find((b) => b.fill > 0.3 && b.top > yTop - MM(30) && b.top < yTop + MM(80) && beltContains(b, px, pz));
     const y1 = bl ? bl.top : yTop, h = Math.round((y1 - y0) / S);
     if (h < MIN_H) continue;
-    const floor0 = Math.min(...[...A.units, ...B.units].map((u) => u.bot - (u.b.u.bedT ?? MM(20))));
+    // (the floor under the corner: the highest of the slabs under it and the lowest course of THIS storey — a wall's line may run on
+    // through the storeys, its lowest unit on the ground floor)
+    const below = [...A.units, ...B.units].map((u) => u.bot - (u.b.u.bedT ?? MM(20))).filter((v) => v <= y0 + MM(30));
+    const slabs = app.objects.all('belt').filter((b) => b.fill > 0.3 && b.top <= y0 + MM(30) && beltContains(b, px, pz)).map((b) => b.top);
+    const floor0 = Math.max(slabs.length ? Math.max(...slabs) : -Infinity, ...below.filter((v) => !slabs.length || v >= Math.max(...slabs) - MM(30)), below.length ? Math.min(...below) : y0);
     const mx = Ox + dA[0] * MM(wA / 2) + dB[0] * MM(150), mz = Oz + dA[1] * MM(wA / 2) + dB[1] * MM(150);
     out.push({ corner: true, O: [+Ox.toFixed(6), +Oz.toFixed(6)], dA, dB, wA, wB, tA: Math.round(A.hw * 2 / S), tB: Math.round(B.hw * 2 / S), y0, y1, h, w: Math.min(wA, wB), t: Math.round(A.hw * 2 / S),
       x: mx, z: mz, yaw: Math.atan2(-dA[1], dA[0]), ok: !!bl, why: bl ? null : 'Над угловым проёмом нужна плита или монолитный пояс — угол без стойки держит перекрытие (консоль)', floor: y0 - floor0 < MM(450) });
@@ -537,4 +541,27 @@ function cornerRecess(app, p, axes, side, edge, snap, head, y0) {
   // (for picking: leg A; its outside — away from leg B's support)
   const yaw = Math.atan2(-dB[0], -dB[1]);
   return { corner: true, recess: true, O, dA, dB, wA, wB, tA: 200, tB: 200, y0, y1, x: lines[0].x, z: lines[0].z, w: Math.round(sa.d / S), h: Math.round((y1 - y0) / S), yaw, ok: !why, why, floor: true, line: { ux: Math.abs(dA[0]), uz: Math.abs(dA[1]), d: 0, hw: MM(100), units: [] } };
+}
+
+// One side of a corner opening for a straight window / door (the owner, 2026-12-13: «теперь встаёт угловое, но другие не встают»): the leg
+// the finger is nearer (along it, as a share of its length) — as an ordinary opening in its wall's line. Two straight frames meet in the corner
+// as on a site, on a corner connector of their system (the realist): a square profile 70 × 70 in the corner square (70…140 in from both
+// outer faces), both frames end on its faces, 140 from the corner; no post, the slab over it carries the corner.
+//   → an opening {x, z, y0, y1, w, h, t, yaw, ok, why, floor, leg: 'A' | 'B', of: the corner} or null (a leg under MIN_W)
+export const LEG = { out: 70, deep: 70 };
+export function cornerLeg(o, p) {
+  const [Ox, Oz] = o.O, rx = p ? p.x - Ox : 0, rz = p ? p.z - Oz : 0;
+  const sA = rx * o.dA[0] + rz * o.dA[1], sB = rx * o.dB[0] + rz * o.dB[1];
+  const legA = sA / o.wA >= sB / o.wB;
+  const [d, e, wd, te, tself] = legA ? [o.dA, o.dB, o.wA, o.tB, o.tA] : [o.dB, o.dA, o.wB, o.tA, o.tB];
+  // (A: from the plane of B's frame's outside face; B: from A's frame's inside face)
+  const from = LEG.out + LEG.deep, w = wd - from;
+  if (w < MIN_W) return null;
+  const a = (from + wd) / 2, c = tself / 2, x = Ox + d[0] * MM(a) + e[0] * MM(c), z = Oz + d[1] * MM(a) + e[1] * MM(c);
+  // (the window's local +z — outside: away from the other leg's wall, i.e. −e)
+  const yaw = Math.atan2(-e[0], -e[1]);
+  // (which end of the frame — local ±x = (cos yaw, −sin yaw) — is at the corner: no mounting gap there, the frames touch)
+  const joint = -(d[0] * Math.cos(yaw) - d[1] * Math.sin(yaw)) > 0 ? 1 : -1;
+  void te;
+  return { x, z, y0: o.y0, y1: o.y1, w: Math.round(w), h: o.h, t: tself, yaw, joint, ok: o.ok, why: o.why, floor: o.floor, leg: legA ? 'A' : 'B', of: o, cO: o.O, ...(o.frame ? { cols: true } : {}) };
 }

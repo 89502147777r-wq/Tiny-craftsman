@@ -30,7 +30,7 @@ export const WINDOWS = {
 };
 
 // what a window can be made to: → null, or why not
-const SIZES = { pvc1: [300, 9000, 300, 9000], pvc2: [500, 9000, 300, 9000], pvc3: [700, 9000, 300, 9000], pano: [300, 9000, 300, 9000], portal: [900, 9000, 900, 9000], floor: [500, 9000, 1800, 9000], corner: [500, 7000, 1200, 9000] };   // (made to any opening; only too small for the frames and sashes to fit)
+const SIZES = { pvc1: [300, 9000, 300, 9000], pvc2: [500, 9000, 300, 9000], pvc3: [700, 9000, 300, 9000], pano: [300, 9000, 300, 9000], portal: [900, 9000, 900, 9000], floor: [500, 9000, 1500, 9000], corner: [500, 7000, 1200, 9000] };   // (made to any opening; only too small for the frames and sashes to fit)
 export function windowFits(key, w, h) {
   const [w0, w1, h0, h1] = SIZES[key], n = WINDOWS[key].name;
   if (w < w0) return `Проём ${w} мм узок для «${n}» (от ${w0} мм) — выберите другое окно`;
@@ -130,7 +130,9 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
   const G = { frame: [], inner: [], seal: [], bead: [], glass: [], spacer: [], chrome: [], board: [], foam: [], tapeOut: [], tapeIn: [], sillF: [], grate: [] };
   // (a recess's frame is made narrower by the finish that laps 25 onto it — 100 on the cheeks, 134 under the soffit (the realist):
   // extension profiles of its colour fill from it to the masonry and to the concrete, the sliding joint 25 over them)
-  const X0 = rec ? -w / 2 + 75 : -w / 2 + gap, X1 = rec ? w / 2 - 75 : w / 2 - gap, Y0 = rec || frm ? 60 : P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = rec ? h - 109 : frm ? h : h - (opt.recess ? 25 : gap);   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
+  // (opt.joint ±1: that end (local ±x) meets the frame of the other side of a corner on a corner connector — no gap, no foam, no tapes)
+  const J = opt.joint || 0, CN = 70;   // (CN: the corner connector at a joint — 70 × 70, the frames' depth; the foam and the tapes run on over it)
+  const X0 = rec ? -w / 2 + 75 : J < 0 ? -w / 2 : -w / 2 + gap, X1 = rec ? w / 2 - 75 : J > 0 ? w / 2 : w / 2 - gap, Y0 = rec || frm ? 60 : P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = rec ? h - 109 : frm ? h : h - (opt.recess ? 25 : gap);   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
   const zF = t / 2 - 35 - 70;   // the frame stands in the outer part of the wall, 70 in from its face
   if (rec) {
     // the extension profiles: each side from the floor's profile to the top, over the frame to the sliding joint; the joint's tape
@@ -139,11 +141,12 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
     box(G.tapeOut, 0, h - 12.5, zF, w, 25, 60);
   } else {
   // the foam in the gap round it, a little back from the faces of the frame
-  sweep(G.foam, X0 - gap, Y0 - gap, X1 + gap, Y1 + gap, [[0, -28], [0, 28], [gap, 28], [gap, -28]], zF);
+  const jS = (sd) => sd.map((v, i) => (J > 0 && i === 1) || (J < 0 && i === 3) ? 0 : v);
+  sweep(G.foam, J < 0 ? X0 - CN : X0 - gap, Y0 - gap, J > 0 ? X1 + CN : X1 + gap, Y1 + gap, [[0, -28], [0, 28], [gap, 28], [gap, -28]], zF, jS([1, 1, 1, 1]));
   // over it the tapes: outside the grey pre-compressed tape (ПСУЛ — the foam must stay dry),
   // inside the foil vapour barrier tape
-  sweep(G.tapeOut, X0 - gap - 6, Y0 - gap - 6, X1 + gap + 6, Y1 + gap + 6, [[0, 34], [0, 36], [gap + 14, 36], [gap + 14, 34]], zF, P.sill ? [0, 1, 1, 1] : [1, 1, 1, 1]);
-  sweep(G.tapeIn, X0 - gap - 6, Y0 - gap - 6, X1 + gap + 6, Y1 + gap + 6, [[0, -36], [0, -34], [gap + 14, -34], [gap + 14, -36]], zF, P.sill ? [0, 1, 1, 1] : [1, 1, 1, 1]);
+  sweep(G.tapeOut, J < 0 ? X0 - CN : X0 - gap - 6, Y0 - gap - 6, J > 0 ? X1 + CN : X1 + gap + 6, Y1 + gap + 6, [[0, 34], [0, 36], [gap + 14, 36], [gap + 14, 34]], zF, jS(P.sill ? [0, 1, 1, 1] : [1, 1, 1, 1]));
+  sweep(G.tapeIn, J < 0 ? X0 - CN : X0 - gap - 6, Y0 - gap - 6, J > 0 ? X1 + CN : X1 + gap + 6, Y1 + gap + 6, [[0, -36], [0, -34], [gap + 14, -34], [gap + 14, -36]], zF, jS(P.sill ? [0, 1, 1, 1] : [1, 1, 1, 1]));
   }
   if (P.slide) {
     // the portal: a deep frame, two big panels in two tracks, the one inside slides over
@@ -225,7 +228,8 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
     box(G.tapeOut, (X0 + X1) / 2, Y0 / 2, zF, X1 - X0, Y0, 70);
     for (const sd of [-1, 1]) box(G.seal, sd * (w / 2 - gap / 2), (Y0 + h) / 2, zF - 2, gap, h - Y0, 66);
   }
-  if (P.sill) {
+  if (P.sill && opt.floor) box(G.sillF, 0, Y0 - 15, zF, X1 - X0, 30, 60);   // (an opening from the floor: the support profile only — a board on the floor reads as a step, no flashing (the owner))
+  if (P.sill && !opt.floor) {
     // outside: the sill flashing — out past the face of the wall, sloped, a drip at its edge
     const zo = zF + 35, out = t / 2 - zo + 40, ys = Y0 - 4;
     box(G.sillF, 0, ys - 12, zo + out / 2, w + 40, 2, out, 0.14);
@@ -260,6 +264,14 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
         if (f > 0) box(G.frame, fa - CW / 2, (Y0 + Y1) / 2, zF, CW, Y1 - Y0, 90);
         if (yT) { kitWindow(g, kit, P, fa, fb, Y0, yT, zF, col, M); kitWindow(g, kit, P, fa, fb, yT, Y1, zF, col, M); } else kitWindow(g, kit, P, fa, fb, Y0, Y1, zF, col, M); }
     } else kitWindow(g, kit, P, X0, X1, Y0, Y1, zF, col, M);
+  }
+  // (opt.conn: this window carries the corner connector at its joint — a square 70 × 70 profile of its system, the frames' depth, from its
+  // bottom to its top, a steel plate 4 mm with anchors to the floor and to the slab under / over it, under the foam)
+  if (J && opt.conn) {
+    const cx = J * (w / 2 + CN / 2);
+    const yb = P.sill ? Y0 - 30 : Y0;   // (down to the bottom of the PVC frame's support profile)
+    box(G.frame, cx, (yb + Y1) / 2, zF, CN - 2, Y1 - yb, CN - 2);
+    for (const y of [yb - 2, Y1 + 2]) box(G.seal, cx, y, zF, CN - 6, 4, CN - 6);
   }
   for (const [k, list] of Object.entries(G)) {
     if (!list.length) continue;

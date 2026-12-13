@@ -3505,6 +3505,35 @@ if (want("2oc")) {
   check('the owner\'s open corner: the cast roof slab of an older build filled over it on loading (the notch 1,2 × 1,9 m)', o.cov === o.n, JSON.stringify(o));
   check('…the corner glass goes in there (a slab over it)', o.cs.length === 1 && o.cs[0].ok, JSON.stringify(o.cs));
   check('…a slab «по контуру стен» found now over these walls covers the corner (the ring\'s bridge between the piers is not a wall)', o.cov2 === o.n, JSON.stringify(o));
+  // (the owner on 403: «теперь встаёт угловое, но другие не встают» — a straight window / a floor-to-ceiling one into each side of the corner,
+  // the frames meeting on a corner connector; the corner opening from the floor of THIS storey — the wall's line runs down to the ground floor)
+  const g = await page.evaluate(async () => {
+    const tc = window.__tc, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, W = await import('/src/tools/windowFit.js'), WI = await import('/src/world/windows.js'), THREE = await import('three');
+    const c = W.findCorners(tc).find((q) => Math.hypot(q.O[0] / K + 2469, q.O[1] / K + 7052) < 300);
+    const at = (s, d) => new THREE.Vector3(c.O[0] + d[0] * s * K, c.y0 + 0.1, c.O[1] + d[1] * s * K);
+    const L = [W.cornerLeg(c, at(c.wA * 0.6, c.dA)), W.cornerLeg(c, at(c.wB * 0.6, c.dB))];
+    // (A's frame from B's frame's outside plane; B's from A's frame's inside face — one in the other's line, touching)
+    const ends = L.map((l) => { const ux = Math.cos(l.yaw), uz = -Math.sin(l.yaw), e = l.joint * l.w / 2 * K; return [l.x + ux * e, l.z + uz * e]; });
+    const nAt = (l, P) => Math.round(((P[0] - l.x) * Math.sin(l.yaw) + (P[1] - l.z) * Math.cos(l.yaw)) / K);
+    // (the connector: drawn by the window that carries it, 70 × 70 in the corner square; a PVC window in an opening from the floor — no board)
+    const conn = WI.buildWindow('pvc2', L[0].w, L[0].h, L[0].t, 'white', { joint: L[0].joint, conn: true, floor: true }), bare = WI.buildWindow('pvc2', L[0].w, L[0].h, L[0].t, 'white', { joint: L[0].joint, floor: true });
+    const tris = (g) => { let n = 0; g.traverse((m) => { if (m.isMesh) n += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; }); return n; };
+    const box3 = new THREE.Box3().setFromObject(conn), box0 = new THREE.Box3().setFromObject(bare);
+    const sill = WI.buildWindow('pvc2', L[0].w, L[0].h, L[0].t, 'white', {}), boxS = new THREE.Box3().setFromObject(sill);
+    // (the one-system rule: the second side refused if its system differs — through the tool)
+    tc.objects.add({ type: 'window', key: 'pvc2', col: 'white', w: L[0].w, h: L[0].h, t: L[0].t, x: L[0].x, y: L[0].y0, z: L[0].z, yaw: L[0].yaw, joint: L[0].joint, cO: L[0].cO, conn: true, low: true });
+    tc.setTool('wall'); Object.assign(tc.settings, { wallKind: 'window', windowKey: 'floor' }); tc.applySettings();
+    const wt = tc.wallTool; wt.carry = { kind: 'window' };
+    let why = null; try { wt._carryMove(new THREE.Vector3(c.O[0] + (c.dA[0] * 500 + c.dB[0] * 700) * K, c.y0 + 0.1, c.O[1] + (c.dA[1] * 500 + c.dB[1] * 700) * K), null);   /* (side B, within the corner opening's pick radius) */ const W0 = wt.carry.win; why = W0?.why2 ?? JSON.stringify(W0 && { leg: W0.leg, corner: W0.corner, recess: W0.recess, x: W0.x }); } catch (e) { why = 'ERR ' + e.message; }
+    wt.carry = null;
+    return { floor: c.floor, legs: L.map((l) => [l.leg, l.w, l.h, l.joint, WI.windowFits('floor', l.w, l.h), WI.windowFits('pvc2', l.w, l.h)]), endBonA: nAt(L[0], ends[1]), endAonB: nAt(L[1], ends[0]),
+      connW: Math.round(Math.max(box3.max.x, -box3.min.x) / K - L[0].w / 2), connTris: tris(conn) - tris(bare), lowDepth: Math.round((box0.max.z - box0.min.z) / K), sillDepth: Math.round((boxS.max.z - boxS.min.z) / K), why };
+  });
+  check('…a straight window into each side of the open corner (floor-to-ceiling and PVC fit), the corner opening from this storey\'s floor', g.floor && g.legs.length === 2 && g.legs.every((l) => l[1] > 900 && !l[4] && !l[5] && Math.abs(l[3]) === 1), JSON.stringify(g));
+  // (both frames end on the connector's faces 140 from the corner: from the middle of a 300 wall, the other frame's inside face at +10)
+  check('…both frames end on the corner connector\'s faces (140 from the corner: +10 from the middle of the other wall, ±2 mm)', Math.abs(g.endBonA - 10) <= 2 && Math.abs(g.endAonB - 10) <= 2, JSON.stringify(g));
+  check('…the connector 70 × 70 past the joint end; a PVC window from the floor without a board and a flashing (shallower than with a sill)', Math.abs(g.connW - 70) <= 2 && g.connTris > 0 && g.lowDepth < g.sillDepth - 100, JSON.stringify(g));
+  check('…one system in a corner: an aluminium window refused on the other side of a PVC one', /одна система|One system/.test(g.why || ''), JSON.stringify(g.why));
   check('open corner: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }

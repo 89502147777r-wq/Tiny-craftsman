@@ -1464,6 +1464,7 @@ export default {
 "Это место уже закрыто": "This spot is covered already",
 "Это угловой проём (без стойки в углу) — для него «Угловое остекление»": "This is a corner opening (no post at the corner) — it takes “Corner glazing”",
 "Это угловой проём — дверь ставят в обычный проём": "This is a corner opening — a door goes into an ordinary opening",
+"В углу — одна система: с другой стороны угла уже стоит другое (обе стороны — ПВХ или обе — алюминий)": "One system in a corner: the other side already has a different one (both sides PVC or both aluminium)",
 "Это фундамент или плита (бетон в траншее, внутри дома или под кладкой) — ломом их не отбивают": "This is a foundation or a slab (concrete in a trench, inside the house or under masonry) — it is not broken with the bar",
 "Язык": "Language",
 "Ясно": "Clear",
