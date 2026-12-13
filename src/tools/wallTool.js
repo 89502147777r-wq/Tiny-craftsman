@@ -12,7 +12,7 @@ import { COL_SECS, secOf, castDone } from '../world/columns.js';
 import { findSlab, slabCage, isSlab, cantText, roundText, cantsOf, SLAB, slabHole } from './slab.js';
 import { findUpstand, UPSTAND } from './upstand.js';
 import { PALLETS } from '../core/budget.js';
-import { findOpenings, findCorners, openingAt, recessAt, bayRejects } from './windowFit.js';
+import { findOpenings, findCorners, openingAt, recessAt, bayRejects, cornerLeg } from './windowFit.js';
 import { LANG } from '../i18n/i18n.js';
 import { findRail, RAIL, FASCIA, FASCIA_COLOURS } from '../world/railing.js';
 import { WINDOWS, windowFits, WIN_COLOURS, buildWindow, buildCorner } from '../world/windows.js';
@@ -1109,11 +1109,19 @@ export class WallTool {
       let o = openingAt(c.openings, p, scr, fing);
       { const R = recessAt(app, p); if (R && (!o || Math.abs((p.x - o.x) * Math.sin(o.yaw) + (p.z - o.z) * Math.cos(o.yaw)) > MM(300))) o = R; }
       const door = c.kind === 'door', key = door ? app.settings.doorKey || 'door1' : app.settings.windowKey || 'pvc2';
+      // (a straight window / a door into a corner opening: into one side of it — the side under the finger; not where the corner is glazed)
+      if (o?.corner && (door || key !== 'corner') && !app.objects.all('window').some((w) => w.corner && Math.hypot(w.corner.O[0] - o.O[0], w.corner.O[1] - o.O[1]) < MM(300))) o = (p && cornerLeg(o, p)) || o;
       c.win = o; c.free = undefined; c.snap = null;
       v.live = null; v.liveBed = null; v.liveWin = null; v.hl = null;
       if (o) {
-        const taken = app.objects.all('window').some((w) => Math.hypot(w.x - o.x, w.z - o.z) < MM(150) && Math.abs(w.y - o.y0) < MM(150));
-        o.why2 = taken ? 'В этом проёме уже стоит окно или дверь' : !o.ok ? o.why
+        const taken = app.objects.all('window').some((w) => Math.hypot(w.x - o.x, w.z - o.z) < MM(150) && Math.abs(w.y - o.y0) < MM(150))
+          || (!!o.leg && app.objects.all('window').some((w) => w.corner && Math.hypot(w.corner.O[0] - o.of.O[0], w.corner.O[1] - o.of.O[1]) < MM(300)))
+          || (!!o.leg && app.objects.all('window').some((w) => w.cO && Math.hypot(w.cO[0] - o.cO[0], w.cO[1] - o.cO[1]) < MM(50) && w.joint && Math.abs(Math.atan2(Math.sin(w.yaw - o.yaw), Math.cos(w.yaw - o.yaw))) < 0.3))
+          || (o.corner && app.objects.all('window').some((w) => !w.corner && Math.abs(w.y - o.y0) < MM(150) && [[o.dA, o.wA], [o.dB, o.wB]].some(([d, wd]) => { const s = (w.x - o.O[0]) * d[0] + (w.z - o.O[1]) * d[1], q = Math.abs((w.x - o.O[0]) * d[1] - (w.z - o.O[1]) * d[0]); return s > 0 && s < MM(wd) && q < MM(400); })));
+        // (the other side of the corner taken: one system in a corner — a common connector joins only frames of one system (the realist))
+        const sysOf = (k) => isDoor(k) ? 'door' : WINDOWS[k]?.mat, mate = o.leg && app.objects.all('window').find((w) => w.cO && Math.hypot(w.cO[0] - o.cO[0], w.cO[1] - o.cO[1]) < MM(50));
+        o.conn = !!o.leg && !mate;
+        o.why2 = taken ? 'В этом проёме уже стоит окно или дверь' : mate && sysOf(mate.key) !== sysOf(key) ? 'В углу — одна система: с другой стороны угла уже стоит другое (обе стороны — ПВХ или обе — алюминий)' : !o.ok ? o.why
           : o.corner && key !== 'corner' && !door ? 'Это угловой проём (без стойки в углу) — для него «Угловое остекление»'
           : o.corner && door ? 'Это угловой проём — дверь ставят в обычный проём'
           : !o.corner && key === 'corner' ? 'Угловое остекление — в угловой проём: оставьте угол дома открытым до перекрытия (обе стены не доходят до угла)'
@@ -1121,7 +1129,7 @@ export class WallTool {
           : key === 'floor' && !o.floor ? 'Витраж в пол — в проём до пола; здесь снизу кладка (под обычное окно)'
           : door ? (o.floor ? doorFits(key, o.w, o.h) : 'Под дверь нужен проём до пола — здесь снизу кладка (это проём под окно)') : windowFits(key, o.w, o.h);
         const corner = o.corner ? { O: o.O, dA: o.dA, dB: o.dB, wA: o.wA, wB: o.wB, floor: o.floor, ...(o.frame ? { frame: true } : {}) } : undefined;
-        if (!o.why2) v.liveWin = { key, w: o.w, h: o.h, t: o.t, x: o.x, y: o.y0, z: o.z, yaw: o.yaw, corner, ...(o.recess ? { recess: true } : {}), ...(o.cols && !o.corner ? { frame: true } : {}), ...(door ? {} : { col: app.settings.winCol || (key === 'corner' || key === 'floor' ? 'anth' : 'white') }) };
+        if (!o.why2) v.liveWin = { key, w: o.w, h: o.h, t: o.t, x: o.x, y: o.y0, z: o.z, yaw: o.yaw, corner, ...(o.joint ? { joint: o.joint, conn: o.conn, low: !!(o.floor && WINDOWS[key]?.sill) } : {}), ...(o.recess ? { recess: true } : {}), ...(o.cols && !o.corner ? { frame: true } : {}), ...(door ? {} : { col: app.settings.winCol || (key === 'corner' || key === 'floor' ? 'anth' : 'white') }) };
         else v.hl = { p: [o.x, (o.y0 + o.y1) / 2, o.z], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.yaw).toArray(), s: [o.w * S, o.y1 - o.y0, o.t * S], ok: false };
       }
       v.dirty = true;
@@ -1320,7 +1328,7 @@ export class WallTool {
   // it, anchors drilled through the jambs into the wall, the gap foamed round it
   _fitWindow(r, save) {
     const app = this.app, steps = [], parts = [], S1 = 1 / 1000 / MODEL_SCALE;
-    const g = r.corner ? buildCorner(r.corner, r.h, r.col || 'anth') : (isDoor(r.key) ? buildDoor(r.key, r.w, r.h, r.t, r.col || 'white') : buildWindow(r.key, r.w, r.h, r.t, r.col || 'white', { recess: r.recess, frame: r.frame }));
+    const g = r.corner ? buildCorner(r.corner, r.h, r.col || 'anth') : (isDoor(r.key) ? buildDoor(r.key, r.w, r.h, r.t, r.col || 'white') : buildWindow(r.key, r.w, r.h, r.t, r.col || 'white', { recess: r.recess, frame: r.frame, joint: r.joint, conn: r.conn, floor: r.low }));
     const holder = new THREE.Group(); holder.add(g); parts.push(holder);
     if (r.corner) {
       const c = r.corner; g.matrixAutoUpdate = false;
@@ -1420,7 +1428,7 @@ export class WallTool {
       if (!o) { app.ui.toast(door ? 'Дверь — в проём до пола: оставьте его в кладке (перемычка или перекрытие сверху) и поднесите дверь к нему' : 'Окно — в проём: в кладке (перемычка или перекрытие сверху), между колоннами под плитой или в нишу под плитой — поднесите окно к нему'); return; }
       if (o.why2) { app.ui.toast(o.why2); return; }
       const corner = o.corner ? { O: o.O, dA: o.dA.map((v) => +v.toFixed(6)), dB: o.dB.map((v) => +v.toFixed(6)), wA: o.wA, wB: o.wB, floor: o.floor, ...(o.frame ? { frame: true } : {}) } : undefined;
-      const wrec = { type: 'window', key, ...(door ? {} : { col: app.settings.winCol || (key === 'corner' || key === 'floor' ? 'anth' : 'white') }), ...(corner ? { corner } : {}), ...(o.recess ? { recess: true } : {}), ...(o.cols && !o.corner ? { frame: true } : {}), w: o.w, h: o.h, t: o.t, x: +o.x.toFixed(6), y: +o.y0.toFixed(6), z: +o.z.toFixed(6), yaw: +o.yaw.toFixed(5) };
+      const wrec = { type: 'window', key, ...(door ? {} : { col: app.settings.winCol || (key === 'corner' || key === 'floor' ? 'anth' : 'white') }), ...(corner ? { corner } : {}), ...(o.recess ? { recess: true } : {}), ...(o.cols && !o.corner ? { frame: true } : {}), ...(o.joint ? { joint: o.joint, cO: o.cO.map((v) => +v.toFixed(6)), ...(o.conn ? { conn: true } : {}), ...(o.floor && WINDOWS[key]?.sill ? { low: true } : {}) } : {}), w: o.w, h: o.h, t: o.t, x: +o.x.toFixed(6), y: +o.y0.toFixed(6), z: +o.z.toFixed(6), yaw: +o.yaw.toFixed(5) };
       this._fitWindow(wrec, () => app.journal.act(door ? 'door' : 'window', {}, app.clock, () => app.objects.add(wrec)));
       if (corner) { app.ui.toast(`Угловое остекление ${o.wA} + ${o.wB} × ${o.h} мм: рамы только у кладки, по полу и по плите; в углу стеклопакеты стык в стык на чёрном структурном силиконе, без стойки — угол держит плита`); return; }
       if (key === 'floor') { app.ui.toast(`Витраж в пол ${o.w} × ${o.h} мм: рама утоплена в пол на 40 мм под стяжку, порог с водоотводом, стекло — закалённый триплекс`); return; }
