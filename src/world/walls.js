@@ -1348,6 +1348,8 @@ export class WallView {
     if (app) for (const F of coatFaces(app, faces)) { F.key = 'coat:' + Math.round(Math.atan2(F.uz, F.ux) * 1000) + ':' + Math.round(F.P / CELL) + ':' + Math.round(F.y0 / CELL); faces.push(F); }
     // (each face's masonry region — where a coat on the bare wall may lie: computed when first asked for)
     if (app) for (const F of faces) Object.defineProperty(F, 'region', { get: () => faceRegion(app, F, faces), enumerable: true, configurable: true });
+    // (a face of its own: its brackets on its masonry only — 50 mm in from its edges, as on a frame's concrete)
+    if (app) for (const F of faces) if (F.coatOnly) Object.defineProperty(F, 'solid', { get: () => F.region, enumerable: true, configurable: true });
     return faces;
   }
   _buildFacades() {

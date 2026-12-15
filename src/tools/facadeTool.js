@@ -57,7 +57,9 @@ export class FacadeWork {
     let best = null;
     const coat = ['glue', 'mesh', 'emb', 'pl', 'fl'].includes(this.layer);
     for (const F of only ? [only] : this.faces()) {
-      if (F.coatOnly && !coat) continue;   // (a pier's, a wall end's own face: the coats on the masonry only — no boards, no panels)
+      // (a face of its own — a pier, a wall's end, a niche, a slab's edge: boards, brackets, panels too (the owner 2026-12-15: «делай, и по
+      // торцам и перекрытиям, но отдельными листами»); not a sliver of a course a little proud — under 50 mm either way)
+      if (F.coatOnly && !coat && (F.y1 - F.y0 < MM(50) || F.a1 - F.a0 < MM(50))) continue;
       if (coat && F.region && !F.region.length && !this._rec(F)?.eps?.length) continue;   // (no masonry of its own, not insulated: nothing to coat — the finger goes on to the face behind it, a slab's edge 114 mm back)
       // (a recess's ceiling: the ray in its own upright frame)
       const o = F.Mi ? o0.clone().applyMatrix4(F.Mi) : o0, d = F.Mi ? d0.clone().transformDirection(F.Mi) : d0;
@@ -67,7 +69,7 @@ export class FacadeWork {
       // the nearest piece it falls on (±30 mm) wins. A face of «Фасад» is one rectangle a wall side: over a niche, an annex, an open corner it
       // stands in front of other masonry, and the finger caught it there — no masonry of its own under the finger, the glue would not go on:
       // the owner 2026-12-15, «в этих местах и не только не наносится клей» — 361 of 808 open faces of his units)
-      if (coat && !only && F.region?.length && !this._rec(F)?.eps?.length) {
+      if (!only && F.region?.length && ((coat && !this._rec(F)?.eps?.length) || (F.coatOnly && !coat))) {
         const m = MM(30);
         for (const q of F.region) {
           const cq = F.P + F.sg * (q.d || 0), tq = (cq - (o.x * F.nx + o.z * F.nz)) / nd; if (tq <= 0) continue;

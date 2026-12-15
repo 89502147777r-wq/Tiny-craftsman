@@ -864,10 +864,14 @@ export function cutPiece(F, r, off) {
   }
   const r0own = own ? r : null;
   if (own) r = [Math.max(r[0], r[4]), r[1], Math.min(r[2], r[5]), r[3]];
-  const q = clip(r, own && Math.abs(off - OFF.eps) < 1e-9 ? [F.a0 - (F.cn0 ? OFF.eps : 0), F.epsY?.[0] ?? F.y0, F.a1 + (F.cn1 ? OFF.eps : 0), F.epsY?.[1] ?? F.y1] : ext(F, off)); if (!q) return [];
+  const q = clip(r, own && Math.abs(off - OFF.eps) < 1e-9 ? [F.a0 - (F.cn0 || F.coatOnly ? OFF.eps : 0), F.epsY?.[0] ?? F.y0, F.a1 + (F.cn1 || F.coatOnly ? OFF.eps : 0), F.epsY?.[1] ?? F.y1] : ext(F, off)); if (!q) return [];
   // (a hole that reaches the face's end — glass or air at an open corner — takes the run-on past that end too: no board over nothing, 379)
   const run = own && Math.abs(off - OFF.eps) < 1e-9, e0 = F.a0 + MM(1), e1 = F.a1 - MM(1);
   let out = [q]; for (const h of F.holes) out = minus(out, run && (h[0] <= e0 || h[2] >= e1) ? [h[0] <= e0 ? Math.min(h[0], F.a0 - OFF.eps - MM(1)) : h[0], h[1], h[2] >= e1 ? Math.max(h[2], F.a1 + OFF.eps + MM(1)) : h[2], h[3], ...h.slice(4)] : h);
+  // (a face of its own — a pier, a wall's end, a reveal, a niche, a slab's edge (the owner 2026-12-15: «и по торцам и перекрытиям, но
+  // отдельными листами»): its boards on its masonry only — its region, no board over an opening or the air beside it; at an end of the
+  // masonry (a corner) run on by their own thickness: over the edges of the next walls' boards)
+  if (F.coatOnly && F.region?.length) { const R = F.region.map((g) => [g[0] - (g.e0 ? off : 0), g[1], g[2] + (g.e1 ? off : 0), g[3]]); out = out.flatMap((p) => R.map((g) => clip(p, g)).filter(Boolean)); }
   // (the corner's foot under the other face's start: a cheek starts 25 over the floor, its end at the masonry's foot — in the row where the
   // cheek runs on round the corner, the end's board takes the strip under it, 380)
   if (run) for (const e of [0, 1]) {

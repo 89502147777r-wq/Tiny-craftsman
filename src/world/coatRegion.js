@@ -77,7 +77,7 @@ export function wallPlanes(app) {
   // one flat coat is off its edge by up to 23 mm at an end — the coat inside the concrete there, the edge bare (the owner 2026-12-15: «торец
   // под открытым углом»). An edge joins the masonry's direction only if over its length it is off it by under 1 mm; else its own)
   for (const [k, list] of [...byDir]) {
-    const [nx, nz] = (list.find((f) => f.kind !== 'conc') || list[0]).n, out = list.filter((f) => f.kind === 'conc' && Math.abs(f.n[0] * nz - f.n[1] * nx) * (f.a1 - f.a0) >= MM(1));
+    const [nx, nz] = (list.find((f) => f.kind !== 'conc') || list[0]).n, out = list.filter((f) => f.kind === 'conc' && (list.some((g) => g.kind !== 'conc') || Math.abs(f.n[0] * nz - f.n[1] * nx) * (f.a1 - f.a0) >= MM(1)));
     if (!out.length) continue;
     byDir.set(k, list.filter((f) => !out.includes(f)));
     for (const f of out) { const kk = 'c' + Math.round(Math.atan2(f.n[1], f.n[0]) * 1e5); (byDir.get(kk) || byDir.set(kk, []).get(kk)).push(f); }
@@ -143,7 +143,7 @@ export function wallPlanes(app) {
       straighten(bands, MM(COAT.end));
       if (!bands.length) continue;
       const a0 = Math.min(...bands.flatMap((b) => b.iv.map((v) => v[0]))), a1 = Math.max(...bands.flatMap((b) => b.iv.map((v) => v[1])));
-      planes.push({ n: [nx, nz], t: [tx, tz], d: c.dmax, bands, a0, a1, y0: bands[0].y0, y1: bands.at(-1).y1 });
+      planes.push({ n: [nx, nz], t: [tx, tz], d: c.dmax, bands, a0, a1, y0: bands[0].y0, y1: bands.at(-1).y1, conc: c.fs.every((f) => f.kind === 'conc') });
     }
   }
   _cache = { v: ver, o: app.objects, planes };
@@ -174,7 +174,7 @@ function straighten(bands, g) {
 // house) was given to the wall's face and drawn in its plane — 23 mm off at the far end of a 3,5 m edge, the coat inside the concrete; the
 // edge under the open corner bare (the owner 2026-12-15). Such a plane gets a face of its own (coatFaces)
 function owns(P, F) {
-  if (F.M || F.ceil) return false;
+  if (F.M || F.ceil || (P.conc && !F.coatOnly)) return false;   // (a slab's edge: only its own face)
   const c = P.n[0] * F.sg * F.nx + P.n[1] * F.sg * F.nz;
   return c > 0.999 && Math.abs(P.d - F.sg * F.P) < MM(40) && Math.sqrt(Math.max(0, 1 - c * c)) * (P.a1 - P.a0) < MM(1);
 }
@@ -234,7 +234,7 @@ export function coatFaces(app, faces) {
   for (const P of wallPlanes(app)) {
     if (faces.some((F) => owns(P, F))) continue;
     const nx = P.n[0], nz = P.n[1], ux = nz, uz = -nx, a = (t) => -t;
-    out.push({ ux, uz, nx, nz, sg: 1, P: P.d, a0: a(P.a1), a1: a(P.a0), y0: P.y0, y1: P.y1, holes: [], hw: MM(100), wrap0: false, wrap1: false, ledge: false, ru: 1, coatOnly: true });
+    out.push({ ux, uz, nx, nz, sg: 1, P: P.d, a0: a(P.a1), a1: a(P.a0), y0: P.y0, y1: P.y1, holes: [], hw: MM(100), wrap0: true, wrap1: true, ledge: false, ru: 1, coatOnly: true, conc: !!P.conc });   // (wrap: the layers over its boards run on round its ends — over the next walls' boards' edges; cut to its masonry in cutPiece)
   }
   return out;
 }
