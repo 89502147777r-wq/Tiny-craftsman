@@ -17,7 +17,7 @@ const DIRQ = 2000;
 const PLASTER = COAT;
 
 // every open face of the masonry and the slabs' edges, as faces {n: [nx, nz], d, a0, a1, y0, y1, kind, box}
-function rawFaces(app) {
+export function rawFaces(app) {
   const out = [], boxes = unitBoxes(app).filter((b) => b.u.kind !== 'prop');
   for (const b of boxes) {
     const kind = b.kind === 'lintel' ? 'lintel' : b.u.kind === 'cinder' ? 'cinder' : b.kind === 'brick' ? 'brick' : 'block', bed = b.u.bedT ?? 0, facing = !!b.u.face;
@@ -29,8 +29,10 @@ function rawFaces(app) {
   // the slabs' edges (a cast slab, a ring beam): along the outline of its cells, the grid lines on the walls' faces (snapS)
   for (const b of app.objects.all('belt')) {
     if (!(b.fill > 0.3) || b.kind === 'pool' || b.kind === 'upstand') continue;
-    // (a slab on the walls — not a foundation on the ground: masonry under its edge)
-    if (!boxes.some((q) => Math.abs(q.top - b.top) < MM(60))) continue;
+    // (a floor slab — every edge of it, wherever it is: on the walls, on columns, over an open corner, a cantilever — one style of the
+    // front, the owner 2026-12-15 «все торцы плит мажутся клеем»; a ring beam / a strip of another kind — only one on the walls (masonry at
+    // its level), not a foundation on the ground)
+    if (b.kind !== 'slab' && !boxes.some((q) => Math.abs(q.top - b.top) < MM(60))) continue;
     const P = plan(b), y0 = b.top, y1 = b.top + Math.max(...(b.lv?.length ? b.lv : [b.H / S])) * S;
     for (const [i, j] of P.cells) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const q = i + di, r = j + dj;
@@ -71,9 +73,19 @@ export function wallPlanes(app) {
   // (a direction and its neighbour key are the same direction: merged)
   const keys = [...byDir.keys()].sort((p, q) => p - q);
   for (let i = 1; i < keys.length; i++) if (keys[i] - keys[i - 1] <= 20 && byDir.has(keys[i - 1])) { byDir.get(keys[i - 1]).push(...byDir.get(keys[i])); byDir.delete(keys[i]); keys[i] = keys[i - 1]; }
+  // (a slab's edge is long and straight: in a plane of masonry turned to it (the owner's walls 0,73° off the axes, the slab square to them)
+  // one flat coat is off its edge by up to 23 mm at an end — the coat inside the concrete there, the edge bare (the owner 2026-12-15: «торец
+  // под открытым углом»). An edge joins the masonry's direction only if over its length it is off it by under 1 mm; else its own)
+  for (const [k, list] of [...byDir]) {
+    const [nx, nz] = (list.find((f) => f.kind !== 'conc') || list[0]).n, out = list.filter((f) => f.kind === 'conc' && Math.abs(f.n[0] * nz - f.n[1] * nx) * (f.a1 - f.a0) >= MM(1));
+    if (!out.length) continue;
+    byDir.set(k, list.filter((f) => !out.includes(f)));
+    for (const f of out) { const kk = 'c' + Math.round(Math.atan2(f.n[1], f.n[0]) * 1e5); (byDir.get(kk) || byDir.set(kk, []).get(kk)).push(f); }
+  }
+  for (const [k, list] of [...byDir]) if (!list.length) byDir.delete(k);
   const planes = [];
   for (const list of byDir.values()) {
-    const [nx, nz] = list[0].n, tx = -nz, tz = nx;
+    const [nx, nz] = (list.find((f) => f.kind !== 'conc') || list[0]).n, tx = -nz, tz = nx;
     // (each face in the plane's own frame — by its corners: a unit turned a few tenths of a degree stands out at one end by 1–3 mm, more
     // than a 3 mm coat; the realist, the joints showed through)
     for (const f of list) {
@@ -157,6 +169,15 @@ function straighten(bands, g) {
   }
 }
 
+// a plane of the masonry goes to a face of «Фасад» in its plane (within 40 mm) and of its direction — so near that, drawn in the face's
+// plane, the coat is off the plane by under 1 mm over its whole length: a slab cast square to the axes under walls turned 0,73° (the owner's
+// house) was given to the wall's face and drawn in its plane — 23 mm off at the far end of a 3,5 m edge, the coat inside the concrete; the
+// edge under the open corner bare (the owner 2026-12-15). Such a plane gets a face of its own (coatFaces)
+function owns(P, F) {
+  if (F.M || F.ceil) return false;
+  const c = P.n[0] * F.sg * F.nx + P.n[1] * F.sg * F.nz;
+  return c > 0.999 && Math.abs(P.d - F.sg * F.P) < MM(40) && Math.sqrt(Math.max(0, 1 - c * c)) * (P.a1 - P.a0) < MM(1);
+}
 // the region of a face of «Фасад» (its frame: a = x·ux + z·uz, y) — the pieces of its plane nearest it
 // (cached with the faces: «Фасад» builds them anew when the masonry or a slab changes — not on every stroke of a coat)
 const _reg = new WeakMap();
@@ -170,7 +191,7 @@ export function faceRegion(app, F, faces) {
 function assign(app, faces, map) {
   for (const F of faces) map.set(F, []);
   for (const P of wallPlanes(app)) {
-    const own = faces.filter((F) => !F.M && !F.ceil && P.n[0] * F.sg * F.nx + P.n[1] * F.sg * F.nz > 0.999 && Math.abs(P.d - F.sg * F.P) < MM(40));
+    const own = faces.filter((F) => owns(P, F));
     if (!own.length) continue;
     for (const b of P.bands) for (const [t0, t1] of b.iv) {
       // (the piece in each face's frame: a along its ux, uz)
@@ -211,7 +232,7 @@ function assign(app, faces, map) {
 export function coatFaces(app, faces) {
   const out = [];
   for (const P of wallPlanes(app)) {
-    if (faces.some((F) => !F.M && !F.ceil && P.n[0] * F.sg * F.nx + P.n[1] * F.sg * F.nz > 0.999 && Math.abs(P.d - F.sg * F.P) < MM(40))) continue;
+    if (faces.some((F) => owns(P, F))) continue;
     const nx = P.n[0], nz = P.n[1], ux = nz, uz = -nx, a = (t) => -t;
     out.push({ ux, uz, nx, nz, sg: 1, P: P.d, a0: a(P.a1), a1: a(P.a0), y0: P.y0, y1: P.y1, holes: [], hw: MM(100), wrap0: false, wrap1: false, ledge: false, ru: 1, coatOnly: true });
   }

@@ -58,6 +58,7 @@ export class FacadeWork {
     const coat = ['glue', 'mesh', 'emb', 'pl', 'fl'].includes(this.layer);
     for (const F of only ? [only] : this.faces()) {
       if (F.coatOnly && !coat) continue;   // (a pier's, a wall end's own face: the coats on the masonry only — no boards, no panels)
+      if (coat && F.region && !F.region.length && !this._rec(F)?.eps?.length) continue;   // (no masonry of its own, not insulated: nothing to coat — the finger goes on to the face behind it, a slab's edge 114 mm back)
       // (a recess's ceiling: the ray in its own upright frame)
       const o = F.Mi ? o0.clone().applyMatrix4(F.Mi) : o0, d = F.Mi ? d0.clone().transformDirection(F.Mi) : d0;
       const nd = d.x * F.nx + d.z * F.nz, c = F.P + F.sg * (off - (this._rec(F)?.bare && off > 0 ? OFF.eps : 0));   // (a bare wall: its coats on the masonry)
@@ -87,10 +88,12 @@ export class FacadeWork {
     const glue = cellsOf(rec?.glue), emb = cellsOf(rec?.emb), pl = Object.values(rec?.pl || {}).map(cellsOf), pan = rec?.pan || [], under = this._eps(F, rec);
     // (a bare wall: the coats on its masonry — a cell with any part over the region of this face (coatRegion.js), not the face's rectangle:
     // over an open corner it was air, at a slab's edge or a step the coat stopped short, 2026-12-13)
-    const reg = (rec?.bare || (layer === 'glue' && !rec?.eps?.length)) && F.region?.length ? F.region : null;
+    // (a face with no masonry of its own (its region empty — a face of «Фасад» 114 mm off a slab's edge, the owner's house): nothing to coat
+    // bare — the coat went on over its rectangle, in the air, 2026-12-15)
+    const reg = (rec?.bare || (layer === 'glue' && !rec?.eps?.length)) && F.region ? F.region : null;
     return (k) => {
       const [i, j] = cij(k), a = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
-      if (reg) { if (!inRegion(F, i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)) return false; }
+      if (reg) { if (!reg.length || !inRegion(F, i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)) return false; }
       else if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) return false;   // (an opening, off the face)
       if (layer === 'glue' && F.epsY && (y < F.epsY[0] || y > F.epsY[1])) return true;   // (a recess's ceiling past its boards: under the front's boards — 380)
       if (pan.some((p) => inR(p, a, y))) return false;
@@ -287,7 +290,10 @@ export class FacadeWork {
   // the strip of mesh being rolled out: 1 m wide along the drag, snapped to the strip beside
   // it with its overlap and to the ends of the face; cut where the face ends
   _strip(d) {
-    const mbL = this.layer === 'mb', F = d.F, W = MM(mbL ? VENT_SUB.mbW : FACADE.meshW), lap = MM(mbL ? VENT_SUB.mbLap : FACADE.meshLap), e = ext(F, mbL ? OFF.mb : OFF.loose), da = d.a - d.a0, dy = d.y - d.y0;
+    const mbL = this.layer === 'mb', F = d.F, W = MM(mbL ? VENT_SUB.mbW : FACADE.meshW), lap = MM(mbL ? VENT_SUB.mbLap : FACADE.meshLap), da = d.a - d.a0, dy = d.y - d.y0;
+    // (a bare wall: the strip runs over its masonry's whole region — past the face's rectangle onto a slab's edge, a step: wherever the glue is)
+    const R = !mbL && this._rec(F)?.bare && F.region?.length ? F.region : null, e0 = ext(F, mbL ? OFF.mb : OFF.loose);
+    const e = R ? [Math.min(e0[0], ...R.map((q) => q[0])), Math.min(e0[1], ...R.map((q) => q[1])), Math.max(e0[2], ...R.map((q) => q[2])), Math.max(e0[3], ...R.map((q) => q[3]))] : e0;
     if (Math.hypot(da, dy) < MM(150)) return null;
     if (d.vert == null) d.vert = Math.abs(dy) >= Math.abs(da);
     const V = d.vert, lo = V ? e[0] : e[1], hi = V ? e[2] : e[3], amin = V ? e[1] : e[0], amax = V ? e[3] : e[2], snap = MM(450);
