@@ -3697,6 +3697,44 @@ if (want("2gm")) {
   check('mesh on bare walls: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2gh — the owner 2026-12-15 (his project tests/fixtures/owner-annex.json.gz, 3 screenshots: the house's wall over the annex, the annex's
+// inner sides, the niche of the roller shutter, the pier by the window — «в этих местах и не только не наносится клей»): a face of «Фасад»
+// is one rectangle a wall side, and the finger took the nearest one whose rectangle it fell in — over a niche, an annex, an open corner the
+// one in front, with no masonry of its own there: the glue refused. 251 of 640 open faces of units seen by a player. Now on a wall with no
+// insulation the ray meets the masonry's region piece by piece
+if (want("2gh")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-annex.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 4; k++) window.__tc.simulate(0.05); });
+  const o = await page.evaluate(async () => {
+  const tc = window.__tc, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, FB = await import('/src/tools/freeBrick.js'), THREE = await import('three'), B = await import('/src/tools/belt.js');
+  const boxes = FB.unitBoxes(tc).filter((b) => b.u.kind !== 'prop');
+  const inUnit = (x, y, z, skip) => boxes.some((q) => q !== skip && y > q.bot - (q.u.bedT ?? 0) && y < q.top && Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) < q.hl && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) < q.hw);
+  const ft = tc.wallTool.works.facade; ft.layer = 'glue';
+  const cam = tc.camera, cv = tc.renderer.domElement, rect = cv.getBoundingClientRect();
+  const inReg = (F, x, y, z) => F.region?.some((q) => { const fa = x * F.ux + z * F.uz; return fa >= q[0] - 30 * K && fa <= q[2] + 30 * K && y >= q[1] - 30 * K && y <= q[3] + 30 * K && Math.abs(F.sg * (x * F.nx + z * F.nz) - (F.sg * F.P + (q.d || 0))) < 30 * K; });
+  window.__FA = await import('/src/world/facade.js'); let n = 0, bad = 0, none = 0, refused = 0; const ex = [];
+  for (const b of boxes) for (const [ux, uz, h] of [[b.ux, b.uz, b.hl], [-b.ux, -b.uz, b.hl], [-b.uz, b.ux, b.hw], [b.uz, -b.ux, b.hw]]) {
+    const x = b.x + ux * h, z = b.z + uz * h, y = (b.bot + b.top) / 2;
+    if (inUnit(x + ux * 5 * K, y, z + uz * 5 * K, b)) continue;
+    // camera 2,5 m out along the normal, a little up and aside (as a player looks), at the point
+    const P = new THREE.Vector3(x, y, z), C = P.clone().add(new THREE.Vector3(ux * 2.5 / 10.4651 + uz * 0.6 / 10.4651, 0.8 / 10.4651, uz * 2.5 / 10.4651 - ux * 0.6 / 10.4651));
+    // (the camera must not be inside masonry: skip those spots)
+    if (inUnit(C.x, C.y, C.z)) continue;
+    { let occ = false; for (let k = 1; k < 60 && !occ; k++) { const Q = C.clone().lerp(P, k / 60); if (Q.distanceTo(P) < 25 * K) break; occ = inUnit(Q.x, Q.y, Q.z) || tc.objects.all('belt').some((bb) => bb.fill > 0.3 && Q.y >= bb.top && Q.y <= bb.top + bb.H && B.beltContains(bb, Q.x, Q.z)); } if (occ) continue; }
+    cam.position.copy(C); cam.lookAt(P); cam.updateMatrixWorld(true);
+    const s = P.clone().project(cam), e = { clientX: rect.left + (s.x + 1) / 2 * rect.width, clientY: rect.top + (1 - s.y) / 2 * rect.height };
+    n++;
+    const hh = ft._hit(e, 100 * K);   /* OFF.eps — as down() for glue */
+    if (!hh) { none++; if (ex.length < 12) ex.push(['none', Math.round(x / K), Math.round(y / K), Math.round(z / K), Math.round(Math.atan2(uz, ux) * 57.3)]); continue; }
+    const und = ft._under(hh.F, { bare: true }, 'glue'), FA = window.__FA; if (inReg(hh.F, x, y, z) && !und(FA.ck(Math.floor(hh.a / FA.CELL), Math.floor(hh.y / FA.CELL)))) { refused++; continue; }
+    if (!inReg(hh.F, x, y, z)) { bad++; if (ex.length < 12) ex.push(['wrong', Math.round(x / K), Math.round(y / K), Math.round(z / K), Math.round(Math.atan2(uz, ux) * 57.3), Math.round(hh.F.P / K), !!hh.F.coatOnly]); }
+  }
+  return { n, bad, none, refused, ex };
+});
+  check('glue: the finger over every open face of a unit the player sees (2,5 m out, not through other masonry) takes the face whose masonry it is (≥ 99 %), the brush lays glue there', o.n > 500 && o.bad + o.none <= o.n * 0.01 && o.refused === 0, JSON.stringify(o));
+  check('glue finger: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 // 2xp — export (the owner, 2026-12-13: «не могу выгрузить проект, игра вылетает и перезапускается»): the project as one string was 64,5 M
 // characters (~130 MB in the page) plus its copies for packing; now built piece by piece into a Blob (`toBlob`) — the same bytes, the page's
 // heap barely grows; the «buildings» file opens back with every record
