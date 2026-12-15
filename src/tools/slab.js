@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { LANG } from '../i18n/i18n.js';
 import { COL_SECS, secOf, axisAt, colTop, castDone } from '../world/columns.js';
-import { findBelt, plan, toWorld, toFrame, beltContains, rle, unrle, snapS, roundAt } from './belt.js';
+import { findBelt, openTops, dropSills, plan, toWorld, toFrame, beltContains, rle, unrle, snapS, roundAt } from './belt.js';
 import { boxOf, unitBoxes } from './freeBrick.js';
 
 // The floor slab (монолитное перекрытие) cast on the top of the walls (or on a cast ring
@@ -67,7 +67,7 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   let offS = 0, offT = 0, faceS = null, faceT = null, wallBx = null;
   if (opts.follow) {
     const yaw0 = Math.atan2(-base.u[1], base.u[0]);
-    const bx = unitBoxes(app).filter((q) => q.u.kind !== 'prop' && Math.abs(q.top - T) < MM(15) && Math.abs(Math.sin(2 * (q.yaw - yaw0))) < 0.05);
+    const bx = openTops(unitBoxes(app).filter((q) => q.u.kind !== 'prop'), T).filter((q) => Math.abs(Math.sin(2 * (q.yaw - yaw0))) < 0.05);
     faceS = []; faceT = []; wallBx = bx;
     for (const q of bx) { const [cs, ct] = toFrame(base, q.x, q.z), par = Math.abs(Math.cos(q.yaw - yaw0)) > 0.7, hs = par ? q.hl : q.hw, ht = par ? q.hw : q.hl; faceS.push(cs - hs, cs + hs); faceT.push(ct - ht, ct + ht); }
     if (faceS.length) { const m0 = Math.min(...faceS), n0 = Math.min(...faceT); offS = m0 - Math.floor(m0 / c + 1e-6) * c; offT = n0 - Math.floor(n0 / c + 1e-6) * c; if (offS > c - MM(0.5)) offS = 0; if (offT > c - MM(0.5)) offT = 0; }
@@ -99,7 +99,7 @@ export function findSlab(app, p, screen, finger, cantMm = 0, opts = {}) {
   // goes on over it, out to the corner (a cantilever on the two walls). At a corner of the walls'
   // outline: along its row and its column the walls begin within 2R of it — the notch between is
   // closed (a bigger one is the house's own shape: an L)
-  const topBx = wallBx || unitBoxes(app).filter((q) => q.u.kind !== 'prop' && Math.abs(q.top - T) < MM(15));
+  const topBx = wallBx || openTops(unitBoxes(app).filter((q) => q.u.kind !== 'prop'), T);
   const real = (i, j) => { if (!sup[j * ni + i]) return false; const [x, z] = at(i, j); return topBx.some((q) => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.ux + dz * q.uz) <= q.hl + c * 0.6 && Math.abs(-dx * q.uz + dz * q.ux) <= q.hw + c * 0.6; }); };
   for (const [ci, cj, si, sj] of [[i0, j0, 1, 1], [i1, j0, -1, 1], [i0, j1, 1, -1], [i1, j1, -1, -1]]) {
     if (sup[cj * ni + ci]) continue;
@@ -294,7 +294,7 @@ function rawPieces(app, ref, T) {
   // the same slab, its sides the same; an overhang set on one side is found again from another piece)
   let [ux, uz] = ref.u; while (!(ux > Math.abs(uz) - 1e-9)) [ux, uz] = [uz, -ux];
   const c = MM(SLAB.cell), yaw0 = Math.atan2(-uz, ux);
-  const boxes = unitBoxes(app).filter((b) => b.u.kind !== 'prop' && Math.abs(b.top - T) < MM(15) && Math.abs(Math.sin(2 * (b.yaw - yaw0))) < 0.05);
+  const ub = unitBoxes(app).filter((b) => b.u.kind !== 'prop'), boxes = dropSills(ub, openTops(ub, T), T).filter((b) => Math.abs(Math.sin(2 * (b.yaw - yaw0))) < 0.05);
   if (boxes.length < 2) return null;
   const F = boxes.map((b) => { const s = b.x * ux + b.z * uz, t = -b.x * uz + b.z * ux, par = Math.abs(Math.cos(b.yaw - yaw0)) > 0.7; return { s, t, hs: par ? b.hl : b.hw, ht: par ? b.hw : b.hl }; });
   const s0 = Math.min(...F.map((f) => f.s - f.hs)), t0 = Math.min(...F.map((f) => f.t - f.ht)), s1 = Math.max(...F.map((f) => f.s + f.hs)), t1 = Math.max(...F.map((f) => f.t + f.ht));
