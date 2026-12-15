@@ -132,7 +132,7 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
   // extension profiles of its colour fill from it to the masonry and to the concrete, the sliding joint 25 over them)
   // (opt.joint ±1: that end (local ±x) meets the frame of the other side of a corner on a corner connector — no gap, no foam, no tapes)
   const J = opt.joint || 0, CN = 70;   // (CN: the corner connector at a joint — 70 × 70, the frames' depth; the foam and the tapes run on over it)
-  const X0 = rec ? -w / 2 + 75 : J < 0 ? -w / 2 : -w / 2 + gap, X1 = rec ? w / 2 - 75 : J > 0 ? w / 2 : w / 2 - gap, Y0 = rec || frm ? 60 : P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = rec ? h - 109 : frm ? h : h - (opt.recess ? 25 : gap);   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
+  const X0 = rec ? -w / 2 + 75 : J < 0 ? -w / 2 : -w / 2 + gap, X1 = rec ? w / 2 - 75 : J > 0 ? w / 2 : w / 2 - gap, Y0 = rec || frm ? 60 : P.floor ? -40 : (P.sill ? 30 : 10) + gap, Y1 = rec ? h - 109 : frm ? (opt.slide ? h - 25 : h) : h - (opt.recess ? 25 : gap);   // (a floor-to-ceiling frame: its bottom 40 under the opening's floor — the screed goes over it)   // the frame's outside (a sill support profile under a PVC frame)
   const zF = t / 2 - 35 - 70;   // the frame stands in the outer part of the wall, 70 in from its face
   if (rec) {
     // the extension profiles: each side from the floor's profile to the top, over the frame to the sliding joint; the joint's tape
@@ -227,6 +227,8 @@ export function buildWindow(key, w, h, t = 300, col = 'white', opt = {}) {
     // 2026-12-03: «отливы не нужно делать»)
     box(G.tapeOut, (X0 + X1) / 2, Y0 / 2, zF, X1 - X0, Y0, 70);
     for (const sd of [-1, 1]) box(G.seal, sd * (w / 2 - gap / 2), (Y0 + h) / 2, zF - 2, gap, h - Y0, 66);
+    // (a window in a wall's opening under the slab (opt.slide): its top 25 under the concrete — the sliding joint, taped)
+    if (opt.slide) box(G.tapeOut, 0, h - 12.5, zF, w, 25, 60);
   }
   if (P.sill && opt.floor) box(G.sillF, 0, Y0 - 15, zF, X1 - X0, 30, 60);   // (an opening from the floor: the support profile only — a board on the floor reads as a step, no flashing (the owner))
   if (P.sill && !opt.floor) {

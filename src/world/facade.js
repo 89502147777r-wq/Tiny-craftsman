@@ -142,6 +142,32 @@ export function glueTex() {
   const { c, hc } = glueCanvas('#8f908b');
   return (TEX.glue = { map: asTex(c), normalMap: normalOf(hc, 1.5), roughness: 0.55 });
 }
+// the base coat on a bare wall (the realist, 2026-12-13): smoothed with a trowel 270–300 wide — the marks are the pairs of its blade's edges
+// 280 apart, in arcs (R 0,6–1,5 m) slanting ±20–60°, 300–700 long, fading at their ends; none upright, none alike; a 1,5 m tile (no
+// 0,5 m repeat across a wall); fresh grey cement, darker (on the sun 135–160 sRGB, not the 200 of a white coat)
+export function glueBareTex() {
+  if (TEX.glueB) return TEX.glueB;
+  const n = 1024, k = n / 1500, c = canvas(n), g = c.getContext('2d'), hc = canvas(n), h = hc.getContext('2d');
+  g.fillStyle = '#585955'; g.fillRect(0, 0, n, n); h.fillStyle = '#808080'; h.fillRect(0, 0, n, n);
+  for (let i = 0; i < 90; i++) { const x = rnd() * n, y = rnd() * n, r = (40 + rnd() * 120) * k * 1.5; blob(h, n, x, y, r, rnd() < 0.5 ? 150 : 105, 0.3); blob(g, n, x, y, r, rnd() < 0.5 ? 150 : 95, 0.07); }
+  for (let i = 0; i < 16; i++) {
+    const R = (600 + rnd() * 900) * k, L = (300 + rnd() * 400) * k, tilt = (rnd() < 0.5 ? -1 : 1) * (20 + rnd() * 40) * Math.PI / 180, x0 = rnd() * n, y0 = rnd() * n;
+    // (the arc's centre off to one side of its middle; both edges of the blade, 280 apart along its normal)
+    const nx = -Math.sin(tilt), ny = Math.cos(tilt), sweep = L / R;
+    for (const off of [0, 280 * k]) for (const [dx, dy] of [[0, 0], [n, 0], [-n, 0], [0, n], [0, -n]]) {
+      const cx = x0 + nx * (R + off) + dx, cy = y0 + ny * (R + off) + dy, a0 = Math.atan2(-ny, -nx) - sweep / 2;
+      // (a soft ridge along the blade's edge: a continuous stroke in short arcs, fading toward both ends; a faint shadow beside it)
+      h.lineCap = 'round';
+      for (let s2 = 0; s2 < 16; s2++) {
+        const u0 = s2 / 16, u1 = (s2 + 1) / 16, w = Math.sin(Math.PI * (u0 + u1) / 2);
+        for (const [dr, col, lw] of [[0, `rgba(150,150,150,${0.16 * w})`, 2.6], [2.4, `rgba(112,112,112,${0.1 * w})`, 2]]) {
+          h.strokeStyle = col; h.lineWidth = lw * (0.6 + 0.4 * w); h.beginPath(); h.arc(cx, cy, R + off + dr, a0 + sweep * u0, a0 + sweep * u1); h.stroke();
+        }
+      }
+    }
+  }
+  return (TEX.glueB = { map: asTex(c), normalMap: normalOf(hc, 1.2), roughness: 0.5 });
+}
 function strands(ctx, n, col, w, jitter) {
   const st = n / 100;
   for (let k = 0; k < 100; k++) for (const dir of [0, 1]) {
@@ -1229,11 +1255,58 @@ function flashing(group, F) {
 // cells cut to the face and the openings
 // (a coat's cells (31 mm) cover the face to its edges: a rect of them within a cell of an edge of the face goes on to it — the cells whose
 // middles fell outside left a strip of bare insulation up to half a cell at every edge and corner, the realist 380)
+// (a bare wall: its coats on the masonry itself — the cells drawn only over the masonry's region of this face (coatRegion.js), each one
+// that reaches a cell of the region's edge on to it: no coat in the air past an open corner, none missing at an edge, 2026-12-13)
 export function cellsCut(F, set, off) {
+  if (F.bareOf && F.region?.length) return regionCut(F, set, off);
   const e = ext(F, off), C = CELL * 1.01, out = [];
   for (let r of cellRects(set)) { r = [r[0] - e[0] < C ? Math.min(r[0], e[0]) : r[0], r[1] - e[1] < C ? Math.min(r[1], e[1]) : r[1], e[2] - r[2] < C ? Math.max(r[2], e[2]) : r[2], e[3] - r[3] < C ? Math.max(r[3], e[3]) : r[3]]; out.push(...cutPiece(F, r, off)); }
   return out;
 }
+// a coat's pieces drawn, each at its plane's depth (.d: a course set back or a slab's edge standing out on a bare wall)
+function sheetD(G, F, rects, off, ...rest) {
+  const by = new Map();
+  for (const r of rects) { const d = r.d || 0, k = Math.round(d / MM(0.5)); (by.get(k) || by.set(k, { d, l: [] }).get(k)).l.push([r[0], r[1], r[2], r[3]]); }
+  for (const { d, l } of by.values()) sheet(G, F, l, off + d, ...rest);
+  // (the strips over the steps between pieces of different depth: from the one coat's face to the other's)
+  const u = [F.ux, 0, F.uz];
+  for (const c of rects.caps || []) {
+    const P = c.v ? [[c.at, c.s0, c.d0], [c.at, c.s1, c.d0], [c.at, c.s1, c.d1], [c.at, c.s0, c.d1]] : [[c.s0, c.at, c.d0], [c.s1, c.at, c.d0], [c.s1, c.at, c.d1], [c.s0, c.at, c.d1]];
+    const n = c.v ? [u[0] * c.sg, 0, u[2] * c.sg] : [0, c.sg, 0];
+    G.quad(P.map(([a, y, d]) => W(F, a, y, off + d)), P.map(([a, y, d]) => [F.ru * a / MM(500), (c.v ? y : d) / MM(500)]), n);
+  }
+}
+function regionCut(F, set, off) {
+  // (the cells are allowed when any part of one is over the region (inRegion): their squares cut by it reach its edges — no stretching,
+  // which laid two rows over one strip; each piece in its own plane (.d) and, at an end of the masonry (a corner, a reveal, a wall's end),
+  // run on by the coat's own thickness: at an outside corner the two coats meet, no open square up the edge — the realist)
+  const out = [], e = MM(0.3), th = Math.max(0, off - OFF.eps);
+  for (const r of cellRects(set)) for (const q of F.region) {
+    const c = [Math.max(r[0], q[0]), Math.max(r[1], q[1]), Math.min(r[2], q[2]), Math.min(r[3], q[3])];
+    if (!(c[2] - c[0] > 1e-7 && c[3] - c[1] > 1e-7)) continue;
+    // (0,3 mm over its neighbours each way: pieces meeting edge to edge left a hairline the masonry showed through)
+    const v = [c[0] - (q.e0 && c[0] <= q[0] + 1e-9 ? th : e), c[1] - e, c[2] + (q.e1 && c[2] >= q[2] - 1e-9 ? th : e), c[3] + e];
+    v.d = q.d || 0; out.push(v);
+  }
+  // (a real step between two pieces of different depth (a course set back over 20 mm, a slab's edge standing out): the coat's edge closed
+  // over it — a strip from the one plane to the other along their common edge, where both are coated; not an open side, the realist)
+  const R = F.region, has = (a, y) => set.has(ck(Math.floor(a / CELL), Math.floor(y / CELL))), caps = [], g = MM(2);
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
+    const p = R[i], q = R[j], dp = p.d || 0, dq = q.d || 0; if (Math.abs(dp - dq) < MM(1)) continue;
+    for (const [A, B, dA, dB] of [[p, q, dp, dq], [q, p, dq, dp]]) {
+      // (A's high-a edge on B's low-a edge: an upright strip)
+      if (Math.abs(A[2] - B[0]) < g) { const y0 = Math.max(A[1], B[1]), y1 = Math.min(A[3], B[3]), ym = (y0 + y1) / 2;
+        if (y1 - y0 > MM(5) && has(A[2] - MM(10), ym) && has(B[0] + MM(10), ym)) caps.push({ v: true, at: A[2], s0: y0, s1: y1, d0: Math.min(dA, dB), d1: Math.max(dA, dB), sg: dA > dB ? 1 : -1 }); }
+      // (A's top on B's bottom: a level strip)
+      if (Math.abs(A[3] - B[1]) < g) { const a0 = Math.max(A[0], B[0]), a1 = Math.min(A[2], B[2]), am = (a0 + a1) / 2;
+        if (a1 - a0 > MM(5) && has(am, A[3] - MM(10)) && has(am, B[1] + MM(10))) caps.push({ v: false, at: A[3], s0: a0, s1: a1, d0: Math.min(dA, dB), d1: Math.max(dA, dB), sg: dA > dB ? 1 : -1 }); }
+    }
+  }
+  out.caps = caps;
+  return out;
+}
+// a cell (its key) over the region of a bare face: any part of it
+export function inRegion(F, a0, y0, a1, y1) { return F.region.some((q) => a1 > q[0] && a0 < q[2] && y1 > q[1] && y0 < q[3]); }
 // where the dowels of a board go ([a, y] on the face): by the piece as it is on the wall (the realist: the whole board's pattern left
 // them 49 mm from a cut, its heads cut by the edge) — an envelope 100 mm in from its edges and one in the middle; a piece under 600 —
 // one column in its middle, under 300 high — one row; never within 100 mm of the masonry's end (a corner of aerated block spalls)
@@ -1337,7 +1410,7 @@ export function buildFacade(F, rec, live, recG = null) {
     dm.castShadow = true; group.add(dm);
   }
   // the glue; the mesh rolled out on it (loose: off the wall, sagging); pressed in
-  const gg = new Geo(); sheet(gg, F, cellsCut(F, glue, OFF.glue), OFF.glue, [500, 500]); add(gg.mesh(mat('glue', () => stdMat(glueTex(), {}, 1))));
+  const gg = new Geo(); sheetD(gg, F, cellsCut(F, glue, OFF.glue), OFF.glue, F.bareOf ? [1500, 1500] : [500, 500]); add(gg.mesh(F.bareOf ? mat('glueB', () => stdMat(glueBareTex(), {}, 1)) : mat('glue', () => stdMat(glueTex(), {}, 1))));
   const embIn = new Set([...emb].filter((k) => glue.has(k)));
   const gl = new Geo(), under = epsOn(F, rec, recG);
   for (const r of mesh) for (const q of cutPiece(F, r, OFF.loose)) {
@@ -1356,17 +1429,17 @@ export function buildFacade(F, rec, live, recG = null) {
   // (cut out, not blended: a blended sheet is sorted with the coats round it and drops out at some angles)
   add(gl.mesh(mat('loose', () => { const m = new THREE.MeshStandardMaterial({ map: looseMeshTex().map, alphaTest: 0.12, roughness: 0.7, side: THREE.DoubleSide }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; })));
   const meshCells = new Set([...embIn].filter((k) => { const [i, j] = cij(k), a = (i + 0.5) * CELL, y = (j + 0.5) * CELL; return mesh.some((r) => inR(r, a, y)); }));
-  const gm = new Geo(); sheet(gm, F, cellsCut(F, meshCells, OFF.emb), OFF.emb, [500, 500]); add(gm.mesh(mat('emb', () => stdMat(meshTex(), {}, 2))));
+  const gm = new Geo(); sheetD(gm, F, cellsCut(F, meshCells, OFF.emb), OFF.emb, [500, 500]); add(gm.mesh(mat('emb', () => stdMat(meshTex(), {}, 2))));
   // the plaster: wet (smooth, the colour) → floated (its texture, the way the float went)
   // (a recess's ceiling: lit by the ground's warm bounce only — its white a shade cooler, read white not khaki, the realist 380)
   const cK = F.ceil ? 'C' : '', cX = F.ceil ? { color: new THREE.Color(1.12, 1.24, 1.62) } : {};
   for (const [variant, set] of Object.entries(pl)) {
     const [tex, col] = variant.split(':');
     const wet = new Set([...set].filter((k) => !fl.v.has(k) && !fl.h.has(k)));
-    const gw = new Geo(); sheet(gw, F, cellsCut(F, wet, OFF.wet), OFF.wet, [500, 500]); add(gw.mesh(mat('wet' + col + cK, () => stdMat(wetTex(col), cX, 3))));
+    const gw = new Geo(); sheetD(gw, F, cellsCut(F, wet, OFF.wet), OFF.wet, [500, 500]); add(gw.mesh(mat('wet' + col + cK, () => stdMat(wetTex(col), cX, 3))));
     for (const dir of ['v', 'h']) {
       const done = new Set([...set].filter((k) => fl[dir].has(k)));
-      const gf = new Geo(); sheet(gf, F, cellsCut(F, done, OFF.fin), OFF.fin, [500, 500], [0, 0], dir === 'h'); add(gf.mesh(mat('fin' + variant + cK, () => stdMat(plasterTex(tex, col), cX, 3))));
+      const gf = new Geo(); sheetD(gf, F, cellsCut(F, done, OFF.fin), OFF.fin, [500, 500], [0, 0], dir === 'h'); add(gf.mesh(mat('fin' + variant + cK, () => stdMat(plasterTex(tex, col), cX, 3))));
     }
   }
   // the panels
