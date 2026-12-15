@@ -150,7 +150,7 @@ export function glueBareTex() {
   const n = 1024, k = n / 1500, c = canvas(n), g = c.getContext('2d'), hc = canvas(n), h = hc.getContext('2d');
   g.fillStyle = '#585955'; g.fillRect(0, 0, n, n); h.fillStyle = '#808080'; h.fillRect(0, 0, n, n);
   for (let i = 0; i < 90; i++) { const x = rnd() * n, y = rnd() * n, r = (40 + rnd() * 120) * k * 1.5; blob(h, n, x, y, r, rnd() < 0.5 ? 150 : 105, 0.3); blob(g, n, x, y, r, rnd() < 0.5 ? 150 : 95, 0.07); }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 16; i++) {
     const R = (600 + rnd() * 900) * k, L = (300 + rnd() * 400) * k, tilt = (rnd() < 0.5 ? -1 : 1) * (20 + rnd() * 40) * Math.PI / 180, x0 = rnd() * n, y0 = rnd() * n;
     // (the arc's centre off to one side of its middle; both edges of the blade, 280 apart along its normal)
     const nx = -Math.sin(tilt), ny = Math.cos(tilt), sweep = L / R;
@@ -160,7 +160,7 @@ export function glueBareTex() {
       h.lineCap = 'round';
       for (let s2 = 0; s2 < 16; s2++) {
         const u0 = s2 / 16, u1 = (s2 + 1) / 16, w = Math.sin(Math.PI * (u0 + u1) / 2);
-        for (const [dr, col, lw] of [[0, `rgba(176,176,176,${0.22 * w})`, 2.2], [2.2, `rgba(100,100,100,${0.14 * w})`, 1.6]]) {
+        for (const [dr, col, lw] of [[0, `rgba(150,150,150,${0.16 * w})`, 2.6], [2.4, `rgba(112,112,112,${0.1 * w})`, 2]]) {
           h.strokeStyle = col; h.lineWidth = lw * (0.6 + 0.4 * w); h.beginPath(); h.arc(cx, cy, R + off + dr, a0 + sweep * u0, a0 + sweep * u1); h.stroke();
         }
       }

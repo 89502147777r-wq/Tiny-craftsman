@@ -186,6 +186,24 @@ function assign(app, faces, map) {
       map.get(w.F).push(...parts.filter((r) => r[2] - r[0] > MM(1) && r[3] - r[1] > MM(1)));
     }
   }
+  // (a gap up to 50 mm between pieces of different planes of one face — the top course 20 mm under a slab's edge: packed with mortar on a
+  // site, the coat goes over it; left open, the masonry showed through a dark «Г» — the realist): filled at the nearer piece's depth
+  const G = MM(COAT.bridge);
+  for (const [, L] of map) {
+    const add = [];
+    for (const p of L) for (const q of L) {
+      if (p === q) continue;
+      // (p under q)
+      const gy = q[1] - p[3], a0 = Math.max(p[0], q[0]), a1 = Math.min(p[2], q[2]);
+      if (gy > MM(0.3) && gy <= G && a1 - a0 > MM(5)) { const r = [a0, p[3], a1, q[1]]; r.d = Math.max(p.d || 0, q.d || 0); r.e0 = r.e1 = false; add.push(r); }
+      // (p left of q)
+      const ga = q[0] - p[2], y0 = Math.max(p[1], q[1]), y1 = Math.min(p[3], q[3]);
+      if (ga > MM(0.3) && ga <= G && y1 - y0 > MM(5)) { const r = [p[2], y0, q[0], y1]; r.d = Math.max(p.d || 0, q.d || 0); r.e0 = r.e1 = false; add.push(r); }
+    }
+    // (none of them over a piece already there, nor over each other)
+    let parts = []; for (const r of add) { let ps = [r]; for (const q of [...L, ...parts]) ps = ps.flatMap((v) => cut(v, q)); parts.push(...ps.filter((v) => v[2] - v[0] > MM(1) && v[3] - v[1] > MM(1))); }
+    L.push(...parts);
+  }
 }
 // the planes of the masonry no face of «Фасад» takes — a pier, a wall's free end, a reveal, a slab's edge over an open corner («Фасад» makes
 // faces of lines of ≥ 3 units, outside only), and every wall's side toward the rooms (the owner, 2026-12-13: «те же слои Фасада (клей,
