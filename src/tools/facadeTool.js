@@ -63,6 +63,20 @@ export class FacadeWork {
       const o = F.Mi ? o0.clone().applyMatrix4(F.Mi) : o0, d = F.Mi ? d0.clone().transformDirection(F.Mi) : d0;
       const nd = d.x * F.nx + d.z * F.nz, c = F.P + F.sg * (off - (this._rec(F)?.bare && off > 0 ? OFF.eps : 0));   // (a bare wall: its coats on the masonry)
       if (Math.abs(nd) < 1e-6 || (only ? false : nd * F.sg > 0)) continue;   // (from the outside)
+      // (a coat on a wall with no insulation: the finger on the masonry itself — the ray meets each piece of the face's region in its own plane,
+      // the nearest piece it falls on (±30 mm) wins. A face of «Фасад» is one rectangle a wall side: over a niche, an annex, an open corner it
+      // stands in front of other masonry, and the finger caught it there — no masonry of its own under the finger, the glue would not go on:
+      // the owner 2026-12-15, «в этих местах и не только не наносится клей» — 361 of 808 open faces of his units)
+      if (coat && !only && F.region?.length && !this._rec(F)?.eps?.length) {
+        const m = MM(30);
+        for (const q of F.region) {
+          const cq = F.P + F.sg * (q.d || 0), tq = (cq - (o.x * F.nx + o.z * F.nz)) / nd; if (tq <= 0) continue;
+          const xq = o.x + d.x * tq, yq = o.y + d.y * tq, zq = o.z + d.z * tq, aq = xq * F.ux + zq * F.uz;
+          if (aq < q[0] - m || aq > q[2] + m || yq < q[1] - m || yq > q[3] + m) continue;
+          if (!best || tq < best.t) best = { F, a: aq, y: yq, t: tq };
+        }
+        continue;
+      }
       const t = (c - (o.x * F.nx + o.z * F.nz)) / nd;
       if (t <= 0) continue;
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, a = x * F.ux + z * F.uz, m = only ? MM(2000) : MM(150);
