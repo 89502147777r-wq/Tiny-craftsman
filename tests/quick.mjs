@@ -3606,6 +3606,70 @@ if (want("2gc")) {
   check('glue on bare walls: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2gm — the owner 2026-12-15 (after 404): «сетка ложится на любую поверхность, где есть клей» — the mesh rolled out on the glue of a bare
+// wall, a pier's / a wall end's own face, a slab's edge (it was drawn «only over the boards»: on a bare wall — nowhere); and «все торцы плит
+// мажутся клеем»: a slab with no masonry at its level (on columns, a cantilever) — its edges in the coat's region too (were left out)
+if (want("2gm")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-house.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 4; k++) window.__tc.simulate(0.05); });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, FA = await import('/src/world/facade.js'), CR = await import('/src/world/coatRegion.js'), C = FA.CELL;
+    const looseMap = FA.looseMeshTex().map, triA = (m) => { const p = m.geometry.attributes.position, ix = m.geometry.index; let A = 0; const v = (i) => [p.getX(i), p.getY(i), p.getZ(i)];
+      const n = ix ? ix.count : p.count; for (let k = 0; k < n; k += 3) { const [a, b, c] = [0, 1, 2].map((d) => v(ix ? ix.getX(k + d) : k + d)), u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; A += Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; } return A; };
+    // (every bare face: its glue over the whole region, one mesh rect over it all) → the loose mesh's area against the glue's
+    const kinds = { wall: [0, 0], own: [0, 0], slab: [0, 0] }, pts = [], gaps = []; let off = 0, n = 0, tris = 0;
+    for (const F of tc.wallView.facadeFaces()) {
+      const R = F.region; if (!R?.length) continue;
+      const set = new Set(); for (const q of R) for (let i = Math.floor(q[0] / C); i * C < q[2]; i++) for (let j = Math.floor(q[1] / C); j * C < q[3]; j++) if (FA.inRegion(F, i * C, j * C, (i + 1) * C, (j + 1) * C)) set.add(FA.ck(i, j));
+      const bb = [Math.min(...R.map((q) => q[0])), Math.min(...R.map((q) => q[1])), Math.max(...R.map((q) => q[2])), Math.max(...R.map((q) => q[3]))].map((v) => +v.toFixed(6));
+      const g = FA.buildFacade(F, { bare: true, glue: FA.runsOf(set), mesh: [bb] }, null, () => null);
+      // (the glue's pieces as drawn: the region cut, run on by its thickness at the masonry's ends — the mesh lies on them)
+      const gp = FA.cellsCut(FA.bareFace(F), set, FA.OFF.glue);
+      let lA = 0; g.updateMatrixWorld(true);
+      g.traverse((m) => { if (!m.isMesh || m.material?.map !== looseMap) return; lA += triA(m); tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+        // (each loose patch's corner: in front of the glue, 2–8 mm off it (its sag), never in the air past the region)
+        const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 7) { n++; const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = x * F.ux + z * F.uz, dn = F.sg * (x * F.nx + z * F.nz) - F.sg * F.P;
+          const qs = gp.filter((r) => a >= r[0] - 0.5 * K && a <= r[2] + 0.5 * K && y >= r[1] - 0.5 * K && y <= r[3] + 0.5 * K), gap = qs.length ? qs.map((q) => (dn - (q.d || 0)) / K).sort((u, v) => Math.abs(u - 8) - Math.abs(v - 8))[0] : NaN;   /* (a vertex on the line between two pieces: the one it lies on) */   /* (F.P: the face's masonry plane, bare) */
+          if (gap >= 3 && gap <= 14) gaps.push(gap - 3); if (!(gap >= 3.3 && gap <= 13.5)) { off++; if (pts.length < 4) pts.push([Math.round(x / K), Math.round(y / K), Math.round(z / K), Math.round(gap)]); } } });
+      const gA = R.reduce((u, r) => u + (r[2] - r[0]) * (r[3] - r[1]), 0), k = F.coatOnly ? (F.y1 - F.y0 < 400 * K ? 'slab' : 'own') : 'wall';
+      kinds[k][0] += gA / K / K / 1e6; kinds[k][1] += lA / K / K / 1e6;
+    }
+    for (const k in kinds) kinds[k] = kinds[k].map((v) => +v.toFixed(2));
+    // (the owner's own glue (7 runs) on a face of «Фасад» 114 mm off the slab's edge, no masonry of its own: drawn over its rectangle — in the
+    // air in front of the edge, a dark band; now nothing, and the brush does not take it)
+    const recs = tc.objects.all('facade'), Fe = tc.wallView.facadeFaces().find((G) => G.region && !G.region.length && FA.recOf(recs, G)?.bare && FA.recOf(recs, G)?.glue?.length);
+    let airA = -1, airBrush = null;
+    if (Fe) { const g = FA.buildFacade(Fe, FA.recOf(recs, Fe), null, () => null); airA = 0; g.traverse((m) => { if (m.isMesh && m.geometry?.attributes?.position) airA += triA(m); }); airA = +(airA / K / K / 1e6).toFixed(3);
+      const und = tc.wallTool.works.facade._under(Fe, FA.recOf(recs, Fe), 'glue'); airBrush = [...FA.cellsOf(FA.recOf(recs, Fe).glue)].some((k) => und(k)); }
+    // (the house's slab edges — square to the axes under walls turned 0,73°: the coat of each point of an edge in front of it by 0–20 mm, not
+    // inside the concrete (was: one flat piece in the masonry's plane, up to 23 mm into the edge at one end — the edge under the open corner bare))
+    let tN = 0, tIn = 0, tMin = 99, tMax = -99; const tEx = [];
+    for (const f of CR.rawFaces(tc).faces.filter((e) => e.slab)) { const tx = -f.n[1], tz = f.n[0]; for (let a = f.a0 + 30 * K; a < f.a1 - 29 * K; a += 100 * K) { const y = (f.y0 + f.y1) / 2, x = f.n[0] * f.d + tx * a, z = f.n[1] * f.d + tz * a;
+      // (the piece over it: the face of its direction whose region holds it, nearest in depth)
+      let best = null; for (const F of tc.wallView.facadeFaces()) { if (!F.region?.length || F.sg * F.nx * f.n[0] + F.sg * F.nz * f.n[1] < 0.999) continue; const fa = x * F.ux + z * F.uz;
+        for (const q of F.region) if (fa >= q[0] - 1e-6 && fa <= q[2] + 1e-6 && y >= q[1] && y <= q[3]) { const g = (F.sg * F.P + (q.d || 0) - F.sg * (x * F.nx + z * F.nz)) / K; if (Math.abs(g) < 60 && (!best || Math.abs(g) < Math.abs(best))) best = g; } }
+      if (best == null) continue; tN++; tMin = Math.min(tMin, best); tMax = Math.max(tMax, best); if (best < -1 || best > 20) { tIn++; if (tEx.length < 4) tEx.push([Math.round(x / K), Math.round(y / K), Math.round(z / K), +best.toFixed(1)]); } } }
+    // (a slab with no masonry at its level: 859 lifted 3 m — on nothing but its props; its edges in the region)
+    const s0 = tc.objects.all('belt').find((b) => b.id === 859), { id, ...cp } = JSON.parse(JSON.stringify(s0)); void id; cp.top = s0.top + 3000 * K;
+    const nb = tc.objects.add({ ...cp, lv: s0.lv ? [...s0.lv] : undefined }); tc.wallView.dirty = true; for (let k = 0; k < 3; k++) tc.simulate(0.05);
+    const edges = (CR.rawFaces ? CR.rawFaces(tc).faces : []).filter((f) => f.slab === nb.id), eLen = edges.reduce((u, f) => u + f.a1 - f.a0, 0) / K;
+    let eN = 0, eCov = 0;
+    for (const f of edges) { const tx = -f.n[1], tz = f.n[0]; for (let a = f.a0 + 50 * K; a < f.a1; a += 100 * K) { const y = (f.y0 + f.y1) / 2, x = f.n[0] * f.d + tx * a, z = f.n[1] * f.d + tz * a; eN++;
+      if (tc.wallView.facadeFaces().some((F) => F.region?.length && Math.abs(F.sg * F.nx - f.n[0]) < 0.03 && Math.abs(F.sg * F.nz - f.n[1]) < 0.03 && F.region.some((q) => { const fa = x * F.ux + z * F.uz; return Math.abs(x * F.nx + z * F.nz - (F.P + F.sg * (q.d || 0))) < 45 * K && fa >= q[0] - 1e-6 && fa <= q[2] + 1e-6 && y >= q[1] && y <= q[3]; }))) eCov++; } }
+    const im = looseMap.image, cx = im.getContext ? im.getContext('2d') : null, px = cx ? cx.getImageData(0, 0, im.width, im.height).data : null; let opq = 0; if (px) for (let i = 3; i < px.length; i += 4) if (px[i] > 127) opq++; const cover = px ? +(opq / (px.length / 4)).toFixed(3) : -1;
+    gaps.sort((p, q) => p - q); const touch = +(gaps.filter((v) => v <= 1).length / Math.max(1, gaps.length) * 100).toFixed(1), med = +(gaps[gaps.length >> 1] ?? -1).toFixed(2);
+    return { kinds, off, n, pts, cover, touch, med, max: +(gaps.at(-1) ?? -1).toFixed(2), tris, eLen: Math.round(eLen), eN, eCov, airA, airBrush, tilt: { n: tN, bad: tIn, min: +tMin.toFixed(1), max: +tMax.toFixed(1), ex: tEx } };
+  });
+  check('mesh on the glue of the bare walls (masonry, piers and wall ends, slab edges): rolled out over ≥ 95 % of the glue of each', ['wall', 'own', 'slab'].every((k) => o.kinds[k][0] > 0.1 && o.kinds[k][1] >= o.kinds[k][0] * 0.95), JSON.stringify(o.kinds));
+  check('…loose on the glue of its own plane (0,3–10,5 mm off it), only on the glue, never in the air', o.n > 100 && o.off === 0, JSON.stringify({ n: o.n, off: o.off, pts: o.pts }));
+  check('…laid on the fresh glue (the realist 405): ≥ 15 % of it touching (≤ 1 mm), the median 2–5 mm, none over 10,5; one strip a row — ≤ 25 thousand triangles on the whole house', o.touch >= 15 && o.med >= 2 && o.med <= 5 && o.max <= 10.5 && o.tris <= 25000, JSON.stringify({ touch: o.touch, med: o.med, max: o.max, tris: o.tris }));
+  check('…the strands (the realist 405: 1–1,2 mm on a 5 mm mesh): 35–45 % of the texture, the rest open — the glue through it', o.cover >= 0.35 && o.cover <= 0.45, JSON.stringify({ cover: o.cover }));
+  check('every slab edge glued: a slab with no masonry at its level (lifted 3 m) — its edges in the region (≥ 99 %)', o.eLen > 10000 && o.eCov >= o.eN * 0.99, JSON.stringify({ eLen: o.eLen, eN: o.eN, eCov: o.eCov }));
+  check('…the slab edges\' coat on them: in front of each point by 0–20 mm (a slab square to the axes, the walls turned 0,73°), not inside the concrete', o.tilt.n > 300 && o.tilt.bad === 0, JSON.stringify(o.tilt));
+  check('…a bare face with no masonry of its own (the owner\'s glue 114 mm off the slab\'s edge): nothing drawn in the air, the brush refuses it', o.airA === 0 && o.airBrush === false, JSON.stringify({ airA: o.airA, airBrush: o.airBrush }));
+  check('mesh on bare walls: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 // 2xp — export (the owner, 2026-12-13: «не могу выгрузить проект, игра вылетает и перезапускается»): the project as one string was 64,5 M
 // characters (~130 MB in the page) plus its copies for packing; now built piece by piece into a Blob (`toBlob`) — the same bytes, the page's
 // heap barely grows; the «buildings» file opens back with every record

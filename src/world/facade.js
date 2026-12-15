@@ -188,11 +188,16 @@ export function meshTex() {
 // the loose mesh (rolled out, not pressed in yet): orange strands, see-through
 export function looseMeshTex() {
   if (TEX.loose) return TEX.loose;
-  const n = 512, c = canvas(n), g = c.getContext('2d');
-  // (strands thick enough that far off — the smaller mip levels — they still hold their alpha: thin
-  // ones fade out under the cut-off and the mesh flickers away at a glancing angle)
-  strands(g, n, () => `rgb(${226 + rnd() * 20},${128 + rnd() * 20},${58 + rnd() * 10})`, 2.6, 0.6);
-  const t = asTex(c); t.anisotropy = 8; printLogo(c, t, { alpha: 0.7, w: 90, dx: 2000, dy: 2000, y0: 26 });
+  // (the realist 405: alkali-resistant facade mesh 5 × 5 mm, a strand 1,0–1,2 mm (flat, impregnated) — 55–65 % open; the warp in pairs
+  // (leno weave) 0,5 mm apart; a dull orange, ~#D27A34 ± 8, some strands darker where wetted by the glue. Far off it stays a thin net:
+  // the material's hashed alpha keeps the mips' coverage, not thick strands — they made a solid rust-red cloth of the whole house)
+  const n = 1024, c = canvas(n), g = c.getContext('2d'), st = n / 100, col = () => { const k = rnd() < 0.18 ? 0.83 : 1, v = (rnd() - 0.5) * 16; return `rgb(${Math.round((210 + v) * k)},${Math.round((122 + v) * k)},${Math.round((52 + v * 0.6) * k)})`; };
+  for (let k = 0; k < 100; k++) {
+    const p = k * st + (rnd() - 0.5) * 0.8;
+    g.strokeStyle = col(); g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, p); g.lineTo(n, p + (rnd() - 0.5) * 0.8); g.stroke();   // weft
+    for (const e of [-0.9, 0.9]) { g.strokeStyle = col(); g.lineWidth = 1.1; g.beginPath(); g.moveTo(p + e, 0); g.lineTo(p + e + (rnd() - 0.5) * 0.8, n); g.stroke(); }   // warp, paired
+  }
+  const t = asTex(c); t.anisotropy = 8; printLogo(c, t, { alpha: 0.7, w: 180, dx: 4000, dy: 4000, y0: 52 });
   return (TEX.loose = { map: t });
 }
 // a smooth wet coat of the plaster (before the float): the colour, the trowel's sweeps
@@ -1258,7 +1263,7 @@ function flashing(group, F) {
 // (a bare wall: its coats on the masonry itself — the cells drawn only over the masonry's region of this face (coatRegion.js), each one
 // that reaches a cell of the region's edge on to it: no coat in the air past an open corner, none missing at an edge, 2026-12-13)
 export function cellsCut(F, set, off) {
-  if (F.bareOf && F.region?.length) return regionCut(F, set, off);
+  if (F.bareOf && F.region) return F.region.length ? regionCut(F, set, off) : [];   // (no masonry of its own: no coat — not in the air over its rectangle)
   const e = ext(F, off), C = CELL * 1.01, out = [];
   for (let r of cellRects(set)) { r = [r[0] - e[0] < C ? Math.min(r[0], e[0]) : r[0], r[1] - e[1] < C ? Math.min(r[1], e[1]) : r[1], e[2] - r[2] < C ? Math.max(r[2], e[2]) : r[2], e[3] - r[3] < C ? Math.max(r[3], e[3]) : r[3]]; out.push(...cutPiece(F, r, off)); }
   return out;
@@ -1413,21 +1418,43 @@ export function buildFacade(F, rec, live, recG = null) {
   const gg = new Geo(); sheetD(gg, F, cellsCut(F, glue, OFF.glue), OFF.glue, F.bareOf ? [1500, 1500] : [500, 500]); add(gg.mesh(F.bareOf ? mat('glueB', () => stdMat(glueBareTex(), {}, 1)) : mat('glue', () => stdMat(glueTex(), {}, 1))));
   const embIn = new Set([...emb].filter((k) => glue.has(k)));
   const gl = new Geo(), under = epsOn(F, rec, recG);
-  for (const r of mesh) for (const q of cutPiece(F, r, OFF.loose)) {
-    // in strips of 100 mm, each off the wall by its sag; the pressed-in cells under it skipped
-    const st = MM(100);
-    for (let y = q[1]; y < q[3] - 1e-7; y += st) for (let a = q[0]; a < q[2] - 1e-7; a += st) {
-      const c = [a, y, Math.min(a + st, q[2]), Math.min(y + st, q[3])], mid = ck(Math.floor((c[0] + c[2]) / 2 / CELL), Math.floor((c[1] + c[3]) / 2 / CELL));
-      { const [mi, mj] = cij(mid); let near = false; for (let di = -1; di <= 1 && !near; di++) for (let dj = -1; dj <= 1 && !near; dj++) near = embIn.has(ck(mi + di, mj + dj)); if (near) continue; }   // (the edge cells: pressed in with their neighbours — no orange strip at a finished edge)
-      // (only over the boards: at a corner a board may stop flush, the mesh does not hang on in the air)
-      const ca = (c[0] + c[2]) / 2, cy = (c[1] + c[3]) / 2;
-      if (!under.some((u) => inR(u, ca, cy))) continue;
-      const sag = MM(2.5 + 2.5 * Math.sin(a / MM(370) + y / MM(530)) * Math.cos(y / MM(290)));
-      sheet(gl, F, [c], OFF.loose + sag, [500, 500], [r[0], r[1]]);
+  // (a bare wall — the masonry, a pier, a wall's end, a slab's edge, a room's side: the mesh lies wherever the glue is, each piece in its own
+  // plane (.d) — not «only over the boards», which left it nowhere on a bare wall: the owner 2026-12-15 «сетка ложится на любую поверхность,
+  // где есть клей»)
+  const gPieces = F.bareOf && F.region?.length ? cellsCut(F, glue, OFF.glue) : null;
+  // (the realist 405: laid on the fresh glue, not hung 3–8 mm off it all over: its top 80 mm caught by the spatula (0,6 mm off the glue),
+  // below it lies on the trowel's ridges — touching them in places, the roll's memory a wave across it every ~400 mm, up to 10 mm off; in
+  // rows 100 mm high, each row's cells run together into one strip (was a 100 × 100 quad each: ~43 thousand triangles on the owner's house),
+  // the depth continuous from row to row)
+  const sagAt = (r, y) => { const t = r[3] - y; if (t <= MM(80)) return MM(0.6); const s = 0.5 + 0.5 * Math.sin(2 * Math.PI * t / MM(400) + r[0] / MM(170)); return MM(Math.min(10, 0.6 + 12 * s * s)); };
+  const looseIn = (r, q, d, keep) => {
+    const st = MM(100), n = [F.sg * F.nx, 0, F.sg * F.nz], uv = (a, y) => [F.ru * (a - r[0]) / MM(500), (y - r[1]) / MM(500)];
+    for (let y = q[1]; y < q[3] - 1e-7; y += st) {
+      const y1 = Math.min(y + st, q[3]), o0 = OFF.glue + sagAt(r, y) + d, o1 = OFF.glue + sagAt(r, y1) + d;
+      let run = null;
+      const flush = () => { if (!run) return; const [a0, a1] = run; geo4(a0, a1); run = null; };
+      const geo4 = (a0, a1) => gl.quad([W(F, a0, y, o0), W(F, a1, y, o0), W(F, a1, y1, o1), W(F, a0, y1, o1)], [uv(a0, y), uv(a1, y), uv(a1, y1), uv(a0, y1)], n);
+      for (let a = q[0]; a < q[2] - 1e-7; a += st) {
+        const c = [a, y, Math.min(a + st, q[2]), y1], [mi, mj] = [Math.floor((c[0] + c[2]) / 2 / CELL), Math.floor((c[1] + c[3]) / 2 / CELL)];
+        // (the edge cells: pressed in with their neighbours — no orange strip at a finished edge)
+        let ok = true; for (let di = -1; di <= 1 && ok; di++) for (let dj = -1; dj <= 1 && ok; dj++) ok = !embIn.has(ck(mi + di, mj + dj));
+        if (ok && keep) ok = keep((c[0] + c[2]) / 2, (c[1] + c[3]) / 2);
+        if (ok) { if (run) run[1] = c[2]; else run = [c[0], c[2]]; } else flush();
+      }
+      flush();
     }
+  };
+  // (a bare wall — the masonry, a pier, a wall's end, a slab's edge, a room's side: the mesh lies wherever the glue is, each piece in its own
+  // plane (.d) — not «only over the boards», which left it nowhere on a bare wall: the owner 2026-12-15 «сетка ложится на любую поверхность,
+  // где есть клей»)
+  if (gPieces) for (const r of mesh) for (const g of gPieces) {
+    const q = [Math.max(r[0], g[0]), Math.max(r[1], g[1]), Math.min(r[2], g[2]), Math.min(r[3], g[3])];
+    if (q[2] - q[0] > 1e-7 && q[3] - q[1] > 1e-7) looseIn(r, q, g.d || 0, null);
   }
+  // (over the boards only: at a corner a board may stop flush, the mesh does not hang on in the air)
+  if (!gPieces) for (const r of mesh) for (const q of cutPiece(F, r, OFF.loose)) looseIn(r, q, 0, (ca, cy) => under.some((u) => inR(u, ca, cy)));
   // (cut out, not blended: a blended sheet is sorted with the coats round it and drops out at some angles)
-  add(gl.mesh(mat('loose', () => { const m = new THREE.MeshStandardMaterial({ map: looseMeshTex().map, alphaTest: 0.12, roughness: 0.7, side: THREE.DoubleSide }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; })));
+  add(gl.mesh(mat('loose', () => { const m = new THREE.MeshStandardMaterial({ map: looseMeshTex().map, alphaHash: true, roughness: 0.55, side: THREE.DoubleSide });   /* (hashed: far off the mesh is ~40 % strands over the glue, not a solid orange cloth — the realist 405) */ m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; })));
   const meshCells = new Set([...embIn].filter((k) => { const [i, j] = cij(k), a = (i + 0.5) * CELL, y = (j + 0.5) * CELL; return mesh.some((r) => inR(r, a, y)); }));
   const gm = new Geo(); sheetD(gm, F, cellsCut(F, meshCells, OFF.emb), OFF.emb, [500, 500]); add(gm.mesh(mat('emb', () => stdMat(meshTex(), {}, 2))));
   // the plaster: wet (smooth, the colour) → floated (its texture, the way the float went)
