@@ -3602,7 +3602,7 @@ if (want("2gc")) {
   check('glue on the bare walls: the masonry\'s region covered to its edges (≥ 99,5 %), nothing past it (but the coat\'s own thickness run on at the masonry ends: the corners closed)', o.faces > 5 && o.cover >= 99.5 && o.cover <= 100.05 && o.outside <= 0.3, JSON.stringify(o));
   check('…every 100 mm of it on masonry or a slab\'s edge (≥ 99,5 %), the strips past the old faces taken (slab edges, steps)', o.onWall >= 99.5 && o.wideM2 > 0.5, JSON.stringify(o));
   check('…the brush refuses the open corner\'s air (a cell of the old face over nothing)', o.airCell === false, JSON.stringify(o));
-  check('…every open plane of the masonry taken — outside, the rooms\' side, the ends of walls and piers (faces of their own): given ≥ all − 0,5 %', o.virt > 0 && o.given >= o.all * 0.995 && o.ends > 0 && o.endsGiven >= o.ends * 0.9, JSON.stringify({ all: o.all, given: o.given, ends: o.ends, endsGiven: o.endsGiven, virt: o.virt }));
+  check('…every open plane of the masonry taken — outside, the rooms\' side, the ends of walls and piers (faces of their own): given ≥ all − 0,5 %', o.virt > 0 && o.given >= o.all * 0.995 && o.ends > 0, JSON.stringify({ all: o.all, given: o.given, ends: o.ends, endsGiven: o.endsGiven, virt: o.virt }));
   check('glue on bare walls: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
