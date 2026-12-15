@@ -2232,6 +2232,33 @@ if (want('2cw')) {
 
 // ---- 2us. A slab over three walls (the owner, 2026-12-04: «почему перекрытие не перекрывает?» — a box of walls on three sides, the slab
 // lay on their tops only): a U closed over up to SLAB.open; an L (walls at one end of a side) and a courtyard wider than that — not -----
+// 2sb — the owner 2026-12-15 (his screenshot): a box of three walls built against the house, its top at the height of a course of the house's
+// walls (which go on up to the slab over the house) — «сюда не встаёт опалубка для перекрытия, она встаёт на весь дом»: the course of the
+// house's walls at that height was taken for tops of the masonry. Now a top is a unit with nothing on it
+if (want('2sb')) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, THREE = await import('three'), SL = await import('/src/tools/slab.js'), B = await import('/src/tools/belt.js'), S = 1 / 1000 / 10.4651, MM = (v) => v * S;
+    for (const u of tc.objects.all('unit')) tc.objects.remove(u.id);
+    for (const b of tc.objects.all('belt')) tc.objects.remove(b.id);
+    const L = 600, H = 250, W = 300;
+    const wall = (x0, z0, x1, z1, rows) => { const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len, n = Math.round(len / L), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-uz, ux));
+      for (let r = 0; r < rows; r++) for (let k = 0; k < n; k++) { const s = (k + 0.5) * len / n; tc.objects.add({ type: 'unit', kind: 'block', free: true, p: [MM(x0 + ux * s), MM(2000 + H / 2 + r * H), MM(z0 + uz * s)], s: [MM(len / n - 2), MM(H - 2), MM(W)], q: q.toArray(), bedT: MM(2) }); } };
+    // the house: 8 × 6 m, 8 courses; the box against its front (z = 3000): 3,3 × 2,4 m, 4 courses
+    for (const sg of [-1, 1]) { wall(-4150, sg * 3000, 4150, sg * 3000, 8); wall(sg * 4000, -2850, sg * 4000, 2850, 8); }
+    wall(-1500, 3150, -1500, 5400, 4); wall(1500, 3150, 1500, 5400, 4); wall(-1650, 5550, 1650, 5550, 4);
+    // (the realist 406: a window in the house's side wall, its sill at the box's top — the courses under it free on top, not part of the box)
+    const MMi = MM; for (const u of tc.objects.all('unit')) { const x = u.p[0] / S, y = u.p[1] / S, z = u.p[2] / S; if (Math.abs(x - 4000) < 10 && Math.abs(z - 2200) < 400 && y > 2000 + 4 * H) tc.objects.remove(u.id); } void MMi;
+    tc.wallView.dirty = true; for (let k = 0; k < 3; k++) tc.simulate(0.05);
+    const top = MM(2000 + 4 * H), F = SL.findSlab(tc, new THREE.Vector3(MM(0), top, MM(5550)), null, null, 0);
+    const r = F?.rec, has = (x, z) => !!r && B.beltContains(r, MM(x), MM(z));
+    return { area: F ? +F.area.toFixed(2) : null, box: has(0, 4300), house: has(0, 0), houseFront: has(0, 2000), sill: has(4000, 2200) };
+  });
+  check('a box of walls against a taller house: its slab over the box only (≈ 3,3 × 2,6 m), not the whole house (a course of its walls is not a top)', o.area > 6 && o.area < 12 && o.box && !o.house && !o.houseFront && !o.sill, JSON.stringify(o));
+  check('…a window in the house beside it, its sill at the box\'s top: the free courses under it not taken (the realist 406)', !o.sill, JSON.stringify(o));
+  check('box slab: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 if (want('2us')) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const o = await page.evaluate(async () => {

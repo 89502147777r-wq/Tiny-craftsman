@@ -88,6 +88,46 @@ export function beltsOverlap(a, b) {
 }
 
 // The ring on the top course under the finger: { rec (a belt without id), n cells } or null
+// the tops of the masonry at a level T (±15 mm): the units with nothing laid on them — not a course of a wall that goes on up (the owner
+// 2026-12-15: a box of walls by the house, its top at the height of a course of the house's walls — the slab's formwork took the whole
+// house: every unit of that course was «a top»). On: a unit whose bed is at its top and whose plan overlaps it by over 20 mm each way
+export function openTops(boxes, T, extra = []) {
+  const lv = [...boxes, ...extra].filter((b) => Math.abs(b.top - T) < MM(15)), on = boxes.filter((o) => o.bot - (o.u?.bedT ?? 0) > T - MM(20) && o.bot - (o.u?.bedT ?? 0) < T + MM(40));
+  if (!on.length) return lv;
+  const ext = (o, ax, az) => Math.abs(o.hl * (o.ux * ax + o.uz * az)) + Math.abs(o.hw * (-o.uz * ax + o.ux * az));
+  return lv.filter((b) => !on.some((o) => {
+    const dx = o.x - b.x, dz = o.z - b.z;
+    return Math.abs(dx * b.ux + dz * b.uz) < b.hl + ext(o, b.ux, b.uz) - MM(20) && Math.abs(-dx * b.uz + dz * b.ux) < b.hw + ext(o, -b.uz, b.ux) - MM(20);
+  }));
+}
+// the tops joined to `from` by masonry at their level (the next within 30 mm): not every free top at that height — the course under a
+// window of the house beside a lower annex, a step left in a wall (the realist 406)
+export function linked(tops, from, gap = MM(30)) {
+  const near = (a, b) => { const dx = b.x - a.x, dz = b.z - a.z, ext = (o, ax, az) => Math.abs(o.hl * (o.ux * ax + o.uz * az)) + Math.abs(o.hw * (-o.uz * ax + o.ux * az));
+    return Math.abs(dx * a.ux + dz * a.uz) <= a.hl + ext(b, a.ux, a.uz) + gap && Math.abs(-dx * a.uz + dz * a.ux) <= a.hw + ext(b, -a.uz, a.ux) + gap; };
+  const start = tops.includes(from) ? from : tops.find((b) => near(b, from)); if (!start) return tops;
+  const seen = new Set([start]), st = [start];
+  while (st.length) { const a = st.pop(); for (const b of tops) if (!seen.has(b) && near(a, b)) { seen.add(b); st.push(b); } }
+  return [...seen];
+}
+// the free tops at T without the courses under an opening of a taller wall (a window's sill, a door's threshold course): a straight run of
+// them with masonry rising over T at both its ends (the jambs) — a piece of its own only when it is not between two (a pier, an L-corner, the
+// annex's wall that ends on the house: one end) — the realist 406: the courses under the house's window beside the annex went into its slab
+export function dropSills(all, tops, T) {
+  const left = new Set(tops), out = [];
+  while (left.size) {
+    const a = left.values().next().value, comp = linked([...left], a); for (const b of comp) left.delete(b);
+    const par = comp.every((b) => Math.abs(Math.sin(b.yaw - a.yaw)) < 0.05 && Math.abs(-(b.x - a.x) * a.uz + (b.z - a.z) * a.ux) < a.hw);
+    if (par) {
+      const s = comp.map((b) => (b.x - a.x) * a.ux + (b.z - a.z) * a.uz), lo = Math.min(...comp.map((b, k) => s[k] - b.hl)), hi = Math.max(...comp.map((b, k) => s[k] + b.hl));
+      const risesAt = (e) => all.some((q) => q.top > T + MM(50) && q.bot < T + MM(5) && !comp.includes(q) && (() => { const dx = q.x - a.x, dz = q.z - a.z, qs = dx * a.ux + dz * a.uz, qt = -dx * a.uz + dz * a.ux, ext = Math.abs(q.hl * (q.ux * a.ux + q.uz * a.uz)) + Math.abs(q.hw * (-q.uz * a.ux + q.ux * a.uz));
+        return Math.abs(qt) < a.hw && Math.abs(qs - e) < ext + MM(30); })());
+      if (risesAt(lo) && risesAt(hi)) continue;
+    }
+    out.push(...comp);
+  }
+  return out;
+}
 export function findBelt(app, p, screen, finger) {
   const boxes = unitBoxes(app).filter((b) => b.u.kind !== 'prop');
   // the top under the finger
@@ -108,7 +148,10 @@ export function findBelt(app, p, screen, finger) {
     const L = b.ni * b.c, W = b.nj * b.c, [x, z] = toWorld(b, L / 2, W / 2), yaw = Math.atan2(-b.u[1], b.u[0]);
     return { x, z, ux: b.u[0], uz: b.u[1], hl: L / 2, hw: W / 2, bot: b.top, top: b.top + b.H, yaw };
   });
-  const tops = [...boxes, ...cast].filter((b) => Math.abs(b.top - T) < MM(15) && Math.abs(Math.sin(2 * (b.yaw - pick.yaw))) < 0.05);
+  // (not linked to the piece under the finger only: a beam spans between separate piers up to 6 m — but not over the courses under an opening
+  // of a taller wall: dropSills, unless the finger is on one of them)
+  const free = openTops(boxes, T, cast), kept = dropSills(boxes, free, T);
+  const tops = (kept.includes(pick) ? kept : free).filter((b) => Math.abs(Math.sin(2 * (b.yaw - pick.yaw))) < 0.05);
   // the frame: the walls' directions; its origin at the lowest corner of them all
   const fr = (b) => { const s = b.x * ux + b.z * uz, t = -b.x * uz + b.z * ux, par = Math.abs(Math.cos(b.yaw - pick.yaw)) > 0.7; return { s, t, hs: par ? b.hl : b.hw, ht: par ? b.hw : b.hl }; };
   const F = tops.map(fr);
