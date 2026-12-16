@@ -183,5 +183,16 @@ export async function buildRoom(scene) {
   const radG = gl.scene; radG.position.set(0, rad.y0, rad.z);
   radG.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) { o.material.roughness = 0.38; o.material.color?.setHex(0xfffbf4); o.material.envMap = env; o.material.envMapIntensity = 0.15; o.material.userData.env = 0.15; M.radiator = o.material; } } });
   root.add(radG);
-  return { root, M, glassRects, radiator: radG, outside };
+  // ---- the sill's grille (white plastic, 80 × 900, transverse ribs 3 mm every 9 mm — 55–65 % open, the realist), over a slot cut
+  // through the sill: the slot's dark depth seen between its ribs
+  const grille = new THREE.Group(); grille.visible = false; root.add(grille);
+  { const g = W.grille, y = sill.top, gm = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.4 });
+    gm.envMap = scene.userData.env; gm.envMapIntensity = 0.25;
+    const rim = ring(-g.len / 2, -g.w / 2, g.len / 2, g.w / 2, 0.008, 0, 0.004, gm, 0.002); rim.rotation.x = -Math.PI / 2; rim.position.set(0, y, g.z); grille.add(rim);
+    const inner = g.len - 0.016, n = Math.floor(inner / 0.009);
+    const rib = new THREE.InstancedMesh(new THREE.BoxGeometry(0.003, 0.006, g.w - 0.014), gm, n);
+    const mx = new THREE.Matrix4(); for (let i = 0; i < n; i++) { mx.makeTranslation(-inner / 2 + (i + 0.5) * inner / n, y + 0.001, g.z); rib.setMatrixAt(i, mx); }
+    rib.castShadow = true; grille.add(rib);
+    const slot = new THREE.Mesh(new THREE.PlaneGeometry(inner, g.w - 0.016), new THREE.MeshBasicMaterial({ color: 0x1a1816 })); slot.rotation.x = -Math.PI / 2; slot.position.set(0, y + 0.0004, g.z); grille.add(slot); }
+  return { root, M, glassRects, radiator: radG, outside, grille };
 }

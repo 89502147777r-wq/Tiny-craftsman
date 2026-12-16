@@ -24,7 +24,7 @@ export function makeDecal({ px = [256, 256], size, order, seed = 1, kind = 'moul
     if (kind === 'mould') {
       // colonies: round dots whose centres come first, merging as the threshold passes; a fine speckle round them
       const col = n(mx * 160, my * 160, 3), blob = n(mx * 45, my * 45, 4), speck = n2(mx * 900, my * 900, 2);
-      const o = order(u, v); f = o * 0.7 + (1 - blob) * 0.26 + (1 - col) * 0.12 - (speck > 0.74 ? 0.1 : 0) + Math.max(0, o - 0.7) * 1.5;   // (past 70 % of its reach: never)
+      const o = order(u, v); f = o * 0.6 + (1 - blob) * 0.4 + (1 - col) * 0.14 - (speck > 0.74 ? 0.1 : 0) + Math.max(0, o - 0.7) * 1.5;   // (past 70 % of its reach: never)
       const k = 0.11 + 0.12 * n2(mx * 60, my * 60, 3);   // (#1d1f1a … #3a3d33, a touch greener at the edges)
       r = k * 255; g = (k + 0.012) * 255; b = (k - 0.01) * 255;
     } else {   // water: puddles from where it drips, joining along the frame
@@ -64,7 +64,7 @@ export function buildStains(scene, W, rects, env) {
     for (const side of [-1, 1]) {
       const L = 0.16, x0 = side < 0 ? r.x0 - bw : r.x1 + bw - L, cx = x0 + L / 2;
       const ord = (u, v) => { const uu = side < 0 ? u : 1 - u, ax = uu * L, ay = v * L;
-        const onBead = ax < bw || ay < bw ? 1 : 0; return onBead ? clamp01(Math.hypot(ax, ay) / L * 1.1) : 1; };
+        const onBead = ax < bw || ay < bw ? 1 : 0; return onBead ? clamp01(Math.hypot(ax, ay) / L * 1.5) : 1; };
       const d = dec(L, L, ord, seed++);
       mould.push(plane(L, L, mouldMat(d), [cx, r.y0 - bw + L / 2, W.bead.z1 + 0.0008]));
       const og = (u, v) => { const uu = side < 0 ? u : 1 - u, ax = uu * L, ay = v * L; return ax < 0.012 || ay < 0.012 ? clamp01(Math.hypot(ax, ay) / L * 1.2 + 0.08) : 1; };
