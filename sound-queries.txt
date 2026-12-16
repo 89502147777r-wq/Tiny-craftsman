@@ -1,7 +1,7 @@
-drip|single water drip drop
-drip2|water drop falling on plastic
-drip3|condensation drip window
-tick|radiator ticking expansion
-tick2|heating pipe click expansion metal
-snap|plastic snap click fit
-snap2|plastic clip click in place
+tick|radiator
+tick2|radiator click
+tick3|metal tick
+tick4|metal expansion
+snap|snap plastic
+snap2|plastic click
+snap3|click snap
