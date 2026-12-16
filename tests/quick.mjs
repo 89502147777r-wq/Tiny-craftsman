@@ -4669,50 +4669,53 @@ if (want("2z")) {
   check('frogs: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
-// ---- 2rz. «Разрез: потеют окна» (docs/ideas/razrez.md; the owner 2026-12-16): its own page; the two takes on the same camera and the
-// same clock (he cuts them together); the loop closes (the last frame = the first: the rewind, the arrows' and the snow's patterns);
-// the story — the glass wet and mouldy after the month, dry and clean after the grille; the right take dry all through; the sounds there ----
+// ---- 2rz. «Разрез: потеют окна» (docs/ideas/razrez.md): its own page, one film (the owner 2026-12-16 after build 412: «очень плохо —
+// ракурсы, смена суток, анимация»): the camera and the light change smoothly (every frame checked — no jump, no flicker of day and
+// night); the story's states (fogged and mouldy before the grille, still fogged while it goes in, dry and clean after); the grille
+// comes down; drying in hours; no rising arrow blue; the record button; no errors; its sounds; the page deployed ----
 if (want("2rz")) {
   const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const errors = [], T = [0.2, 1.9, 4.5, 7.9, 10.6, 12.1, 14.5, 15.5], runs = {};
-  for (const take of ['wrong', 'right']) {
-    const page = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 })).newPage();
-    page.on('pageerror', (e) => errors.push(take + ': ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(take + ': ' + m.text()); });
-    await page.goto(`${base}razrez.html?offline=1&dpr=1&take=${take}`);
-    await page.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
-    runs[take] = await page.evaluate((T) => { const z = window.__rz, r = (v) => +v.toFixed(4), snap = (t) => { z.film(t); const c = z.camera, S = z.state.film;
-      return { t, cam: [...c.position.toArray(), c.fov].map(r), hour: r(S.hour % 24), wet: r(S.dew.wetness * (1 - (S.dew.dry || 0))), mould: r(S.stain.mould || 0), grille: S.grille, mix: r(S.mix), air: r(S.airA) }; };
-      const o = { at: T.map(snap), first: snap(0.2), loop: snap(16.2) };
-      // (the arrows' pattern a whole number of repeats in the loop)
-      o.arrows = [...z.air.streams.wrong, ...z.air.streams.right].map((st) => r(st.u.uV.value * 16 / st.u.uSp.value));
-      // (the realist's checks: the grille comes down — 9,85 s high, 10,4 s seated; the haze dried within ~2 h of the grille (dry > 0,9 by
-      // the clock's +2 h), the bead's water and the puddles later, the ice last; no rising arrow blue)
-      z.film(9.85); o.gHi = r(z.room.grille.position.y); z.film(10.4); o.gSeat = r(z.room.grille.position.y);
-      const at = (t) => { z.film(t); const S = z.state.film; return { h: S.hour, dry: S.dew.dry, roll: S.stain.roll, puddle: S.stain.puddle, ice: S.dew.ice }; };
-      o.dryAt2h = [11.7, 11.8].map(at); o.order = [11.75, 12.1, 12.5, 12.3].map(at);
-      o.blueUp = [...z.air.streams.wrong, ...z.air.streams.right].filter((st) => [st.u.uC0, st.u.uC1, st.u.uC2, st.u.uC3].some((c) => c.value.b > c.value.r)).length;
-      const gl = z.renderer.getContext(); o.programs = z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length;
-      return o; }, T);
-    await page.close();
-  }
-  const W = runs.wrong, R = runs.right, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  check('razrez: the two takes — the same camera and the same time of day at every beat', W.at.every((a, i) => same(a.cam, R.at[i].cam) && a.hour === R.at[i].hour), JSON.stringify(W.at.map((a, i) => [a.t, a.cam, R.at[i].cam].join(' '))).slice(0, 600));
-  check('razrez: the loop closes — 16,2 s is 0,2 s (camera, clock, dew, mould, grille, arrows)', same({ ...W.first, t: 0 }, { ...W.loop, t: 0 }) && same({ ...R.first, t: 0 }, { ...R.loop, t: 0 }), JSON.stringify([W.first, W.loop]));
-  check('razrez: the arrows\' pattern repeats a whole number of times in the loop', [...W.arrows, ...R.arrows].every((k) => Math.abs(k - Math.round(k)) < 1e-3 && k >= 1), JSON.stringify(W.arrows));
-  const at = (run, t) => run.at.find((a) => a.t === t);
-  check('razrez: the story — after the month the glass wet and mouldy, the arrows under the sill; after the grille dry, clean, the arrows up the glass',
-    at(W, 7.9).wet > 0.95 && at(W, 7.9).mould > 0.9 && at(W, 7.9).grille === 0 && at(W, 14.5).wet < 0.02 && at(W, 14.5).mould < 0.02 && at(W, 14.5).grille === 1 && at(W, 14.5).mix === 1, JSON.stringify(W.at));
-  check('razrez: the right take — the grille in all through, the glass dry, no mould', R.at.every((a) => a.grille === 1 && a.wet === 0 && a.mould === 0), JSON.stringify(R.at));
-  check('razrez: the grille comes down into the sill (9,85 s > 100 mm up) and seats (10,4 s: 0)', W.gHi > 0.1 && Math.abs(W.gSeat) < 0.0005, `${W.gHi} ${W.gSeat}`);
-  { const [a, b, c, d] = W.order; check('razrez: drying in hours — the haze by +2 h, then the bead\'s water, the puddles, the ice last (the realist)',
-    W.dryAt2h[0].dry > 0.9 && W.dryAt2h[0].h <= 134.01 && a.roll > 0.5 && b.roll < 0.05 && b.puddle > 0.5 && c.puddle < 0.05 && d.ice < 0.05 && a.ice > 0.5, JSON.stringify([W.dryAt2h, W.order])); }
+  const errors = [];
+  const page = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 })).newPage();
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`${base}razrez.html?offline=1&dpr=1`);
+  await page.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
+  const W = await page.evaluate(async () => { const z = window.__rz, r = (v) => +v.toFixed(4), D = z.DUR, { stateAt } = await import('/src/razrez/film.js');
+    const o = { D };
+    // (every 1/30 s: the camera's step and its change, the light's step)
+    let prev = null, prevStep = 0; o.maxStep = 0; o.maxJerk = 0; o.maxDay = 0;
+    for (let i = 0; i <= D * 30; i++) { const S = stateAt(i / 30), p = S.cam.pos, at = S.cam.at;
+      if (prev) { const st = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]) + Math.hypot(at[0] - prev.at[0], at[1] - prev.at[1], at[2] - prev.at[2]);
+        o.maxStep = Math.max(o.maxStep, st); o.maxJerk = Math.max(o.maxJerk, Math.abs(st - prevStep)); prevStep = st; o.maxDay = Math.max(o.maxDay, Math.abs(S.day - prev.day)); }
+      prev = { p, at, day: S.day }; }
+    const at = (t) => { z.film(t); const S = z.state.film; return { t, wet: r(S.dew.wetness * (1 - (S.dew.dry || 0))), mould: r(S.stain.mould || 0), grille: S.grille, mix: r(S.mix), dry: S.dew.dry, roll: S.stain.roll, puddle: S.stain.puddle, ice: S.dew.ice, gy: r(z.room.grille.position.y) }; };
+    o.s = [10.5, 14.0, 13.65, 14.3, 17.6, 17.8, 18.3, 19.0, 20.8].map(at);
+    o.blueUp = [...z.air.streams.wrong, ...z.air.streams.right].filter((st) => [st.u.uC0, st.u.uC1, st.u.uC2, st.u.uC3].some((c) => c.value.b > c.value.r)).length;
+    o.programs = z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length;
+    return o; });
+  await page.close();
+  const L = await (await (await browser.newContext({ viewport: { width: 393, height: 852 } })).newPage());
+  await L.goto(`${base}razrez.html`); await L.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
+  const btn = await L.evaluate(() => [...document.querySelectorAll('#rz-ui button')].filter((b) => b.offsetParent).map((b) => b.dataset.act));   // (shown — build 413's buttons never were)
+  check('razrez: one film with a «record the video» button (no wrong / right takes)', btn.includes('record') && btn.length === 2, JSON.stringify(btn));
+  const [b4, mid, drop, seat, d1, d2, d3, d4, end] = W.s;
+  check('razrez: the camera moves smoothly — ≤ 6 cm a frame at 30 fps, no jerk (its step changes ≤ 1 cm a frame)', W.maxStep < 0.06 && W.maxJerk < 0.01, `${W.maxStep.toFixed(4)} ${W.maxJerk.toFixed(4)}`);
+  check('razrez: day and night change gently — ≤ 5 % a frame (≥ 1,2 s a change), no flicker', W.maxDay <= 0.05, W.maxDay.toFixed(4));
+  check('razrez: the story — fogged and mouldy before the grille, still fogged while it goes in; dry, clean, the air through the grille at the end',
+    b4.wet > 0.95 && b4.mould > 0.9 && b4.grille === 0 && mid.wet > 0.95 && end.wet < 0.02 && end.mould < 0.02 && end.grille === 1 && end.mix === 1, JSON.stringify(W.s));
+  check('razrez: the grille comes down into the sill (13,65 s > 100 mm up) and seats (14,3 s: 0)', drop.gy > 0.1 && Math.abs(seat.gy) < 0.0005, `${drop.gy} ${seat.gy}`);
+  check('razrez: drying — the haze first, then the ice, the bead\'s water, the puddles (the realist)', d1.dry > 0.9 && d2.ice < 0.05 && d3.roll < 0.05 && d4.puddle < 0.05 && d1.roll > 0.5, JSON.stringify([d1, d2, d3, d4]));
   check('razrez: no rising arrow is blue (warm air is warmer than the room)', W.blueUp === 0, W.blueUp);
-  check('razrez: no shader failed, no errors', W.programs === 0 && R.programs === 0 && errors.length === 0, errors.slice(0, 3).join(' | '));
-  const snd = ['wind-0', 'snap-0', 'rewind-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
+  check('razrez: no shader failed, no errors', W.programs === 0 && errors.length === 0, errors.slice(0, 3).join(' | '));
+  // (twice code fell into a line's end comment — `… // (why) S.grilleDrop = …`, `… // (why) sky.shadow.bias = …` — and silently did
+  // nothing: no statement may follow a comment's closing parenthesis in the scene's code)
+  { const bad = []; for (const f of fs.readdirSync(path.join(root, 'src/razrez'))) fs.readFileSync(path.join(root, 'src/razrez', f), 'utf8').split('\n').forEach((l, i) => { if (/\/\/[^'"`]*\) *[A-Za-z_][A-Za-z_.]* *(=|\()/.test(l) && !/^\s*\/\//.test(l)) bad.push(`${f}:${i + 1}`); });
+    check('razrez: no code swallowed by an end-of-line comment', bad.length === 0, bad.join(' ')); }
   // (the owner 2026-12-16, build 412: the page 404 on the site — Pages copies only the listed root files; every page at the root must be in it)
   { const yml = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8'), cp = (yml.match(/cp -r ([^\n]+) _site\//) || [])[1] || '';
     const pages = fs.readdirSync(root).filter((f) => f.endsWith('.html')), miss = pages.filter((f) => !cp.split(/\s+/).includes(f));
     check('razrez: every page at the root is deployed to the site (pages.yml copies it)', miss.length === 0, `missing: ${miss.join(',')} — cp: ${cp}`); }
+  const snd = ['wind-0', 'snap-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
   check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
   await browser.close();
 }

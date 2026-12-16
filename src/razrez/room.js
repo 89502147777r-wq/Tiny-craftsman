@@ -118,13 +118,16 @@ export async function buildRoom(scene) {
       const h2 = new THREE.Path(); h2.moveTo(-ex, win.y0 - 0.02); h2.lineTo(-ex, win.y1 + 0.02); h2.lineTo(ex, win.y1 + 0.02); h2.lineTo(ex, win.y0 - 0.02); h2.lineTo(-ex, win.y0 - 0.02); s2.holes.push(h2);
       const m2 = new THREE.Mesh(new THREE.ShapeGeometry(s2), M.outer); m2.position.z = oz; m2.rotation.y = Math.PI; m2.scale.x = -1; root.add(m2); }
     // the left wall (the room's corner), the floor, the ceiling
-    const lw = metreUV(new THREE.PlaneGeometry(5, wall.h), 'z', 'y'); const lm = new THREE.Mesh(lw, M.plaster); lm.rotation.y = Math.PI / 2; lm.position.set(wall.x0, wall.h / 2, 2.5); lm.receiveShadow = true; root.add(lm);
-    const fg = new THREE.PlaneGeometry(wall.x1 - wall.x0, 5); fg.rotateX(-Math.PI / 2); fg.translate((wall.x0 + wall.x1) / 2, 0, 2.5); metreUV(fg, 'x', 'z');
+    const D = 6.5;   // (the room's depth: the far shot stands inside it — a closed room, no street seen past a missing wall)
+    const lw = metreUV(new THREE.PlaneGeometry(D, wall.h), 'z', 'y'); const lm = new THREE.Mesh(lw, M.plaster); lm.rotation.y = Math.PI / 2; lm.position.set(wall.x0, wall.h / 2, D / 2); lm.receiveShadow = true; root.add(lm);
+    const rw = metreUV(new THREE.PlaneGeometry(D, wall.h), 'z', 'y'); const rm = new THREE.Mesh(rw, M.plaster); rm.rotation.y = -Math.PI / 2; rm.position.set(wall.x1, wall.h / 2, D / 2); rm.receiveShadow = true; root.add(rm);
+    const bw = metreUV(new THREE.PlaneGeometry(wall.x1 - wall.x0, wall.h)); const bm = new THREE.Mesh(bw, M.plaster); bm.rotation.y = Math.PI; bm.position.set((wall.x0 + wall.x1) / 2, wall.h / 2, D); root.add(bm);
+    const fg = new THREE.PlaneGeometry(wall.x1 - wall.x0, D); fg.rotateX(-Math.PI / 2); fg.translate((wall.x0 + wall.x1) / 2, 0, D / 2); metreUV(fg, 'x', 'z');
     const fm = new THREE.Mesh(fg, M.floor); fm.receiveShadow = true; root.add(fm);
-    const cg = new THREE.PlaneGeometry(wall.x1 - wall.x0, 5); cg.rotateX(Math.PI / 2); cg.translate((wall.x0 + wall.x1) / 2, wall.h, 2.5); root.add(new THREE.Mesh(cg, M.ceil));
+    const cg = new THREE.PlaneGeometry(wall.x1 - wall.x0, D); cg.rotateX(Math.PI / 2); cg.translate((wall.x0 + wall.x1) / 2, wall.h, D / 2); root.add(new THREE.Mesh(cg, M.ceil));
     // the skirting: 60 × 16 mm along both walls
     for (const [a, b] of [[wall.x0, -nx], [nx, wall.x1]]) { const sk1 = new THREE.Mesh(rbox(b - a, 0.06, 0.016, 0.003), M.skirt); sk1.position.set((a + b) / 2, 0.03, 0.008); root.add(sk1); }
-    const sk2 = new THREE.Mesh(rbox(5, 0.06, 0.016, 0.003), M.skirt); sk2.rotation.y = Math.PI / 2; sk2.position.set(wall.x0 + 0.008, 0.03, 2.5); root.add(sk2);
+    for (const [x, sx] of [[wall.x0 + 0.008, 1], [wall.x1 - 0.008, -1]]) { const sk2 = new THREE.Mesh(rbox(D, 0.06, 0.016, 0.003), M.skirt); sk2.rotation.y = Math.PI / 2; sk2.position.set(x, 0.03, D / 2); root.add(sk2); }
   }
 
   // ---- the window
