@@ -25,8 +25,12 @@ function hourAt(t) {
   if (t < 7.5) return 32 + 96 * ((t - 5) / 2.5);              // the month: four days and nights seen (~4 cycles in 2,5 s — docs/films.md §9)
   if (t < 8.3) return 128 + 4 * seg(t, 7.5, 8.3);            // → noon: the work by daylight
   if (t < 11) return 132;
-  if (t < 12.5) return 132 + 24 * ((t - 11) / 1.5);           // the first day with the grille, in hours
-  if (t < 14) return 156 + 72 * ((t - 12.5) / 1.5);           // then days (two weeks — three cycles seen)
+  // after the grille the clock goes slow at first (the realist: the haze goes in 20–60 min, the bead's water in 2–6 h, the puddles in
+  // 6–12 h — not «a day» for the haze): noon → 14:00 → dusk 18:00 → midnight, then days for the mould
+  if (t < 11.8) return 132 + 2 * ((t - 11) / 0.8);
+  if (t < 12.1) return 134 + 4 * ((t - 11.8) / 0.3);
+  if (t < 12.5) return 138 + 6 * ((t - 12.1) / 0.4);
+  if (t < 14) return 144 + 84 * ((t - 12.5) / 1.5);           // then days (two weeks for the mould — three and a half cycles seen)
   return 228;
 }
 
@@ -58,15 +62,20 @@ function core(t, take) {
   // ---- the story
   // the grille (the owner 2026-12-16: not the whole fitting — the film is not about it): it comes down into the sill and seats with a click
   const fixed = t >= 10.4;
-  S.grille = t >= 9.8 ? 1 : 0; S.slot = t >= 9.6 ? 1 : 0;   // (the slot in the sill first, then the grille into it) S.grilleDrop = 1 - seg(t, 9.8, 10.4); S.click = fixed;
+  // (the slot in the sill first, then the grille into it: down 140 mm with growing speed 9,8–10,3, the last 2–3 mm into the groove in a
+  // frame or two, the click on that frame — 10,4)
+  S.grille = t >= 9.8 ? 1 : 0; S.slot = t >= 9.6 ? 1 : 0;
+  S.grilleDrop = t >= 10.4 ? 0 : t >= 10.3 ? 0.02 : 0.02 + 0.98 * (1 - Math.pow(cl((t - 9.8) / 0.5), 2)); S.click = fixed;
   S.mix = fixed ? seg(t, 10.5, 11.1) : 0;
   const wet = seg(t, 3.0, 5.0), age = t < 5 ? 0.35 * seg(t, 3, 5) : 0.35 + 0.65 * cl((t - 5) / 2.5);
   // after the grille: the haze goes in tens of minutes, the drops shrink where they sit, the frame in hours, the puddles in 6–12 h
   // (the realist) — here over the first day, gently; the mould greys and shrinks from its edges over the two weeks
-  const dry = fixed ? seg(t, 11.2, 12.6) : 0;
-  S.dew = { wetness: wet, age, dry, ice: seg(t, 5.0, 6.5) * (1 - seg(t, 11.0, 11.6)) };
+  // the haze and the drops 11,1–11,7 (the first ~1,5 h), in the order the jet reaches; the bead's water 11,8–12,1 (2–6 h); the puddles
+  // 12,1–12,5 (6–12 h); the ice last — it shrinks into its corner 11,9–12,3 (the coldest spot; a lens of water left on it a moment)
+  const dry = fixed ? cl((t - 11.1) / 0.6) : 0;
+  S.dew = { wetness: wet, age, dry, ice: seg(t, 5.0, 6.5) * (1 - seg(t, 11.9, 12.3)) };
   const mould = seg(t, 5.8, 7.5) * (1 - seg(t, 12.8, 14.2)), grey = seg(t, 12.6, 13.8);
-  S.stain = { mould, grey, roll: seg(t, 5.0, 7.0) * (1 - seg(t, 11.4, 12.4)), puddle: seg(t, 5.5, 7.5) * (1 - seg(t, 11.6, 12.8)) };
+  S.stain = { mould, grey, roll: seg(t, 5.0, 7.0) * (1 - seg(t, 11.8, 12.1)), puddle: seg(t, 5.5, 7.5) * (1 - seg(t, 12.1, 12.5)) };
   S.labels = { dew: win(t, 5.2, 8.1), mold: win(t, 6.9, 8.1) };
   return S;
 }
@@ -75,7 +84,7 @@ function core(t, take) {
 // along its path, the grille comes out, the dew and the mould pass back; the day held at noon (no strobing of days in a second)
 export const REWIND = 1.0;
 export function stateAt(t, take) {
-  t = ((t % LOOP) + LOOP) % LOOP;
+  t = t % LOOP; if (t < 0) t += LOOP;   // (not (t % L + L) % L: 10,4 would come back as 10,3999…)
   const r0 = LOOP - REWIND;
   if (t < r0) return core(t, take);
   const tp = r0 * (1 - ease((t - r0) / REWIND));

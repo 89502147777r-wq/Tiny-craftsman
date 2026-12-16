@@ -20,31 +20,36 @@ export function makeDecal({ px = [256, 256], size, order, seed = 1, kind = 'moul
   const cx = cc.getContext('2d'), fx = fc.getContext('2d'), ci = cx.createImageData(w, h), fi = fx.createImageData(w, h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const u = (x + 0.5) / w, v = 1 - (y + 0.5) / h, mx = u * size[0], my = v * size[1], i = 4 * (y * w + x);
-    let f, r, g, b;
+    let f, r, g, b, dens = 1;
     if (kind === 'mould') {
       // colonies: round dots whose centres come first, merging as the threshold passes; a fine speckle round them
       const col = n(mx * 160, my * 160, 3), blob = n(mx * 45, my * 45, 4), speck = n2(mx * 900, my * 900, 2);
       const o = order(u, v); f = o * 0.6 + (1 - blob) * 0.4 + (1 - col) * 0.14 - (speck > 0.74 ? 0.1 : 0) + Math.max(0, o - 0.7) * 1.5;   // (past 70 % of its reach: never)
-      const k = 0.11 + 0.12 * n2(mx * 60, my * 60, 3);   // (#1d1f1a … #3a3d33, a touch greener at the edges)
+      const k = 0.08 + 0.1 * n2(mx * 60, my * 60, 3);   // (#1d1f1a … #3a3d33, a touch greener at the edges)
       r = k * 255; g = (k + 0.012) * 255; b = (k - 0.01) * 255;
+      // (the realist: dense in the very corner, scattering into dots 0,5–2 mm toward its edge — solid on at most half the patch; no
+      // straight edges: the decal's last 10 % never shows)
+      dens = o < 0.4 ? 0.92 : speck > 0.6 ? 0.95 : 0.35 + 0.5 * blob;
+      const edge = Math.min(u, 1 - u, v, 1 - v); if (edge < 0.1) f += (0.1 - edge) * 12;
     } else {   // water: puddles from where it drips, joining along the frame
       f = order(u, v) * 0.8 + (1 - n(mx * 18, my * 18, 4)) * 0.3;
       r = g = b = 255;
     }
-    ci.data[i] = r; ci.data[i + 1] = g; ci.data[i + 2] = b; ci.data[i + 3] = 255;
+    ci.data[i] = r; ci.data[i + 1] = g; ci.data[i + 2] = b; ci.data[i + 3] = Math.round(dens * 255);
     const fv = Math.max(0, Math.min(1, f)) * 255; fi.data[i] = fi.data[i + 1] = fi.data[i + 2] = fv; fi.data[i + 3] = 255; }
   cx.putImageData(ci, 0, 0); fx.putImageData(fi, 0, 0);
   const map = new THREE.CanvasTexture(cc); map.colorSpace = THREE.SRGBColorSpace; const field = new THREE.CanvasTexture(fc);
   return { map, field };
 }
 // a material that shows its pixels whose field is below uGrow; uGrey lightens it (dying mould)
-export function growMaterial(base, field, soft = 0.04) {
+export function growMaterial(base, field, soft = 0.04, band = 0) {
   const m = base; m.alphaMap = field; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
   m.userData.grow = { value: 0 }; m.userData.grey = { value: 0 };
   m.onBeforeCompile = (sh) => { sh.uniforms.uGrow = m.userData.grow; sh.uniforms.uGrey = m.userData.grey;
     sh.fragmentShader = 'uniform float uGrow; uniform float uGrey;\n' + sh.fragmentShader
       .replace('#include <alphamap_fragment>', `float fld = texture2D( alphaMap, vAlphaMapUv ).g;
         float vis = 1.0 - smoothstep(uGrow - ${soft.toFixed(3)}, uGrow, fld);
+        ${band ? `vis *= smoothstep(uGrow - ${(soft + band).toFixed(3)}, uGrow - ${soft.toFixed(3)}, fld);   // (only its edge: a band)` : ''}
         diffuseColor.a *= vis; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.56, 0.54), uGrey * (0.6 + 0.4 * smoothstep(uGrow - 0.2, uGrow, fld)));`); };
   return m;
 }
@@ -53,8 +58,8 @@ export function growMaterial(base, field, soft = 0.04) {
 export function buildStains(scene, W, rects, env) {
   const G = new THREE.Group(); scene.add(G);
   const mould = [], water = [];
-  const dec = (w, h, order, seed, kind = 'mould', px) => makeDecal({ px: px || [Math.max(64, Math.round(w * 1400)), Math.max(64, Math.round(h * 1400))].map((v) => Math.min(512, v)), size: [w, h], order, seed, kind });
-  const mouldMat = (d) => growMaterial(new THREE.MeshStandardMaterial({ map: d.map, roughness: 0.95 }), d.field, 0.05);
+  const dec = (w, h, order, seed, kind = 'mould', px) => makeDecal({ px: px || [Math.max(64, Math.round(w * 1400)), Math.max(64, Math.round(h * 1400))].map((v) => Math.min(1024, v)), size: [w, h], order, seed, kind });
+  const mouldMat = (d) => growMaterial(new THREE.MeshStandardMaterial({ map: d.map, roughness: 1 }), d.field, 0.05);
   const plane = (w, h, mat, pos, rot) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(...pos); if (rot) m.rotation.set(...rot); m.renderOrder = 2; G.add(m); return m; };
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   let seed = 11;
@@ -66,14 +71,14 @@ export function buildStains(scene, W, rects, env) {
       const ord = (u, v) => { const uu = side < 0 ? u : 1 - u, ax = uu * L, ay = v * L;
         const onBead = ax < bw || ay < bw ? 1 : 0; return onBead ? clamp01(Math.hypot(ax, ay) / L * 1.5) : 1; };
       const d = dec(L, L, ord, seed++);
-      { const m = plane(L, L, mouldMat(d), [cx, r.y0 - bw + L / 2, W.bead.z1 + 0.0008]); m.userData.cap = 0.55; mould.push(m); }
+      { const m = plane(L, L, mouldMat(d), [cx, r.y0 - bw + L / 2, W.bead.z1 + 0.0008]); m.userData.cap = 0.8; mould.push(m); }
       const og = (u, v) => { const uu = side < 0 ? u : 1 - u, ax = uu * L, ay = v * L; return ax < 0.012 || ay < 0.012 ? clamp01(Math.hypot(ax, ay) / L * 1.2 + 0.08) : 1; };
       const d2 = null; void og;
       void d2;   // (no mould on the glass itself: its corner is the ice's — the mould stays on the bead and the gasket)
     }
     // the water's roll along the bead's top edge: a glossy bead of water, growing; its drips at the runs' feet
-    const len = r.x1 - r.x0, roll = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, len, 10, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.55, envMap: env, envMapIntensity: 1.4, clearcoat: 1 }));
-    roll.rotation.z = Math.PI / 2; roll.position.set((r.x0 + r.x1) / 2, r.y0, r.z + 0.0005); roll.renderOrder = 3; roll.visible = false; G.add(roll); water.push({ kind: 'roll', m: roll });
+    const len = r.x1 - r.x0, roll = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, len, 10, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.15, envMap: env, envMapIntensity: 2.8, clearcoat: 1, clearcoatRoughness: 0.01, specularIntensity: 1 }));
+    roll.rotation.z = Math.PI / 2; roll.position.set((r.x0 + r.x1) / 2, r.y0, r.z + 0.0005); roll.renderOrder = 3; roll.visible = false; G.add(roll); water.push({ kind: 'roll', m: roll, y0: r.y0, z: r.z });
   }
   // ---- the reveals' corners: «reveal — frame — sill» (the realist: the second place it starts); the frame's own corner; the sill's strip
   const fz = W.frame.z1, top = W.sill.top, fx = W.win.x1 - 0.01, ox = W.win.x1 + W.reveal.splay;
@@ -88,7 +93,7 @@ export function buildStains(scene, W, rects, env) {
     const fw = W.frame.w + 0.01, fh = 0.16, fd = dec(fw, fh, (u, v) => clamp01(Math.hypot((side < 0 ? u : 1 - u) * fw, v * fh) / 0.16), seed++);
     mould.push(plane(fw, fh, mouldMat(fd), [side * (W.win.x1 - 0.01 - fw / 2), W.win.y0 + fh / 2, fz + 0.0008]));
     // (the sill along the frame from the corner: a strip 60–90 mm, longer along the frame)
-    const sw = 0.3, sd = 0.1, sdd = dec(sw, sd, (u, v) => clamp01(Math.hypot((side < 0 ? u : 1 - u) * sw * 0.55, v * sd) / 0.14), seed++);
+    const sw = 0.3, sd = 0.04, sdd = dec(sw, sd, (u, v) => clamp01(Math.hypot((side < 0 ? u : 1 - u) * sw * 0.5, v * sd * 3.2) / 0.14), seed++);   // (the realist: a line on the joint with the frame 5–15 mm, scattered dots 20–40 mm — not a slab)
     const sm = plane(sw, sd, mouldMat(sdd), [side * (fx - sw / 2), top + 0.0007, fz + sd / 2], [-Math.PI / 2, 0, 0]);
     sm.rotation.set(-Math.PI / 2, 0, 0); sm.scale.y = -1; mould.push(sm);   // (v = 0 at the frame)
   }
@@ -96,13 +101,18 @@ export function buildStains(scene, W, rects, env) {
   { const pw = 2 * fx, pd = 0.07, drips = [-0.56, -0.3, -0.08, 0.08, 0.3, 0.56];
     const ord = (u, v) => { const x = -fx + u * pw, z = v * pd; let dd = 9; for (const q of drips) dd = Math.min(dd, Math.hypot((x - q) * 0.35, z)); return clamp01(dd / 0.05 + z / pd * 0.35); };
     const d = dec(pw, pd, ord, 77, 'water', [1024, 64]);
-    const mat = growMaterial(new THREE.MeshPhysicalMaterial({ color: 0xf6f9fb, roughness: 0.03, transparent: true, opacity: 0.22, envMap: env, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.01, specularIntensity: 1 }), d.field, 0.03);
-    const m = plane(pw, pd, mat, [0, top + 0.0009, fz + pd / 2], [-Math.PI / 2, 0, 0]); m.scale.y = -1; water.push({ kind: 'puddle', m }); }
+    // (the realist: water on white PVC shows only by its sparks and its edge — a dark rim 1–2 mm at 0,75 of the sill's tone; the water
+    // itself nearly clear, mirror-smooth)
+    const mat = growMaterial(new THREE.MeshPhysicalMaterial({ color: 0xf6f9fb, roughness: 0.01, transparent: true, opacity: 0.12, envMap: env, envMapIntensity: 3, clearcoat: 1, clearcoatRoughness: 0.005, specularIntensity: 1 }), d.field, 0.012);
+    const m = plane(pw, pd, mat, [0, top + 0.0009, fz + pd / 2], [-Math.PI / 2, 0, 0]); m.scale.y = -1; water.push({ kind: 'puddle', m });
+    const rim = growMaterial(new THREE.MeshStandardMaterial({ color: 0xb7b6b2, roughness: 0.3, transparent: true, opacity: 0.7 }), d.field, 0.006, 0.012);
+    const mr = plane(pw, pd, rim, [0, top + 0.0007, fz + pd / 2], [-Math.PI / 2, 0, 0]); mr.scale.y = -1; water.push({ kind: 'puddle', m: mr }); }
   // mould 0…1 (grows), grey 0…1 (dying: grey, shrinking from its edges — mould falls back), roll/puddle 0…1
   function set({ mould: mg = 0, grey = 0, roll = 0, puddle = 0 } = {}) {
-    for (const m of mould) { m.material.userData.grow.value = mg * 0.74 * (m.userData.cap ?? 1); m.material.userData.grey.value = grey; m.visible = mg > 0.005; }
+    for (const m of mould) { m.material.userData.grow.value = mg * 0.86 * (m.userData.cap ?? 1); m.material.userData.grey.value = grey; m.visible = mg > 0.005; }
     for (const w of water) {
-      if (w.kind === 'roll') { const r = 0.0003 + 0.0022 * roll; w.m.scale.set(r, 1, r); w.m.visible = roll > 0.02; }
+      if (w.kind === 'roll') { const r = 0.0004 + 0.0036 * roll;   // (the realist: 4–8 mm up the glass, 2–4 mm out of it, its axis in the corner)
+        w.m.scale.set(r * 1.6, 1, r * 0.8); w.m.position.y = w.y0 + r * 0.4; w.m.position.z = w.z + r * 0.3; w.m.visible = roll > 0.02; }
       else { w.m.material.userData.grow.value = puddle; w.m.visible = puddle > 0.01; } }
   }
   set();

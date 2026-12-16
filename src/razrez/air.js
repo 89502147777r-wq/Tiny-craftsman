@@ -10,7 +10,7 @@ import * as THREE from 'three';
 // repeats into the loop — the last frame's arrows stand where the first frame's do
 export const LOOP = 16;
 const fitLoop = (v, sp) => Math.max(1, Math.round(LOOP * v / sp)) * sp / LOOP;
-export const HOT = [0xff3a24, 0xff8a2a, 0xffc861, 0xa9dcf6];   // (the stops along a warm path: hot, warm, cooling, cooled)
+export const HOT = [0xff3a24, 0xff8a2a, 0xffc861, 0xffd98a];   // (the stops along a warm path: hot, warm, cooling, room-warm — the realist: rising air is warmer than the room, never blue)
 const COLD = [0x4aa3ff, 0x4aa3ff, 0x7bbcff, 0x9fd0ff];
 
 const VS = `attribute vec3 tng; attribute float side; attribute float s; uniform float uHalf;
@@ -88,13 +88,15 @@ export function buildAir(scene, W) {
   // forward and to both sides and curls up past its nose and its ends; right: three through the grille, up the glass
   const u = top - 0.03, ex = W.sill.x1 + 0.06;
   const warmW = [
-    [[0.05, rTop - 0.08, -0.03], [0.05, u - 0.01, -0.02], [0.05, u, 0.12], [0.05, u + 0.005, nose + 0.03], [0.05, top + 0.1, nose + 0.08], [0.03, top + 0.34, nose + 0.16], [0, top + 0.56, nose + 0.28]],
+    [[0.05, rTop - 0.08, -0.03], [0.05, u - 0.01, -0.02], [0.05, u, 0.1], [0.05, u - 0.002, nose - 0.04], [0.05, u + 0.03, nose + 0.04], [0.05, top + 0.1, nose + 0.09], [0.03, top + 0.34, nose + 0.16], [0, top + 0.56, nose + 0.28]],
     [[-0.3, rTop - 0.08, -0.03], [-0.34, u - 0.01, -0.02], [-0.58, u, 0.04], [-ex + 0.02, u + 0.005, 0.07], [-ex - 0.03, top + 0.1, 0.09], [-ex - 0.06, top + 0.34, 0.13], [-ex - 0.08, top + 0.56, 0.2]],
     [[0.4, rTop - 0.08, -0.03], [0.44, u - 0.01, -0.02], [0.66, u, 0.04], [ex - 0.02, u + 0.005, 0.07], [ex + 0.03, top + 0.1, 0.09], [ex + 0.06, top + 0.34, 0.13], [ex + 0.08, top + 0.56, 0.2]] ];
-  const warmR = (x) => [[x, rTop - 0.08, grille.z - 0.01], [x, rTop + 0.02, grille.z], [x, top + 0.02, grille.z], [x, top + 0.22, gz + 0.01], [x, top + 0.6, gz], [x, top + 1.0, gz], [x, top + 1.2, gz + 0.06], [x, top + 1.36, gz + 0.28]];
+  // (the realist: the jet from a grille ~240 mm off the glass rises straight, spreading 10–12° a side, and is drawn onto the glass only
+  // 0,5–0,7 m up)
+  const warmR = (x) => [[x, rTop - 0.08, grille.z - 0.01], [x, rTop + 0.02, grille.z], [x, top + 0.02, grille.z], [x, top + 0.25, grille.z - 0.04], [x, top + 0.55, gz + 0.04], [x, top + 0.75, gz], [x, top + 1.0, gz], [x, top + 1.2, gz + 0.06], [x, top + 1.36, gz + 0.28]];
   const S = { wrong: [], right: [], room: [] };
-  for (const p of warmW) S.wrong.push(stream(0, p, { v: 0.32, stops: [0, 0.4, 0.75, 1], sp: 0.3, L: 0.22 }));
-  for (const x of [-0.4, 0.02, 0.42]) S.right.push(stream(0, warmR(x), { v: 0.45, stops: [0, 0.35, 0.7, 1], sp: 0.3, L: 0.22 }));
+  for (const p of warmW) S.wrong.push(stream(0, p, { v: 0.32, stops: [0, 0.4, 0.75, 1], sp: 0.3, L: 0.18 }));
+  for (const x of [-0.4, 0.02, 0.42]) S.right.push(stream(0, warmR(x), { v: 0.45, stops: [0, 0.35, 0.7, 1], sp: 0.3, L: 0.18 }));
   for (const k of ['wrong', 'right', 'room']) for (const st of S[k]) G.add(st.mesh);
   // mix: 0 — wrong, 1 — right (the grille in: the new paths grow from their start, the old fade); t — the film's seconds; alpha — all
   function set(t, mix = 0, alpha = 1) {

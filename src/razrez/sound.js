@@ -30,7 +30,7 @@ export function buildSound() {
   const crossed = (a, b, x) => (a <= b ? x > a && x <= b : x > a || x <= b);
   // step(t, take): play what lies between the last frame's time and this one's
   function step(t, take) {
-    if (!ready) return; t = ((t % LOOP) + LOOP) % LOOP;
+    if (!ready) return; t = t % LOOP; if (t < 0) t += LOOP;
     if (last < 0 || Math.abs(t - last) > 1 && !crossed(last, t, 0)) { last = t; return; }   // (a jump: play nothing)
     for (const x of TICKS) if (crossed(last, t, x)) tick();
     if (take !== 'right') { for (const x of DROPS) if (crossed(last, t, x)) drop(0.18 + 0.1 * Math.random());

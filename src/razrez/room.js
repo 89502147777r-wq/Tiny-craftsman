@@ -68,7 +68,7 @@ export async function buildRoom(scene) {
     pvc: new THREE.MeshStandardMaterial({ color: 0xf3f3ef, roughness: 0.32 }),
     gasket: new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.7 }),
     spacer: new THREE.MeshStandardMaterial({ color: 0x9a9ea2, roughness: 0.35, metalness: 0.8 }),
-    sill: new THREE.MeshPhysicalMaterial({ color: 0xf4f4f1, roughness: 0.22, clearcoat: 0.4, clearcoatRoughness: 0.25 }),
+    sill: new THREE.MeshPhysicalMaterial({ color: 0xf4f4f1, roughness: 0.4, clearcoat: 0.15, clearcoatRoughness: 0.3 }),   // (semi-matt PVC: the water on it shows by its sparks and dark rim — the realist)
     plaster: pbr('assets/textures/painted_plaster_wall', 1.2, { color: 0xe9e6df, noMap: true }),   // (painted white: the texture's relief only)
     reveal: pbr('assets/textures/painted_plaster_wall', 1.2, { color: 0xeeece6, side: THREE.DoubleSide, noMap: true }),
     ceil: new THREE.MeshStandardMaterial({ color: 0xf4f3f0, roughness: 0.95 }),
@@ -148,8 +148,9 @@ export async function buildRoom(scene) {
     for (const z of W.glass) { const g = new THREE.PlaneGeometry(gx1 - gx0 + 0.03, gy1 - gy0 + 0.03); const m = new THREE.Mesh(g, M.glass); m.position.set((gx0 + gx1) / 2, (gy0 + gy1) / 2, z); m.renderOrder = 2; winG.add(m); }
     glassRects.push({ x0: gx0, x1: gx1, y0: gy0, y1: gy1, z: W.glass[0] });
   }
-  // the handle of the right sash (tilt-turn: on its mullion side, a third up), lever down
-  { const hx = mh + sash.lap * 0 + 0.035, hy = iy0 + (iy1 - iy0) * 0.45, z = sash.z1;
+  // the handles: both sashes open (tilt-turn, each on its mullion side, a little under the middle), levers down (the realist: a sash
+  // without a handle doesn't exist)
+  for (const hx of [mh + 0.035, -mh - 0.035]) { const hy = iy0 + (iy1 - iy0) * 0.45, z = sash.z1;
     const base = new THREE.Mesh(rbox(0.03, 0.075, 0.012, 0.006), M.pvc); base.position.set(hx, hy, z + 0.006); base.castShadow = true; winG.add(base);
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.022, 16), M.pvc); neck.rotation.x = Math.PI / 2; neck.position.set(hx, hy + 0.012, z + 0.022); winG.add(neck);
     const lever = new THREE.Mesh(rbox(0.018, 0.12, 0.011, 0.005), M.pvc); lever.position.set(hx, hy + 0.012 - 0.055, z + 0.033); lever.castShadow = true; winG.add(lever); }
@@ -186,6 +187,13 @@ export async function buildRoom(scene) {
   const radG = gl.scene; radG.position.set(0, rad.y0, rad.z);
   radG.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) { o.material.roughness = 0.38; o.material.color?.setHex(0xfffbf4); o.material.envMap = env; o.material.envMapIntensity = 0.15; o.material.userData.env = 0.15; M.radiator = o.material; } } });
   root.add(radG);
+  // ---- the sill's brackets (the realist: a hollow PVC sill over a niche and its overhang is held — white steel angles 20 × 2,5 mm
+  // every 500–600 mm, screwed to the niche's back wall, out to 50 mm short of the nose)
+  { const bm = new THREE.MeshStandardMaterial({ color: 0xf2f2ef, roughness: 0.45, metalness: 0.2 }), y = sill.top - sill.t, nz = W.niche.z, z1 = sill.z1 - 0.05;
+    for (const x of [-0.55, 0, 0.55]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.02, z1 - nz), bm); arm.position.set(x, y - 0.01, (nz + z1) / 2); arm.castShadow = true; root.add(arm);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.0025, z1 - nz), bm); top.position.set(x, y - 0.00125, (nz + z1) / 2); root.add(top);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.08, 0.0025), bm); leg.position.set(x, y - 0.04, nz + 0.00125); root.add(leg); } }
   // ---- the sill's grille (white plastic, 80 × 900, transverse ribs 3 mm every 9 mm — 55–65 % open, the realist), over a slot cut
   // through the sill: the slot's dark depth seen between its ribs
   const grille = new THREE.Group(); grille.visible = false; root.add(grille);
@@ -196,6 +204,10 @@ export async function buildRoom(scene) {
     const rib = new THREE.InstancedMesh(new THREE.BoxGeometry(0.003, 0.006, g.w - 0.014), gm, n);
     const mx = new THREE.Matrix4(); for (let i = 0; i < n; i++) { mx.makeTranslation(-inner / 2 + (i + 0.5) * inner / n, y + 0.001, g.z); rib.setMatrixAt(i, mx); }
     rib.castShadow = true; grille.add(rib);
-    const slot = new THREE.Mesh(new THREE.PlaneGeometry(inner, g.w - 0.016), new THREE.MeshBasicMaterial({ color: 0x1a1816 })); slot.rotation.x = -Math.PI / 2; slot.position.set(0, y + 0.0004, g.z); slot.visible = false; root.add(slot); grille.userData.slot = slot; }
+    const sc = document.createElement('canvas'); sc.width = 256; sc.height = 16; const sx = sc.getContext('2d'); sx.fillStyle = '#3a3936'; sx.fillRect(0, 0, 256, 16);
+    // (through the slot: the radiator's top and its convector fins, grey-white in shade; the sill's own hollow ribs ~50 mm apart)
+    sx.fillStyle = '#4a4946'; for (let i = 0; i < 256; i += 3) sx.fillRect(i, 0, 1, 16); sx.fillStyle = '#5c5a56'; for (let i = 0; i < 256; i += 14) sx.fillRect(i, 0, 2, 16);
+    const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
+    const slot = new THREE.Mesh(new THREE.PlaneGeometry(inner, g.w - 0.016), new THREE.MeshBasicMaterial({ map: st })); slot.rotation.x = -Math.PI / 2; slot.position.set(0, y + 0.0004, g.z); slot.visible = false; root.add(slot); grille.userData.slot = slot; }
   return { root, M, glassRects, radiator: radG, outside, grille };
 }

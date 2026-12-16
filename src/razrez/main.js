@@ -33,6 +33,11 @@ const lamp = new THREE.PointLight(0xffe1c2, 0, 0, 2); lamp.position.set(0.4, 2.6
 const lampFill = new THREE.HemisphereLight(0xffe0bd, 0x6d5a48, 0); scene.add(lampFill);
 // (the window as a broad source: its glow just inside the glass lights the reveals, the sill, the room — overcast white, a touch cool)
 const winGlow = new THREE.PointLight(0xf2f4f7, 0, 0, 2); winGlow.position.set(0, 1.62, 0.32); scene.add(winGlow);
+// (the snow outside throws the day up — the top reveal and the ceiling by the window lit from below: ~0,3 of the window's glow)
+const snowUp = new THREE.PointLight(0xf4f6fa, 0, 0, 2); snowUp.position.set(0, 0.95, -0.15); scene.add(snowUp);
+// the ceiling lamp: an opal globe Ø 250 (seen in the glass at night)
+const shade = new THREE.Mesh(new THREE.SphereGeometry(0.125, 24, 16), new THREE.MeshStandardMaterial({ color: 0xf4efe6, emissive: 0xffd9b0, emissiveIntensity: 0, roughness: 0.6 }));
+shade.position.copy(lamp.position).add(new THREE.Vector3(0, -0.02, 0)); scene.add(shade);
 
 const pano = new THREE.Mesh(new THREE.SphereGeometry(60, 64, 32), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false }));
 pano.rotation.y = +(q.get('panoYaw') || 1.9); pano.position.set(0, 1.6 - 1.7, -1);   // (its camera 1,7 m up — ours on the first floor stands about so)
@@ -67,17 +72,21 @@ const state = { take: q.get('take') === 'right' ? 'right' : 'wrong', t: 0, hour:
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // the haze's colour: lit from behind by the day (a bright, slightly cool grey), at night by the room's lamp (warm, dimmer)
 const fogCol = new THREE.Color();
-function dew(t) { const d = state.dew || {}; fogCol.setRGB(0.93, 0.95, 0.97).multiplyScalar(0.12 + 0.88 * (state.day ?? 1)).add(new THREE.Color(0.5, 0.42, 0.33).multiplyScalar((state.lamp ?? 0) * (1 - (state.day ?? 1))));
-  glass.set({ ...d, t, fog: fogCol, fogA: 0.86 }); stains.set(state.stain || {}); }
+function dew(t) { const d = state.dew || {}; fogCol.setRGB(0.93, 0.95, 0.97).multiplyScalar(0.12 + 0.88 * (state.day ?? 1)).add(new THREE.Color(0.42, 0.40, 0.36).multiplyScalar((state.lamp ?? 0) * (1 - (state.day ?? 1))));
+  // (the drops' spark: by day from the window and the room, at night from the lamp — up and to the right of the close-up)
+  const day = state.day ?? 1; LD.set(-0.35 + 0.64 * (1 - day), 0.55 - 0.06 * (1 - day), 0.75 + 0.07 * (1 - day)).normalize();
+  glass.set({ ...d, t, fog: fogCol, fogA: 0.86, light: LD }); stains.set(state.stain || {});
+  if (nightGlass) for (const m of nightGlass) m.material.reflectivity = 0.11 * (1 - day); }
+const LD = new THREE.Vector3(); let nightGlass = null;
 function setHour(h) {
   state.hour = h = ((h % 24) + 24) % 24;
   const day = smooth(8.0, 9.4, h) * (1 - smooth(15.6, 17.0, h));
   const lampOn = 1 - smooth(8.6, 9.4, h) * (1 - smooth(15.4, 16.2, h));   // (on before the light goes, off once the day's up)
   state.day = day; state.lamp = lampOn;
   sky.intensity = 3.0 * day; sky.castShadow = day > 0.05;
-  bounce.intensity = 0.05 + 1.1 * day; winGlow.intensity = 5.5 * day;
+  bounce.intensity = 0.05 + 1.1 * day; winGlow.intensity = 5.5 * day; snowUp.intensity = 1.6 * day;
   if (room) for (const m of [...Object.values(room.M)]) if (m.userData?.env != null) m.envMapIntensity = m.userData.env * (0.06 + 0.94 * day);
-  lamp.intensity = 40 * lampOn; lampFill.intensity = 0.25 * lampOn;
+  lamp.intensity = 64 * lampOn; lampFill.intensity = 0.12 * lampOn; shade.material.emissiveIntensity = 2.2 * lampOn;   // (800 lm ≈ 64 cd, 2700–3000 K)
   // (the panorama: at night a deep blue, the snow still faintly lit — a street lamp's spill, the sky's glow over a town)
   const c = new THREE.Color(0x0b1322).lerp(new THREE.Color(0xffffff), day); pano.material.color.copy(c).multiplyScalar(0.92);
   snow.m.color.set(day > 0.3 ? 0xffffff : 0xbfc9d8); snow.m.opacity = 0.35 + 0.55 * Math.max(day, 0.4 * lampOn);
@@ -113,6 +122,15 @@ async function boot() {
   const pt = await new THREE.TextureLoader().loadAsync('assets/backdrops/360/snowy_park_01_4k.jpg'); pt.colorSpace = THREE.SRGBColorSpace; pt.anisotropy = 8;
   pano.material.map = pt; pano.material.needsUpdate = true;
   room = await buildRoom(scene); air = buildAir(scene, W); glass = buildGlass(scene, room.glassRects); stains = buildStains(scene, W, room.glassRects, scene.userData.env);
+  // the glass at night is a dark mirror of the room (the realist: 8–12 %, the lamp a spot in it): the room as seen from the window, taken
+  // once with the lamp on; laid on the panes as an added reflection, strong only at night; the dew's haze drawn over it hides it where wet
+  { const rt = new THREE.WebGLCubeRenderTarget(256), cc = new THREE.CubeCamera(0.05, 20, rt); cc.position.set(0, 1.5, -0.2); scene.add(cc);
+    setHour(22); const hid = [air.group, ...glass.panes.map((p) => p.mesh), stains.group, pano, snow.pts]; hid.forEach((o) => (o.visible = false));
+    room.root.traverse((o) => { if (o.material === room.M.glass) { o.userData.v = o.visible; o.visible = false; } });
+    cc.update(renderer, scene);
+    hid.forEach((o) => (o.visible = true)); room.root.traverse((o) => { if (o.material === room.M.glass) o.visible = o.userData.v; });
+    nightGlass = room.glassRects.map((r) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.y1 - r.y0), new THREE.MeshBasicMaterial({ color: 0x000000, envMap: rt.texture, combine: THREE.AddOperation, reflectivity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.position.set((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, r.z + 0.0003); m.renderOrder = 2; scene.add(m); return m; }); }
   labels = buildLabels(camera, canvas);
   { const top = W.sill.top, nose = W.sill.z1;
     labels.add('hot', { at: [0.3, W.rad.y0 + 0.5, 0.04], x: 0.06, dy: 0.0, title: 'Hot air', sub: '~40 °C', color: 'hot' });
@@ -138,7 +156,7 @@ async function boot() {
     location.href = `?take=${b.dataset.take}`; });
   // the film at t: the clock, the camera, the dew, the stains, the arrows, the captions, the grille
   const film = (t) => { const S = stateAt(t, state.take); state.t = t; setHour(S.hour); setShot(...S.shot);
-    Object.assign(state, { dew: S.dew, stain: S.stain, mix: S.mix, airA: S.airA, labels: S.labels, film: S }); room.grille.visible = S.grille > 0; room.grille.userData.slot.visible = S.grille > 0 || (S.slot ?? 0) > 0; room.grille.position.y = 0.14 * Math.pow(S.grilleDrop || 0, 2);
+    Object.assign(state, { dew: S.dew, stain: S.stain, mix: S.mix, airA: S.airA, labels: S.labels, film: S }); room.grille.visible = S.grille > 0; room.grille.userData.slot.visible = S.grille > 0 || (S.slot ?? 0) > 0; room.grille.position.y = 0.14 * (S.grilleDrop || 0);
     snow.step(t); air.set(t, S.mix, S.airA); dew(t); renderer.render(scene, camera); labels.update(S.labels); };
   window.__rz = { film, SHOTS, ready: true, state, setHour, setShot, snow, get air() { return air; }, get glass() { return glass; }, get labels() { return labels; }, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
     // (offline: the film's clock set by hand, one frame drawn)

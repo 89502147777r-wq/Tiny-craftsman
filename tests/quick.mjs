@@ -4685,6 +4685,12 @@ if (want("2rz")) {
       const o = { at: T.map(snap), first: snap(0.2), loop: snap(16.2) };
       // (the arrows' pattern a whole number of repeats in the loop)
       o.arrows = [...z.air.streams.wrong, ...z.air.streams.right].map((st) => r(st.u.uV.value * 16 / st.u.uSp.value));
+      // (the realist's checks: the grille comes down — 9,85 s high, 10,4 s seated; the haze dried within ~2 h of the grille (dry > 0,9 by
+      // the clock's +2 h), the bead's water and the puddles later, the ice last; no rising arrow blue)
+      z.film(9.85); o.gHi = r(z.room.grille.position.y); z.film(10.4); o.gSeat = r(z.room.grille.position.y);
+      const at = (t) => { z.film(t); const S = z.state.film; return { h: S.hour, dry: S.dew.dry, roll: S.stain.roll, puddle: S.stain.puddle, ice: S.dew.ice }; };
+      o.dryAt2h = [11.7, 11.8].map(at); o.order = [11.75, 12.1, 12.5, 12.3].map(at);
+      o.blueUp = [...z.air.streams.wrong, ...z.air.streams.right].filter((st) => [st.u.uC0, st.u.uC1, st.u.uC2, st.u.uC3].some((c) => c.value.b > c.value.r)).length;
       const gl = z.renderer.getContext(); o.programs = z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length;
       return o; }, T);
     await page.close();
@@ -4697,6 +4703,10 @@ if (want("2rz")) {
   check('razrez: the story — after the month the glass wet and mouldy, the arrows under the sill; after the grille dry, clean, the arrows up the glass',
     at(W, 7.9).wet > 0.95 && at(W, 7.9).mould > 0.9 && at(W, 7.9).grille === 0 && at(W, 14.5).wet < 0.02 && at(W, 14.5).mould < 0.02 && at(W, 14.5).grille === 1 && at(W, 14.5).mix === 1, JSON.stringify(W.at));
   check('razrez: the right take — the grille in all through, the glass dry, no mould', R.at.every((a) => a.grille === 1 && a.wet === 0 && a.mould === 0), JSON.stringify(R.at));
+  check('razrez: the grille comes down into the sill (9,85 s > 100 mm up) and seats (10,4 s: 0)', W.gHi > 0.1 && Math.abs(W.gSeat) < 0.0005, `${W.gHi} ${W.gSeat}`);
+  { const [a, b, c, d] = W.order; check('razrez: drying in hours — the haze by +2 h, then the bead\'s water, the puddles, the ice last (the realist)',
+    W.dryAt2h[0].dry > 0.9 && W.dryAt2h[0].h <= 134.01 && a.roll > 0.5 && b.roll < 0.05 && b.puddle > 0.5 && c.puddle < 0.05 && d.ice < 0.05 && a.ice > 0.5, JSON.stringify([W.dryAt2h, W.order])); }
+  check('razrez: no rising arrow is blue (warm air is warmer than the room)', W.blueUp === 0, W.blueUp);
   check('razrez: no shader failed, no errors', W.programs === 0 && R.programs === 0 && errors.length === 0, errors.slice(0, 3).join(' | '));
   const snd = ['wind-0', 'snap-0', 'rewind-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
   check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
