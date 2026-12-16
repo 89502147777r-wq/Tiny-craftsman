@@ -67,6 +67,13 @@ export function buildings(app) {
     let first = -1;
     for (let i = 0; i < n; i++) if (Math.abs(bx[i].top - R.top) < MM(30) && beltContains(R, bx[i].x, bx[i].z)) { if (first < 0) first = i; else if (root(i) !== root(first)) par[root(i)] = root(first); }
   }
+  // (and a floor slab cast over walls: the walls under it one building — glazing from the floor to the slab, a corner of glass, cut the
+  // owner's house into two «buildings» by its masonry alone: the blind area went round one room of it, 2026-12-16; houses standing on a
+  // slab are not tied by it — they are over it, not under)
+  for (const S of slabs) {
+    let first = -1;
+    for (let i = 0; i < n; i++) if (Math.abs(bx[i].top - S.top) < MM(30) && beltContains(S, bx[i].x, bx[i].z)) { if (first < 0) first = i; else if (root(i) !== root(first)) par[root(i)] = root(first); }
+  }
   const g = new Map(); bx.forEach((b, i) => { const r = root(i); if (!g.has(r)) g.set(r, []); g.get(r).push(b); });
   _bk = key; _bs = [...g.values()].sort((p, q) => q.length - p.length);
   return _bs;
@@ -126,6 +133,13 @@ export function findHouse(app, near = null, whole = false, base = false, band = 
   for (const b of app.objects.all('unit').filter((u) => u.lintel && u.p && u.s && u.q).map(boxOf)) {
     for (let s = -b.hl; s <= b.hl; s += C * 0.5) for (let t = -b.hw; t <= b.hw; t += C * 0.5) mark(b.x + b.ux * s - b.uz * t, b.z + b.uz * s + b.ux * t);
   }
+  // (the glazing and the doors in the walls close it as the walls do: a window from the floor 2,4 m wide, a corner of glass — the line of
+  // its frame on the grid; the outside flooded in through them and the blind area went round one room — 2026-12-16)
+  for (const w of [...app.objects.all('window'), ...app.objects.all('door'), ...app.objects.all('garage')]) {
+    if (w.x == null || w.z == null) continue;
+    const legs = w.corner ? [[w.corner.O, w.corner.dA, w.corner.wA], [w.corner.O, w.corner.dB, w.corner.wB]].filter(([O, d, l]) => O && d && l) : w.w ? [[[w.x - Math.cos(w.yaw ?? 0) * MM(w.w) / 2, w.z + Math.sin(w.yaw ?? 0) * MM(w.w) / 2], [Math.cos(w.yaw ?? 0), -Math.sin(w.yaw ?? 0)], w.w]] : [];
+    for (const [O, d, l] of legs) for (let s = 0; s <= MM(l) + 1e-9; s += C * 0.5) mark(O[0] + d[0] * s, O[1] + d[1] * s);
+  }
   for (const b of app.objects.all('belt')) {
     if (b.kind === 'slab' || b.kind === 'pool') continue;
     const P = beltPlan(b);
@@ -151,8 +165,10 @@ export function findHouse(app, near = null, whole = false, base = false, band = 
   // (for the facade: is a point outside the house — reached from the edge of the plot)
   _outside = (x, z) => { const i = Math.floor((toA(x, z) - a0) / C), j = Math.floor((toD(x, z) - d0) / C); if (i < 0 || j < 0 || i >= ni || j >= nj) return true; const k = j * ni + i; return grid[k] ? null : !!out[k]; };
   // the rectangles: the largest first (histograms), down to 2 × 2 m
-  const rects = [], left = fill.slice(), minC = Math.round(2000 / 100);
-  for (let guard = 0; guard < 5; guard++) {
+  // (the foot of the house for the blind area (base): every part of the plan down to a cell (100 mm) — a part narrower than 2 m (a wall's end set
+  // out, a pier, a 0,85 m step of the plan) was left out, the blind area's boards went through the masonry there — 2026-12-16)
+  const rects = [], left = fill.slice(), minC = base ? 1 : Math.round(2000 / 100);
+  for (let guard = 0; guard < (base ? 40 : 5); guard++) {
     const h = new Int32Array(ni); let best = null;
     for (let j = 0; j < nj; j++) {
       for (let i = 0; i < ni; i++) h[i] = left[j * ni + i] ? h[i] + 1 : 0;
@@ -162,7 +178,7 @@ export function findHouse(app, near = null, whole = false, base = false, band = 
         for (let k = i; k < ni && h[k]; k++) { hm = Math.min(hm, h[k]); const w = k - i + 1, ar = w * hm; if (w >= minC && hm >= minC && (!best || ar > best.ar)) best = { ar, i0: i, i1: k + 1, j0: j - hm + 1, j1: j + 1 }; }
       }
     }
-    if (!best || (rects.length && best.ar < rects[0].ar * 0.12)) break;
+    if (!best || (rects.length && !base && best.ar < rects[0].ar * 0.12)) break;
     rects.push(best);
     for (let j = best.j0; j < best.j1; j++) for (let i = best.i0; i < best.i1; i++) left[j * ni + i] = 0;
   }

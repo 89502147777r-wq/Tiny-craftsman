@@ -3876,6 +3876,34 @@ if (want("2gb")) {
   check('boards on own faces: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2bf — the blind area's boards (the owner's queue 2026-12-15, tests/fixtures/owner-annex.json.gz: «как встаёт опалубка отмостки и почему
+// так»): his house is cut by a window from the floor (2,4 m) and a corner of glass — its masonry two «buildings», the outline flooded in
+// through the glazing, the plan's parts under 2 m dropped: the area went round one room 3 × 2,7 m, over the rest of the house. Now walls
+// under one slab are one building, the glazing and doors close the outline, the foot's plan is taken down to a cell (100 mm). On every house of
+// the fixtures: no cell of the area on the masonry of its foot, no board through it, the whole foot inside the house's outline
+if (want("2bf")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const res = {};
+  for (const fx of ['owner-annex', 'owner-house', 'owner-gap', 'owner-slab']) {
+    console.log('  ' + fx, sec());
+    res[fx] = await page.evaluate(async (fx) => {
+      const tc = window.__tc, b = await (await fetch(`tests/fixtures/${fx}.json.gz`)).blob(); await tc.importProject(new File([b], 'p.json.gz')); for (let k = 0; k < 4; k++) tc.simulate(0.05);
+      const K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, BL = await import('/src/world/blind.js'), PT = await import('/src/tools/pitchedTool.js');
+      const H = tc.wallTool.blind._house(null); if (!H) return { none: true };
+      const rec = BL.newBlind(H, 1000), P = BL.planOf(rec), B = PT.buildingAt(tc, null), y0 = Math.min(...B.map((q) => q.bot)), foot = B.filter((q) => q.bot < y0 + 300 * K);
+      const inU = (x, z, m = 0) => foot.some((q) => Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) < q.hl - m && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) < q.hw - m);
+      let onMas = 0; for (const c of P.cells.values()) { const [x, z] = P.W2(c.a, c.d); if (inU(x, z, 20 * K)) onMas++; }
+      let thru = 0; for (const sg of P.segs) for (let q = sg.s0; q <= sg.s1; q += 50 * K) { const [x, z] = sg.axis === 'a' ? P.W2(q, sg.at) : P.W2(sg.at, q); if (inU(x, z, 5 * K)) thru++; }
+      const inR = (x, z) => { const a = x * rec.ux + z * rec.uz, d = -x * rec.uz + z * rec.ux; return rec.rects.some((R) => a > R[0] - 60 * K && a < R[2] + 60 * K && d > R[1] - 60 * K && d < R[3] + 60 * K); };
+      const outFoot = foot.filter((q) => !inR(q.x, q.z)).length;
+      return { units: foot.length, wings: H.wings.length, cells: P.cells.size, onMas, thru, outFoot };
+    }, fx);
+  }
+  check('blind area: on every house of the fixtures no cell on the masonry of its foot, no board through it, the whole foot in the outline (the owner\'s house with the annex too)', Object.values(res).every((o) => o.none || (o.onMas === 0 && o.thru === 0 && o.outFoot === 0 && o.cells > 0)) && !res['owner-annex'].none && res['owner-annex'].wings >= 2, JSON.stringify(res));
+  check('blind area: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
+
 // 2xp — export (the owner, 2026-12-13: «не могу выгрузить проект, игра вылетает и перезапускается»): the project as one string was 64,5 M
 // characters (~130 MB in the page) plus its copies for packing; now built piece by piece into a Blob (`toBlob`) — the same bytes, the page's
 // heap barely grows; the «buildings» file opens back with every record
