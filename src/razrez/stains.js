@@ -66,10 +66,10 @@ export function buildStains(scene, W, rects, env) {
       const ord = (u, v) => { const uu = side < 0 ? u : 1 - u, ax = uu * L, ay = v * L;
         const onBead = ax < bw || ay < bw ? 1 : 0; return onBead ? clamp01(Math.hypot(ax, ay) / L * 1.5) : 1; };
       const d = dec(L, L, ord, seed++);
-      mould.push(plane(L, L, mouldMat(d), [cx, r.y0 - bw + L / 2, W.bead.z1 + 0.0008]));
+      { const m = plane(L, L, mouldMat(d), [cx, r.y0 - bw + L / 2, W.bead.z1 + 0.0008]); m.userData.cap = 0.55; mould.push(m); }
       const og = (u, v) => { const uu = side < 0 ? u : 1 - u, ax = uu * L, ay = v * L; return ax < 0.012 || ay < 0.012 ? clamp01(Math.hypot(ax, ay) / L * 1.2 + 0.08) : 1; };
-      const d2 = dec(L, L, og, seed++);
-      mould.push(plane(L, L, mouldMat(d2), [side < 0 ? r.x0 + L / 2 : r.x1 - L / 2, r.y0 + L / 2, r.z + 0.0009]));
+      const d2 = null; void og;
+      void d2;   // (no mould on the glass itself: its corner is the ice's — the mould stays on the bead and the gasket)
     }
     // the water's roll along the bead's top edge: a glossy bead of water, growing; its drips at the runs' feet
     const len = r.x1 - r.x0, roll = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, len, 10, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.55, envMap: env, envMapIntensity: 1.4, clearcoat: 1 }));
@@ -100,7 +100,7 @@ export function buildStains(scene, W, rects, env) {
     const m = plane(pw, pd, mat, [0, top + 0.0009, fz + pd / 2], [-Math.PI / 2, 0, 0]); m.scale.y = -1; water.push({ kind: 'puddle', m }); }
   // mould 0…1 (grows), grey 0…1 (dying: grey, shrinking from its edges — mould falls back), roll/puddle 0…1
   function set({ mould: mg = 0, grey = 0, roll = 0, puddle = 0 } = {}) {
-    for (const m of mould) { m.material.userData.grow.value = mg * 0.74; m.material.userData.grey.value = grey; m.visible = mg > 0.005; }
+    for (const m of mould) { m.material.userData.grow.value = mg * 0.74 * (m.userData.cap ?? 1); m.material.userData.grey.value = grey; m.visible = mg > 0.005; }
     for (const w of water) {
       if (w.kind === 'roll') { const r = 0.0003 + 0.0022 * roll; w.m.scale.set(r, 1, r); w.m.visible = roll > 0.02; }
       else { w.m.material.userData.grow.value = puddle; w.m.visible = puddle > 0.01; } }

@@ -144,7 +144,7 @@ async function boot() {
     // (offline: the film's clock set by hand, one frame drawn)
     frame(t) { state.t = t; snow.step(t); air.set(t, state.mix ?? (state.take === 'right' ? 1 : 0), state.airA ?? 1); dew(t); renderer.render(scene, camera); labels.update(state.labels || {}); } };
   if (!q.get('offline')) { let t0 = performance.now(), started = false; const sound = buildSound();
-    const loop = (now) => { const t = ((now - t0) / 1000) % LOOP; film(t); sound.step(t, state.take); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    const loop = (now) => { const t = ((now - t0) / 1000) % LOOP; film(t); try { sound.step(t, state.take); } catch (e) { console.warn('sound', e); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     // (the buttons out of the picture while it plays — the owner films the screen; a tap brings them back for 3 s. The first tap also
     // starts the sound — a browser plays none before a touch — and the film again from its first frame, for a clean recording)
     let hide = setTimeout(() => (ui.hidden = true), 2500);

@@ -476,6 +476,10 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/` — paper | paper-slide | brokenmachinery | CC0 | https://freesound.org/people/brokenmachinery/sounds/730078/ |
 | `assets/sounds/` — pin | Pushing pin through cardboard.wav | hnieminen | CC BY 4.0 | https://freesound.org/people/hnieminen/sounds/663310/ |
 | `assets/sounds/` — rewind | Tape audio rewinding 2 | LukaCafuka | CC0 | https://freesound.org/people/LukaCafuka/sounds/815689/ |
+| `assets/sounds/drip-0.mp3` — капля («Разрез: потеют окна») | Water_drop_9.wav | (удалённый пользователь Freesound) | CC0 | https://freesound.org/s/166325/ |
+| `assets/sounds/drip-1.mp3` — капля | Water_drop_8.wav | (удалённый пользователь Freesound) | CC0 | https://freesound.org/s/166322/ |
+| `assets/sounds/radtick-0…2.mp3` — потрескивание батареи (первые 0,14 с удара по батарее, тихо и выше) | radiator hits slow.flac | tim.kahn | CC BY 4.0 | https://freesound.org/people/tim.kahn/sounds/45598/ |
+| `assets/sounds/snap-0.mp3`, `snap-1.mp3` — щелчок решётки | Plastic Click Hit | (удалённый пользователь Freesound) | CC0 | https://freesound.org/s/383863/ |
 | `assets/sounds/` — thud | Sound Design Elements SFX PS 0015 | AudioPapkin | CC0 | https://freesound.org/people/AudioPapkin/sounds/750941/ |
 | `assets/sounds/` — wire | 230104-018_normalized_and_low_pass_twist_wire.wav | mmmtoop | CC0 | https://freesound.org/people/mmmtoop/sounds/674023/ |
 | `assets/sounds/` — pipe | Metal pipe drop | gamer500 | CC0 | https://freesound.org/people/gamer500/sounds/680841/ |

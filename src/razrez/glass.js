@@ -34,7 +34,7 @@ vec3 drops(vec2 p, float c, float r, float fill, float aa) {
   vec2 g = p / c, i = floor(g); vec3 o = vec3(0.0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 k = i + vec2(x, y), h = h22(k);
     if (h21(k + 3.7) > fill) continue;
-    float rr = r * (0.45 + 0.75 * h.y); vec2 d = (g - k - h) / rr; float q = length(d);
+    float rr = r * (0.3 + 1.1 * h.y * h.y * h.y); vec2 d = (g - k - h) / rr; float q = length(d);
     float m = 1.0 - smoothstep(1.0 - aa / rr, 1.0 + aa / rr, q);
     if (m <= 0.0) continue;
     vec3 n = normalize(vec3(d * 0.9, sqrt(max(0.0, 1.0 - q * q)) + 0.15));
@@ -54,7 +54,7 @@ void main() {
   float s1 = 0.0006 + 0.0006 * uAge, s2 = 0.0016 + 0.0026 * uAge * amt;
   float shrink = dry;   // (they shrink where they sit as it dries)
   vec3 d1 = drops(p, 0.0016, 0.42 * shrink, 0.85, aa / 0.0016);
-  vec3 d2 = drops(p + 0.37, 0.0045, (0.28 + 0.3 * uAge * amt) * shrink, 0.88 * smoothstep(0.1, 0.5, uAge), aa / 0.0045);
+  vec3 d2 = drops(p + 0.37, 0.0045, (0.3 + 0.36 * uAge * amt) * shrink, 0.62 * smoothstep(0.1, 0.5, uAge), aa / 0.0045);
   // (seen from afar a drop is less than a pixel: then it is just the haze's grain — fade the drops by the pixel's size)
   float far1 = smoothstep(0.0012, 0.0004, aa), far2 = smoothstep(0.004, 0.0012, aa);
   // the runs: a clear track from where the drop started down to its head; the head a big drop
@@ -75,13 +75,13 @@ void main() {
   float a = haze * (1.0 - 0.75 * lens * wet);
   vec3 col = uFog;
   float rim = max(d2.y * far2, 0.0) * wet * dry;
-  col = mix(col, uFog * 0.62, rim * 0.6);
+  col = mix(col, uFog * 0.7, rim * 0.4);
   col = mix(col, uFog * 1.06, lens * 0.35);   // (a lens: the bright outside gathered in its middle)
   float sp = (d2.z * far2 + d1.z * far1 * 0.5) * wet * dry + hsp * head;
   a = max(a, rim * 0.35 + lens * wet * dry * 0.18) + sp * 0.7;
   col += uSpec * sp;
   // the ice in the bottom corners (below 0 °C): white, crystalline, opaque at its heart
-  float iceT = smoothstep(0.35, -0.6, T) * uIce * dry;
+  float iceT = smoothstep(1.4, -0.4, T) * uIce * dry;
   if (iceT > 0.0) { float cr = vnoise(p * 900.0) * 0.5 + vnoise(p * 2600.0) * 0.5; float ice = iceT * (0.75 + 0.25 * cr);
     col = mix(col, vec3(0.93, 0.95, 0.98) * (0.6 + 0.4 * length(uFog)), ice); a = max(a, ice * 0.92); }
   gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
