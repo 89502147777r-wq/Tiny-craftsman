@@ -3735,6 +3735,133 @@ if (want("2gh")) {
   check('glue finger: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2gb — the owner 2026-12-15 («а если вместо клея буду наносить утеплитель или кронштейны, игра даст?» — «делай, и по торцам и
+// перекрытиям, но отдельными листами»): the faces of their own (piers, wall ends, the niche, the annex's sides, the slab's edges — 286 of
+// the 640 open faces of units on his house) took only the coats. Now boards and brackets too: the finger takes the face whose masonry it is,
+// the boards are cut to its masonry (run on by their thickness at its ends), a slab's edge a face of its own (boards cut to its depth)
+if (want("2gb")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await page.evaluate(async () => { const b = await (await fetch('tests/fixtures/owner-annex.json.gz')).blob(); await window.__tc.importProject(new File([b], 'owner.json.gz')); for (let k = 0; k < 4; k++) window.__tc.simulate(0.05); });
+  const h = await page.evaluate(async () => {
+  const tc = window.__tc, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, FB = await import('/src/tools/freeBrick.js'), THREE = await import('three'), B = await import('/src/tools/belt.js');
+  const boxes = FB.unitBoxes(tc).filter((b) => b.u.kind !== 'prop');
+  const inUnit = (x, y, z, skip) => boxes.some((q) => q !== skip && y > q.bot - (q.u.bedT ?? 0) && y < q.top && Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) < q.hl && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) < q.hw);
+  const ft = tc.wallTool.works.facade; const out = {}; for (const [L, off] of [['eps', 0], ['br', 0]]) { ft.layer = L;
+  const cam = tc.camera, cv = tc.renderer.domElement, rect = cv.getBoundingClientRect();
+  const inReg = (F, x, y, z) => F.region?.some((q) => { const fa = x * F.ux + z * F.uz; return fa >= q[0] - 30 * K && fa <= q[2] + 30 * K && y >= q[1] - 30 * K && y <= q[3] + 30 * K && Math.abs(F.sg * (x * F.nx + z * F.nz) - (F.sg * F.P + (q.d || 0))) < 30 * K; });
+  let n = 0, bad = 0, none = 0, coatOnly = 0; const ex = [];
+  for (const b of boxes) for (const [ux, uz, h] of [[b.ux, b.uz, b.hl], [-b.ux, -b.uz, b.hl], [-b.uz, b.ux, b.hw], [b.uz, -b.ux, b.hw]]) {
+    const x = b.x + ux * h, z = b.z + uz * h, y = (b.bot + b.top) / 2;
+    if (inUnit(x + ux * 5 * K, y, z + uz * 5 * K, b)) continue;
+    // camera 2,5 m out along the normal, a little up and aside (as a player looks), at the point
+    const P = new THREE.Vector3(x, y, z), C = P.clone().add(new THREE.Vector3(ux * 2.5 / 10.4651 + uz * 0.6 / 10.4651, 0.8 / 10.4651, uz * 2.5 / 10.4651 - ux * 0.6 / 10.4651));
+    // (the camera must not be inside masonry: skip those spots)
+    if (inUnit(C.x, C.y, C.z)) continue;
+    { let occ = false; for (let k = 1; k < 60 && !occ; k++) { const Q = C.clone().lerp(P, k / 60); if (Q.distanceTo(P) < 25 * K) break; occ = inUnit(Q.x, Q.y, Q.z) || tc.objects.all('belt').some((bb) => bb.fill > 0.3 && Q.y >= bb.top && Q.y <= bb.top + bb.H && B.beltContains(bb, Q.x, Q.z)); } if (occ) continue; }
+    cam.position.copy(C); cam.lookAt(P); cam.updateMatrixWorld(true);
+    const s = P.clone().project(cam), e = { clientX: rect.left + (s.x + 1) / 2 * rect.width, clientY: rect.top + (1 - s.y) / 2 * rect.height };
+    n++;
+    const own = tc.wallView.facadeFaces().find((F) => inReg(F, x, y, z)); if (own?.coatOnly) coatOnly++;
+    const hh = ft._hit(e, off);   /* OFF.eps — as down() for glue */
+    if (!hh) { none++; if (ex.length < 12) ex.push(['none', Math.round(x / K), Math.round(y / K), Math.round(z / K), Math.round(Math.atan2(uz, ux) * 57.3)]); continue; }
+    if (!inReg(hh.F, x, y, z)) { bad++; if (ex.length < 12) ex.push(['wrong', Math.round(x / K), Math.round(y / K), Math.round(z / K), Math.round(Math.atan2(uz, ux) * 57.3), Math.round(hh.F.P / K), !!hh.F.coatOnly]); }
+  }
+  out[L] = { n, bad, none, coatOnly, ex: ex.slice(0, 4) }; }
+  return out;
+});
+  for (const L of ['eps', 'br']) check(`${L === 'eps' ? 'boards' : 'brackets'}: the finger over every open face of a unit the player sees takes its own face (≥ 99 %), the faces of their own too (piers, ends, the niche, the slab's edges)`, h[L].n > 500 && h[L].coatOnly > 200 && h[L].bad + h[L].none <= h[L].n * 0.01, JSON.stringify(h[L]));
+  const o = await page.evaluate(async () => {
+  const tc = window.__tc, O = tc.objects, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, FA = await import('/src/world/facade.js');
+  const area = (L) => L.reduce((u, r) => u + Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]), 0) / K / K / 1e6;
+  const res = { faces: 0, own: 0, reg: 0, cov: 0, out: 0, ex: [] };
+  for (const F of tc.wallView.facadeFaces()) {
+    if (!F.region?.length || F.y1 - F.y0 < 50 * K || F.a1 - F.a0 < 50 * K) continue;
+    const slots = []; for (const r of FA.epsRows(F)) for (const p of FA.epsRow(F, r)) { const n = p[2]; slots.push([p[0], r[0], p[1], r[1], p[0], p[1], ...(n ? [n.g, n.x0, n.x1, n.lowMain ? 1 : 0] : [])].map((v) => +v.toFixed(6))); }
+    const pcs = slots.flatMap((s) => FA.cutPiece(F, s, FA.OFF.eps));
+    if (!F.coatOnly) { const r = O.all('facade').find((q) => FA.recOf([q], F)); if (r) O.update(r.id, { eps: [...(r.eps || []), ...slots] }); else O.add({ type: 'facade', ux: F.ux, uz: F.uz, sg: F.sg, P: F.P, y0: F.y0, eps: slots, bare: false }); continue; }
+    res.own++;
+    // (pieces past the region + its run-on, and the region left bare)
+    const R = F.region.map((g) => [g[0] - (g.e0 ? FA.OFF.eps : 0), g[1], g[2] + (g.e1 ? FA.OFF.eps : 0), g[3]]);
+    const ov = (p, q) => Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0])) * Math.max(0, Math.min(p[3], q[3]) - Math.max(p[1], q[1])) / K / K / 1e6;
+    // (a reveal: no board from the frame in, nor past the wall's plane — its region there not counted)
+    let RG = F.region.map((g) => [g[0], g[1], g[2], g[3]]); for (const h of F.revCut || []) RG = FA.minus(RG, h);
+    const pa = area(pcs), inR = pcs.reduce((u, p) => u + R.reduce((v, g) => v + ov(p, g), 0), 0), ra = area(RG), rc = RG.reduce((u, g) => u + pcs.reduce((v, p) => v + ov(p, g), 0), 0);
+    res.reg += ra; res.cov += rc; res.out += pa - inR;
+    if (rc < ra * 0.95 && res.ex.length < 6) res.ex.push({ P: Math.round(F.P / K), w: Math.round((F.a1 - F.a0) / K), h: Math.round((F.y1 - F.y0) / K), conc: F.conc, reg: +ra.toFixed(2), cov: +rc.toFixed(2), slots: slots.length });
+    // save as a record so a render shows it
+    const r = O.all('facade').find((q) => FA.recOf([q], F));
+    const rec = { ux: F.ux, uz: F.uz, sg: F.sg, P: F.P, y0: F.y0, eps: slots, bare: false };
+    if (r) O.update(r.id, { eps: [...(r.eps || []), ...slots] }); else O.add({ type: 'facade', ...rec });   // (faces in one plane share one record)
+  }
+  for (const k of ['reg', 'cov', 'out']) res[k] = +res[k].toFixed(2);
+  return res;
+});
+  check('boards on the faces of their own: their masonry covered (≥ 99 %), nothing past it but the run-on round its ends', o.own > 15 && o.cov >= o.reg * 0.99 && o.out <= 0.01, JSON.stringify(o));
+  const sl = await page.evaluate(async () => { const tc = window.__tc, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000; return tc.wallView.facadeFaces().filter((F) => F.coatOnly && F.conc).map((F) => [Math.round((F.y1 - F.y0) / K), +(F.region.reduce((u, q) => u + (q[2] - q[0]) * (q[3] - q[1]), 0) / ((F.a1 - F.a0) * (F.y1 - F.y0))).toFixed(2)]); });
+  check('…a slab\'s edge a face of its own, its depth (≈ 250), its masonry region the whole edge (≥ 95 %) — boards and coats go on it', sl.length >= 3 && sl.every(([v, c]) => v >= 200 && v <= 320 && c >= 0.95), JSON.stringify(sl));
+  // (the realist's list, 2026-12-15 — the own faces among the faces before the corners and the splash zone, all of the house boarded above)
+  const q = await page.evaluate(async () => {
+    const tc = window.__tc, O = tc.objects, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, FA = await import('/src/world/facade.js'), FB = await import('/src/tools/freeBrick.js');
+    const r = (v) => Math.round(v / K), EPS = FA.OFF.eps;
+    tc.wallView.facadeDirty = true; for (let i = 0; i < 3; i++) tc.simulate(1 / 30);
+    const Fs = tc.wallView.facadeFaces(), recs = O.all('facade'), recFor = (G) => FA.recOf(recs, G);
+    const pcs = new Map(); for (const F of Fs) pcs.set(F, (recFor(F)?.eps || []).flatMap((s) => FA.cutPiece(F, s, EPS)));
+    const inPiece = (F, x, y, z, tol = 0) => { const a = x * F.ux + z * F.uz, c = F.sg * (x * F.nx + z * F.nz) - F.sg * F.P; return c > -1e-6 && c < EPS + 1e-6 && pcs.get(F).some((p) => a > p[0] - tol && a < p[2] + tol && y > p[1] && y < p[3]); };
+    // 2: a prism 100 × 100 outside each corner of an own face — one board holds it in every row (in turn), never two, never none
+    const cor = { n: 0, bad: 0, ex: [] };
+    for (const F of Fs) for (const e of [0, 1]) {
+      const cn = e ? F.cn1 : F.cn0; if (!cn || (!F.coatOnly && !cn.G.coatOnly) || F.revCut || cn.G.revCut) continue;
+      const G = cn.G, end = e ? F.a1 : F.a0, sa = e ? 1 : -1;
+      for (let y = Math.max(F.y0, G.y0) + 50 * K; y < Math.min(F.y1, G.y1) - 20 * K; y += 100 * K) {
+        const a = end + sa * EPS / 2, c = F.P + F.sg * EPS / 2, x = F.ux * a + F.nx * c, z = F.uz * a + F.nz * c, k = [F, G].filter((H) => inPiece(H, x, y, z)).length;
+        cor.n++; if (k !== 1) { cor.bad++; if (cor.ex.length < 6) cor.ex.push([r(x), r(y), r(z), k]); }
+      }
+    }
+    // 1: the visible masonry (the faces of the units open to the air) under boards, but the reveals' inside of the frame
+    const boxes = FB.unitBoxes(tc).filter((b) => b.u.kind !== 'prop'), solid = boxes.filter((b) => Math.min(b.hl, b.hw) > 20 * K);   // (not a plate 8 mm thick standing on its edge)
+    const inUnit = (x, y, z, skip) => boxes.some((b) => b !== skip && y > b.bot - (b.u.bedT ?? 0) && y < b.top && Math.abs((x - b.x) * b.ux + (z - b.z) * b.uz) < b.hl && Math.abs(-(x - b.x) * b.uz + (z - b.z) * b.ux) < b.hw);
+    let tot = 0, bare = 0; const bx = [];
+    for (const b of solid) for (const [ux, uz, h, w] of [[b.ux, b.uz, b.hl, b.hw], [-b.ux, -b.uz, b.hl, b.hw], [-b.uz, b.ux, b.hw, b.hl], [b.uz, -b.ux, b.hw, b.hl]]) {
+      const tx = -uz, tz = ux, cell = (2 * w / 4) * ((b.top - b.bot) / 3) / K / K / 1e6;
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+        const t = -w + (i + 0.5) * w / 2, y = b.bot + (j + 0.5) * (b.top - b.bot) / 3, x = b.x + ux * h + tx * t, z = b.z + uz * h + tz * t;
+        if ([5, 15, 30, 50].some((d) => inUnit(x + ux * d * K, y, z + uz * d * K, b))) continue;   // (a slot of 8 mm between two units: not open to the air)
+        if (Fs.some((F) => F.revCut && F.sg * F.nx * ux + F.sg * F.nz * uz > 0.99 && Math.abs(F.sg * (x * F.nx + z * F.nz) - F.sg * (F.P0 ?? F.P)) < 60 * K && F.revCut.some((hh) => { const a = x * F.ux + z * F.uz; return a > hh[0] && a < hh[2] && y > hh[1] && y < hh[3]; }))) continue;
+        tot += cell; let ok = false;
+        for (const F of Fs) { if (F.sg * F.nx * ux + F.sg * F.nz * uz < 0.99) continue; for (let d = 2; d <= 62 && !ok; d += 10) ok = inPiece(F, x + ux * d * K, y, z + uz * d * K, 0.5 * K); if (ok) break; }
+        if (!ok) { bare += cell; if (bx.length < 6) bx.push([r(x), r(y), r(z)]); }
+      }
+    }
+    // 6, 7, 8: the slabs' edges — a strip of their own, their face in the walls' (±2), joints ≥ 200 off the walls' rows, pieces ≥ 300, ~2 dowels a metre
+    const edges = Fs.filter((F) => F.coatOnly && F.conc).map((F) => {
+      const nbj = []; for (const { G, up } of F.edgeNb || []) { const rg = FA.epsRows(G), rw = up ? rg[0] : rg.at(-1); if (rw) for (const p of FA.epsRow(G, rw).slice(1)) nbj.push((G.ux * F.ux + G.uz * F.uz > 0 ? 1 : -1) * p[0]); }
+      const own = FA.epsRow(F, FA.epsRows(F)[0]), js = own.slice(1).map((p) => p[0]);
+      const wall = (F.edgeNb || []).map(({ G }) => r(Math.abs(G.sg * G.P - F.sg * F.P)));
+      return { minPiece: r(Math.min(...own.map((p) => p[1] - p[0]))), minJ: js.length && nbj.length ? r(Math.min(...js.flatMap((x) => nbj.map((o) => Math.abs(o - x))))) : 9999, flush: F.P0 != null ? r(Math.abs(F.P - F.P0)) : 0, wall,
+        perM: +(own.reduce((u, p) => u + FA.epsDowels(F, [p[0], F.y0, p[1], F.y1, p[0], p[1]]).length, 0) / ((F.a1 - F.a0) / K / 1000)).toFixed(2) };
+    });
+    // 5: the reveals — 30 thick, no dowels, nothing from the frame in nor past the wall's plane; the wall's boards over their ends
+    const rev = Fs.filter((F) => F.revCut).map((F) => ({ thick: F.isRev ? r(EPS - F.sg * (F.P0 - F.P)) : null, dow: (recFor(F)?.eps || []).reduce((u, s2) => u + FA.epsDowels(F, s2).length, 0),
+      inCut: pcs.get(F).reduce((u, p) => u + F.revCut.reduce((v, hh) => v + Math.max(0, Math.min(p[2], hh[2]) - Math.max(p[0], hh[0])) * Math.max(0, Math.min(p[3], hh[3]) - Math.max(p[1], hh[1])), 0), 0) / K / K }));
+    // 3, 4: the own faces round a corner or by a wall: rows from its line, XPS to its top (±2)
+    const lines = Fs.filter((F) => F.coatOnly && F.y1 - F.y0 > 50 * K && (F.cn0 || F.cn1 || F.nb)).map((F) => { const G = F.cn0?.G || F.cn1?.G || F.nb; return [r(Math.abs((F.base ?? 0) - (G.base ?? 0))), F.xps != null && G.xps != null && G.y1 - G.y0 > 50 * K ? r(Math.abs(F.xps - G.xps)) : 0]; });
+    // 11: the cost — triangles a m² of the own faces' boards against the walls'
+    const tri = (o) => { const g = o.geometry, c = g.index ? g.index.count : g.attributes.position.count; return c / 3 * (o.isInstancedMesh ? o.count : 1); };
+    let tm = 0, to = 0, am = 0, ao = 0;
+    for (const F of Fs) { const rc = recFor(F); if (!rc?.eps?.length) continue; let t = 0; FA.buildFacade(F, { ...rc, eps: rc.eps.filter((s2) => FA.cutPiece(F, s2, EPS).length) }, null, recFor).traverse((o) => { if (o.isMesh && o.geometry) t += tri(o); });
+      const A = pcs.get(F).reduce((u, p) => u + (p[2] - p[0]) * (p[3] - p[1]), 0); if (F.coatOnly) { to += t; ao += A; } else { tm += t; am += A; } }
+    const flashOn = Fs.filter((F) => F.coatOnly && F.flash?.length).length;
+    return { cor, cover: { tot: +tot.toFixed(1), bare: +bare.toFixed(3), bx }, edges, rev, lines: lines.filter(([b, x]) => b > 2 || x > 2), cost: am && ao ? +((to / ao) / (tm / am)).toFixed(2) : null, flashOn };
+  });
+  check('own faces round the corners in turn with the walls (a prism 100 × 100 at each corner: one board a row, never two or none)', q.cor.n > 200 && q.cor.bad === 0, JSON.stringify(q.cor));
+  check('the visible masonry all under boards (bare ≤ 0,05 m², the reveals inside the frame aside)', q.cover.tot > 80 && q.cover.bare <= 0.05, JSON.stringify(q.cover));
+  check('own faces: rows from the neighbour\'s line, XPS to its top (±2 mm)', q.lines.length === 0, JSON.stringify(q.lines));
+  check('slabs\' edges: a strip of their own, pieces ≥ 300, joints ≥ 200 off the walls\' rows, the face in the walls\' plane, ~2 dowels a metre', q.edges.length >= 4 && q.edges.every((e) => e.minPiece >= 300 && e.minJ >= 200 && e.flush <= 40 && e.wall.every((d) => d <= (e.flush ? 2 : 150)) && e.perM >= 1.7 && e.perM <= 2.3), JSON.stringify(q.edges));
+  check('reveals at the windows: boards 30 thick, glued only, none from the frame in nor past the wall\'s plane', q.rev.length >= 3 && q.rev.every((v) => (v.thick == null || Math.abs(v.thick - 30) <= 1) && v.dow === 0 && v.inCut < 1), JSON.stringify(q.rev));
+  check('the own faces\' boards cost as the walls\' (triangles a m² ≤ +15 %)', q.cost != null && q.cost <= 1.15, JSON.stringify({ cost: q.cost, flash: q.flashOn }));
+  check('boards on own faces: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 // 2xp — export (the owner, 2026-12-13: «не могу выгрузить проект, игра вылетает и перезапускается»): the project as one string was 64,5 M
 // characters (~130 MB in the page) plus its copies for packing; now built piece by piece into a Blob (`toBlob`) — the same bytes, the page's
 // heap barely grows; the «buildings» file opens back with every record
