@@ -145,9 +145,8 @@ async function boot() {
     // (the close-up: the left sash's bottom corner)
     const g0 = room.glassRects[0];
     labels.add('dew', { at: [g0.x0 + 0.16, g0.y0 + 0.24, g0.z], x: 0.94, right: true, dy: -0.12, title: 'Condensation', sub: '60 % of the glass', color: 'cooled' });
-    labels.add('nodew', { at: [g0.x0 + 0.16, g0.y0 + 0.24, g0.z], x: 0.94, right: true, dy: -0.12, title: 'No condensation', sub: 'glass above the dew point', color: 'good' });
     labels.add('ice', { at: [g0.x0 + 0.012, g0.y0 + 0.012, g0.z], x: 0.94, right: true, dy: 0.1, title: 'Ice', sub: '−1 °C in the corner', color: 'cold' });
-    labels.add('mold', { at: [W.win.x0 + 0.005, top + 0.05, W.frame.z1 + 0.05], x: 0.06, dy: 0.2, title: 'Mold', sub: 'in a month', color: 'bad' }); }
+    labels.add('mold', { at: [W.win.x0 + 0.005, top + 0.05, W.frame.z1 + 0.05], x: 0.06, dy: 0.2, title: 'Mold', color: 'bad' }); }
   resize(); setShot('wide'); setHour(+(q.get('hour') || 12));
   document.getElementById('rz-load').remove();
   const ui = document.getElementById('rz-ui'); ui.hidden = !!q.get('offline');

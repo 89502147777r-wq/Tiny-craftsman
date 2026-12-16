@@ -56,7 +56,7 @@ function core(t, take) {
   if (take === 'right') {
     S.grille = 1; S.mix = 1;
     S.dew = { wetness: 0, age: 0, dry: 0, ice: 0 }; S.stain = {};
-    S.labels = { nodew: win(t, 5.2, 8.1) };
+    S.labels = {};   // (the owner 2026-12-16: no «no condensation» — the dry glass says it)
     return S;
   }
   // ---- the story
