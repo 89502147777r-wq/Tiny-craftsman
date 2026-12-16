@@ -149,6 +149,8 @@ async function boot() {
     labels.add('mold', { at: [W.win.x0 + 0.005, top + 0.05, W.frame.z1 + 0.05], x: 0.06, dy: 0.2, title: 'Mold', color: 'bad' }); }
   resize(); setShot('wide'); setHour(+(q.get('hour') || 12));
   document.getElementById('rz-load').remove();
+  // (its buttons in English on a device not in Russian — the game's own dictionary)
+  if (!/^(ru|be|uk|kk)\b/i.test(navigator.language || '')) { const EN = (await import('../i18n/en.js')).default; for (const b of document.querySelectorAll('#rz-ui button')) b.textContent = EN[b.textContent] || b.textContent; document.documentElement.lang = 'en'; }
   const ui = document.getElementById('rz-ui'); ui.hidden = !!q.get('offline');
   ui.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'back') { location.href = './'; return; }
