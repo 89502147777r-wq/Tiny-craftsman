@@ -19,8 +19,8 @@ export const BEAT = { zoomIn: [2.0, 3.0], night: [3.0, 5.0], month: [5.0, 7.5], 
 
 // the hour on the scene's own clock (continuous; its value mod 24 is the time of day): noon at the start and at the end
 function hourAt(t) {
-  if (t < 2) return 12;
-  if (t < 3) return 12 + 6 * seg(t, 2, 3);                    // (dusk falls as the camera goes in)
+  if (t < 2.2) return 12;
+  if (t < 3) return 12 + 6 * seg(t, 2.2, 3);                  // (dusk falls as the camera goes in)
   if (t < 5) return 18 + 14 * ((t - 3) / 2);                  // the first night, in hours: 18:00 → 08:00
   if (t < 7.5) return 32 + 96 * ((t - 5) / 2.5);              // the month: four days and nights seen (~4 cycles in 2,5 s — docs/films.md §9)
   if (t < 8.3) return 128 + 4 * seg(t, 7.5, 8.3);            // → noon: the work by daylight
@@ -30,23 +30,29 @@ function hourAt(t) {
   return 228;
 }
 
-export function stateAt(t, take) {
-  t = ((t % LOOP) + LOOP) % LOOP;
+// the owner 2026-12-16: few captions — the camera makes the point (it goes down to where the sill stops the air); that the air is warm
+// the arrows' colour says. Captions only for what the picture can't say by itself: how much of the glass, the mould's month.
+function core(t, take) {
   const S = { hour: hourAt(t), labels: {} };
-  // ---- the camera: wide → close (the left sash's bottom corner, the reveal's) → the sill (the work) → wide
-  if (t < 2) S.shot = ['wide', 'wide', 0];
-  else if (t < 3) S.shot = ['wide', 'close', seg(t, 2, 3)];
+  // ---- the camera: wide → down under the sill's nose (the air stopped by it) → the close-up of the glass's corner → the sill (the work)
+  // → under the sill again (the air now through the grille) → wide
+  if (t < 0.6) S.shot = ['wide', 'wide', 0];
+  else if (t < 1.5) S.shot = ['wide', 'under', seg(t, 0.6, 1.5)];
+  else if (t < 2.2) S.shot = ['under', 'under', 0];
+  else if (t < 3.0) S.shot = ['under', 'close', seg(t, 2.2, 3.0)];
   else if (t < 8.3) S.shot = ['close', 'close', 0];
   else if (t < 9.3) S.shot = ['close', 'sill', seg(t, 8.3, 9.3)];
   else if (t < 11) S.shot = ['sill', 'sill', 0];
-  else if (t < 12) S.shot = ['sill', 'wide', seg(t, 11, 12)];
+  else if (t < 11.8) S.shot = ['sill', 'under', seg(t, 11, 11.8)];
+  else if (t < 12.3) S.shot = ['under', 'under', 0];
+  else if (t < 13.3) S.shot = ['under', 'wide', seg(t, 12.3, 13.3)];
   else S.shot = ['wide', 'wide', 0];
-  // ---- the arrows: in the wide shots (out as the camera goes in, back as it comes out)
-  S.airA = t < 2.6 ? 1 - seg(t, 2.0, 2.6) : t < 11.0 ? 0 : seg(t, 11.0, 11.8);   // (not over the work at the sill)
+  // ---- the arrows: in the wide and the under-the-sill shots (not over the glass's close-up, nor over the work)
+  S.airA = t < 2.7 ? 1 - seg(t, 2.2, 2.7) : t < 11.0 ? 0 : seg(t, 11.0, 11.6);
   if (take === 'right') {
     S.grille = 1; S.mix = 1;
     S.dew = { wetness: 0, age: 0, dry: 0, ice: 0 }; S.stain = {};
-    S.labels = { grille: win(t, 0.3, 2.0), onglass: win(t, 0.7, 2.0), nodew: win(t, 5.2, 8.1), grille2: win(t, 9.5, 10.8), onglass2: win(t, 12.3, 15.2) };
+    S.labels = { nodew: win(t, 5.2, 8.1) };
     return S;
   }
   // ---- the story
@@ -55,12 +61,23 @@ export function stateAt(t, take) {
   S.mix = fixed ? seg(t, 10.9, 11.5) : 0;
   const wet = seg(t, 3.0, 5.0), age = t < 5 ? 0.35 * seg(t, 3, 5) : 0.35 + 0.65 * cl((t - 5) / 2.5);
   // after the grille: the haze goes in tens of minutes, the drops shrink where they sit, the frame in hours, the puddles in 6–12 h
-  // (the realist) — here over the first day's 1,5 s, gently; the mould greys and shrinks from its edges over the two weeks
-  const dry = fixed ? seg(t, 11.0, 12.0) : 0;
-  S.dew = { wetness: wet, age, dry: dry * 1.0, ice: seg(t, 5.0, 6.5) * (1 - seg(t, 11.0, 11.5)) };
-  const mould = seg(t, 5.8, 7.5) * (1 - seg(t, 12.5, 14.0)), grey = seg(t, 12.3, 13.6);
-  S.stain = { mould, grey, roll: seg(t, 5.0, 7.0) * (1 - seg(t, 11.3, 12.2)), puddle: seg(t, 5.5, 7.5) * (1 - seg(t, 11.5, 12.5)) };
-  S.labels = { hot: win(t, 0.3, 2.0), sill: win(t, 0.7, 2.0), room: win(t, 1.1, 2.0), dew: win(t, 5.2, 8.1), ice: win(t, 6.3, 8.1), mold: win(t, 6.9, 8.1),
-    grille2: win(t, 10.7, 11.6), onglass2: win(t, 12.3, 15.2), dry: win(t, 13.0, 15.2) };
+  // (the realist) — here over the first day, gently; the mould greys and shrinks from its edges over the two weeks
+  const dry = fixed ? seg(t, 11.2, 12.6) : 0;
+  S.dew = { wetness: wet, age, dry, ice: seg(t, 5.0, 6.5) * (1 - seg(t, 11.0, 11.6)) };
+  const mould = seg(t, 5.8, 7.5) * (1 - seg(t, 12.8, 14.2)), grey = seg(t, 12.6, 13.8);
+  S.stain = { mould, grey, roll: seg(t, 5.0, 7.0) * (1 - seg(t, 11.4, 12.4)), puddle: seg(t, 5.5, 7.5) * (1 - seg(t, 11.6, 12.8)) };
+  S.labels = { dew: win(t, 5.2, 8.1), mold: win(t, 6.9, 8.1) };
+  return S;
+}
+
+// the loop (the owner 2026-12-16: «делай»): the last second rewinds the whole film back to its first frame — the camera flies back
+// along its path, the grille comes out, the dew and the mould pass back; the day held at noon (no strobing of days in a second)
+export const REWIND = 1.0;
+export function stateAt(t, take) {
+  t = ((t % LOOP) + LOOP) % LOOP;
+  const r0 = LOOP - REWIND;
+  if (t < r0) return core(t, take);
+  const tp = r0 * (1 - ease((t - r0) / REWIND));
+  const S = core(tp, take); S.hour = 12; S.labels = {}; S.rewind = (t - r0) / REWIND;
   return S;
 }

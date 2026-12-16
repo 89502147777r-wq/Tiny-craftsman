@@ -93,8 +93,8 @@ export function buildAir(scene, W) {
     [[0.4, rTop - 0.08, -0.03], [0.44, u - 0.01, -0.02], [0.66, u, 0.04], [ex - 0.02, u + 0.005, 0.07], [ex + 0.03, top + 0.1, 0.09], [ex + 0.06, top + 0.34, 0.13], [ex + 0.08, top + 0.56, 0.2]] ];
   const warmR = (x) => [[x, rTop - 0.08, grille.z - 0.01], [x, rTop + 0.02, grille.z], [x, top + 0.02, grille.z], [x, top + 0.22, gz + 0.01], [x, top + 0.6, gz], [x, top + 1.0, gz], [x, top + 1.2, gz + 0.06], [x, top + 1.36, gz + 0.28]];
   const S = { wrong: [], right: [], room: [] };
-  for (const p of warmW) S.wrong.push(stream(0, p, { v: 0.32, stops: [0, 0.4, 0.75, 1], sp: 0.42, L: 0.24 }));
-  for (const x of [-0.4, 0.02, 0.42]) S.right.push(stream(0, warmR(x), { v: 0.45, stops: [0, 0.35, 0.7, 1], sp: 0.42, L: 0.24 }));
+  for (const p of warmW) S.wrong.push(stream(0, p, { v: 0.32, stops: [0, 0.4, 0.75, 1], sp: 0.3, L: 0.22 }));
+  for (const x of [-0.4, 0.02, 0.42]) S.right.push(stream(0, warmR(x), { v: 0.45, stops: [0, 0.35, 0.7, 1], sp: 0.3, L: 0.22 }));
   for (const k of ['wrong', 'right', 'room']) for (const st of S[k]) G.add(st.mesh);
   // mix: 0 — wrong, 1 — right (the grille in: the new paths grow from their start, the old fade); t — the film's seconds; alpha — all
   function set(t, mix = 0, alpha = 1) {

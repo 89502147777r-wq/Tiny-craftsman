@@ -88,7 +88,8 @@ function setHour(h) {
 const SHOTS = {
   wide: { pos: [1.95, 1.22, 2.62], at: [-0.06, 1.3, -0.1], fov: 46 },   // (three-quarters from the right: the air's paths seen in their section)
   close: { pos: [-0.1, 1.28, 0.42], at: [-0.47, 1.13, -0.27], fov: 40 },   // (the left sash's bottom-left corner, the reveal's corner, the sill below)
-  sill: { pos: [0.62, 1.42, 1.05], at: [0.0, 0.9, -0.08], fov: 42 },   // (the work: the sill from above and the front, its whole length)
+  sill: { pos: [0.62, 1.42, 1.05], at: [0.0, 0.9, -0.08], fov: 42 },
+  under: { pos: [1.25, 0.98, 1.2], at: [0.05, 0.82, 0.05], fov: 40 },   // (low, from the front: the sill's underside, where the air is stopped)   // (the work: the sill from above and the front, its whole length)
 };
 function setShot(a, b = a, k = 0) {
   const A = SHOTS[a], B = SHOTS[b], e = k * k * (3 - 2 * k);
@@ -138,7 +139,7 @@ async function boot() {
   const film = (t) => { const S = stateAt(t, state.take); state.t = t; setHour(S.hour); setShot(...S.shot);
     Object.assign(state, { dew: S.dew, stain: S.stain, mix: S.mix, airA: S.airA, labels: S.labels, film: S }); room.grille.visible = S.grille > 0;
     snow.step(t); air.set(t, S.mix, S.airA); dew(t); renderer.render(scene, camera); labels.update(S.labels); };
-  window.__rz = { film, ready: true, state, setHour, setShot, snow, get air() { return air; }, get glass() { return glass; }, get labels() { return labels; }, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
+  window.__rz = { film, SHOTS, ready: true, state, setHour, setShot, snow, get air() { return air; }, get glass() { return glass; }, get labels() { return labels; }, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
     // (offline: the film's clock set by hand, one frame drawn)
     frame(t) { state.t = t; snow.step(t); air.set(t, state.mix ?? (state.take === 'right' ? 1 : 0), state.airA ?? 1); dew(t); renderer.render(scene, camera); labels.update(state.labels || {}); } };
   if (!q.get('offline')) { const t0 = performance.now(); const loop = (now) => { film(((now - t0) / 1000) % LOOP); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
