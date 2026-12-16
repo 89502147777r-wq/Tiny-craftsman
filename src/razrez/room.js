@@ -193,6 +193,6 @@ export async function buildRoom(scene) {
     const rib = new THREE.InstancedMesh(new THREE.BoxGeometry(0.003, 0.006, g.w - 0.014), gm, n);
     const mx = new THREE.Matrix4(); for (let i = 0; i < n; i++) { mx.makeTranslation(-inner / 2 + (i + 0.5) * inner / n, y + 0.001, g.z); rib.setMatrixAt(i, mx); }
     rib.castShadow = true; grille.add(rib);
-    const slot = new THREE.Mesh(new THREE.PlaneGeometry(inner, g.w - 0.016), new THREE.MeshBasicMaterial({ color: 0x1a1816 })); slot.rotation.x = -Math.PI / 2; slot.position.set(0, y + 0.0004, g.z); grille.add(slot); }
+    const slot = new THREE.Mesh(new THREE.PlaneGeometry(inner, g.w - 0.016), new THREE.MeshBasicMaterial({ color: 0x1a1816 })); slot.rotation.x = -Math.PI / 2; slot.position.set(0, y + 0.0004, g.z); slot.visible = false; root.add(slot); grille.userData.slot = slot; }
   return { root, M, glassRects, radiator: radG, outside, grille };
 }

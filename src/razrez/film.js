@@ -56,9 +56,10 @@ function core(t, take) {
     return S;
   }
   // ---- the story
-  const fixed = t >= 10.8;                     // (the grille pressed in: the work's click — part 5 makes the work itself)
-  S.grille = fixed ? 1 : 0; S.work = t >= 9.3 && t < 11 ? (t - 9.3) / 1.7 : null;
-  S.mix = fixed ? seg(t, 10.9, 11.5) : 0;
+  // the grille (the owner 2026-12-16: not the whole fitting — the film is not about it): it comes down into the sill and seats with a click
+  const fixed = t >= 10.4;
+  S.grille = t >= 9.8 ? 1 : 0; S.slot = t >= 9.6 ? 1 : 0;   // (the slot in the sill first, then the grille into it) S.grilleDrop = 1 - seg(t, 9.8, 10.4); S.click = fixed;
+  S.mix = fixed ? seg(t, 10.5, 11.1) : 0;
   const wet = seg(t, 3.0, 5.0), age = t < 5 ? 0.35 * seg(t, 3, 5) : 0.35 + 0.65 * cl((t - 5) / 2.5);
   // after the grille: the haze goes in tens of minutes, the drops shrink where they sit, the frame in hours, the puddles in 6–12 h
   // (the realist) — here over the first day, gently; the mould greys and shrinks from its edges over the two weeks

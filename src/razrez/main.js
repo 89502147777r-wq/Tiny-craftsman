@@ -137,7 +137,7 @@ async function boot() {
     location.href = `?take=${b.dataset.take}`; });
   // the film at t: the clock, the camera, the dew, the stains, the arrows, the captions, the grille
   const film = (t) => { const S = stateAt(t, state.take); state.t = t; setHour(S.hour); setShot(...S.shot);
-    Object.assign(state, { dew: S.dew, stain: S.stain, mix: S.mix, airA: S.airA, labels: S.labels, film: S }); room.grille.visible = S.grille > 0;
+    Object.assign(state, { dew: S.dew, stain: S.stain, mix: S.mix, airA: S.airA, labels: S.labels, film: S }); room.grille.visible = S.grille > 0; room.grille.userData.slot.visible = S.grille > 0 || (S.slot ?? 0) > 0; room.grille.position.y = 0.14 * Math.pow(S.grilleDrop || 0, 2);
     snow.step(t); air.set(t, S.mix, S.airA); dew(t); renderer.render(scene, camera); labels.update(S.labels); };
   window.__rz = { film, SHOTS, ready: true, state, setHour, setShot, snow, get air() { return air; }, get glass() { return glass; }, get labels() { return labels; }, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
     // (offline: the film's clock set by hand, one frame drawn)
