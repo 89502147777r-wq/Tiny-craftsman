@@ -4669,6 +4669,39 @@ if (want("2z")) {
   check('frogs: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
+// ---- 2rz. «Разрез: потеют окна» (docs/ideas/razrez.md; the owner 2026-12-16): its own page; the two takes on the same camera and the
+// same clock (he cuts them together); the loop closes (the last frame = the first: the rewind, the arrows' and the snow's patterns);
+// the story — the glass wet and mouldy after the month, dry and clean after the grille; the right take dry all through; the sounds there ----
+if (want("2rz")) {
+  const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const errors = [], T = [0.2, 1.9, 4.5, 7.9, 10.6, 12.1, 14.5, 15.5], runs = {};
+  for (const take of ['wrong', 'right']) {
+    const page = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 })).newPage();
+    page.on('pageerror', (e) => errors.push(take + ': ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(take + ': ' + m.text()); });
+    await page.goto(`${base}razrez.html?offline=1&dpr=1&take=${take}`);
+    await page.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
+    runs[take] = await page.evaluate((T) => { const z = window.__rz, r = (v) => +v.toFixed(4), snap = (t) => { z.film(t); const c = z.camera, S = z.state.film;
+      return { t, cam: [...c.position.toArray(), c.fov].map(r), hour: r(S.hour % 24), wet: r(S.dew.wetness * (1 - (S.dew.dry || 0))), mould: r(S.stain.mould || 0), grille: S.grille, mix: r(S.mix), air: r(S.airA) }; };
+      const o = { at: T.map(snap), first: snap(0.2), loop: snap(16.2) };
+      // (the arrows' pattern a whole number of repeats in the loop)
+      o.arrows = [...z.air.streams.wrong, ...z.air.streams.right].map((st) => r(st.u.uV.value * 16 / st.u.uSp.value));
+      const gl = z.renderer.getContext(); o.programs = z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length;
+      return o; }, T);
+    await page.close();
+  }
+  const W = runs.wrong, R = runs.right, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  check('razrez: the two takes — the same camera and the same time of day at every beat', W.at.every((a, i) => same(a.cam, R.at[i].cam) && a.hour === R.at[i].hour), JSON.stringify(W.at.map((a, i) => [a.t, a.cam, R.at[i].cam].join(' '))).slice(0, 600));
+  check('razrez: the loop closes — 16,2 s is 0,2 s (camera, clock, dew, mould, grille, arrows)', same({ ...W.first, t: 0 }, { ...W.loop, t: 0 }) && same({ ...R.first, t: 0 }, { ...R.loop, t: 0 }), JSON.stringify([W.first, W.loop]));
+  check('razrez: the arrows\' pattern repeats a whole number of times in the loop', [...W.arrows, ...R.arrows].every((k) => Math.abs(k - Math.round(k)) < 1e-3 && k >= 1), JSON.stringify(W.arrows));
+  const at = (run, t) => run.at.find((a) => a.t === t);
+  check('razrez: the story — after the month the glass wet and mouldy, the arrows under the sill; after the grille dry, clean, the arrows up the glass',
+    at(W, 7.9).wet > 0.95 && at(W, 7.9).mould > 0.9 && at(W, 7.9).grille === 0 && at(W, 14.5).wet < 0.02 && at(W, 14.5).mould < 0.02 && at(W, 14.5).grille === 1 && at(W, 14.5).mix === 1, JSON.stringify(W.at));
+  check('razrez: the right take — the grille in all through, the glass dry, no mould', R.at.every((a) => a.grille === 1 && a.wet === 0 && a.mould === 0), JSON.stringify(R.at));
+  check('razrez: no shader failed, no errors', W.programs === 0 && R.programs === 0 && errors.length === 0, errors.slice(0, 3).join(' | '));
+  const snd = ['wind-0', 'snap-0', 'rewind-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
+  check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
+  await browser.close();
+}
 // ---- 2m. The realist (.claude/agents/realist.md): checks of what the game shows against how it really is ----
 if (want("2m")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
