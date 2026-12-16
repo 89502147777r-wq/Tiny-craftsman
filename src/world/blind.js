@@ -165,7 +165,8 @@ export function concLevels(rec) {
 // the plan of a house (pitchedTool.findHouse): the frame of its first wing, its rectangles
 export function newBlind(H, Wmm) {
   const w0 = H.wings[0], ux = w0.ux, uz = w0.uz, W = MM(Wmm), C = MM(BLIND.cell);
-  const rects = H.wings.map((w) => {
+  // (the outline given — the foundation's, in the frame of the first wing — or the wings')
+  const rects = H.rects || H.wings.map((w) => {
     const ca = w.cx * ux + w.cz * uz, cd = -w.cx * uz + w.cz * ux, same = Math.abs(w.ux * ux + w.uz * uz) > 0.7;
     const ha = same ? w.A : w.B, hd = same ? w.B : w.A;
     return [ca - ha, cd - hd, ca + ha, cd + hd].map((v) => +v.toFixed(6));
