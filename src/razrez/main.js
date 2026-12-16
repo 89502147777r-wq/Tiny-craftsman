@@ -4,6 +4,7 @@ import { buildRoom, W } from './room.js';
 import { buildAir } from './air.js';
 import { buildGlass } from './glass.js';
 import { buildStains } from './stains.js';
+import { buildLabels } from './labels.js';
 
 // «Разрез: потеют окна» (docs/ideas/razrez.md, docs/films.md «Формат «Разрез»») — a scene of its own, not the building site: the room's
 // corner with the window, winter outside (Poly Haven snowy_park_01, CC0), one camera plan. Two takes with the same camera and clock:
@@ -54,7 +55,7 @@ const snow = (() => {
     p[3 * i + 1] = y; } g.attributes.position.needsUpdate = true; } };
 })();
 
-let room, air, glass, stains;
+let room, air, glass, stains, labels;
 const state = { take: q.get('take') === 'right' ? 'right' : 'wrong', t: 0, hour: 12 };
 
 // the hour → the light. December at ~55° N: light from ~8:30 to ~16:30, dusk ~40 min. day ∈ [0,1].
@@ -105,15 +106,23 @@ async function boot() {
   const pt = await new THREE.TextureLoader().loadAsync('assets/backdrops/360/snowy_park_01_4k.jpg'); pt.colorSpace = THREE.SRGBColorSpace; pt.anisotropy = 8;
   pano.material.map = pt; pano.material.needsUpdate = true;
   room = await buildRoom(scene); air = buildAir(scene, W); glass = buildGlass(scene, room.glassRects); stains = buildStains(scene, W, room.glassRects, scene.userData.env);
+  labels = buildLabels(camera, canvas);
+  { const top = W.sill.top, nose = W.sill.z1;
+    labels.add('hot', { at: [0.3, W.rad.y0 + 0.5, 0.04], x: 0.06, dy: 0.0, title: 'Hot air', sub: '~40 °C', color: 'hot' });
+    labels.add('sill', { at: [-0.5, top - 0.01, nose], x: 0.06, dy: -0.06, title: 'Blocked', sub: 'by a wide windowsill', color: 'white' });
+    labels.add('room', { at: [0, top + 0.46, nose + 0.26], x: 0.06, dy: -0.1, title: 'Warm air', sub: 'goes to the room, not the glass', color: 'warm' });
+    labels.add('cold', { at: [0.3, 1.75, W.glass[0] + 0.03], x: 0.95, right: true, dy: -0.05, title: 'Cold glass', sub: '+3 °C at the bottom', color: 'cold' });
+    labels.add('grille', { at: [0.2, top + 0.002, W.grille.z], x: 0.06, dy: 0.04, title: 'Grille', sub: '80 × 900 mm', color: 'white' });
+    labels.add('onglass', { at: [-0.45, top + 0.5, W.glass[0] + 0.03], x: 0.06, dy: -0.1, title: 'Warm air on glass', sub: 'glass +17…+20 °C', color: 'warm' }); }
   resize(); setShot('wide'); setHour(+(q.get('hour') || 12));
   document.getElementById('rz-load').remove();
   const ui = document.getElementById('rz-ui'); ui.hidden = !!q.get('offline');
   ui.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'back') { location.href = './'; return; }
     location.href = `?take=${b.dataset.take}`; });
-  window.__rz = { ready: true, state, setHour, setShot, snow, get air() { return air; }, get glass() { return glass; }, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
+  window.__rz = { ready: true, state, setHour, setShot, snow, get air() { return air; }, get glass() { return glass; }, get labels() { return labels; }, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
     // (offline: the film's clock set by hand, one frame drawn)
-    frame(t) { state.t = t; snow.step(t); air.set(t, state.mix ?? (state.take === 'right' ? 1 : 0), state.airA ?? 1); dew(t); renderer.render(scene, camera); } };
+    frame(t) { state.t = t; snow.step(t); air.set(t, state.mix ?? (state.take === 'right' ? 1 : 0), state.airA ?? 1); dew(t); renderer.render(scene, camera); labels.update(state.labels || {}); } };
   if (!q.get('offline')) { let t0 = performance.now(); const loop = (now) => { const t = (now - t0) / 1000; snow.step(t); air.set(t, state.take === 'right' ? 1 : 0); renderer.render(scene, camera); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 }
 boot().catch((e) => { document.getElementById('rz-load').textContent = 'Ошибка: ' + e.message; console.error(e); });
