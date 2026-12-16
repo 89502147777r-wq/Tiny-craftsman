@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { buildRoom, W } from './room.js';
-import { buildAir } from './air.js';
+import { buildAir, LOOP } from './air.js';
 import { buildGlass } from './glass.js';
 import { buildStains } from './stains.js';
 import { buildLabels } from './labels.js';
@@ -49,9 +49,12 @@ const snow = (() => {
   const m = new THREE.PointsMaterial({ size: 0.012, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, color: 0xffffff, opacity: 0.9 });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts);
   const base = p.slice();
-  return { pts, m, step(t) { for (let i = 0; i < SNOW_N; i++) { const k = seed[i], v = 0.35 + 0.45 * k;
-    let y = base[3 * i + 1] - t * v; y = -1 + ((((y + 1) % 6) + 6) % 6);
-    p[3 * i] = base[3 * i] + Math.sin(t * (0.6 + k) + k * 40) * 0.08 + ((t * 0.12) % 8); if (p[3 * i] > 4) p[3 * i] -= 8;
+  // (looped with the film: each flake falls a whole number of its 6 m boxes in the loop; its sway a whole number of waves)
+  const L = LOOP, vs = new Float32Array(SNOW_N), ws = new Float32Array(SNOW_N);
+  for (let i = 0; i < SNOW_N; i++) { vs[i] = Math.max(1, Math.round(L * (0.35 + 0.45 * seed[i]) / 6)) * 6 / L; ws[i] = 2 * Math.PI * (2 + Math.floor(seed[i] * 6)) / L; }
+  return { pts, m, step(t) { for (let i = 0; i < SNOW_N; i++) { const k = seed[i];
+    let y = base[3 * i + 1] - t * vs[i]; y = -1 + ((((y + 1) % 6) + 6) % 6);
+    p[3 * i] = base[3 * i] + Math.sin(t * ws[i] + k * 40) * 0.08;
     p[3 * i + 1] = y; } g.attributes.position.needsUpdate = true; } };
 })();
 

@@ -6,6 +6,10 @@ import * as THREE from 'three';
 // always turned to the camera; under the sill they are seen «x-ray» through it. Wrong take: the jet hits the sill's underside, runs out
 // to its nose and up into the room; the cold slides down the glass, along the sill and off its nose. Right take: through the grille the
 // jet goes up the glass, clings to it 0,6–0,8 m, then off into the room; the blue shortens and dies. Paths in the y-z section at their x.
+// the film loops (docs/films.md §1): the arrows' pattern repeats every sp / v seconds, so v is nudged to fit a whole number of
+// repeats into the loop — the last frame's arrows stand where the first frame's do
+export const LOOP = 16;
+const fitLoop = (v, sp) => Math.max(1, Math.round(LOOP * v / sp)) * sp / LOOP;
 export const HOT = [0xff3a24, 0xff8a2a, 0xffc861, 0xa9dcf6];   // (the stops along a warm path: hot, warm, cooling, cooled)
 const COLD = [0x4aa3ff, 0x4aa3ff, 0x7bbcff, 0x9fd0ff];
 
@@ -33,18 +37,17 @@ void main() {
   if (uDash > 0.5) {   // a thin dashed line: the room's slow loops
     float on = step(a, 0.55); alpha = on * (1.0 - smoothstep(0.5, 1.0, x)) * 0.55; }
   else {
-    // one whole arrow along the path (the owner's drawing): a shaft, the head at its end; the air's motion — brighter waves running
-    // along it at its real speed
-    float Lh = 0.11, hw = s < lenNow - Lh ? 0.34 : max(0.0, 1.0 - (s - (lenNow - Lh)) / Lh);
+    // separate arrows sliding along the path (the owner 2026-12-16: «лучше, чем сплошные линии, если анимация зациклена»): a shaft
+    // (0,36), a head from 0,6 (1,0 → 0), its tail fading in; each fades out as it reaches the path's end
+    float hw = a < 0.6 ? 0.36 : (a <= 1.0 ? (1.0 - (a - 0.6) / 0.4) : 0.0);
     float d = x - hw * 0.62;
     float body = 1.0 - smoothstep(-0.015, 0.015, d);
-    float glow = exp(-max(d, 0.0) * 16.0) * 0.35;
-    float wave = 0.72 + 0.28 * smoothstep(0.35, 0.0, abs(fract((s - uT * uV) / uSp) - 0.5));
-    alpha = max(body * wave, glow) * smoothstep(0.0, 0.12, s);
-    core = body * (1.0 - smoothstep(0.0, hw * 0.62 + 0.001, x)) * 0.45 * wave; }
+    float glow = exp(-max(d, 0.0) * 16.0) * 0.35 * step(a, 1.05);
+    alpha = max(body, glow) * smoothstep(0.0, 0.3, a) * step(a, 1.05);
+    core = body * (1.0 - smoothstep(0.0, hw * 0.62 + 0.001, x)) * 0.45; }
   float k = clamp(s / uLen, 0.0, 1.0);
   vec3 c = mix(ramp(k), vec3(1.0), core);
-  float ends = smoothstep(0.0, 0.05, s);
+  float ends = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(lenNow - 0.14, lenNow, s));
   gl_FragColor = vec4(c, alpha * ends * uAlpha);
 #ifdef XRAY
   gl_FragColor.a *= 0.38;
@@ -68,7 +71,7 @@ function line(x, pts) {
 function stream(x, pts, { v, ramp = HOT, stops = [0, 0.3, 0.62, 1], half = 0.1, sp = 0.36, L = 0.25, dash = false, phase = 0 }) {
   const { g, len } = line(x, pts);
   const C = ramp.map((c) => new THREE.Color(c));
-  const uniforms = { uT: { value: 0 }, uV: { value: v }, uLen: { value: len }, uAlpha: { value: 1 }, uHead: { value: 99 }, uHalf: { value: half }, uSp: { value: sp }, uL: { value: L }, uDash: { value: dash ? 1 : 0 },
+  const uniforms = { uT: { value: 0 }, uV: { value: fitLoop(v, sp) }, uLen: { value: len }, uAlpha: { value: 1 }, uHead: { value: 99 }, uHalf: { value: half }, uSp: { value: sp }, uL: { value: L }, uDash: { value: dash ? 1 : 0 },
     uC0: { value: C[0] }, uC1: { value: C[1] }, uC2: { value: C[2] }, uC3: { value: C[3] }, uStops: { value: new THREE.Vector4(...stops) } };
   const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms });
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 6; mesh.frustumCulled = false;
@@ -90,8 +93,8 @@ export function buildAir(scene, W) {
     [[0.4, rTop - 0.08, -0.03], [0.44, u - 0.01, -0.02], [0.66, u, 0.04], [ex - 0.02, u + 0.005, 0.07], [ex + 0.03, top + 0.1, 0.09], [ex + 0.06, top + 0.34, 0.13], [ex + 0.08, top + 0.56, 0.2]] ];
   const warmR = (x) => [[x, rTop - 0.08, grille.z - 0.01], [x, rTop + 0.02, grille.z], [x, top + 0.02, grille.z], [x, top + 0.22, gz + 0.01], [x, top + 0.6, gz], [x, top + 1.0, gz], [x, top + 1.2, gz + 0.06], [x, top + 1.36, gz + 0.28]];
   const S = { wrong: [], right: [], room: [] };
-  for (const p of warmW) S.wrong.push(stream(0, p, { v: 0.32, stops: [0, 0.4, 0.75, 1], sp: 0.3, L: 0.26 }));
-  for (const x of [-0.4, 0.02, 0.42]) S.right.push(stream(0, warmR(x), { v: 0.45, stops: [0, 0.35, 0.7, 1], sp: 0.3, L: 0.26 }));
+  for (const p of warmW) S.wrong.push(stream(0, p, { v: 0.32, stops: [0, 0.4, 0.75, 1], sp: 0.42, L: 0.24 }));
+  for (const x of [-0.4, 0.02, 0.42]) S.right.push(stream(0, warmR(x), { v: 0.45, stops: [0, 0.35, 0.7, 1], sp: 0.42, L: 0.24 }));
   for (const k of ['wrong', 'right', 'room']) for (const st of S[k]) G.add(st.mesh);
   // mix: 0 — wrong, 1 — right (the grille in: the new paths grow from their start, the old fade); t — the film's seconds; alpha — all
   function set(t, mix = 0, alpha = 1) {
