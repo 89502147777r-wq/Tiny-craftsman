@@ -6,6 +6,7 @@ import { buildGlass } from './glass.js';
 import { buildStains } from './stains.js';
 import { buildLabels } from './labels.js';
 import { stateAt } from './film.js';
+import { buildSound } from './sound.js';
 
 // «Разрез: потеют окна» (docs/ideas/razrez.md, docs/films.md «Формат «Разрез»») — a scene of its own, not the building site: the room's
 // corner with the window, winter outside (Poly Haven snowy_park_01, CC0), one camera plan. Two takes with the same camera and clock:
@@ -142,9 +143,13 @@ async function boot() {
   window.__rz = { film, SHOTS, ready: true, state, setHour, setShot, snow, get air() { return air; }, get glass() { return glass; }, get labels() { return labels; }, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
     // (offline: the film's clock set by hand, one frame drawn)
     frame(t) { state.t = t; snow.step(t); air.set(t, state.mix ?? (state.take === 'right' ? 1 : 0), state.airA ?? 1); dew(t); renderer.render(scene, camera); labels.update(state.labels || {}); } };
-  if (!q.get('offline')) { const t0 = performance.now(); const loop = (now) => { film(((now - t0) / 1000) % LOOP); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-    // (the buttons out of the picture while it plays — the owner films the screen; a tap brings them back for 3 s)
+  if (!q.get('offline')) { let t0 = performance.now(), started = false; const sound = buildSound();
+    const loop = (now) => { const t = ((now - t0) / 1000) % LOOP; film(t); sound.step(t, state.take); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    // (the buttons out of the picture while it plays — the owner films the screen; a tap brings them back for 3 s. The first tap also
+    // starts the sound — a browser plays none before a touch — and the film again from its first frame, for a clean recording)
     let hide = setTimeout(() => (ui.hidden = true), 2500);
-    addEventListener('pointerdown', (e) => { if (e.target.closest('#rz-ui')) return; ui.hidden = false; clearTimeout(hide); hide = setTimeout(() => (ui.hidden = true), 3000); }); }
+    addEventListener('pointerdown', (e) => { if (e.target.closest('#rz-ui')) return;
+      if (!started) { started = true; sound.start(); t0 = performance.now(); ui.hidden = true; return; }
+      ui.hidden = false; clearTimeout(hide); hide = setTimeout(() => (ui.hidden = true), 3000); }); }
 }
 boot().catch((e) => { document.getElementById('rz-load').textContent = 'Ошибка: ' + e.message; console.error(e); });
