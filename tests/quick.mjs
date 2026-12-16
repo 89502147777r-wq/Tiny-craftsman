@@ -4709,6 +4709,10 @@ if (want("2rz")) {
   check('razrez: no rising arrow is blue (warm air is warmer than the room)', W.blueUp === 0, W.blueUp);
   check('razrez: no shader failed, no errors', W.programs === 0 && R.programs === 0 && errors.length === 0, errors.slice(0, 3).join(' | '));
   const snd = ['wind-0', 'snap-0', 'rewind-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
+  // (the owner 2026-12-16, build 412: the page 404 on the site — Pages copies only the listed root files; every page at the root must be in it)
+  { const yml = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8'), cp = (yml.match(/cp -r ([^\n]+) _site\//) || [])[1] || '';
+    const pages = fs.readdirSync(root).filter((f) => f.endsWith('.html')), miss = pages.filter((f) => !cp.split(/\s+/).includes(f));
+    check('razrez: every page at the root is deployed to the site (pages.yml copies it)', miss.length === 0, `missing: ${miss.join(',')} — cp: ${cp}`); }
   check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
   await browser.close();
 }
