@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { buildRoom, W } from './room.js';
+import { buildAir } from './air.js';
+import { buildGlass } from './glass.js';
+import { buildStains } from './stains.js';
 
 // «Разрез: потеют окна» (docs/ideas/razrez.md, docs/films.md «Формат «Разрез»») — a scene of its own, not the building site: the room's
 // corner with the window, winter outside (Poly Haven snowy_park_01, CC0), one camera plan. Two takes with the same camera and clock:
@@ -51,11 +54,15 @@ const snow = (() => {
     p[3 * i + 1] = y; } g.attributes.position.needsUpdate = true; } };
 })();
 
-let room;
+let room, air, glass, stains;
 const state = { take: q.get('take') === 'right' ? 'right' : 'wrong', t: 0, hour: 12 };
 
 // the hour → the light. December at ~55° N: light from ~8:30 to ~16:30, dusk ~40 min. day ∈ [0,1].
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// the haze's colour: lit from behind by the day (a bright, slightly cool grey), at night by the room's lamp (warm, dimmer)
+const fogCol = new THREE.Color();
+function dew(t) { const d = state.dew || {}; fogCol.setRGB(0.93, 0.95, 0.97).multiplyScalar(0.12 + 0.88 * (state.day ?? 1)).add(new THREE.Color(0.5, 0.42, 0.33).multiplyScalar((state.lamp ?? 0) * (1 - (state.day ?? 1))));
+  glass.set({ ...d, t, fog: fogCol, fogA: 0.86 }); stains.set(state.stain || {}); }
 function setHour(h) {
   state.hour = h = ((h % 24) + 24) % 24;
   const day = smooth(8.0, 9.4, h) * (1 - smooth(15.6, 17.0, h));
@@ -74,8 +81,8 @@ function setHour(h) {
 // ---- the camera: the one plan (docs/films.md §9). The wide shot: the whole window, the sill, the radiator, a bit of the floor,
 // from a little to the right and below the glass's middle (the sill's depth and its overhang seen)
 const SHOTS = {
-  wide: { pos: [0.62, 1.32, 3.25], at: [-0.03, 1.36, -0.12], fov: 46 },
-  close: { pos: [-0.12, 1.28, 0.62], at: [-0.5, 1.04, -0.27], fov: 40 },
+  wide: { pos: [1.95, 1.22, 2.62], at: [-0.06, 1.3, -0.1], fov: 46 },   // (three-quarters from the right: the air's paths seen in their section)
+  close: { pos: [-0.2, 1.2, 0.34], at: [-0.56, 1.04, -0.27], fov: 40 },   // (the left sash's bottom-left corner, the reveal's corner, the sill below)
 };
 function setShot(a, b = a, k = 0) {
   const A = SHOTS[a], B = SHOTS[b], e = k * k * (3 - 2 * k);
@@ -97,16 +104,16 @@ async function boot() {
   const pm = new THREE.PMREMGenerator(renderer); scene.userData.env = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
   const pt = await new THREE.TextureLoader().loadAsync('assets/backdrops/360/snowy_park_01_4k.jpg'); pt.colorSpace = THREE.SRGBColorSpace; pt.anisotropy = 8;
   pano.material.map = pt; pano.material.needsUpdate = true;
-  room = await buildRoom(scene);
+  room = await buildRoom(scene); air = buildAir(scene, W); glass = buildGlass(scene, room.glassRects); stains = buildStains(scene, W, room.glassRects, scene.userData.env);
   resize(); setShot('wide'); setHour(+(q.get('hour') || 12));
   document.getElementById('rz-load').remove();
   const ui = document.getElementById('rz-ui'); ui.hidden = !!q.get('offline');
   ui.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'back') { location.href = './'; return; }
     location.href = `?take=${b.dataset.take}`; });
-  window.__rz = { ready: true, state, setHour, setShot, snow, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
+  window.__rz = { ready: true, state, setHour, setShot, snow, get air() { return air; }, get glass() { return glass; }, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
     // (offline: the film's clock set by hand, one frame drawn)
-    frame(t) { state.t = t; snow.step(t); renderer.render(scene, camera); } };
-  if (!q.get('offline')) { let t0 = performance.now(); const loop = (now) => { const t = (now - t0) / 1000; snow.step(t); renderer.render(scene, camera); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+    frame(t) { state.t = t; snow.step(t); air.set(t, state.mix ?? (state.take === 'right' ? 1 : 0), state.airA ?? 1); dew(t); renderer.render(scene, camera); } };
+  if (!q.get('offline')) { let t0 = performance.now(); const loop = (now) => { const t = (now - t0) / 1000; snow.step(t); air.set(t, state.take === 'right' ? 1 : 0); renderer.render(scene, camera); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 }
 boot().catch((e) => { document.getElementById('rz-load').textContent = 'Ошибка: ' + e.message; console.error(e); });

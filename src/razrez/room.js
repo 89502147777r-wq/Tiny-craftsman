@@ -17,7 +17,9 @@ export const W = {
   wall: { z0: -0.5, x0: -1.9, x1: 2.6, h: 2.7 },
   reveal: { splay: 0.03 },
   sill: { top: 0.88, t: 0.02, z0: -0.27, z1: 0.25, x0: -0.80, x1: 0.80, r: 0.01 },
-  rad: { y0: 0.17, z: 0.04 },
+  niche: { x: 0.70, z: -0.14 },                      // the radiator's niche under the window: 1400 wide, 140 deep, floor to the sill
+  rad: { y0: 0.17, z: -0.10 },
+  grille: { z: -0.098, w: 0.08, len: 0.9 },           // the sill's grille: white, 80 × 900, over the radiator's back panel (its slot clear of the niche's wall)                       // (its back 40 mm off the niche's back wall)
 };
 
 // a box with rounded edges (PVC profiles, the sill): a rounded rectangle in x-y pushed along z, the edges along z bevelled
@@ -81,10 +83,15 @@ export async function buildRoom(scene) {
   const { win, frame, sash, bead, wall, reveal, sill, rad } = W;
 
   // ---- the walls, the floor, the ceiling (the room's corner: the window wall and the left wall at x0)
-  { const s = new THREE.Shape(); s.moveTo(wall.x0, 0); s.lineTo(wall.x1, 0); s.lineTo(wall.x1, wall.h); s.lineTo(wall.x0, wall.h); s.lineTo(wall.x0, 0);
-    const h = new THREE.Path(), ox = win.x1 + reveal.splay, oy0 = sill.top - sill.t, oy1 = win.y1 + 0.01 + reveal.splay;
-    h.moveTo(-ox, oy0); h.lineTo(-ox, oy1); h.lineTo(ox, oy1); h.lineTo(ox, oy0); h.lineTo(-ox, oy0); s.holes.push(h);
+  const ox = win.x1 + reveal.splay, oy0 = sill.top - sill.t, oy1 = win.y1 + 0.01 + reveal.splay, nx = W.niche.x, nz = W.niche.z;
+  { // (the wall's face: round the window's opening and the niche under it, one notch from the floor)
+    const s = new THREE.Shape(); s.moveTo(wall.x0, 0); s.lineTo(-nx, 0); s.lineTo(-nx, oy0); s.lineTo(-ox, oy0); s.lineTo(-ox, oy1); s.lineTo(ox, oy1); s.lineTo(ox, oy0);
+    s.lineTo(nx, oy0); s.lineTo(nx, 0); s.lineTo(wall.x1, 0); s.lineTo(wall.x1, wall.h); s.lineTo(wall.x0, wall.h); s.lineTo(wall.x0, 0);
     const g = metreUV(new THREE.ShapeGeometry(s)); const m = new THREE.Mesh(g, M.plaster); m.receiveShadow = true; root.add(m);
+    // the niche: its back wall and its sides (the sill is its top)
+    const nb = metreUV(new THREE.PlaneGeometry(2 * nx, oy0)); const nm = new THREE.Mesh(nb, M.plaster); nm.position.set(0, oy0 / 2, nz); nm.receiveShadow = true; root.add(nm);
+    for (const sx of [-1, 1]) { const g2 = metreUV(new THREE.PlaneGeometry(-nz, oy0), 'x', 'y'); const m2 = new THREE.Mesh(g2, M.reveal); m2.rotation.y = -sx * Math.PI / 2; m2.position.set(sx * nx, oy0 / 2, nz / 2); m2.receiveShadow = true; root.add(m2); }
+    const sk0 = new THREE.Mesh(rbox(2 * nx, 0.06, 0.016, 0.003), M.skirt); sk0.position.set(0, 0.03, nz + 0.008); root.add(sk0);
     // the reveals: from the frame (its room face, 10 mm over its edge) out to the wall's face, splayed
     const fx = win.x1 - 0.01, fy = win.y1 - 0.01, fz = frame.z1;
     const quad = (a, b, c, d) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); g.computeVertexNormals();
@@ -113,7 +120,7 @@ export async function buildRoom(scene) {
     const fm = new THREE.Mesh(fg, M.floor); fm.receiveShadow = true; root.add(fm);
     const cg = new THREE.PlaneGeometry(wall.x1 - wall.x0, 5); cg.rotateX(Math.PI / 2); cg.translate((wall.x0 + wall.x1) / 2, wall.h, 2.5); root.add(new THREE.Mesh(cg, M.ceil));
     // the skirting: 60 × 16 mm along both walls
-    const sk1 = new THREE.Mesh(rbox(wall.x1 - wall.x0, 0.06, 0.016, 0.003), M.skirt); sk1.position.set((wall.x0 + wall.x1) / 2, 0.03, 0.008); root.add(sk1);
+    for (const [a, b] of [[wall.x0, -nx], [nx, wall.x1]]) { const sk1 = new THREE.Mesh(rbox(b - a, 0.06, 0.016, 0.003), M.skirt); sk1.position.set((a + b) / 2, 0.03, 0.008); root.add(sk1); }
     const sk2 = new THREE.Mesh(rbox(5, 0.06, 0.016, 0.003), M.skirt); sk2.rotation.y = Math.PI / 2; sk2.position.set(wall.x0 + 0.008, 0.03, 2.5); root.add(sk2);
   }
 
