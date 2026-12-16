@@ -3876,6 +3876,8 @@ if (want("2gb")) {
   check('boards on own faces: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// (2026-12-16, the owner's screenshots of 410: the boards in notches into the foundation — «сделай по внешнему периметру фундамента,
+// по кладке не нужно, кладка не всегда по краю фундамента»: the outline is the foundation's concrete now)
 // 2bf — the blind area's boards (the owner's queue 2026-12-15, tests/fixtures/owner-annex.json.gz: «как встаёт опалубка отмостки и почему
 // так»): his house is cut by a window from the floor (2,4 m) and a corner of glass — its masonry two «buildings», the outline flooded in
 // through the glazing, the plan's parts under 2 m dropped: the area went round one room 3 × 2,7 m, over the rest of the house. Now walls
@@ -3895,11 +3897,13 @@ if (want("2bf")) {
       let onMas = 0; for (const c of P.cells.values()) { const [x, z] = P.W2(c.a, c.d); if (inU(x, z, 20 * K)) onMas++; }
       let thru = 0; for (const sg of P.segs) for (let q = sg.s0; q <= sg.s1; q += 50 * K) { const [x, z] = sg.axis === 'a' ? P.W2(q, sg.at) : P.W2(sg.at, q); if (inU(x, z, 5 * K)) thru++; }
       const inR = (x, z) => { const a = x * rec.ux + z * rec.uz, d = -x * rec.uz + z * rec.ux; return rec.rects.some((R) => a > R[0] - 60 * K && a < R[2] + 60 * K && d > R[1] - 60 * K && d < R[3] + 60 * K); };
-      const outFoot = foot.filter((q) => !inR(q.x, q.z)).length;
-      return { units: foot.length, wings: H.wings.length, cells: P.cells.size, onMas, thru, outFoot };
+      const outFoot = foot.filter((q) => !inR(q.x, q.z)).length, t = tc.terrain;
+      // (the owner 2026-12-16: by the outer edge of the foundation — no cell of the area on its concrete, the boards in straight lines)
+      let onF = 0; for (const c of P.cells.values()) { const [x, z] = P.W2(c.a, c.d); if (t.conc[t.index(x, z)] > 50 * K) onF++; }
+      return { units: foot.length, wings: H.wings.length, found: !!H.rects, cells: P.cells.size, onMas, thru, outFoot, onF, segs: P.segs.length };
     }, fx);
   }
-  check('blind area: on every house of the fixtures no cell on the masonry of its foot, no board through it, the whole foot in the outline (the owner\'s house with the annex too)', Object.values(res).every((o) => o.none || (o.onMas === 0 && o.thru === 0 && o.outFoot === 0 && o.cells > 0)) && !res['owner-annex'].none && res['owner-annex'].wings >= 2, JSON.stringify(res));
+  check('blind area: by the foundation\'s outer edge (his house: one rectangle, 4 lines of boards), on every house of the fixtures no cell on the foundation\'s concrete nor on the masonry of its foot, no board through it, the whole foot in the outline (the owner\'s house with the annex too)', Object.values(res).every((o) => o.none || (o.onMas === 0 && o.thru === 0 && o.outFoot === 0 && o.cells > 0 && o.onF === 0)) && res['owner-annex'].found && res['owner-annex'].segs === 4, JSON.stringify(res));
   check('blind area: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }

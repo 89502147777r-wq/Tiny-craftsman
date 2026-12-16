@@ -60,6 +60,9 @@ export class BlindWork {
   _house(p) {
     const app = this.app, H = findHouse(app, p ? { x: p.x, z: p.z, y: app.terrain.inside(p.x, p.z) ? app.terrain.heightAt(p.x, p.z) : p.y } : null, false, true);
     if (!H) return null;
+    // (the owner 2026-12-16: «опалубку отмостки — по внешнему периметру фундамента; по кладке не нужно, кладка не всегда по краю
+    // фундамента»: the area round the outer edge of the foundation's concrete the house stands on; by the masonry only with no foundation)
+    const FR = this._foundation(H); if (FR) { H.rects = FR; return H; }
     const t = app.terrain, step = MM(25), inW = (w, x, z) => { const dx = x - w.cx, dz = z - w.cz; return Math.abs(dx * w.ux + dz * w.uz) < w.A + MM(5) && Math.abs(-dx * w.uz + dz * w.ux) < w.B + MM(5); };
     for (const w of H.wings) {
       const vx = -w.uz, vz = w.ux;
@@ -75,6 +78,54 @@ export class BlindWork {
       }
     }
     return H;
+  }
+
+  // the foundation under the house: the concrete of the ground (terrain.conc) at its top level, reached from under the house's foot —
+  // its outline in the frame of the house as rectangles [a0, d0, a1, d1] (on a 100 mm grid, each outer side on the concrete's true edge)
+  _foundation(H) {
+    const t = this.app.terrain, w0 = H.wings[0], ux = w0.ux, uz = w0.uz, toA = (x, z) => x * ux + z * uz, toD = (x, z) => -x * uz + z * ux, W2 = (a, d) => [a * ux - d * uz, a * uz + d * ux];
+    const lvl = (i) => t.nat[i] + t.conc[i];
+    // (the seeds: the concrete under the house's plan)
+    const seeds = [], tops = [];
+    for (const w of H.wings) { const va = -w.uz, vb = w.ux; for (let s = -0.9; s <= 0.9; s += 0.15) for (let q = -0.9; q <= 0.9; q += 0.15) { const x = w.cx + w.ux * w.A * s + va * w.B * q, z = w.cz + w.uz * w.A * s + vb * w.B * q; if (!t.inside(x, z)) continue; const i = t.index(x, z); if (t.conc[i] > MM(50)) { seeds.push(i); tops.push(lvl(i)); } } }
+    if (seeds.length < 10) return null;
+    tops.sort((p, q) => p - q); const top = tops[Math.floor(tops.length / 2)];
+    const ok = (i) => t.conc[i] > MM(50) && lvl(i) > top - MM(150);   // (at the foundation's top or over it — not its footing buried under the backfill)
+    const mask = new Uint8Array(t.nx * t.nz), st = seeds.filter(ok);
+    for (const i of st) mask[i] = 1;
+    while (st.length) { const i = st.pop(), ix = i % t.nx, iz = (i - ix) / t.nx; for (const [jx, jz] of [[ix + 1, iz], [ix - 1, iz], [ix, iz + 1], [ix, iz - 1]]) { if (jx < 0 || jz < 0 || jx > t.rx || jz > t.rz) continue; const j = jz * t.nx + jx; if (!mask[j] && ok(j)) { mask[j] = 1; st.push(j); } } }
+    const on = (a, d) => { const [x, z] = W2(a, d); return t.inside(x, z) && mask[t.index(x, z)] === 1; };
+    // (its extent in the frame)
+    let a0 = Infinity, a1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+    for (let i = 0; i < mask.length; i++) if (mask[i]) { const x = t.toWorldX(i % t.nx), z = t.toWorldZ(Math.floor(i / t.nx)), a = toA(x, z), d = toD(x, z); a0 = Math.min(a0, a); a1 = Math.max(a1, a); d0 = Math.min(d0, d); d1 = Math.max(d1, d); }
+    const C = MM(100), ni = Math.ceil((a1 - a0) / C) + 1, nj = Math.ceil((d1 - d0) / C) + 1, g = new Uint8Array(ni * nj);
+    for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) g[j * ni + i] = on(a0 + (i + 0.5) * C, d0 + (j + 0.5) * C) ? 1 : 0;
+    // (the rectangles: the largest first, down to a cell)
+    const out = [];
+    for (let guard = 0; guard < 40; guard++) {
+      const h = new Int32Array(ni); let best = null;
+      for (let j = 0; j < nj; j++) { for (let i = 0; i < ni; i++) h[i] = g[j * ni + i] === 1 ? h[i] + 1 : 0;
+        for (let i = 0; i < ni; i++) { if (!h[i]) continue; let hm = h[i]; for (let k = i; k < ni && h[k]; k++) { hm = Math.min(hm, h[k]); const ar = (k - i + 1) * hm; if (!best || ar > best.ar) best = { ar, i0: i, i1: k + 1, j0: j - hm + 1, j1: j + 1 }; } } }
+      if (!best || (out.length && best.ar < 2)) break;
+      out.push(best); for (let j = best.j0; j < best.j1; j++) for (let i = best.i0; i < best.i1; i++) g[j * ni + i] = 2;
+    }
+    if (!out.length) return null;
+    const cellOn = (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && g[j * ni + i] > 0;
+    // (each outer side onto the concrete's edge: from the cell line out/in 5 mm at a time, at points along it — the outermost: no board on
+    // a bulge of the concrete)
+    const edge = (fix, along0, along1, isA, sgn) => {
+      const es = [];
+      for (const f of [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]) { const u = along0 + (along1 - along0) * f; let e = null;
+        for (let k = -20; k <= 20; k++) { const v = fix + sgn * k * MM(5); if (isA ? on(v - sgn * MM(3), u) : on(u, v - sgn * MM(3))) e = v; }
+        if (e != null) es.push(e); }
+      return es.length ? (sgn > 0 ? Math.max(...es) : Math.min(...es)) : fix;
+    };
+    return out.map((r) => {
+      let ra0 = a0 + r.i0 * C, ra1 = a0 + r.i1 * C, rd0 = d0 + r.j0 * C, rd1 = d0 + r.j1 * C;
+      const free = (side) => { for (let k = side < 2 ? r.j0 : r.i0; k < (side < 2 ? r.j1 : r.i1); k++) if (side === 0 ? !cellOn(r.i0 - 1, k) : side === 1 ? !cellOn(r.i1, k) : side === 2 ? !cellOn(k, r.j0 - 1) : !cellOn(k, r.j1)) return true; return false; };
+      const [e0, e1, e2, e3] = [free(0) ? edge(ra0, rd0, rd1, true, -1) : ra0, free(1) ? edge(ra1, rd0, rd1, true, 1) : ra1, free(2) ? edge(rd0, ra0, ra1, false, -1) : rd0, free(3) ? edge(rd1, ra0, ra1, false, 1) : rd1];
+      return [e0, e2, e1, e3].map((v) => +v.toFixed(6));
+    }).filter((q, k) => k === 0 || Math.min(q[2] - q[0], q[3] - q[1]) >= MM(150));   // (a strip of cells along an edge the big one, set on the true edge, already covers: no 100 mm step in the boards)
   }
 
   // ---- the layers by the finger ----

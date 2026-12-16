@@ -5,7 +5,7 @@ export async function setup() {
   const b0 = await (await fetch('tests/fixtures/owner-annex.json.gz')).blob(); await window.__tc.importProject(new File([b0], 'owner.json.gz'));
   const tc = window.__tc, K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000, bt = tc.wallTool.blind;
   for (let i = 0; i < 4; i++) tc.simulate(1 / 30);
-  tc.settings.blindLayer = 'form';
+  tc.settings.blindLayer = 'form'; tc.settings.blindW = 600;
   bt.carryMove({ x: -5200 * K, y: 1500 * K, z: 2000 * K }, {}); bt.carryDrop();
   for (let i = 0; i < 6; i++) tc.simulate(1 / 30);
   return { mid: [0, 1500 * K, 2400 * K], c1: [-4800 * K, 1500 * K, -1500 * K], c2: [4800 * K, 1500 * K, 1000 * K] };
