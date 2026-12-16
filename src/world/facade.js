@@ -8,6 +8,8 @@ import { secOf, fillOf, colTop } from './columns.js';
 import { gableWalls, GROUND } from './pitched.js';
 import { houseOutside } from '../tools/pitchedTool.js';
 import { printLogo } from './brandPrint.js';
+import { coatFaces } from './coatRegion.js';
+import { unitBoxes } from '../tools/freeBrick.js';
 
 // The facade (мокрый фасад / навесные панели), laid piece by piece as on site:
 //   eps  – the insulation: facade EPS boards 1000 × 500 × 100 on glue, staggered, cut at the
@@ -721,13 +723,59 @@ export function facadeFaces(objects) {
   // plane down to the starter track, no shelf of insulation round the house for the water to stand on: the owner)
   for (const F of faces) {
     if (!F.frame || !F.ledge) continue;
-    const W = faces.find((G) => !G.frame && G.sg === F.sg && G.ux * F.ux + G.uz * F.uz > 0.999 && Math.abs(G.y0 - F.y1) < MM(60) && Math.min(G.a1, F.a1) - Math.max(G.a0, F.a0) > MM(300));
+    const W = faces.find((G) => !G.frame && !G.coatOnly && G.sg === F.sg && G.ux * F.ux + G.uz * F.uz > 0.999 && Math.abs(G.y0 - F.y1) < MM(60) && Math.min(G.a1, F.a1) - Math.max(G.a0, F.a0) > MM(300));
     const d = W ? (F.P - W.P) * F.sg : 0;
     // (the boards never in the concrete's face: an edge out by nearly the boards' thickness keeps 30 of them in front of it — a step of ≤ 30
     // at the starter track, not the concrete flickering through the boards' face, 379)
     if (W && d > MM(1) && d <= OFF.eps + MM(1)) { F.edge = F.P; F.P = W.P + F.sg * Math.max(0, d + MM(30) - OFF.eps); F.flush = d; }
   }
 
+  // the faces of their own (coatRegion.js: the planes of the masonry no face above takes — a pier, a wall's free end, a reveal, a niche, a
+  // slab's edge, a wall's side toward the rooms): among the faces BEFORE the corners and the splash zone (the realist, 2026-12-15) — their
+  // boards round the corners in turn with the walls', their rows on the walls' line, their XPS course with the walls'
+  for (const F of coatFaces(app, faces)) faces.push(F);
+  // (a slab's edge within 40 mm of the plane of the masonry over / under it: the boards' face in the walls' — one plane of the front, the
+  // board 100 ± the step (≥ 50); its masonry where it is: F.P0, the coats on it at their depth by the region's .d — the realist, 2026-12-15)
+  for (const F of faces) {
+    if (!F.coatOnly || !F.conc) continue;
+    let best = null;
+    for (const G of faces) {
+      if (G.coatOnly || G.ceil || G.M || G.sg * G.nx * F.nx + G.sg * G.nz * F.nz < 0.999) continue;
+      const k = G.ux * F.ux + G.uz * F.uz, fa0 = k > 0 ? F.a0 : -F.a1, fa1 = k > 0 ? F.a1 : -F.a0;   // (F's extent in G's frame)
+      if (Math.min(Math.abs(G.y0 - F.y1), Math.abs(G.y1 - F.y0)) > MM(80) || Math.min(G.a1, fa1) - Math.max(G.a0, fa0) < MM(300)) continue;
+      const d = F.sg * F.P - G.sg * G.P;   // (the edge out of the wall's plane: + proud)
+      if (Math.abs(d) <= MM(40) && d < OFF.eps - MM(50) + 1e-9 && (!best || Math.abs(d) < Math.abs(best.d))) best = { G, d };
+    }
+    if (best && Math.abs(best.d) > MM(0.5)) { F.P0 = F.P; F.P = F.sg * best.G.sg * best.G.P; F.flushTo = best.d; }
+  }
+  // (the realist, 2026-12-15) a reveal — a face of its own at the side of an opening with a window in it: a board 30 thick (its plane 70
+  // into the masonry: the boards' back in it, their face 30 out; F.P0 the masonry's own), glued, no dowels, from the wall's plane to the
+  // frame's outer face less 4 (F.revCut); the wall's boards run on over its end by 30 (the hole's edge on the boards' layer: h.rv0 / h.rv1).
+  // A window set in later: the boards cut back to it when the faces are made again
+  for (const w of objects.all('window')) {
+    if (w.corner || w.recess) continue;
+    const ux = Math.cos(w.yaw), uz = -Math.sin(w.yaw), out = [Math.sin(w.yaw), Math.cos(w.yaw)], hw = MM(w.w) / 2, half = MM(/slid|portal/i.test(w.key || '') ? 60 : 35);
+    const Ms = faces.filter((M) => !M.coatOnly && !M.ceil && !M.M && M.sg * M.nx * out[0] + M.sg * M.nz * out[1] > 0.99 && Math.abs(M.sg * M.P - (w.x * out[0] + w.z * out[1])) < M.hw + MM(60));
+    for (const sd of [-1, 1]) {
+      const px = w.x + ux * hw * sd, pz = w.z + uz * hw * sd, M = Ms.find((q) => { const a = px * q.ux + pz * q.uz; return a > q.a0 - MM(60) && a < q.a1 + MM(60); }) || Ms[0];
+      // (the wall's outer plane and its inner one, along out from the window's line)
+      const dOut = M ? M.sg * M.P - (w.x * out[0] + w.z * out[1]) : MM(150), dIn = M ? 2 * M.hw - dOut : MM(150);
+      for (const F of faces) {
+        if (!F.coatOnly || F.conc || F.revCut || Math.abs(F.nx * ux + F.nz * uz) < 0.99 || Math.abs(px * F.nx + pz * F.nz - F.P) > MM(80)) continue;
+        const ac = w.x * F.ux + w.z * F.uz, s = out[0] * F.ux + out[1] * F.uz > 0 ? 1 : -1, aOut = ac + s * dOut, aIn = ac - s * dIn, aFr = ac + s * (half + MM(4));
+        if (Math.max(aOut, aIn) < F.a0 - MM(20) || Math.min(aOut, aIn) > F.a1 + MM(20) || Math.min(F.y1, w.y + MM(w.h)) - Math.max(F.y0, w.y) < MM(200)) continue;
+        // (by the window's height: nothing from the frame in to the wall's inner plane, nothing past its outer plane — the wall's boards there)
+        const y0 = w.y - MM(5), y1 = w.y + MM(w.h) + MM(5), far = MM(2000);
+        F.revCut = [[Math.min(aFr, aIn - s * MM(30)), y0, Math.max(aFr, aIn - s * MM(30)), y1], s > 0 ? [aOut, y0, aOut + far, y1] : [aOut - far, y0, aOut, y1]];   // (on 30 past the inner plane: no sliver of a board left there)
+        // (a reveal face no wider than the wall: its boards 30 thick — not over the frame's face; one going on past the wall (a room's wall in its
+        // plane): its 100 kept, and none in the reveal itself)
+        if (F.a1 - F.a0 <= 2 * (M?.hw ?? MM(150)) + MM(60)) { F.isRev = true; F.P0 = F.P; F.P = F.P - F.sg * (OFF.eps - MM(30)); }
+        else F.revCut[0] = [Math.min(aOut, aIn - s * MM(1)), y0, Math.max(aOut, aIn - s * MM(1)), y1];
+        if (M) for (const h of M.holes) { const as = px * M.ux + pz * M.uz; if (Math.abs(as - h[0]) < MM(60)) h.rv0 = true; if (Math.abs(as - h[2]) < MM(60)) h.rv1 = true; }
+        F.revOf = M;
+      }
+    }
+  }
   const orig = faces.map((F) => [F.a0, F.a1]);
   faces.forEach((F, fi) => {
     const best = [null, null];
@@ -736,12 +784,16 @@ export function facadeFaces(objects) {
       if (F === G || G.ceil) return;
       const k = G.nx * F.ux + G.nz * F.uz;   // (G's across = ± F's along)
       if (Math.abs(k) < 0.99) return;
-      const aG = G.P * Math.sign(k), bF = F.P * Math.sign(F.nx * G.ux + F.nz * G.uz), [g0, g1] = orig[gi], [f0, f1] = orig[fi];
-      if (Math.min(Math.abs(bF - g0), Math.abs(bF - g1)) > 2 * F.hw + MM(80)) return;   // (F's plane at an end of G)
+      // (a reveal's plane is its masonry's (P0), not its thin boards' base 70 in)
+      const aG = (G.isRev ? G.P0 : G.P) * Math.sign(k), bF = (F.isRev ? F.P0 : F.P) * Math.sign(F.nx * G.ux + F.nz * G.uz), [g0, g1] = orig[gi], [f0, f1] = orig[fi];
+      // (a face of its own: its planes are the masonry's own — a corner with it only where the two meet at the masonry's edge, ≤ 70 mm: not
+      // a wall's end pulled 280 mm out to a pier or a reveal near it)
+      const own = F.coatOnly || G.coatOnly, tol = (h) => (own ? MM(70) : 2 * h + MM(80));
+      if (Math.min(Math.abs(bF - g0), Math.abs(bF - g1)) > tol(F.hw)) return;   // (F's plane at an end of G)
       if (Math.min(G.y1, F.y1) - Math.max(G.y0, F.y0) < (F.overOpen != null ? MM(50) : (F.y1 - F.y0) * 0.5)) return;   // (the face over a recess: the walls go up over the slab's edge only later — the belt)
       const out = G.sg * k;   // (G faces along +u of F: F's far end)
       const e = out > 0 ? 1 : 0, d = Math.abs(aG - (e ? f1 : f0));
-      if (d < 2 * G.hw + MM(80) && (!best[e] || d < best[e].d)) best[e] = { d, aG, G, bF };
+      if (d < tol(G.hw) && (!best[e] || d < best[e].d)) best[e] = { d, aG, G, bF };
     });
     const wrap = Math.abs(F.ux) >= Math.abs(F.uz);
     // (cn: the face round the corner, and where this one's plane is along it)
@@ -753,8 +805,22 @@ export function facadeFaces(objects) {
   });
   // the rows of the boards from one line for the faces that meet round corners (the lowest foot of them — the starter track): their
   // joints meet at the corners, the boards round them in turn by the row (the realist: 14 mm steps between a wall's rows and its end's)
+  // (a face of its own with no corner — a pier beside a wall, a reveal, a niche's side: its rows and its XPS on the line of the face its
+  // masonry touches (≤ 120 mm apart in plan, over half its height) — F.nb; the realist: «ряды в линию с соседом», «верх XPS как у соседа ±2»)
+  for (const F of faces) {
+    if (!F.coatOnly || F.cn0 || F.cn1) continue;
+    const ends = (G) => [0, 1].map((e) => { const a = e ? G.a1 : G.a0; return [G.ux * a + G.nx * G.P, G.uz * a + G.nz * G.P]; });
+    const seg = (p, [A, B]) => { const dx = B[0] - A[0], dz = B[1] - A[1], L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((p[0] - A[0]) * dx + (p[1] - A[1]) * dz) / L)) : 0; return Math.hypot(p[0] - A[0] - t * dx, p[1] - A[1] - t * dz); };
+    let best = null;
+    for (const G of faces) {
+      if (G === F || G.coatOnly || G.ceil || G.M || Math.min(G.y1, F.y1) - Math.max(G.y0, F.y0) < (F.y1 - F.y0) * 0.5) continue;
+      const eF = ends(F), eG = ends(G), d = Math.min(...eF.map((p) => seg(p, eG)), ...eG.map((p) => seg(p, eF)));
+      if (d <= MM(120) && (!best || d < best.d)) best = { G, d };
+    }
+    if (best) F.nb = best.G;
+  }
   { const par = faces.map((_, i) => i), root = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, ix = new Map(faces.map((F, i) => [F, i]));
-    faces.forEach((F, i) => { for (const c of [F.cn0, F.cn1]) if (c && ix.has(c.G)) par[root(i)] = root(ix.get(c.G)); });
+    faces.forEach((F, i) => { for (const c of [F.cn0, F.cn1, F.nb && { G: F.nb }]) if (c && ix.has(c.G)) par[root(i)] = root(ix.get(c.G)); });
     const base = new Map(); faces.forEach((F, i) => { const r = root(i); base.set(r, Math.min(base.get(r) ?? Infinity, F.y0)); });
     faces.forEach((F, i) => { if (!F.ceil) F.base = base.get(root(i)); }); }
   // up the ring beam cast on the wall (its band over the top course) and the gables of the
@@ -763,6 +829,10 @@ export function facadeFaces(objects) {
   for (const F of faces) {
     for (const b of objects.all('belt')) {
       if (F.cheek === true || F.noUp || F.ceil || F.overOpen || !(b.fill > 0.3) || b.lform || Math.abs(b.top - F.y1) > MM(40)) continue;   // (a cheek stops under the recess's ceiling)
+      // (a slab's edge, a ring beam's band on the masonry: a face of its own (coatRegion's planes) — its boards a strip of their own, the
+      // owner 2026-12-15 «по торцам и перекрытиям, но отдельными листами»: the wall's face no longer goes on up over it — not two boards
+      // one over the other there)
+      if (b.kind !== 'pool' && b.kind !== 'upstand') continue;
       const am = (F.a0 + F.a1) / 2, c = F.P - F.sg * F.hw, [x, z] = [F.ux * am + F.nx * c, F.uz * am + F.nz * c];
       if (beltContains(b, x, z)) F.y1 = Math.max(F.y1, b.top + b.H);
     }
@@ -783,7 +853,18 @@ export function facadeFaces(objects) {
     }
   }
   splashAndCaps(objects, faces);
-  for (const F of faces) F.key = faceKey(F);
+  // (a slab's edge: the faces of the walls over / under it in its direction — its joints off theirs, edgeRow)
+  for (const F of faces) {
+    if (!F.coatOnly || !F.conc) continue;
+    F.edgeNb = [];
+    for (const G of faces) {
+      if (G === F || G.coatOnly || G.ceil || G.M || G.sg * G.nx * F.sg * F.nx + G.sg * G.nz * F.sg * F.nz < 0.999 || Math.abs(G.sg * G.P - F.sg * F.P) > MM(150)) continue;
+      const k = G.ux * F.ux + G.uz * F.uz, fa0 = k > 0 ? F.a0 : -F.a1, fa1 = k > 0 ? F.a1 : -F.a0;
+      if (Math.min(G.a1, fa1) - Math.max(G.a0, fa0) < MM(100)) continue;
+      if (Math.abs(G.y0 - F.y1) < MM(80)) F.edgeNb.push({ G, up: true }); else if (Math.abs(G.y1 - F.y0) < MM(80)) F.edgeNb.push({ G, up: false });
+    }
+  }
+  for (const F of faces) F.key = F.coatOnly ? 'coat:' + Math.round(Math.atan2(F.uz, F.ux) * 1000) + ':' + Math.round((F.P0 ?? F.P) / CELL) + ':' + Math.round(F.y0 / CELL) : faceKey(F);
   return faces;
 }
 // (380, the realist) the splash zone: extruded polystyrene (XPS) from a face's foot up to the level in front of it (within 1 m: a terrace,
@@ -808,7 +889,7 @@ function splashAndCaps(objects, faces) {
   // (one line round a corner: the faces that meet round corners take the highest zone among them — the XPS course goes round the corner,
   // the rows above it one line and the boards round it in turn (379); a slab's edge on piles keeps its own)
   { const par = faces.map((_, i) => i), root = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, ix = new Map(faces.map((F, i) => [F, i]));
-    faces.forEach((F, i) => { for (const c of [F.cn0, F.cn1]) if (c && ix.has(c.G) && !F.ledge && !c.G.ledge) par[root(i)] = root(ix.get(c.G)); });
+    faces.forEach((F, i) => { for (const c of [F.cn0, F.cn1, F.nb && { G: F.nb }]) if (c && ix.has(c.G) && !F.ledge && !c.G.ledge) par[root(i)] = root(ix.get(c.G)); });
     const top = new Map(); faces.forEach((F, i) => { if (F.xps != null && !F.ledge) top.set(root(i), Math.max(top.get(root(i)) ?? -Infinity, F.xps)); });
     faces.forEach((F, i) => { const t = top.get(root(i)); if (t != null && !F.ledge && !F.ceil && F.overOpen == null && t > F.y0 + MM(50)) F.xps = Math.min(F.y1, t); }); }
   for (const F of faces) {
@@ -821,10 +902,40 @@ function splashAndCaps(objects, faces) {
     }
     F.flash = free.map(([p, q]) => [p, q, !!F.cn0 && p <= F.a0 - OFF.fin + MM(1), !!F.cn1 && q >= F.a1 + OFF.fin - MM(1)]);
   }
+  // (the realist, 2026-12-15) the free top of a face of its own outside — a pier's, a wall end's, a slab's edge with nothing over it: no
+  // masonry, slab or beam on it (just behind its face, 40 over), no face of the walls going on up in its plane — a drip flashing over it too;
+  // its boards stop flush with the masonry's top (the rows to F.y1). Mitred where the face round the corner has one as well
+  const isOut = houseOutside({ objects }), boxes = unitBoxes({ objects }).filter((b) => b.u.kind !== 'prop'), belts = objects.all('belt').filter((b) => b.fill > 0.3);
+  const solid = (x, y, z) => boxes.some((q) => y > q.bot - (q.u.bedT ?? 0) && y < q.top && Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) < q.hl && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) < q.hw) || belts.some((b) => y >= b.top && y <= b.top + b.H && beltContains(b, x, z));
+  const at = (F, a, c) => [F.ux * a + F.nx * c, F.uz * a + F.nz * c];
+  for (const F of faces) {
+    if (!F.coatOnly || F.flash || !isOut || F.a1 - F.a0 < MM(50)) continue;
+    const mid = at(F, (F.a0 + F.a1) / 2, F.P + F.sg * MM(300)), ym = (F.y0 + F.y1) / 2;
+    if (isOut(mid[0], mid[1]) !== true) continue;
+    // (a room's wall: masonry across the room in front of it — not outside, no flashing)
+    // (five rays out over the half-space in front at two heights: most of them on masonry within 8 m — a room, its doors open or not)
+    let hits = 0, n = 0;
+    for (const t of [-0.6, -0.3, 0, 0.3, 0.6]) for (const y of [F.y0 + (F.y1 - F.y0) * 0.3, F.y0 + (F.y1 - F.y0) * 0.7]) {
+      n++; const am = (F.a0 + F.a1) / 2, c0 = F.P + F.sg * MM(300);
+      for (let d = 0; d < MM(8000); d += MM(150)) { const a = am + t * d, c = c0 + F.sg * d; const [x, z] = at(F, a, c); if (solid(x, y, z)) { hits++; break; } }
+    }
+    if (hits >= n / 2) continue;
+    const back = F.P - F.sg * MM(30), y = F.y1 + MM(40);
+    if ([0.1, 0.5, 0.9].some((f) => { const [x, z] = at(F, F.a0 + (F.a1 - F.a0) * f, back); return solid(x, y, z); })) continue;
+    let free = [[F.a0 - (F.cn0 ? OFF.fin : 0), F.a1 + (F.cn1 ? OFF.fin : 0)]];
+    for (const G of faces) {
+      if (G === F || G.ceil || G.M || G.sg * G.nx * F.sg * F.nx + G.sg * G.nz * F.sg * F.nz < 0.999 || Math.abs(G.y0 - F.y1) > MM(60) || Math.abs(G.sg * G.P - F.sg * F.P) > MM(60)) continue;
+      const k = G.ux * F.ux + G.uz * F.uz, g0 = k > 0 ? G.a0 : -G.a1, g1 = k > 0 ? G.a1 : -G.a0, b0 = g0 - MM(5) - OFF.fin, b1 = g1 + MM(5) + OFF.fin;
+      free = free.flatMap(([p, q]) => [[p, Math.min(q, b0)], [Math.max(p, b1), q]]).filter(([p, q]) => q - p > MM(50));
+    }
+    if (free.length) F.flash = free.map(([p, q]) => [p, q, false, false]);
+  }
+  for (const F of faces) if (F.coatOnly && F.flash) F.flash = F.flash.map(([p, q]) => [p, q, !!F.cn0?.G.flash && p <= F.a0 - OFF.fin + MM(1), !!F.cn1?.G.flash && q >= F.a1 + OFF.fin - MM(1)]);
 }
 const faceKey = (F) => `${Math.round(Math.atan2(F.uz, F.ux) * 1000)}:${F.sg}:${Math.round(F.P / CELL)}:${Math.round(F.y0 / CELL)}${F.ceil ? ':c' + F.ceil : ''}`;
 // the record of a face (by its plane: the walls may be re-laid)
-export const recOf = (recs, F) => recs.find((r) => (r.ceil ?? null) === (F.ceil ?? null) && r.ux * F.ux + r.uz * F.uz > 0.999 && r.sg === F.sg && Math.abs(r.P - F.P) < MM(20) && (r.y0 == null || Math.abs(r.y0 - F.y0) < MM(150)));
+// (a slab's edge brought to the walls' plane (F.P0 its own): a record of it from before matches too)
+export const recOf = (recs, F) => recs.find((r) => (r.ceil ?? null) === (F.ceil ?? null) && r.ux * F.ux + r.uz * F.uz > 0.999 && r.sg === F.sg && (Math.abs(r.P - F.P) < MM(20) || (F.P0 != null && Math.abs(r.P - F.P0) < MM(20))) && (r.y0 == null || Math.abs(r.y0 - F.y0) < MM(150)));
 export const bareFace = (F) => (F.bareOf === F ? F : Object.assign(Object.create(Object.getPrototypeOf(F)), F, { P: F.P - F.sg * OFF.eps, bareOf: F }));
 export const W = (F, a, y, off) => { const c = F.P + F.sg * off, p = [F.ux * a + F.nx * c, y, F.uz * a + F.nz * c]; return F.M ? _wv.set(...p).applyMatrix4(F.M).toArray() : p; };
 const _wv = new THREE.Vector3();
@@ -864,10 +975,23 @@ export function cutPiece(F, r, off) {
   }
   const r0own = own ? r : null;
   if (own) r = [Math.max(r[0], r[4]), r[1], Math.min(r[2], r[5]), r[3]];
-  const q = clip(r, own && Math.abs(off - OFF.eps) < 1e-9 ? [F.a0 - (F.cn0 ? OFF.eps : 0), F.epsY?.[0] ?? F.y0, F.a1 + (F.cn1 ? OFF.eps : 0), F.epsY?.[1] ?? F.y1] : ext(F, off)); if (!q) return [];
+  const q = clip(r, own && Math.abs(off - OFF.eps) < 1e-9 ? [F.a0 - (F.cn0 || F.coatOnly ? OFF.eps : 0), F.epsY?.[0] ?? F.y0, F.a1 + (F.cn1 || F.coatOnly ? OFF.eps : 0), F.epsY?.[1] ?? F.y1] : ext(F, off)); if (!q) return [];
   // (a hole that reaches the face's end — glass or air at an open corner — takes the run-on past that end too: no board over nothing, 379)
   const run = own && Math.abs(off - OFF.eps) < 1e-9, e0 = F.a0 + MM(1), e1 = F.a1 - MM(1);
-  let out = [q]; for (const h of F.holes) out = minus(out, run && (h[0] <= e0 || h[2] >= e1) ? [h[0] <= e0 ? Math.min(h[0], F.a0 - OFF.eps - MM(1)) : h[0], h[1], h[2] >= e1 ? Math.max(h[2], F.a1 + OFF.eps + MM(1)) : h[2], h[3], ...h.slice(4)] : h);
+  let out = [q]; for (let h of F.holes) {
+    // (a reveal with its board beside it: the wall's board on over that board's end by its 30 — the realist, 2026-12-15)
+    if (run && (h.rv0 || h.rv1)) h = [h[0] + (h.rv0 ? MM(30) : 0), h[1], h[2] - (h.rv1 ? MM(30) : 0), h[3], ...h.slice(4)];
+    out = minus(out, run && (h[0] <= e0 || h[2] >= e1) ? [h[0] <= e0 ? Math.min(h[0], F.a0 - OFF.eps - MM(1)) : h[0], h[1], h[2] >= e1 ? Math.max(h[2], F.a1 + OFF.eps + MM(1)) : h[2], h[3], ...h.slice(4)] : h);
+  }
+  // (a reveal: from the wall's plane to the frame, 4 mm short of it — no run-on round its ends)
+  if (F.revCut) for (const h of F.revCut) out = minus(out, h);
+  // (a face of its own: no sliver of a board under 20 mm wide — cut to its masonry, what is left of a board that narrow is not laid; the
+  // heights not: a board cut by the courses' bands goes on whole in them)
+  if (F.coatOnly && run) out = out.filter((p) => p[2] - p[0] >= MM(20) - 1e-9);
+  // (a face of its own — a pier, a wall's end, a reveal, a niche, a slab's edge (the owner 2026-12-15: «и по торцам и перекрытиям, но
+  // отдельными листами»): its boards on its masonry only — its region, no board over an opening or the air beside it; at an end of the
+  // masonry (a corner) run on by their own thickness: over the edges of the next walls' boards)
+  if (F.coatOnly && F.region?.length) { const R = F.region.map((g) => [g[0] - (g.e0 ? off : 0), g[1], g[2] + (g.e1 ? off : 0), g[3]]); out = out.flatMap((p) => R.map((g) => clip(p, g)).filter(Boolean)); }
   // (the corner's foot under the other face's start: a cheek starts 25 over the floor, its end at the masonry's foot — in the row where the
   // cheek runs on round the corner, the end's board takes the strip under it, 380)
   if (run) for (const e of [0, 1]) {
@@ -964,7 +1088,8 @@ export function epsRows(F) {
   for (let k = Math.max(0, Math.floor((Y0 - base) / H + 1e-9)); base + k * H < top - MM(1); k++) if (Math.min(top, base + (k + 1) * H) > Math.max(Y0, base + k * H) + MM(1)) rows.push([Math.max(Y0, base + k * H), Math.min(top, base + (k + 1) * H), k]);   // (no row of nothing over a face all XPS)
   // (a face narrower than a board's height — a wall's end, a cheek: the short piece and the one next to it one board stood on end, ≤ 1000 —
   // not two halves with a joint of their own off the walls' rows)
-  const narrow = F.a1 - F.a0 + 2 * OFF.eps <= H + MM(1);
+  // (not round a corner: there its rows go on the neighbour's line, the joints with its — the realist, 2026-12-15)
+  const narrow = F.a1 - F.a0 + 2 * OFF.eps <= H + MM(1) && !F.cn0 && !F.cn1;
   if (rows.length >= 2) {
     for (const end of [1, 0]) {
       const i = end ? rows.length - 1 : 0, j = end ? i - 1 : 1, p = rows[i], q = rows[j];
@@ -986,7 +1111,8 @@ export function epsRows(F) {
 // a band of the face's rows (k from its base): the ends (run on round a corner in turn) and the pieces — the joints off the band's under
 // it as laid and the joints of the one over it as they would be laid (that one's end is then laid off these): bottom up, kept per face
 const _bands = new WeakMap();
-function bandEnds(F, k) { return [F.a0 - (runOn(F, 0, k) ? F.cn0.run ?? OFF.eps : 0), F.a1 + (runOn(F, 1, k) ? F.cn1.run ?? OFF.eps : 0)]; }
+// (round to a reveal's 30 mm board (F.cnX.G.isRev): on over its end in every row by its 30 — the realist, 2026-12-15)
+function bandEnds(F, k) { const end = (e) => { const cn = e ? F.cn1 : F.cn0; return cn?.G.isRev ? MM(30) : cn?.G.revCut ? 0 : runOn(F, e, k) ? cn.run ?? OFF.eps : 0; }; return [F.a0 - end(0), F.a1 + end(1)]; }
 // a row of XPS (1200 × 600): its joints as far as can be off those of the row over it (the realist: ≥ 200) — the first board's length
 // tried every 50 mm; its ends round the corners by the row's band as the EPS's
 function xpsRow(F, row) {
@@ -1016,8 +1142,31 @@ function bandPieces(F, k) {
   const out = F.ru > 0 ? ps : ps.map(([p, q]) => [-q, -p]).reverse();
   m.k.set(k, out); return out;
 }
+// a slab's edge, a face of its own, one strip (the realist, 2026-12-15): its joints ≥ 200 off the joints of the walls' rows over and under it
+// (F.edgeNb), no piece under 300 — the first board's length tried every 50 mm, as xpsRow; its ends round the corners by its band
+const _edge = new WeakMap();
+function edgeRow(F, row) {
+  const [t0, t1, k] = row, B = MM(FACADE.epsL), key = [t0, t1, k, F.a0, F.a1].join();
+  let m = _edge.get(F); if (!m || m.key !== key) { m = { key, v: null }; _edge.set(F, m); } else if (m.v) return m.v;
+  const over = [];
+  for (const { G, up } of F.edgeNb || []) {
+    const rg = epsRows(G), r = up ? rg[0] : rg.at(-1); if (!r) continue;
+    const kk = G.ux * F.ux + G.uz * F.uz > 0 ? 1 : -1;
+    for (const p of epsRow(G, r).slice(1)) over.push(F.ru > 0 ? kk * p[0] : -kk * p[0]);
+  }
+  const [lo0, hi0] = bandEnds(F, k), [lo, hi] = F.ru > 0 ? [lo0, hi0] : [-hi0, -lo0], MIN = MM(300);
+  let best = null, bs = -Infinity;
+  for (let f = MIN; f <= B + 1e-9; f += MM(50)) {
+    const ps = pieces(lo, hi, f, B, over), j = ps.slice(1).map((p) => p[0]);
+    const short = ps.length > 1 && ps.some((p) => p[1] - p[0] < MIN - 1e-9);
+    const d = j.reduce((mm, x) => Math.min(mm, ...over.map((o) => Math.abs(o - x))), Infinity), sc = Math.min(d, MM(600)) - (short ? 1e3 : 0) - 1e-4 * Math.abs(f - B);
+    if (sc > bs) { bs = sc; best = ps; }
+  }
+  return (m.v = F.ru > 0 ? best : best.map(([p, q]) => [-q, -p]).reverse());
+}
 export function epsRow(F, row) {
   if (Array.isArray(row) && row[3] === 'x') return xpsRow(F, row);
+  if (Array.isArray(row) && F.coatOnly && F.conc && F.edgeNb) return edgeRow(F, row);
   const [t0, t1, k0] = Array.isArray(row) ? row : [null, null, row], H = MM(FACADE.epsW), base = F.base ?? F.y0;
   const band = (y) => Math.floor((y - base) / H + 1e-6);
   let k = k0, g = null, kb = null;
@@ -1192,12 +1341,14 @@ function sheet(geo, F, rects, off, tile, o = [0, 0], rot = false) {
   }
 }
 // a board: the front at off1, the edges back to off0
-function board(geo, F, rects, off0, off1, tile, o) {
+function board(geo, F, rects, off0, off1, tile, o = [0, 0]) {
   sheet(geo, F, rects, off1, tile, o);
   const u = [F.ux, 0, F.uz];
   for (const r of rects.flatMap((q) => slant(F, q))) {
     // [a0, a1, y0, top at a0, top at a1]: the bottom, the top (along a slope), the ends
-    const e = (pts, n) => geo.quad(pts.map(([a, y, f]) => W(F, a, y, f)), [[0, 0], [1, 0], [1, 0.05], [0, 0.05]], n);
+    // (the cut: the same grain as the face, at its scale — along a by the face's tile, across by the depth; not one tile's strip stretched
+    // over the edge in streaks — the realist, 2026-12-15)
+    const T0 = MM(tile[0]), T1 = MM(tile[1]), e = (pts, n) => geo.quad(pts.map(([a, y, f]) => W(F, a, y, f)), pts.map(([a, y, f]) => (n[1] ? [F.ru * (a - o[0]) / T0, f / T1] : [f / T0, (y - o[1]) / T1])), n);
     e([[r[0], r[2], off0], [r[1], r[2], off0], [r[1], r[2], off1], [r[0], r[2], off1]], [0, -1, 0]);
     e([[r[0], r[3], off0], [r[1], r[4], off0], [r[1], r[4], off1], [r[0], r[3], off1]], [0, 1, 0]);
     if (r[3] > r[2] + 1e-7) e([[r[0], r[2], off0], [r[0], r[3], off0], [r[0], r[3], off1], [r[0], r[2], off1]], u.map((v) => -v));
@@ -1315,7 +1466,33 @@ export function inRegion(F, a0, y0, a1, y1) { return F.region.some((q) => a1 > q
 // where the dowels of a board go ([a, y] on the face): by the piece as it is on the wall (the realist: the whole board's pattern left
 // them 49 mm from a cut, its heads cut by the edge) — an envelope 100 mm in from its edges and one in the middle; a piece under 600 —
 // one column in its middle, under 300 high — one row; never within 100 mm of the masonry's end (a corner of aerated block spalls)
+// a face of its own (the realist, 2026-12-15): the limits from the edges of its masonry (the region's piece under the board), not the face's
+// ends — a slab's edge strip (≤ 350 high): two a piece ≥ 600 (¼, ¾) at mid-height, one a shorter, ~2 a metre; a pier's / a wall end's face
+// under 600 wide: one a row on its axis; one under 200 wide or a reveal: none (glued only); a wider one: the «T» with those limits
+function ownDowels(F, s) {
+  const out = [], m = MM(100), P = cutPiece(F, s, OFF.eps), R = F.region || [];
+  if (F.isRev) return out;
+  const inReg = (a, y) => R.some((g) => a >= g[0] - 1e-9 && a <= g[2] + 1e-9 && y >= g[1] - 1e-9 && y <= g[3] + 1e-9);
+  // (≥ 100 off the masonry's edges every way: the point and the four 100 from it on the masonry)
+  const ok = (a, y) => inReg(a, y) && inReg(a - m, y) && inReg(a + m, y) && inReg(a, y - m) && inReg(a, y + m);
+  // (the masonry's span along a at a height: the pieces of the region there joined)
+  const span = (a, y) => { let lo = a, hi = a; for (let go = true; go;) { go = false; for (const g of R) if (y >= g[1] && y <= g[3] && g[0] < lo - 1e-9 && g[2] >= lo - MM(1)) { lo = g[0]; go = true; } else if (y >= g[1] && y <= g[3] && g[2] > hi + 1e-9 && g[0] <= hi + MM(1)) { hi = g[2]; go = true; } } return [lo, hi]; };
+  const band = F.conc && F.y1 - F.y0 <= MM(350);
+  for (const q of P) {
+    const w = q[2] - q[0], h = q[3] - q[1], my = (q[1] + q[3]) / 2, cx = (q[0] + q[2]) / 2;
+    if (!inReg(cx, my)) continue;
+    const [lo, hi] = span(cx, my), W = hi - lo;
+    const put = (a, y = my) => { if (a >= q[0] + MM(50) && a <= q[2] - MM(50) && (band ? inReg(a, y) && a >= lo + m && a <= hi - m : ok(a, y))) out.push([a, y]); };
+    if (W < MM(200) - 1e-9) continue;
+    if (band) { if (w >= MM(600) - 1e-9) { put(q[0] + w / 4); put(q[0] + 3 * w / 4); } else put(cx); continue; }
+    if (W < MM(600)) { put((lo + hi) / 2); continue; }
+    put(Math.min(hi - m, Math.max(lo + m, cx)));
+    if (h >= MM(300)) for (const y of [q[1], q[3]]) if (q[0] > lo + 1e-6 && ok(q[0], y)) out.push([q[0], y, 1]);
+  }
+  return out;
+}
 export function epsDowels(F, s) {
+  if (F.coatOnly) return ownDowels(F, s);
   if (isXps(F, s)) return xpsDowels(F, s);
   // (a «T» as on a site (the realist, 379): a plate on each joint where a board's end meets the row line — it holds two or three boards —
   // and one in the board's middle: ~6 a m²; within a metre of a corner three across its middle: ~9; all ≥ 100 off the masonry's edges and the

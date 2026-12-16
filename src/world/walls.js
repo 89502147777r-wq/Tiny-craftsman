@@ -1,4 +1,4 @@
-import { faceRegion, coatFaces } from './coatRegion.js';
+import { faceRegion } from './coatRegion.js';
 import { StairView } from './stair.js';
 import * as THREE from 'three';
 import { boxOf } from '../tools/freeBrick.js';
@@ -1344,10 +1344,11 @@ export class WallView {
   facadeFaces() {
     if (this._faces) return this._faces;
     const faces = this._faces = facadeFaces(this.objects), app = this.app;
-    // (+ the outside planes of the masonry no face takes — piers, wall ends, reveals: faces of their own for the coats on the bare wall)
-    if (app) for (const F of coatFaces(app, faces)) { F.key = 'coat:' + Math.round(Math.atan2(F.uz, F.ux) * 1000) + ':' + Math.round(F.P / CELL) + ':' + Math.round(F.y0 / CELL); faces.push(F); }
+    // (the faces of their own — piers, wall ends, reveals, slabs' edges: made with the others in facadeFaces, before the corners)
     // (each face's masonry region — where a coat on the bare wall may lie: computed when first asked for)
     if (app) for (const F of faces) Object.defineProperty(F, 'region', { get: () => faceRegion(app, F, faces), enumerable: true, configurable: true });
+    // (a face of its own: its brackets on its masonry only — 50 mm in from its edges, as on a frame's concrete)
+    if (app) for (const F of faces) if (F.coatOnly) Object.defineProperty(F, 'solid', { get: () => F.region, enumerable: true, configurable: true });
     return faces;
   }
   _buildFacades() {
