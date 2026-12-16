@@ -991,7 +991,16 @@ export function cutPiece(F, r, off) {
   // (a face of its own — a pier, a wall's end, a reveal, a niche, a slab's edge (the owner 2026-12-15: «и по торцам и перекрытиям, но
   // отдельными листами»): its boards on its masonry only — its region, no board over an opening or the air beside it; at an end of the
   // masonry (a corner) run on by their own thickness: over the edges of the next walls' boards)
-  if (F.coatOnly && F.region?.length) { const R = F.region.map((g) => [g[0] - (g.e0 ? off : 0), g[1], g[2] + (g.e1 ? off : 0), g[3]]); out = out.flatMap((p) => R.map((g) => clip(p, g)).filter(Boolean)); }
+  // (a wall's face too — its rectangle is the box round its masonry: a wall stepping down at its end (the house's wall over the annex, 3529
+  // there, 4541 by it) had its boards up in the air over the low part, the run-on round the corner in turn into nothing — 2026-12-16; the
+  // gable over the masonry (no units) kept: a band from the masonry's top up)
+  const plain = !F.coatOnly && !F.frame && !F.cheek && F.overOpen == null && !F.ceil && !F.M && F.region?.length;
+  if ((F.coatOnly || plain) && F.region?.length) {
+    // (a wall's masonry ending within 300 of its face's end: on to the end — the corner's plane — and its run-on)
+    const R = F.region.map((g) => plain ? [g[0] - F.a0 < MM(300) ? F.a0 - off : g[0] - (g.e0 ? off : 0), g[1] - MM(1), F.a1 - g[2] < MM(300) ? F.a1 + off : g[2] + (g.e1 ? off : 0), g[3] + MM(1)] : [g[0] - (g.e0 ? off : 0), g[1], g[2] + (g.e1 ? off : 0), g[3]]);
+    if (plain && F.topAt) { const top = Math.max(...F.region.map((g) => g[3])); R.push([F.a0 - off, top - MM(1), F.a1 + off, Infinity]); }
+    out = out.flatMap((p) => R.map((g) => clip(p, g)).filter(Boolean));
+  }
   // (the corner's foot under the other face's start: a cheek starts 25 over the floor, its end at the masonry's foot — in the row where the
   // cheek runs on round the corner, the end's board takes the strip under it, 380)
   if (run) for (const e of [0, 1]) {
