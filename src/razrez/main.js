@@ -110,8 +110,8 @@ async function boot() {
   { const top = W.sill.top, nose = W.sill.z1;
     labels.add('hot', { at: [0.3, W.rad.y0 + 0.5, 0.04], x: 0.06, dy: 0.0, title: 'Hot air', sub: '~40 °C', color: 'hot' });
     labels.add('sill', { at: [-0.5, top - 0.01, nose], x: 0.06, dy: -0.06, title: 'Blocked', sub: 'by a wide windowsill', color: 'white' });
-    labels.add('room', { at: [0, top + 0.46, nose + 0.26], x: 0.06, dy: -0.1, title: 'Warm air', sub: 'goes to the room, not the glass', color: 'warm' });
-    labels.add('cold', { at: [0.3, 1.75, W.glass[0] + 0.03], x: 0.95, right: true, dy: -0.05, title: 'Cold glass', sub: '+3 °C at the bottom', color: 'cold' });
+    labels.add('room', { at: [0.02, top + 0.4, nose + 0.2], x: 0.06, dy: -0.12, title: 'Warm air', sub: 'goes to the room, not the glass', color: 'warm' });
+    labels.add('cold', { at: [0.4, 1.55, W.glass[0]], x: 0.95, right: true, dy: -0.2, title: 'Cold glass', sub: '+3 °C at the bottom', color: 'cold' });
     labels.add('grille', { at: [0.2, top + 0.002, W.grille.z], x: 0.06, dy: 0.04, title: 'Grille', sub: '80 × 900 mm', color: 'white' });
     labels.add('onglass', { at: [-0.45, top + 0.5, W.glass[0] + 0.03], x: 0.06, dy: -0.1, title: 'Warm air on glass', sub: 'glass +17…+20 °C', color: 'warm' }); }
   resize(); setShot('wide'); setHour(+(q.get('hour') || 12));

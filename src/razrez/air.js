@@ -26,23 +26,25 @@ vec3 ramp(float k) { // the colour along the path (0…1): four stops
   if (k < uStops.z) return mix(uC1, uC2, smoothstep(uStops.y, uStops.z, k));
   return mix(uC2, uC3, smoothstep(uStops.z, uStops.w, k)); }
 void main() {
-  float s = vS; if (s > uHead) discard;
+  float s = vS; float lenNow = min(uLen, uHead); if (s > lenNow) discard;
   float x = abs(vX);
   float a = fract((s - uT * uV) / uSp) * uSp / uL;   // (0…1 along one arrow, tail → head; > 1 the gap)
   float alpha = 0.0, core = 0.0;
   if (uDash > 0.5) {   // a thin dashed line: the room's slow loops
     float on = step(a, 0.55); alpha = on * (1.0 - smoothstep(0.5, 1.0, x)) * 0.55; }
   else {
-    // the arrow's half-width at a: a shaft (0,36), a head from 0,6 (1,0 → 0); its tail fading in
-    float hw = a < 0.6 ? 0.36 : (a <= 1.0 ? (1.0 - (a - 0.6) / 0.4) : 0.0);
-    float d = x - hw * 0.62;   // (the shape inside 62 % of the ribbon: the rest is its glow)
+    // one whole arrow along the path (the owner's drawing): a shaft, the head at its end; the air's motion — brighter waves running
+    // along it at its real speed
+    float Lh = 0.11, hw = s < lenNow - Lh ? 0.34 : max(0.0, 1.0 - (s - (lenNow - Lh)) / Lh);
+    float d = x - hw * 0.62;
     float body = 1.0 - smoothstep(-0.015, 0.015, d);
-    float glow = exp(-max(d, 0.0) * 16.0) * 0.35 * step(a, 1.05);
-    alpha = (max(body, glow)) * smoothstep(0.0, 0.3, a) * step(a, 1.0 + 0.05);
-    core = body * (1.0 - smoothstep(0.0, hw * 0.62 + 0.001, x)) * 0.45; }
+    float glow = exp(-max(d, 0.0) * 16.0) * 0.35;
+    float wave = 0.72 + 0.28 * smoothstep(0.35, 0.0, abs(fract((s - uT * uV) / uSp) - 0.5));
+    alpha = max(body * wave, glow) * smoothstep(0.0, 0.12, s);
+    core = body * (1.0 - smoothstep(0.0, hw * 0.62 + 0.001, x)) * 0.45 * wave; }
   float k = clamp(s / uLen, 0.0, 1.0);
   vec3 c = mix(ramp(k), vec3(1.0), core);
-  float ends = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(uLen - 0.1, uLen, s));
+  float ends = smoothstep(0.0, 0.05, s);
   gl_FragColor = vec4(c, alpha * ends * uAlpha);
 #ifdef XRAY
   gl_FragColor.a *= 0.38;
@@ -50,9 +52,9 @@ void main() {
   if (gl_FragColor.a < 0.01) discard;
 }`;
 
-// a path through (z, y) points at x → a ribbon's centre line (both sides at each point), its tangents and its length so far
+// a path through 3D points [x, y, z] (or (z, y) pairs at x) → a ribbon's centre line (both sides at each point), its tangents and its length so far
 function line(x, pts) {
-  const curve = new THREE.CatmullRomCurve3(pts.map(([z, y]) => new THREE.Vector3(x, y, z)), false, 'centripetal');
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.length === 3 ? new THREE.Vector3(...p) : new THREE.Vector3(x, p[1], p[0])), false, 'centripetal');
   const n = 200, P = curve.getSpacedPoints(n), pos = [], tng = [], side = [], S = [], idx = [];
   let s = 0;
   for (let i = 0; i <= n; i++) { if (i) s += P[i].distanceTo(P[i - 1]);
@@ -63,7 +65,7 @@ function line(x, pts) {
   g.setAttribute('tng', new THREE.Float32BufferAttribute(tng, 3)); g.setAttribute('side', new THREE.Float32BufferAttribute(side, 1)); g.setAttribute('s', new THREE.Float32BufferAttribute(S, 1)); g.setIndex(idx);
   return { g, len: s };
 }
-function stream(x, pts, { v, ramp = HOT, stops = [0, 0.3, 0.62, 1], half = 0.075, sp = 0.36, L = 0.25, dash = false, phase = 0 }) {
+function stream(x, pts, { v, ramp = HOT, stops = [0, 0.3, 0.62, 1], half = 0.1, sp = 0.36, L = 0.25, dash = false, phase = 0 }) {
   const { g, len } = line(x, pts);
   const C = ramp.map((c) => new THREE.Color(c));
   const uniforms = { uT: { value: 0 }, uV: { value: v }, uLen: { value: len }, uAlpha: { value: 1 }, uHead: { value: 99 }, uHalf: { value: half }, uSp: { value: sp }, uL: { value: L }, uDash: { value: dash ? 1 : 0 },
@@ -79,22 +81,17 @@ function stream(x, pts, { v, ramp = HOT, stops = [0, 0.3, 0.62, 1], half = 0.075
 export function buildAir(scene, W) {
   const G = new THREE.Group(); scene.add(G);
   const gz = W.glass[0] + 0.03, top = W.sill.top, nose = W.sill.z1, rTop = W.rad.y0 + 0.6, grille = W.grille;
-  // ---- wrong: under the sill and round its nose, then up and into the room (cooling: red → orange → yellow → pale blue)
-  const warmW = (k) => [[-0.05, rTop - 0.1], [-0.04, rTop + 0.02], [-0.02, top - 0.04], [0.1, top - 0.03], [nose + 0.01, top - 0.025], [nose + 0.06, top + 0.02],
-    [nose + 0.1, top + 0.2 + 0.06 * k], [nose + 0.26, top + 0.46 + 0.08 * k], [nose + 0.55, top + 0.68 + 0.08 * k], [nose + 0.85, top + 0.8 + 0.06 * k]];
-  const coldW = [[gz, 2.16], [gz, 1.6], [gz, 1.08], [gz + 0.005, top + 0.05], [gz + 0.08, top + 0.03], [0.05, top + 0.028], [nose - 0.02, top + 0.03], [nose + 0.06, top - 0.03], [nose + 0.1, top - 0.2], [nose + 0.12, top - 0.38]];
-  // ---- right: up through the grille, onto the glass, along it, off the top into the room
-  const warmR = (k) => [[grille.z - 0.01, rTop - 0.1], [grille.z, rTop + 0.02], [grille.z, top + 0.02], [gz + 0.01, top + 0.22], [gz, top + 0.5], [gz, top + 0.9],
-    [gz + 0.02, top + 1.08], [gz + 0.16, top + 1.26 + 0.04 * k], [gz + 0.42, top + 1.4 + 0.04 * k], [gz + 0.7, top + 1.46]];
-  const coldR = [[gz, 2.16], [gz, 2.0], [gz + 0.03, 1.88]];
-  // ---- the room's slow loops (thin dashes): up the warm side, along the ceiling, down the far wall, back along the floor
-  const loop = (x, z0) => [[z0, 1.2], [z0 + 0.25, 2.3], [z0 + 0.8, 2.55], [z0 + 1.4, 2.2], [z0 + 1.6, 1.2], [z0 + 1.35, 0.25], [z0 + 0.7, 0.18], [z0 + 0.3, 0.5]];
+  // the owner 2026-12-16 (his drawing over the frame): few arrows, no blue — wrong: the jet hits the sill's underside, spreads under it
+  // forward and to both sides and curls up past its nose and its ends; right: three through the grille, up the glass
+  const u = top - 0.03, ex = W.sill.x1 + 0.06;
+  const warmW = [
+    [[0.05, rTop - 0.08, -0.03], [0.05, u - 0.01, -0.02], [0.05, u, 0.12], [0.05, u + 0.005, nose + 0.03], [0.05, top + 0.1, nose + 0.08], [0.03, top + 0.34, nose + 0.16], [0, top + 0.56, nose + 0.28]],
+    [[-0.3, rTop - 0.08, -0.03], [-0.34, u - 0.01, -0.02], [-0.58, u, 0.04], [-ex + 0.02, u + 0.005, 0.07], [-ex - 0.03, top + 0.1, 0.09], [-ex - 0.06, top + 0.34, 0.13], [-ex - 0.08, top + 0.56, 0.2]],
+    [[0.4, rTop - 0.08, -0.03], [0.44, u - 0.01, -0.02], [0.66, u, 0.04], [ex - 0.02, u + 0.005, 0.07], [ex + 0.03, top + 0.1, 0.09], [ex + 0.06, top + 0.34, 0.13], [ex + 0.08, top + 0.56, 0.2]] ];
+  const warmR = (x) => [[x, rTop - 0.08, grille.z - 0.01], [x, rTop + 0.02, grille.z], [x, top + 0.02, grille.z], [x, top + 0.22, gz + 0.01], [x, top + 0.6, gz], [x, top + 1.0, gz], [x, top + 1.2, gz + 0.06], [x, top + 1.36, gz + 0.28]];
   const S = { wrong: [], right: [], room: [] };
-  [-0.45, 0, 0.45].forEach((x, i) => S.wrong.push(stream(x, warmW(i), { v: 0.32, stops: [0, 0.38, 0.72, 1] })));
-  for (const x of [-0.3, 0.3]) S.wrong.push(stream(x, coldW, { v: 0.22, ramp: COLD, half: 0.06 }));
-  [-0.45, 0, 0.45].forEach((x, i) => S.right.push(stream(x, warmR(i), { v: 0.5, stops: [0, 0.3, 0.62, 1] })));
-  for (const x of [-0.3, 0.3]) S.right.push(stream(x, coldR, { v: 0.2, ramp: COLD, half: 0.06 }));
-  for (const x of [-1.0]) S.room.push(stream(x, loop(x, 0.4), { v: 0.12, ramp: [0xffffff, 0xffffff, 0xffffff, 0xffffff], half: 0.008, sp: 0.1, L: 0.1, dash: true }));
+  for (const p of warmW) S.wrong.push(stream(0, p, { v: 0.32, stops: [0, 0.4, 0.75, 1], sp: 0.3, L: 0.26 }));
+  for (const x of [-0.4, 0.02, 0.42]) S.right.push(stream(0, warmR(x), { v: 0.45, stops: [0, 0.35, 0.7, 1], sp: 0.3, L: 0.26 }));
   for (const k of ['wrong', 'right', 'room']) for (const st of S[k]) G.add(st.mesh);
   // mix: 0 — wrong, 1 — right (the grille in: the new paths grow from their start, the old fade); t — the film's seconds; alpha — all
   function set(t, mix = 0, alpha = 1) {
