@@ -3,7 +3,7 @@
 name: Fetch Sketchfab models
 on:
   push:
-    branches: [fetch-props]
+    branches: [fetch-razrez]
 permissions:
   contents: write
 jobs:
@@ -17,7 +17,7 @@ jobs:
         run: |
           if [ -z "$TOKEN" ]; then echo "SKETCHFAB_TOKEN is not set"; exit 1; fi
           mkdir -p incoming
-          for pair in pl_trowel:be5d36f8776346808f8fe2624d8bc5a7 pl_level:e17c9934c850433ebf8668b9dfd79c06; do
+          for pair in rz_radiator:cec6a4d3ac3a426e85cedf2ff80aee20 rz_jigsaw:4a70bc446bc9469dbc10ad37dfc7485e; do
             name=${pair%%:*}; uid=${pair##*:}
             curl -sS -H "Authorization: Token $TOKEN" "https://api.sketchfab.com/v3/models/$uid/download" -o dl.json
             url=$(python3 -c "import json;d=json.load(open('dl.json'));print((d.get('glb') or d.get('gltf') or {}).get('url','') if isinstance(d,dict) else '')")
