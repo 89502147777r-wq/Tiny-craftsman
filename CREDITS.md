@@ -35,6 +35,8 @@
 | `assets/models/site/timber_b.glb` — штабель бруса (фотоскан; ужато так же) | Stack of Wooden Planks II. | orphanrtg | CC BY 4.0 | https://sketchfab.com/3d-models/stack-of-wooden-planks-ii-90b1d493d2484a32915e1a688f92d1a8 |
 | `assets/models/site/brickpallet.glb` — обстановка площадки (вырезано, к реальному размеру, текстуры 512 webp, meshopt) | red bricks on pallet | vicente betoret ferrero | CC BY 4.0 | https://sketchfab.com/3d-models/red-bricks-on-pallet-1f32da1a103b4949963cbe09099eb0ca |
 | `assets/textures/forest_leaves_04/` (diff, nor_gl 1k) — лесная подстилка вокруг участка на фоне «В лесу» | Forest Leaves 04 | Rob Tuytel | CC0 | https://polyhaven.com/a/forest_leaves_04 |
+| `assets/textures/painted_plaster_wall/` (1k) — штукатурка стен «Разреза» (только рельеф и шероховатость) | Painted Plaster Wall | Amal Kumar | CC0 | https://polyhaven.com/a/painted_plaster_wall |
+| `assets/textures/laminate_floor_02/` (1k) — пол комнаты «Разреза» | Laminate Floor 02 | Dario Barresi (обработка), Charlotte Baglioni (фото) | CC0 | https://polyhaven.com/a/laminate_floor_02 |
 
 ## Текстуры участка (ambientCG, CC0 1.0)
 
@@ -137,6 +139,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/hdri/forest_slope_1k.hdr` (свет) и `assets/backdrops/360/forest_slope_4k.jpg` (тонмапированный JPG Poly Haven, уменьшен до 4096×2048) — фон «В лесу» 360° | Forest Slope | Andreas Mischok | CC0 | https://polyhaven.com/a/forest_slope |
 | `assets/hdri/meadow_2_1k.hdr` (свет) и `assets/backdrops/360/meadow_2_4k.jpg` (тонмапированный JPG Poly Haven, уменьшен до 4096×2048) — фон «Луг» 360° | Meadow 2 | Sergej Majboroda | CC0 | https://polyhaven.com/a/meadow_2 |
 | `assets/hdri/alps_field_1k.hdr` (свет) и `assets/backdrops/360/alps_field_4k.jpg` (тонмапированный JPG Poly Haven, уменьшен до 4096×2048) — фон «Горы» 360° | Alps Field | Andreas Mischok | CC0 | https://polyhaven.com/a/alps_field |
+| `assets/hdri/snowy_park_01_1k.hdr` (отражения) и `assets/backdrops/360/snowy_park_01_4k.jpg` (тонмапированный JPG, уменьшен до 4096×2048) — зима за окном «Разреза» | Snowy Park 01 | Oliksiy Yakovlyev | CC0 | https://polyhaven.com/a/snowy_park_01 |
 
 ## 3D-модели техники (Sketchfab, CC BY 4.0)
 
@@ -179,6 +182,12 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/textures/brick_atlas/` (полоса 8; вырезаны отдельные кирпичи по швам, 128 px) — облицовочный кирпич | Brick Wall 001 (Poly Haven) | Rob Tuytel, Dimitrios Savva | CC0 | https://polyhaven.com/a/brick_wall_001 |
 | `assets/textures/brick_atlas/` (полоса 9; вырезаны отдельные кирпичи по швам, 128 px) — облицовочный кирпич | Bricks022 (ambientCG) | Lennart Demes | CC0 | https://ambientcg.com/a/Bricks022 |
 | `assets/models/cinder/` — шлакоблок | Cinderblock/concrete brick | william.sayin | CC BY 4.0 | https://sketchfab.com/3d-models/2358b37cb7d142dca00aff66c678f5cd |
+
+## Сцена «Разрез: потеют окна» (Sketchfab, CC BY 4.0)
+
+| Файл в проекте | Модель | Автор | Лицензия | Источник |
+|---|---|---|---|---|
+| `assets/models/razrez/radiator.glb` — стальная панельная батарея «Разреза» (повёрнута, к размеру 600 × 1200, текстуры webp 512, meshopt) | Radiator | yryabchenko | CC BY 4.0 | https://sketchfab.com/3d-models/radiator-cec6a4d3ac3a426e85cedf2ff80aee20 |
 
 ## Окна, двери, гаражные ворота (Sketchfab, CC BY 4.0)
 
@@ -467,6 +476,10 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/` — paper | paper-slide | brokenmachinery | CC0 | https://freesound.org/people/brokenmachinery/sounds/730078/ |
 | `assets/sounds/` — pin | Pushing pin through cardboard.wav | hnieminen | CC BY 4.0 | https://freesound.org/people/hnieminen/sounds/663310/ |
 | `assets/sounds/` — rewind | Tape audio rewinding 2 | LukaCafuka | CC0 | https://freesound.org/people/LukaCafuka/sounds/815689/ |
+| `assets/sounds/drip-0.mp3` — капля («Разрез: потеют окна») | Water_drop_9.wav | (удалённый пользователь Freesound) | CC0 | https://freesound.org/s/166325/ |
+| `assets/sounds/drip-1.mp3` — капля | Water_drop_8.wav | (удалённый пользователь Freesound) | CC0 | https://freesound.org/s/166322/ |
+| `assets/sounds/radtick-0…2.mp3` — потрескивание батареи (первые 0,14 с удара по батарее, тихо и выше) | radiator hits slow.flac | tim.kahn | CC BY 4.0 | https://freesound.org/people/tim.kahn/sounds/45598/ |
+| `assets/sounds/snap-0.mp3`, `snap-1.mp3` — щелчок решётки | Plastic Click Hit | (удалённый пользователь Freesound) | CC0 | https://freesound.org/s/383863/ |
 | `assets/sounds/` — thud | Sound Design Elements SFX PS 0015 | AudioPapkin | CC0 | https://freesound.org/people/AudioPapkin/sounds/750941/ |
 | `assets/sounds/` — wire | 230104-018_normalized_and_low_pass_twist_wire.wav | mmmtoop | CC0 | https://freesound.org/people/mmmtoop/sounds/674023/ |
 | `assets/sounds/` — pipe | Metal pipe drop | gamer500 | CC0 | https://freesound.org/people/gamer500/sounds/680841/ |
