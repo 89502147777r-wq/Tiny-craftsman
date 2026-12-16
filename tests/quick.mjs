@@ -3850,14 +3850,28 @@ if (want("2gb")) {
     let tm = 0, to = 0, am = 0, ao = 0;
     for (const F of Fs) { const rc = recFor(F); if (!rc?.eps?.length) continue; let t = 0; FA.buildFacade(F, { ...rc, eps: rc.eps.filter((s2) => FA.cutPiece(F, s2, EPS).length) }, null, recFor).traverse((o) => { if (o.isMesh && o.geometry) t += tri(o); });
       const A = pcs.get(F).reduce((u, p) => u + (p[2] - p[0]) * (p[3] - p[1]), 0); if (F.coatOnly) { to += t; ao += A; } else { tm += t; am += A; } }
+    // (2026-12-16) no board in the air: behind every point of a board (200 mm) masonry or a slab — but the run-on round a masonry's end (≤ 100)
+    // and over an opening's reveal board (30); the house's wall over the lower annex had its rectangle's boards up in the air there
+    const belts = O.all('belt').filter((b) => b.fill > 0.3), BT = await import('/src/tools/belt.js');
+    const solidAt = (x, y, z) => boxes.some((b) => y > b.bot - (b.u.bedT ?? 0) - 2 * K && y < b.top + 2 * K && Math.abs((x - b.x) * b.ux + (z - b.z) * b.uz) < b.hl + 2 * K && Math.abs(-(x - b.x) * b.uz + (z - b.z) * b.ux) < b.hw + 2 * K) || belts.some((b) => y >= b.top - 2 * K && y <= b.top + b.H + 2 * K && BT.beltContains(b, x, z));
+    let airN = 0; const airEx = [];
+    for (const F of Fs) { if (F.ceil || F.M || F.gable || F.frame || F.cheek) continue;
+      const nearEnd = (a, y) => a < F.a0 + K || a > F.a1 - K || F.holes.some((h) => a > h[0] - 40 * K && a < h[2] + 40 * K && y > h[1] - 40 * K && y < h[3] + 40 * K) || F.region.some((g) => y >= g[1] - K && y <= g[3] + K && ((g.e0 && a < g[0] + K && a > g[0] - 101 * K) || (g.e1 && a > g[2] - K && a < g[2] + 101 * K)));
+      for (const p of pcs.get(F)) for (let a = p[0] + 25 * K; a < p[2]; a += 50 * K) for (let y = p[1] + 25 * K; y < p[3]; y += 50 * K) {
+        if (nearEnd(a, y)) continue; let ok = false;
+        for (let d = 5; d <= 200 && !ok; d += 15) { const c = (F.P0 ?? F.P) - F.sg * d * K; ok = solidAt(F.ux * a + F.nx * c, y, F.uz * a + F.nz * c); }
+        if (!ok) { airN++; if (airEx.length < 6) airEx.push([Fs.indexOf(F), r(a), r(y)]); }
+      } }
+    const air = { m2: +(airN * 0.0025).toFixed(2), ex: airEx };
     const flashOn = Fs.filter((F) => F.coatOnly && F.flash?.length).length;
-    return { cor, cover: { tot: +tot.toFixed(1), bare: +bare.toFixed(3), bx }, edges, rev, lines: lines.filter(([b, x]) => b > 2 || x > 2), cost: am && ao ? +((to / ao) / (tm / am)).toFixed(2) : null, flashOn };
+    return { cor, cover: { tot: +tot.toFixed(1), bare: +bare.toFixed(3), bx }, edges, rev, lines: lines.filter(([b, x]) => b > 2 || x > 2), cost: am && ao ? +((to / ao) / (tm / am)).toFixed(2) : null, flashOn, air };
   });
   check('own faces round the corners in turn with the walls (a prism 100 × 100 at each corner: one board a row, never two or none)', q.cor.n > 200 && q.cor.bad === 0, JSON.stringify(q.cor));
   check('the visible masonry all under boards (bare ≤ 0,05 m², the reveals inside the frame aside)', q.cover.tot > 80 && q.cover.bare <= 0.05, JSON.stringify(q.cover));
   check('own faces: rows from the neighbour\'s line, XPS to its top (±2 mm)', q.lines.length === 0, JSON.stringify(q.lines));
   check('slabs\' edges: a strip of their own, pieces ≥ 300, joints ≥ 200 off the walls\' rows, the face in the walls\' plane, ~2 dowels a metre', q.edges.length >= 4 && q.edges.every((e) => e.minPiece >= 300 && e.minJ >= 200 && e.flush <= 40 && e.wall.every((d) => d <= (e.flush ? 2 : 150)) && e.perM >= 1.7 && e.perM <= 2.3), JSON.stringify(q.edges));
   check('reveals at the windows: boards 30 thick, glued only, none from the frame in nor past the wall\'s plane', q.rev.length >= 3 && q.rev.every((v) => (v.thick == null || Math.abs(v.thick - 30) <= 1) && v.dow === 0 && v.inCut < 1), JSON.stringify(q.rev));
+  check('no board in the air (a wall stepping down — the house over the annex): ≤ 0,05 m² with nothing behind it but the run-on round the masonry\'s ends', q.air.m2 <= 0.05, JSON.stringify(q.air));
   check('the own faces\' boards cost as the walls\' (triangles a m² ≤ +15 %)', q.cost != null && q.cost <= 1.15, JSON.stringify({ cost: q.cost, flash: q.flashOn }));
   check('boards on own faces: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
