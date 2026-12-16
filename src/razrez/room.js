@@ -19,8 +19,11 @@ export const W = {
   sill: { top: 0.88, t: 0.02, z0: -0.27, z1: 0.25, x0: -0.80, x1: 0.80, r: 0.01 },
   niche: { x: 0.70, z: -0.14 },                      // the radiator's niche under the window: 1400 wide, 140 deep, floor to the sill
   rad: { y0: 0.17, z: -0.10 },
-  grille: { z: -0.098, w: 0.08, len: 0.9 },           // the sill's grille: white, 80 × 900, over the radiator's back panel (its slot clear of the niche's wall)                       // (its back 40 mm off the niche's back wall)
+  grille: { z: -0.03, w: 0.08, len: 0.9 },            // the sill's grille: white, 80 × 900, right over the radiator (the owner 2026-12-16: over it, not by the window)
 };
+
+// (a try of sizes from the address: ?sillZ= — the sill's nose, m from the wall)
+{ const q = new URLSearchParams(location.search); if (q.get('sillZ')) W.sill.z1 = +q.get('sillZ'); }
 
 // a box with rounded edges (PVC profiles, the sill): a rounded rectangle in x-y pushed along z, the edges along z bevelled
 function rbox(w, h, d, r = 0.003) {
