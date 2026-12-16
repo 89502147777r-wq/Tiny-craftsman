@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { buildRoom, W } from './room.js';
+
+// «Разрез: потеют окна» (docs/ideas/razrez.md, docs/films.md «Формат «Разрез»») — a scene of its own, not the building site: the room's
+// corner with the window, winter outside (Poly Haven snowy_park_01, CC0), one camera plan. Two takes with the same camera and clock:
+// ?take=wrong — the sill shuts the radiator's warm air off the glass; ?take=right — a grille is cut into the sill. The owner films the
+// phone's screen himself. window.__rz — for the tests and the offline frames: set the film's time, read the state.
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(+(q.get('dpr') || devicePixelRatio), 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 9 / 16, 0.02, 200);
+
+// ---- the light: the sky through the window (overcast winter — a cool, soft key from outside, its shadow of the frame on the sill),
+// the room's bounce, the lamp in the room at night (warm, 800 lm ≈ 65 cd); the panorama outside and its HDRI for the reflections
+const sky = new THREE.DirectionalLight(0xeef1f6, 2.4); sky.position.set(-1.2, 4.2, -5.5); sky.target.position.set(0.1, 0.9, 0.4);
+sky.castShadow = true; sky.shadow.mapSize.set(2048, 2048); Object.assign(sky.shadow.camera, { left: -1.6, right: 1.6, top: 1.8, bottom: -1.8, near: 1, far: 12 }); sky.shadow.bias = -0.0004; sky.shadow.normalBias = 0.01; sky.shadow.radius = 6;
+scene.add(sky, sky.target);
+const bounce = new THREE.HemisphereLight(0xf3f1ec, 0xa49482, 0.9); scene.add(bounce);
+const lamp = new THREE.PointLight(0xffe1c2, 0, 0, 2); lamp.position.set(0.4, 2.6, 2.2); scene.add(lamp);
+const lampFill = new THREE.HemisphereLight(0xffe0bd, 0x6d5a48, 0); scene.add(lampFill);
+// (the window as a broad source: its glow just inside the glass lights the reveals, the sill, the room — overcast white, a touch cool)
+const winGlow = new THREE.PointLight(0xf2f4f7, 0, 0, 2); winGlow.position.set(0, 1.62, 0.32); scene.add(winGlow);
+
+const pano = new THREE.Mesh(new THREE.SphereGeometry(60, 64, 32), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false }));
+pano.rotation.y = +(q.get('panoYaw') || 1.9); pano.position.set(0, 1.6 - 1.7, -1);   // (its camera 1,7 m up — ours on the first floor stands about so)
+scene.add(pano);
+
+// ---- the snow outside: slow small flakes in a deep box behind the glass, drifting with a light wind
+const SNOW_N = 2400;
+const snow = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+  const g = new THREE.BufferGeometry(), p = new Float32Array(SNOW_N * 3), seed = new Float32Array(SNOW_N);
+  let s = 0x2468ace1; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0; i < SNOW_N; i++) { p[3 * i] = -4 + 8 * rnd(); p[3 * i + 1] = -1 + 6 * rnd(); p[3 * i + 2] = -0.6 - 9 * Math.pow(rnd(), 1.6); seed[i] = rnd(); }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+  const m = new THREE.PointsMaterial({ size: 0.012, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, color: 0xffffff, opacity: 0.9 });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts);
+  const base = p.slice();
+  return { pts, m, step(t) { for (let i = 0; i < SNOW_N; i++) { const k = seed[i], v = 0.35 + 0.45 * k;
+    let y = base[3 * i + 1] - t * v; y = -1 + ((((y + 1) % 6) + 6) % 6);
+    p[3 * i] = base[3 * i] + Math.sin(t * (0.6 + k) + k * 40) * 0.08 + ((t * 0.12) % 8); if (p[3 * i] > 4) p[3 * i] -= 8;
+    p[3 * i + 1] = y; } g.attributes.position.needsUpdate = true; } };
+})();
+
+let room;
+const state = { take: q.get('take') === 'right' ? 'right' : 'wrong', t: 0, hour: 12 };
+
+// the hour → the light. December at ~55° N: light from ~8:30 to ~16:30, dusk ~40 min. day ∈ [0,1].
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function setHour(h) {
+  state.hour = h = ((h % 24) + 24) % 24;
+  const day = smooth(8.0, 9.4, h) * (1 - smooth(15.6, 17.0, h));
+  const lampOn = 1 - smooth(8.6, 9.4, h) * (1 - smooth(15.4, 16.2, h));   // (on before the light goes, off once the day's up)
+  state.day = day; state.lamp = lampOn;
+  sky.intensity = 3.0 * day; sky.castShadow = day > 0.05;
+  bounce.intensity = 0.05 + 1.1 * day; winGlow.intensity = 5.5 * day;
+  if (room) for (const m of [...Object.values(room.M)]) if (m.userData?.env != null) m.envMapIntensity = m.userData.env * (0.06 + 0.94 * day);
+  lamp.intensity = 40 * lampOn; lampFill.intensity = 0.25 * lampOn;
+  // (the panorama: at night a deep blue, the snow still faintly lit — a street lamp's spill, the sky's glow over a town)
+  const c = new THREE.Color(0x0b1322).lerp(new THREE.Color(0xffffff), day); pano.material.color.copy(c).multiplyScalar(0.92);
+  snow.m.color.set(day > 0.3 ? 0xffffff : 0xbfc9d8); snow.m.opacity = 0.35 + 0.55 * Math.max(day, 0.4 * lampOn);
+  renderer.toneMappingExposure = 1.0;
+}
+
+// ---- the camera: the one plan (docs/films.md §9). The wide shot: the whole window, the sill, the radiator, a bit of the floor,
+// from a little to the right and below the glass's middle (the sill's depth and its overhang seen)
+const SHOTS = {
+  wide: { pos: [0.62, 1.32, 3.25], at: [-0.03, 1.36, -0.12], fov: 46 },
+  close: { pos: [-0.12, 1.28, 0.62], at: [-0.5, 1.04, -0.27], fov: 40 },
+};
+function setShot(a, b = a, k = 0) {
+  const A = SHOTS[a], B = SHOTS[b], e = k * k * (3 - 2 * k);
+  camera.position.fromArray(A.pos).lerp(new THREE.Vector3().fromArray(B.pos), e);
+  camera.fov = A.fov + (B.fov - A.fov) * e;
+  camera.lookAt(new THREE.Vector3().fromArray(A.at).lerp(new THREE.Vector3().fromArray(B.at), e));
+  camera.updateProjectionMatrix();
+}
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  // (a wider screen than 9:16: keep the same horizontal view as the 9:16 frame — the film is framed for the phone)
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+async function boot() {
+  const hdr = await new HDRLoader().loadAsync('assets/hdri/snowy_park_01_1k.hdr');
+  hdr.mapping = THREE.EquirectangularReflectionMapping;
+  const pm = new THREE.PMREMGenerator(renderer); scene.userData.env = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
+  const pt = await new THREE.TextureLoader().loadAsync('assets/backdrops/360/snowy_park_01_4k.jpg'); pt.colorSpace = THREE.SRGBColorSpace; pt.anisotropy = 8;
+  pano.material.map = pt; pano.material.needsUpdate = true;
+  room = await buildRoom(scene);
+  resize(); setShot('wide'); setHour(+(q.get('hour') || 12));
+  document.getElementById('rz-load').remove();
+  const ui = document.getElementById('rz-ui'); ui.hidden = !!q.get('offline');
+  ui.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'back') { location.href = './'; return; }
+    location.href = `?take=${b.dataset.take}`; });
+  window.__rz = { ready: true, state, setHour, setShot, snow, render: () => renderer.render(scene, camera), room, camera, scene, renderer, W,
+    // (offline: the film's clock set by hand, one frame drawn)
+    frame(t) { state.t = t; snow.step(t); renderer.render(scene, camera); } };
+  if (!q.get('offline')) { let t0 = performance.now(); const loop = (now) => { const t = (now - t0) / 1000; snow.step(t); renderer.render(scene, camera); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+}
+boot().catch((e) => { document.getElementById('rz-load').textContent = 'Ошибка: ' + e.message; console.error(e); });

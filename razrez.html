@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14110e">
+  <title>Tiny Craftsman — Разрез</title>
+  <link rel="icon" href="assets/icons/icon-180.png">
+  <style>
+    html, body { margin: 0; height: 100%; background: #0d0c0b; overflow: hidden; touch-action: none; font: 15px/1.2 system-ui, sans-serif; }
+    #view { display: block; width: 100%; height: 100%; }
+    #rz-ui { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 12px; }
+    #rz-ui button { border: 0; border-radius: 10px; padding: 10px 14px; color: #fff; background: rgba(30, 28, 26, .82); font: inherit; }
+    #rz-ui button.wrong { background: rgba(160, 40, 34, .9); }
+    #rz-ui button.right { background: rgba(40, 128, 62, .9); }
+    #rz-ui[hidden] { display: none; }
+    #rz-load { position: fixed; inset: 0; display: grid; place-items: center; color: #bbb; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/"
+    } }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="rz-load">…</div>
+  <div id="rz-ui" hidden>
+    <button class="wrong" data-take="wrong">Окно: неправильно</button>
+    <button class="right" data-take="right">Окно: правильно</button>
+    <button data-act="back">В игру</button>
+  </div>
+  <script type="module" src="src/razrez/main.js"></script>
+</body>
+</html>
