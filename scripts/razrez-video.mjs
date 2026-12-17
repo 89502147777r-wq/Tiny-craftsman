@@ -31,10 +31,10 @@ const wav = await pg.evaluate(async () => { const { renderSound } = await import
   for (let i = 0; i < N; i++) { v.setInt16(44 + 4 * i, Math.max(-1, Math.min(1, L[i])) * 32767, true); v.setInt16(46 + 4 * i, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
   let s = ''; const u8 = new Uint8Array(ab); for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); });
 fs.writeFileSync(dir + '/sound.wav', Buffer.from(wav, 'base64'));
-// the loudness of Shorts / Reels / TikTok: −14 LUFS, true peak ≤ −1 dB (aimed at −2: AAC adds ≈ 0,7 dB) (the first film went out at −32 LUFS — the owner 2026-12-17), two passes
+// the loudness of Shorts / Reels / TikTok: −14 LUFS, true peak ≤ −1 dB (loudnorm can't hold the peak when the mix is quiet — a limiter at −3 dB after it; AAC adds ≈ 1 dB → ≈ −2 dB; series 2 v2 had +0,3) (the first film went out at −32 LUFS — the owner 2026-12-17), two passes
 { const r = spawnSync('ffmpeg', ['-hide_banner', '-i', dir + '/sound.wav', '-af', 'loudnorm=I=-14:TP=-2:LRA=11:print_format=json', '-f', 'null', '-'], { encoding: 'utf8' });
   const m = JSON.parse(r.stderr.slice(r.stderr.lastIndexOf('{'), r.stderr.lastIndexOf('}') + 1));
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', dir + '/sound.wav', '-af', `loudnorm=I=-14:TP=-2:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`, '-ar', '48000', dir + '/sound14.wav']);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', dir + '/sound.wav', '-af', `loudnorm=I=-14:TP=-2:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,alimiter=limit=0.708:level=false:attack=1:release=50`, '-ar', '48000', dir + '/sound14.wav']);
   fs.renameSync(dir + '/sound14.wav', dir + '/sound.wav'); console.log('sound', m.input_i, 'LUFS →', -14); }
 for (let i = 0; i < n; i++) { await pg.evaluate((t) => window.__rz.film(t), i / fps); await pg.screenshot({ path: `${dir}/f${String(i).padStart(4, '0')}.jpg`, quality: 92, type: 'jpeg' }); if (i % 60 === 0) console.log('frame', i, '/', n); }
 await b.close(); server.close();

@@ -4720,8 +4720,10 @@ if (want("2rz")) {
   { const P = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 })).newPage(), er = [];
     P.on('pageerror', (e) => er.push(e.message)); P.on('console', (m) => { if (m.type() === 'error') er.push(m.text()); });
     await P.goto(`${base}razrez.html?film=vent&offline=1&dpr=1`); await P.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
-    const v = await P.evaluate(async () => { const z = window.__rz, { stateAt, DUR } = await import('/src/razrez/vent/film.js'); let prev = null, prevStep = 0, maxStep = 0, maxJerk = 0, maxDay = 0;
+    const v = await P.evaluate(async () => { const z = window.__rz, { stateAt, DUR, CUTS = [] } = await import('/src/razrez/vent/film.js'); let prev = null, prevStep = 0, maxStep = 0, maxJerk = 0, maxDay = 0;
       for (let i = 0; i <= DUR * 30; i++) { const S = stateAt(i / 30), p = S.cam.pos, at = S.cam.at;
+        // (v2's declared cuts: the frame across one is a cut, not a move — skipped, the move after it starts afresh)
+        if (prev && CUTS.some((c) => c > (i - 1) / 30 - 1e-6 && c < i / 30 + 1e-6)) { prev = { p, at, day: S.day }; prevStep = 0; continue; }
         if (prev) { const st = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]) + Math.hypot(at[0] - prev.at[0], at[1] - prev.at[1], at[2] - prev.at[2]); maxStep = Math.max(maxStep, st); maxJerk = Math.max(maxJerk, Math.abs(st - prevStep)); prevStep = st; maxDay = Math.max(maxDay, Math.abs(S.day - prev.day)); }
         prev = { p, at, day: S.day }; }
       z.film(1); let inScene = 0; for (const k of ['pot', 'stove', 'door', 'grille']) if (z[k] && z.scene.getObjectById(z[k].id)) inScene++;
@@ -4740,7 +4742,7 @@ if (want("2rz")) {
           if (c.r > 0.99 && c.g < 0.8) { warmDown.push(k); break; } } }
       const inWall = []; for (const [k, list] of Object.entries(z.air)) if (k !== 'sleeve') for (const s2 of list) {   /* (the sleeves: drawn inside the wall on purpose, with the sleeve «x-ray» — the owner 2026-12-17) */ const z0 = s2.mesh.geometry.attributes.position.array[2]; if (z0 < -0.26) inWall.push(k); }
       const v1 = z.V.valve1, radHalf = 0.6 * z.room.radiator.scale.x, clear = Math.min((v1.x - 0.08) - radHalf, 0.7 - (v1.x + 0.08));
-      return { id: z.series, maxStep, maxJerk, maxDay, inScene, story: [at(8), at(24.9)], early, warmDown: [...new Set(warmDown)], inWall: [...new Set(inWall)], clear: +(clear * 1000).toFixed(0), programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
+      return { id: z.series, maxStep, maxJerk, maxDay, inScene, story: [at(1.65), at(DUR - 0.1)], early, warmDown: [...new Set(warmDown)], inWall: [...new Set(inWall)], clear: +(clear * 1000).toFixed(0), programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
     check('razrez vent: its page (?film=vent) — its scene (the pot, the stove, the door, the grille in it), the camera ≤ 6 cm a frame, no jerk, the light ≤ 5 % a frame, no errors',
       v.id === 'vent' && v.inScene === 4 && v.maxStep < 0.06 && v.maxJerk < 0.01 && v.maxDay <= 0.05 && !v.programs && !er.length, JSON.stringify(v) + ' ' + er.slice(0, 3).join(' | '));
     const [b0, b1] = v.story;
@@ -4749,6 +4751,21 @@ if (want("2rz")) {
     check('razrez vent: the chain — no air past the door before its gap is ≥ 15 mm; going down the air is never warm-coloured; every stream starts at a face, not in the wall; the low valve\'s head ≥ 20 mm off the radiator and the niche (the realist)',
       v.early === 0 && !v.warmDown.length && !v.inWall.length && v.clear >= 20, JSON.stringify({ early: v.early, warmDown: v.warmDown, inWall: v.inWall, clear: v.clear }));
     await P.close(); }
+  // series 2 v2 (the owner 2026-12-17, by the breakdowns of the million-view shorts): the hook — a question on screen from 0 s and the
+  // problem's caption by 0,6 s; nothing static > 2,5 s (a caption, a move or a change every ≤ 2,5 s); the captions' letters ≥ 4,5 % of the
+  // frame's height; it ends on the opening's shot (the loop) with a question; 15–22 s
+  { const F = await import(path.join(root, 'src/razrez/vent/film.js')), D = F.DUR, S0 = F.stateAt(0), sz = fs.readFileSync(path.join(root, 'src/razrez/labels.js'), 'utf8').match(/SIZE = \{ title: ([\d.]+), sub: [\d.]+, question: ([\d.]+)/);
+    const firstLabel = (id) => { for (let i = 0; i <= D * 30; i++) if ((F.stateAt(i / 30).labels[id] ?? 0) > 0.5) return i / 30; return 99; };
+    // (the events: a caption coming in, a move starting or ending, a cut, a valve seating, the gap opening, the draft, the paper)
+    const ev = [...(F.CUTS || [])]; let prev = null;
+    for (let i = 0; i <= D * 30; i++) { const t = i / 30, S = F.stateAt(t), n = i < D * 30 ? F.stateAt(t + 1 / 30) : S, moving = Math.hypot(...S.cam.pos.map((v, j) => v - n.cam.pos[j])) + Math.hypot(...S.cam.at.map((v, j) => v - n.cam.at[j])) > 0.004;
+      const key = { moving, ...Object.fromEntries(Object.entries(S.labels).map(([k, v]) => [k, v > 0.5])), v0: S.valves[0] > 0.5, v1: S.valves[1] > 0.5, gap: S.doorGap > 0.015, draft: S.draft > 0.5, paper: S.paper > 0.5 };
+      if (prev) for (const k in key) if ((key[k] && !prev[k]) || (k === 'moving' && !key[k] && prev[k])) ev.push(t); prev = key; }   // (a move's end — the camera arriving — counts too)
+    ev.push(0, D); ev.sort((a, b) => a - b); let still = 0; for (let i = 1; i < ev.length; i++) still = Math.max(still, ev[i] - ev[i - 1]);
+    const E = F.stateAt(D), loop = Math.hypot(...E.cam.pos.map((v, j) => v - S0.cam.pos[j])) < 0.05 && Math.abs(E.cam.fov - S0.cam.fov) < 0.5;
+    const r = { DUR: D, ask: S0.labels.ask, nodraft: +firstLabel('nodraft').toFixed(2), still: +still.toFixed(2), title: +sz?.[1], question: +sz?.[2], loop, ask2: E.labels.ask2 };
+    check('razrez vent v2: the hook (a question from 0 s, NO DRAFT by 0,6 s), nothing static > 2,5 s, letters ≥ 4,5 % of the height, the loop back to the opening shot with a question, 15–22 s',
+      D >= 15 && D <= 22 && r.ask > 0.5 && r.nodraft <= 0.6 && r.still <= 2.5 && r.title >= 0.045 && r.question >= 0.04 && loop && r.ask2 > 0.5, JSON.stringify(r)); }
   // every sound the films name (both series): in assets/sounds and credited (the accents 2026-12-17: fx_* — Freesound, real recordings)
   const { WINDOWS_SOUND } = await import(path.join(root, 'src/razrez/sound.js')).catch(() => ({}));
   const names = [...new Set(Object.values(WINDOWS_SOUND?.NAMES || {}).flat())], cred = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');

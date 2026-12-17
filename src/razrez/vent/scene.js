@@ -295,6 +295,10 @@ export async function buildScene(ctx) {
   labels.add('outin', { at: [0.3, W.win.y0 + 0.5, -0.27], x: 0.06, dy: 0.3, title: 'Air out = air in', sub: 'but the windows are sealed', color: 'white' });
   labels.add('valve', { at: [v1.x, v1.y, v1.z + 0.06], x: 0.94, right: true, dy: 0.12, title: 'Supply valve', sub: 'Ø125 — by the radiator or 2 m up', color: 'cold' });
   labels.add('gap', { at: [V.part.x0, 0.01, dz], x: 0.06, dy: 0.12, title: 'Door gap', sub: '15–20 mm under the door', color: 'good' });
+  // (v2: the hook's question and the ending's, at the top of the frame; the payoff's caption at the grille)
+  labels.add('ask', { at: [0, 0, 0], top: 0.13, title: "Why isn't your\n*kitchen vent*\npulling?", hl: '#ffd23f' });
+  labels.add('draws', { at: [g.x - 0.02, g.y - 0.05, gz + 0.02], x: 0.06, dy: 0.1, title: 'It draws', sub: 'the paper sticks to the grille', color: 'good' });
+  labels.add('ask2', { at: [0, 0, 0], top: 0.13, title: 'Is there a gap\nunder\n*your door?*', hl: '#5fd37a' });
   const live = { paperGap: 0 };
   function apply(S2, t) {
     // (the window's glow and the snow's light up were made for series 1's closed room; the cut is lit from above — off, or the sill burns out)

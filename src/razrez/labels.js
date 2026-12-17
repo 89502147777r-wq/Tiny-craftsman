@@ -5,6 +5,8 @@ import * as THREE from 'three';
 //    to a dot on the thing itself — English (the film's audience);
 //  · the time of day: a quiet sun and moon in the top corner, one fading into the other as the light outside changes.
 export const COLORS = { hot: '#ff4b33', warm: '#ff9a3c', cool: '#ffd27a', cooled: '#a9dcf6', cold: '#62b0ff', white: '#ffffff', bad: '#ff5a4a', good: '#5fd37a' };
+// the letters' heights (of the frame's height): the breakdowns' captions are 4,5–6,5 % (ours were 2,6–3,2 % — too small on a phone)
+export const SIZE = { title: 0.05, sub: 0.027, question: 0.046 };
 const FONT = '-apple-system, "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif';
 
 export function buildLabels(camera) {
@@ -28,7 +30,24 @@ export function buildLabels(camera) {
     for (const [id, l] of L) {
       const a = alphas[id] ?? 0; if (a < 0.01) continue;
       v.copy(l.at).project(camera); const px = (v.x + 1) / 2 * W, py = (1 - v.y) / 2 * H;
-      const tx = l.o.x * W, ty = py + (l.o.dy || 0) * H, ts = Math.min(6.4 * u, 3.6 * H / 100), ss = Math.min(3.9 * u, 2.2 * H / 100);
+      // (the pop: 85 % → 102 % → 100 % as it comes in — the breakdowns 2026-12-17: the words spring in, ≈ 150 ms)
+      const k = 0.85 + 0.15 * a + 0.08 * Math.sin(Math.PI * a);
+      // ---- a question at the top (no leader): centred, two lines at most, *the words* in o.hl's colour (the breakdowns: the hook's
+      // question on screen from 0 s, the keyword coloured, letters ≈ 4,5 % of the height, in Shorts' safe zone — below the top 12 %)
+      if (l.o.top !== undefined) {
+        const lines = l.o.title.split('\n'); let fs = SIZE.question * H;
+        ctx.font = `900 ${fs}px ${FONT}`; const wide = Math.max(...lines.map((x) => ctx.measureText(x.replace(/\*/g, '').toUpperCase()).width));
+        fs *= Math.min(1, 0.9 * W / wide) * k;   // (the widest line within 90 % of the width)
+        ctx.globalAlpha = a; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `900 ${fs}px ${FONT}`; ctx.lineJoin = 'round';
+        lines.forEach((line, n) => {
+          const parts = line.split('*'), y = l.o.top * H + fs * (1 + 1.18 * n);
+          const w = parts.reduce((sum, p) => sum + ctx.measureText(p.toUpperCase()).width, 0); let x = (W - w) / 2;
+          parts.forEach((p, j) => { const txt = p.toUpperCase(); ctx.lineWidth = fs * 0.16; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 0.8 * u;
+            ctx.strokeText(txt, x, y); ctx.shadowBlur = 0; ctx.fillStyle = j % 2 ? (COLORS[l.o.hl] || l.o.hl || '#ffd23f') : '#fff'; ctx.fillText(txt, x, y); x += ctx.measureText(txt).width; });
+        });
+        continue;
+      }
+      const tx = l.o.x * W, ty = py + (l.o.dy || 0) * H, ts = Math.min(8.6 * u, SIZE.title * H) * k, ss = Math.min(4.6 * u, SIZE.sub * H) * k;
       ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 0.9 * u; ctx.shadowOffsetY = 0.2 * u;
       ctx.textAlign = l.o.right ? 'right' : 'left'; ctx.textBaseline = 'alphabetic';
       ctx.font = `800 ${ts}px ${FONT}`; ctx.fillStyle = COLORS[l.o.color] || l.o.color || '#fff';
