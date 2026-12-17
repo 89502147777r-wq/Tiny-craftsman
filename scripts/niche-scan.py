@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Niche scan — what took off in our themes (free; instead of vidIQ, whose credits run out in a minute — the owner 2026-12-17).
 
-  python3 -I scripts/niche-scan.py "window condensation" "mold on wall" [--max 75] [--n 40] [--top 20] [--json out.json]
+  python3 -I scripts/niche-scan.py "window condensation" "mold on wall" [--views] [--max 75] [--n 40] [--top 20] [--json out.json]
 
 Searches YouTube (yt-dlp, installed on first run into ~/.cache/tc-ytdlp — no keys, no credits) and lists the short videos found
 (≤ --max s) by views: views, length, channel, title, link. Works from the cloud container for SEARCH only: a video's own page, its
@@ -30,12 +30,16 @@ def main():
     ap.add_argument('--n', type=int, default=40, help='results read per query')
     ap.add_argument('--top', type=int, default=20)
     ap.add_argument('--json')
+    ap.add_argument('--views', action='store_true', help='sort by views (YouTube\'s own sort), not by relevance')
     a = ap.parse_args()
     yt_dlp = ytdlp()
     seen = {}
-    with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'extract_flat': True, 'skip_download': True}) as y:
+    from urllib.parse import quote_plus
+    with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'extract_flat': 'in_playlist', 'skip_download': True, 'playlistend': a.n}) as y:
         for q in a.queries:
-            r = y.extract_info(f'ytsearch{a.n}:{q}', download=False)
+            # (--views: YouTube's own sort by view count — the real leaders, not the most relevant; '#shorts' in the query, the short
+            # ones kept below)
+            r = y.extract_info(f'https://www.youtube.com/results?search_query={quote_plus(q + " #shorts")}&sp=CAM%253D' if a.views else f'ytsearch{a.n}:{q}', download=False)
             for e in r.get('entries') or []:
                 d, v = e.get('duration'), e.get('view_count')
                 if d and v and d <= a.max and e['id'] not in seen:
