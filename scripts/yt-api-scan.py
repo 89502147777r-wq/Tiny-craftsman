@@ -8,15 +8,20 @@ videos.list (views, likes, comments, length, date; 1 unit / 50) and channels.lis
 up to 3 min). Prints by views: views, × the channel's subscribers (the outlier ratio vidIQ gave), likes, comments, length, date, channel,
 title, link. Orientation isn't in the API: a fresh video ≤ 3 min is almost always a Short; the file sent for a breakdown shows it surely.
 """
-import argparse, datetime as dt, json, os, re, sys, urllib.parse, urllib.request
+import argparse, datetime as dt, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
 API = 'https://www.googleapis.com/youtube/v3/'
 
 
 def get(path, **q):
-    q['key'] = os.environ.get('YOUTUBE_API_KEY', '')
-    with urllib.request.urlopen(API + path + '?' + urllib.parse.urlencode(q), timeout=30) as r:
-        return json.load(r)
+    q['key'] = os.environ.get('YOUTUBE_API_KEY', '').strip().strip(';,"\'')  # the stored key came with a trailing ';' (2026-12-17)
+    try:
+        with urllib.request.urlopen(API + path + '?' + urllib.parse.urlencode(q), timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:  # the API's own reason (quota, key, bad parameter), never the key itself
+        try: err = json.load(e).get('error', {})
+        except Exception: err = {}
+        sys.exit(f"YouTube API {e.code} on {path}: {err.get('message', e.reason)} {[x.get('reason') for x in err.get('errors', [])]}")
 
 
 def secs(iso):
