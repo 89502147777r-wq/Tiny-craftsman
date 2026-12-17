@@ -22,15 +22,16 @@ export function makeDecal({ px = [256, 256], size, order, seed = 1, kind = 'moul
     const u = (x + 0.5) / w, v = 1 - (y + 0.5) / h, mx = u * size[0], my = v * size[1], i = 4 * (y * w + x);
     let f, r, g, b, dens = 1;
     if (kind === 'mould') {
-      // colonies: round dots whose centres come first, merging as the threshold passes; a fine speckle round them
-      const col = n(mx * 160, my * 160, 3), blob = n(mx * 45, my * 45, 4), speck = n2(mx * 900, my * 900, 2);
-      const o = order(u, v); f = o * 0.6 + (1 - blob) * 0.4 + (1 - col) * 0.14 - (speck > 0.74 ? 0.1 : 0) + Math.max(0, o - 0.7) * 1.5;   // (past 70 % of its reach: never)
-      const k = 0.08 + 0.1 * n2(mx * 60, my * 60, 3);   // (#1d1f1a … #3a3d33, a touch greener at the edges)
-      r = k * 255; g = (k + 0.012) * 255; b = (k - 0.01) * 255;
-      // (the realist: dense in the very corner, scattering into dots 0,5–2 mm toward its edge — solid on at most half the patch; no
-      // straight edges: the decal's last 10 % never shows)
-      dens = o < 0.4 ? 0.92 : speck > 0.6 ? 0.95 : 0.35 + 0.5 * blob;
-      const edge = Math.min(u, 1 - u, v, 1 - v); if (edge < 0.1) f += (0.1 - edge) * 12;
+      // colonies (the realist; the owner 2026-12-17 shows it close): densest in the very corner, its border torn by the colonies (no
+      // circle, no straight edge), scattering into dots 0,5–2 mm toward it; greenish-black at heart, browner and paler in the dots
+      const col = n(mx * 160, my * 160, 3), blob = n(mx * 45, my * 45, 4), speck = n2(mx * 900, my * 900, 2), fine = n2(mx * 300, my * 300, 3);
+      const o = order(u, v) + (blob - 0.5) * 0.35 + (fine - 0.5) * 0.12;
+      f = o * 0.85 + (1 - col) * 0.1 + Math.max(0, o - 0.72) * 3;
+      const edge = Math.min(u, 1 - u, v, 1 - v); if (edge < 0.22 && order(u, v) > 0.3) f += (0.22 - edge) * 6;   // (the decal's far border never reached — not its corner, where it starts against the frame and the sill)
+      const core = Math.max(0, Math.min(1, (0.5 - o) / 0.35)), dots = speck > 0.56 ? 1 : 0;
+      dens = Math.min(0.95, core * 0.8 + dots * 0.9 * (1 - core) + 0.12 * blob * (1 - core));
+      const k = 0.06 + 0.05 * (1 - core) + 0.05 * col;   // (#1d1f1a … #3a3d33)
+      r = (k + 0.015 * (1 - core)) * 255; g = (k + 0.01) * 255; b = (k - 0.012) * 255;
     } else {   // water: puddles from where it drips, joining along the frame
       f = order(u, v) * 0.8 + (1 - n(mx * 18, my * 18, 4)) * 0.3;
       r = g = b = 255;
@@ -85,7 +86,7 @@ export function buildStains(scene, W, rects, env) {
   const splay = Math.atan2(ox - fx, -fz);
   for (const side of [-1, 1]) {
     const D = -fz, H = 0.34;   // (the reveal's depth, the patch's height)
-    const ord = (u, v) => { const uu = side < 0 ? u : 1 - u; return clamp01(Math.hypot(uu * D * 0.9, v * H) / 0.3); };   // (from the corner at the frame and the sill)
+    const ord = (u, v) => { const uu = side < 0 ? 1 - u : u; return clamp01(Math.hypot(uu * D * 0.9, v * H) / 0.24); };   // (u runs from the wall's face to the frame on the left reveal)   // (from the corner at the frame and the sill)
     const d = dec(D, H, (u, v) => ord(u, v) * (side < 0 ? 1 : 1.25), seed++);
     const m = plane(D, H, mouldMat(d), [side * ((fx + ox) / 2 - 0.0012), top + H / 2, fz / 2], [0, -side * Math.PI / 2 + side * splay * 0, 0]);
     m.rotation.y = side < 0 ? Math.PI / 2 - splay : -Math.PI / 2 + splay; mould.push(m);

@@ -9,9 +9,9 @@ const NAMES = { wind: ['wind-0'], click: ['snap-0'], drip: ['drip-0', 'drip-1'],
 export const EVENTS = (() => {
   let s = 0x51ed2701; const R = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   const E = [];
-  for (const t of [0.35, 0.9, 1.6, 2.4, 15.1, 15.9]) E.push([t, 'tick', 0.22, 1.6 + 0.5 * R()]);      // (the radiator warming)
-  for (let t = 7.0; t < 10.6; t += 0.25 + 0.4 * R()) E.push([t, 'drip', 0.18 + 0.12 * R(), 0.9 + 0.25 * R()]);   // (the runs reaching the bead)
-  E.push([14.3, 'click', 1.0, 1]);                                                                   // (the grille seats)
+  for (const t of [0.35, 0.9, 1.6, 2.4, 18.4, 19.2]) E.push([t, 'tick', 0.22, 1.6 + 0.5 * R()]);      // (the radiator warming)
+  for (let t = 7.0; t < 12.2; t += 0.25 + 0.4 * R()) E.push([t, 'drip', 0.18 + 0.12 * R(), 0.9 + 0.25 * R()]);   // (the runs reaching the bead)
+  E.push([17.2, 'click', 1.0, 1]);                                                                   // (the grille seats)
   return E.sort((a, b) => a[0] - b[0]);
 })();
 
