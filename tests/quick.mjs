@@ -4709,12 +4709,46 @@ if (want("2rz")) {
   check('razrez: no shader failed, no errors', W.programs === 0 && errors.length === 0, errors.slice(0, 3).join(' | '));
   // (twice code fell into a line's end comment — `… // (why) S.grilleDrop = …`, `… // (why) sky.shadow.bias = …` — and silently did
   // nothing: no statement may follow a comment's closing parenthesis in the scene's code)
-  { const bad = []; for (const f of fs.readdirSync(path.join(root, 'src/razrez'))) fs.readFileSync(path.join(root, 'src/razrez', f), 'utf8').split('\n').forEach((l, i) => { if (/\/\/[^'"`]*\) *[A-Za-z_][A-Za-z_.]* *(=|\()/.test(l) && !/^\s*\/\//.test(l)) bad.push(`${f}:${i + 1}`); });
+  // (build 416: `// (on the front left burner) pot.traverse(…); root.add(pot);` in src/razrez/vent/ — the series' folders are read too)
+  { const bad = []; for (const f of fs.readdirSync(path.join(root, 'src/razrez'), { recursive: true }).filter((f) => f.endsWith('.js'))) fs.readFileSync(path.join(root, 'src/razrez', f), 'utf8').split('\n').forEach((l, i) => { if (/\/\/[^'"`]*\) *[A-Za-z_][A-Za-z_.]* *(=|\(|\.)/.test(l) && !/^\s*\/\//.test(l)) bad.push(`${f}:${i + 1}`); });
     check('razrez: no code swallowed by an end-of-line comment', bad.length === 0, bad.join(' ')); }
   // (the owner 2026-12-16, build 412: the page 404 on the site — Pages copies only the listed root files; every page at the root must be in it)
   { const yml = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8'), cp = (yml.match(/cp -r ([^\n]+) _site\//) || [])[1] || '';
     const pages = fs.readdirSync(root).filter((f) => f.endsWith('.html')), miss = pages.filter((f) => !cp.split(/\s+/).includes(f));
     check('razrez: every page at the root is deployed to the site (pages.yml copies it)', miss.length === 0, `missing: ${miss.join(',')} — cp: ${cp}`); }
+  // series 2 «Не тянет вытяжка» (?film=vent, src/razrez/vent/): its page loads its own scene, the same rules of the camera and the light
+  { const P = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 })).newPage(), er = [];
+    P.on('pageerror', (e) => er.push(e.message)); P.on('console', (m) => { if (m.type() === 'error') er.push(m.text()); });
+    await P.goto(`${base}razrez.html?film=vent&offline=1&dpr=1`); await P.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
+    const v = await P.evaluate(async () => { const z = window.__rz, { stateAt, DUR } = await import('/src/razrez/vent/film.js'); let prev = null, prevStep = 0, maxStep = 0, maxJerk = 0, maxDay = 0;
+      for (let i = 0; i <= DUR * 30; i++) { const S = stateAt(i / 30), p = S.cam.pos, at = S.cam.at;
+        if (prev) { const st = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]) + Math.hypot(at[0] - prev.at[0], at[1] - prev.at[1], at[2] - prev.at[2]); maxStep = Math.max(maxStep, st); maxJerk = Math.max(maxJerk, Math.abs(st - prevStep)); prevStep = st; maxDay = Math.max(maxDay, Math.abs(S.day - prev.day)); }
+        prev = { p, at, day: S.day }; }
+      z.film(1); let inScene = 0; for (const k of ['pot', 'stove', 'door', 'grille']) if (z[k] && z.scene.getObjectById(z[k].id)) inScene++;
+      // the story (the realist's round 2026-12-17): before — the paper hangs straight 10 mm off the louvres, the steam stays up in the
+      // kitchen, no valves, the door's gap 3 mm, the glass wet; after — the valves seated, the gap 20 mm, the paper on the louvres (≤ 2 mm
+      // more than its resting 8,5), the steam gone into the grille, the glass dry
+      const at = (t) => { z.film(t); const a = z.steam.geometry.attributes, p = a.position.array, al = a.a.array; let top = 0;
+        for (let i = 0; i < al.length; i++) { if (al[i] > 0.01 && p[3 * i + 1] > 2.2 && p[3 * i] < 2.8) top++; }   // (the layer staying by the partition — not the puffs on their way along the ceiling to the grille)
+        const db = new z.camera.position.constructor(); return { t, paper: +(z.live.paperGap * 1000).toFixed(1), gap: +((z.door.position.y - z.V.door.sill) * 1000).toFixed(1), top: +((z.door.position.y + z.door.scale.y * 1.999) * 1000).toFixed(1), valves: z.valves.map((v) => v.visible ? +((v.position.z - v.userData.z) * 1000).toFixed(1) : -1), steam: top, wet: +(z.state.film.dew.wetness * (1 - z.state.film.dew.dry)).toFixed(2) }; };
+      // the chain: the air can't pass the door before its gap is ≥ 15 mm (no kitchen flow, no draft); the colours going down never warm; every
+      // stream starts at a face (a valve's head, a seal), not inside the wall; the low valve's head clear of the radiator and the niche
+      const { stateAt: st } = await import('/src/razrez/vent/film.js'); let early = 0; for (let i = 0; i <= DUR * 30; i++) { const s2 = st(i / 30); if (s2.doorGap < 0.015 && (s2.draft > 0 || s2.kflow > 0)) early++; }
+      const warmDown = []; for (const [k, list] of Object.entries(z.air)) for (const s2 of list) { const P = s2.mesh.geometry.attributes.position.array, Sx = s2.mesh.geometry.attributes.s.array, u = s2.u;
+        for (let i = 4; i < P.length / 3; i += 4) { const dy = P[3 * i + 1] - P[3 * (i - 4) + 1]; if (dy >= -0.01) continue; /* (a real descent: > 1 cm over 4 samples, not the spline's sag) */ const kk = Math.min(1, Sx[i] / u.uLen.value), st4 = u.uStops.value;
+          const c = kk < st4.y ? u.uC0.value.clone().lerp(u.uC1.value, Math.min(1, Math.max(0, (kk - st4.x) / (st4.y - st4.x || 1)))) : kk < st4.z ? u.uC1.value.clone().lerp(u.uC2.value, (kk - st4.y) / (st4.z - st4.y)) : u.uC2.value.clone().lerp(u.uC3.value, Math.min(1, (kk - st4.z) / (st4.w - st4.z || 1)));
+          if (c.r > 0.99 && c.g < 0.8) { warmDown.push(k); break; } } }
+      const inWall = []; for (const [k, list] of Object.entries(z.air)) if (k !== 'sleeve') for (const s2 of list) {   /* (the sleeves: drawn inside the wall on purpose, with the sleeve «x-ray» — the owner 2026-12-17) */ const z0 = s2.mesh.geometry.attributes.position.array[2]; if (z0 < -0.26) inWall.push(k); }
+      const v1 = z.V.valve1, radHalf = 0.6 * z.room.radiator.scale.x, clear = Math.min((v1.x - 0.08) - radHalf, 0.7 - (v1.x + 0.08));
+      return { id: z.series, maxStep, maxJerk, maxDay, inScene, story: [at(8), at(24.9)], early, warmDown: [...new Set(warmDown)], inWall: [...new Set(inWall)], clear: +(clear * 1000).toFixed(0), programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
+    check('razrez vent: its page (?film=vent) — its scene (the pot, the stove, the door, the grille in it), the camera ≤ 6 cm a frame, no jerk, the light ≤ 5 % a frame, no errors',
+      v.id === 'vent' && v.inScene === 4 && v.maxStep < 0.06 && v.maxJerk < 0.01 && v.maxDay <= 0.05 && !v.programs && !er.length, JSON.stringify(v) + ' ' + er.slice(0, 3).join(' | '));
+    const [b0, b1] = v.story;
+    check('razrez vent: the story — before: the paper straight 10 mm off the louvres, the steam staying up in the kitchen, no valves, the door\'s gap 3 mm; after: the valves seated, a 20 mm gap (the leaf\'s top never moved), the paper on the louvres, the steam gone, the glass dry',
+      Math.abs(b0.paper - 11) < 3 && b0.steam > 40 && b0.valves.every((x) => x === -1) && Math.abs(b0.gap - 3) < 0.5 && b0.wet > 0.95 && b1.paper <= 10.5 && b1.steam < 5 && b1.valves.every((x) => x === 0) && Math.abs(b1.gap - 20) < 0.5 && Math.abs(b1.top - b0.top) < 0.5 && b1.wet < 0.02, JSON.stringify(v.story));
+    check('razrez vent: the chain — no air past the door before its gap is ≥ 15 mm; going down the air is never warm-coloured; every stream starts at a face, not in the wall; the low valve\'s head ≥ 20 mm off the radiator and the niche (the realist)',
+      v.early === 0 && !v.warmDown.length && !v.inWall.length && v.clear >= 20, JSON.stringify({ early: v.early, warmDown: v.warmDown, inWall: v.inWall, clear: v.clear }));
+    await P.close(); }
   const snd = ['wind-0', 'snap-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
   check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
   await browser.close();

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 export const LOOP = 16;
 const fitLoop = (v, sp) => Math.max(1, Math.round(LOOP * v / sp)) * sp / LOOP;
 export const HOT = [0xff3a24, 0xff8a2a, 0xffc861, 0xffd98a];   // (the stops along a warm path: hot, warm, cooling, room-warm — the realist: rising air is warmer than the room, never blue)
-const COLD = [0x4aa3ff, 0x4aa3ff, 0x7bbcff, 0x9fd0ff];
+export const COLD = [0x4aa3ff, 0x4aa3ff, 0x7bbcff, 0x9fd0ff];
 
 const VS = `attribute vec3 tng; attribute float side; attribute float s; uniform float uHalf;
 varying float vS; varying float vX;
@@ -68,7 +68,7 @@ function line(x, pts) {
   g.setAttribute('tng', new THREE.Float32BufferAttribute(tng, 3)); g.setAttribute('side', new THREE.Float32BufferAttribute(side, 1)); g.setAttribute('s', new THREE.Float32BufferAttribute(S, 1)); g.setIndex(idx);
   return { g, len: s };
 }
-function stream(x, pts, { v, ramp = HOT, stops = [0, 0.3, 0.62, 1], half = 0.1, sp = 0.36, L = 0.25, dash = false, phase = 0 }) {
+export function stream(x, pts, { v, ramp = HOT, stops = [0, 0.3, 0.62, 1], half = 0.1, sp = 0.36, L = 0.25, dash = false, phase = 0 }) {
   const { g, len } = line(x, pts);
   const C = ramp.map((c) => new THREE.Color(c));
   const uniforms = { uT: { value: 0 }, uV: { value: fitLoop(v, sp) }, uLen: { value: len }, uAlpha: { value: 1 }, uHead: { value: 99 }, uHalf: { value: half }, uSp: { value: sp }, uL: { value: L }, uDash: { value: dash ? 1 : 0 },

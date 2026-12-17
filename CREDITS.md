@@ -188,6 +188,9 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | Файл в проекте | Модель | Автор | Лицензия | Источник |
 |---|---|---|---|---|
 | `assets/models/razrez/streetlamp.glb` — уличный фонарь за окном «Разреза» (к высоте 4 м, текстуры webp 512, meshopt) | Street Lamp | bez_glaza | CC BY 4.0 | https://sketchfab.com/3d-models/street-lamp-6881aa1e84b047d79860fa9297e05e22 |
+| `assets/models/razrez/stove.glb` — плита с вытяжным зонтом (серия 2 «Не тянет вытяжка»; webp 512, meshopt) | Stove with Hood | hippostance | CC BY 4.0 | https://sketchfab.com/3d-models/stove-with-hood-ce6f590e7cb848e398c80208ee3b6fdf |
+| `assets/models/razrez/pot.glb` — кастрюля (серия 2) | Kitchen Cooking Pot | Replexx | CC BY 4.0 | https://sketchfab.com/3d-models/kitchen-cooking-pot-c2acd4b4956c4a04a7bd7402bf918743 |
+| `assets/models/razrez/door.glb` — межкомнатная дверь (серия 2; повёрнута, к высоте 2,0 м) | Interior door 001 | eriks.indesign | CC BY 4.0 | https://sketchfab.com/3d-models/interior-door-001-25c899e4a6494bf483c081c1f6b2caf9 |
 | `assets/models/razrez/radiator.glb` — стальная панельная батарея «Разреза» (повёрнута, к размеру 600 × 1200, текстуры webp 512, meshopt) | Radiator | yryabchenko | CC BY 4.0 | https://sketchfab.com/3d-models/radiator-cec6a4d3ac3a426e85cedf2ff80aee20 |
 
 ## Окна, двери, гаражные ворота (Sketchfab, CC BY 4.0)
@@ -481,6 +484,9 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/drip-1.mp3` — капля | Water_drop_8.wav | (удалённый пользователь Freesound) | CC0 | https://freesound.org/s/166322/ |
 | `assets/sounds/radtick-0…2.mp3` — потрескивание батареи (первые 0,14 с удара по батарее, тихо и выше) | radiator hits slow.flac | tim.kahn | CC BY 4.0 | https://freesound.org/people/tim.kahn/sounds/45598/ |
 | `assets/sounds/snap-0.mp3`, `snap-1.mp3` — щелчок решётки | Plastic Click Hit | (удалённый пользователь Freesound) | CC0 | https://freesound.org/s/383863/ |
+| `assets/sounds/boil-0.mp3` — кастрюля кипит («Разрез», серия 2; 10 с из середины, моно, нормализовано) | Water Boiling in a Pot | RyanKingArt | CC0 | https://freesound.org/s/843352/ |
+| `assets/sounds/lid-0.mp3` — дребезг крышки кастрюли («Разрез», серия 2; 0,55 с) | Pot_Lid.mp3 | schoman3 | CC0 | https://freesound.org/s/507452/ |
+| `assets/sounds/clocktick-0.mp3` — тик настенных часов («Разрез», серия 2: ускоренное время; один тик) | Kitchen Wall Clock Ticking 2 | giddster | CC0 | https://freesound.org/s/434841/ |
 | `assets/sounds/` — thud | Sound Design Elements SFX PS 0015 | AudioPapkin | CC0 | https://freesound.org/people/AudioPapkin/sounds/750941/ |
 | `assets/sounds/` — wire | 230104-018_normalized_and_low_pass_twist_wire.wav | mmmtoop | CC0 | https://freesound.org/people/mmmtoop/sounds/674023/ |
 | `assets/sounds/` — pipe | Metal pipe drop | gamer500 | CC0 | https://freesound.org/people/gamer500/sounds/680841/ |

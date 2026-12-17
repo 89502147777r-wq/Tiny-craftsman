@@ -1,7 +1,8 @@
 // The sounds (docs/films.md §7: only the sounds of the thing — no music, no voice; the realist: the radiator doesn't gurgle, only ticks
 // as it warms; a drop now and then; the wind outside muffled). All recordings (assets/sounds, Freesound CC0 / CC BY, CREDITS.md): the
 // wind inside a house, the radiator's ticks, drops, the grille's snap. On the film's clock: live (each frame plays what its time passed)
-// and offline (the whole film rendered for the recorded video).
+// and offline (the whole film rendered for the recorded video). Each series gives its own {NAMES, EVENTS, DUR} (this file's — «Потеют
+// окна»; src/razrez/vent/sound.js — «Не тянет вытяжка»).
 import { DUR } from './film.js';
 
 const NAMES = { wind: ['wind-0'], click: ['snap-0'], drip: ['drip-0', 'drip-1'], tick: ['radtick-0', 'radtick-1', 'radtick-2'] };
@@ -15,34 +16,42 @@ export const EVENTS = (() => {
   return E.sort((a, b) => a[0] - b[0]);
 })();
 
-async function loadAll(ctx) {
+export const WINDOWS_SOUND = { NAMES, EVENTS, DUR, wind: 0.22 };
+
+async function loadAll(ctx, NAMES) {
   const buf = {};
   for (const [k, list] of Object.entries(NAMES)) buf[k] = await Promise.all(list.map(async (n) => ctx.decodeAudioData(await (await fetch(`assets/sounds/${n}.mp3`)).arrayBuffer())));
   return buf;
 }
 function play(ctx, dest, b, at, gain, rate) { const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; const g = ctx.createGain(); g.gain.value = gain; s.connect(g).connect(dest); s.start(at); }
-function wind(ctx, dest, b, at = 0) { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; const g = ctx.createGain(); g.gain.value = 0.22; s.connect(lp).connect(g).connect(dest); s.start(at); return s; }
+function wind(ctx, dest, b, at = 0, gain = 0.22) { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; const g = ctx.createGain(); g.gain.value = gain; s.connect(lp).connect(g).connect(dest); s.start(at); return s; }
 const pick = (a, i) => a[i % a.length];
 
-export function buildSound() {
-  let ctx = null, buf = null, last = -1;
+export function buildSound(spec = WINDOWS_SOUND) {
+  const { NAMES: N, EVENTS: E } = spec;
+  let ctx = null, buf = null, last = -1, loops = [];
   async function start() {
     if (ctx) { ctx.resume(); return; }
-    ctx = new (window.AudioContext || window.webkitAudioContext)(); buf = await loadAll(ctx); wind(ctx, ctx.destination, buf.wind[0]);
+    ctx = new (window.AudioContext || window.webkitAudioContext)(); buf = await loadAll(ctx, N); if (buf.wind) wind(ctx, ctx.destination, buf.wind[0], 0, spec.wind);
+    // (the series' loops on the film's clock — e.g. the pot's boil: each a looped recording, its gain set every frame by gain(t))
+    loops = (spec.loops || []).map((L) => { const s = ctx.createBufferSource(); s.buffer = buf[L.name][0]; s.loop = true; const g = ctx.createGain(); g.gain.value = 0; s.connect(g).connect(ctx.destination); s.start(); return { L, g }; });
   }
   // step(t): what lies between the last frame's time and this one's
   function step(t) {
     if (!buf) return;
+    for (const { L, g } of loops) g.gain.setTargetAtTime(L.gain(t), ctx.currentTime, 0.05);
     if (last < 0 || t < last || t - last > 1) { last = t; return; }   // (a restart or a jump: nothing)
-    EVENTS.forEach(([x, k, g, r], i) => { if (x > last && x <= t) play(ctx, ctx.destination, pick(buf[k], i), 0, g, r); });
+    E.forEach(([x, k, g, r], i) => { if (x > last && x <= t) play(ctx, ctx.destination, pick(buf[k], i), 0, g, r); });
     last = t;
   }
   return { start, step, reset() { last = -1; } };
 }
 // the whole film's sound, rendered (for the recorded video): an AudioBuffer of DUR seconds
-export async function renderSound(rate = 48000) {
-  const oc = new OfflineAudioContext(2, Math.ceil(DUR * rate), rate), buf = await loadAll(oc);
-  wind(oc, oc.destination, buf.wind[0]);
-  EVENTS.forEach(([x, k, g, r], i) => play(oc, oc.destination, pick(buf[k], i), x, g, r));
+export async function renderSound(rate = 48000, spec = WINDOWS_SOUND) {
+  const oc = new OfflineAudioContext(2, Math.ceil(spec.DUR * rate), rate), buf = await loadAll(oc, spec.NAMES);
+  if (buf.wind) wind(oc, oc.destination, buf.wind[0], 0, spec.wind);
+  spec.EVENTS.forEach(([x, k, g, r], i) => play(oc, oc.destination, pick(buf[k], i), x, g, r));
+  for (const L of spec.loops || []) { const s = oc.createBufferSource(); s.buffer = buf[L.name][0]; s.loop = true; const g = oc.createGain();
+    for (let t = 0; t <= spec.DUR; t += 0.05) g.gain.setValueAtTime(L.gain(t), t); s.connect(g).connect(oc.destination); s.start(0); }
   return oc.startRendering();
 }
