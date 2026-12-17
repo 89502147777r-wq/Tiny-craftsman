@@ -4709,12 +4709,26 @@ if (want("2rz")) {
   check('razrez: no shader failed, no errors', W.programs === 0 && errors.length === 0, errors.slice(0, 3).join(' | '));
   // (twice code fell into a line's end comment — `… // (why) S.grilleDrop = …`, `… // (why) sky.shadow.bias = …` — and silently did
   // nothing: no statement may follow a comment's closing parenthesis in the scene's code)
-  { const bad = []; for (const f of fs.readdirSync(path.join(root, 'src/razrez'))) fs.readFileSync(path.join(root, 'src/razrez', f), 'utf8').split('\n').forEach((l, i) => { if (/\/\/[^'"`]*\) *[A-Za-z_][A-Za-z_.]* *(=|\()/.test(l) && !/^\s*\/\//.test(l)) bad.push(`${f}:${i + 1}`); });
+  // (build 416: `// (on the front left burner) pot.traverse(…); root.add(pot);` in src/razrez/vent/ — the series' folders are read too)
+  { const bad = []; for (const f of fs.readdirSync(path.join(root, 'src/razrez'), { recursive: true }).filter((f) => f.endsWith('.js'))) fs.readFileSync(path.join(root, 'src/razrez', f), 'utf8').split('\n').forEach((l, i) => { if (/\/\/[^'"`]*\) *[A-Za-z_][A-Za-z_.]* *(=|\(|\.)/.test(l) && !/^\s*\/\//.test(l)) bad.push(`${f}:${i + 1}`); });
     check('razrez: no code swallowed by an end-of-line comment', bad.length === 0, bad.join(' ')); }
   // (the owner 2026-12-16, build 412: the page 404 on the site — Pages copies only the listed root files; every page at the root must be in it)
   { const yml = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8'), cp = (yml.match(/cp -r ([^\n]+) _site\//) || [])[1] || '';
     const pages = fs.readdirSync(root).filter((f) => f.endsWith('.html')), miss = pages.filter((f) => !cp.split(/\s+/).includes(f));
     check('razrez: every page at the root is deployed to the site (pages.yml copies it)', miss.length === 0, `missing: ${miss.join(',')} — cp: ${cp}`); }
+  // series 2 «Не тянет вытяжка» (?film=vent, src/razrez/vent/): its page loads its own scene, the same rules of the camera and the light
+  { const P = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 })).newPage(), er = [];
+    P.on('pageerror', (e) => er.push(e.message)); P.on('console', (m) => { if (m.type() === 'error') er.push(m.text()); });
+    await P.goto(`${base}razrez.html?film=vent&offline=1&dpr=1`); await P.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
+    const v = await P.evaluate(async () => { const z = window.__rz, { stateAt, DUR } = await import('/src/razrez/vent/film.js'); let prev = null, prevStep = 0, maxStep = 0, maxJerk = 0, maxDay = 0;
+      for (let i = 0; i <= DUR * 30; i++) { const S = stateAt(i / 30), p = S.cam.pos, at = S.cam.at;
+        if (prev) { const st = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]) + Math.hypot(at[0] - prev.at[0], at[1] - prev.at[1], at[2] - prev.at[2]); maxStep = Math.max(maxStep, st); maxJerk = Math.max(maxJerk, Math.abs(st - prevStep)); prevStep = st; maxDay = Math.max(maxDay, Math.abs(S.day - prev.day)); }
+        prev = { p, at, day: S.day }; }
+      z.film(1); let inScene = 0; for (const k of ['pot', 'stove', 'door', 'grille']) if (z[k] && z.scene.getObjectById(z[k].id)) inScene++;
+      return { id: z.series, maxStep, maxJerk, maxDay, inScene, programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
+    check('razrez vent: its page (?film=vent) — its scene (the pot, the stove, the door, the grille in it), the camera ≤ 6 cm a frame, no jerk, the light ≤ 5 % a frame, no errors',
+      v.id === 'vent' && v.inScene === 4 && v.maxStep < 0.06 && v.maxJerk < 0.01 && v.maxDay <= 0.05 && !v.programs && !er.length, JSON.stringify(v) + ' ' + er.slice(0, 3).join(' | '));
+    await P.close(); }
   const snd = ['wind-0', 'snap-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
   check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
   await browser.close();

@@ -26,7 +26,7 @@ export const W = {
 { const q = new URLSearchParams(location.search); if (q.get('sillZ')) W.sill.z1 = +q.get('sillZ'); }
 
 // a box with rounded edges (PVC profiles, the sill): a rounded rectangle in x-y pushed along z, the edges along z bevelled
-function rbox(w, h, d, r = 0.003) {
+export function rbox(w, h, d, r = 0.003) {
   r = Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4);
   const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
   s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
@@ -37,32 +37,35 @@ function rbox(w, h, d, r = 0.003) {
   return g;
 }
 // a rectangular ring of profile (outer x0..x1, y0..y1; width w; z0..z1), four bars meeting in mitres (the PVC's welded corners)
-function ring(x0, y0, x1, y1, w, z0, z1, mat, r = 0.003) {
+export function ring(x0, y0, x1, y1, w, z0, z1, mat, r = 0.003) {
   const g = new THREE.Group(), d = z1 - z0, zc = (z0 + z1) / 2;
   const bar = (cx, cy, bw, bh) => { const m = new THREE.Mesh(rbox(bw, bh, d, r), mat); m.position.set(cx, cy, zc); m.castShadow = m.receiveShadow = true; g.add(m); };
   bar((x0 + x1) / 2, y0 + w / 2, x1 - x0, w); bar((x0 + x1) / 2, y1 - w / 2, x1 - x0, w);
   bar(x0 + w / 2, (y0 + y1) / 2, w, y1 - y0 - 2 * w + 0.002); bar(x1 - w / 2, (y0 + y1) / 2, w, y1 - y0 - 2 * w + 0.002);
   return g;
 }
-function tex(url, rep, srgb) {
+export function tex(url, rep, srgb) {
   const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 // a PBR set (diff / nor_gl / arm) at a tile size in metres — the UVs below are in metres
-function pbr(dir, tile, extra = {}) {
+export function pbr(dir, tile, extra = {}) {
   const rep = [1 / tile, 1 / tile];
   const arm = tex(dir + '/arm.jpg', rep);
   const { noMap, ...rest } = extra;
   return new THREE.MeshStandardMaterial({ map: noMap ? null : tex(dir + '/diff.jpg', rep, true), normalMap: tex(dir + '/nor_gl.jpg', rep), normalScale: new THREE.Vector2(noMap ? 0.35 : 1, noMap ? 0.35 : 1), roughnessMap: arm, aoMap: noMap ? null : arm, ...rest });
 }
 // UVs in metres for a flat geometry, from two of its axes
-function metreUV(g, a = 'x', b = 'y') {
+export function metreUV(g, a = 'x', b = 'y') {
   const p = g.attributes.position, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { uv[2 * i] = p['get' + a.toUpperCase()](i); uv[2 * i + 1] = p['get' + b.toUpperCase()](i); }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('uv1', new THREE.BufferAttribute(uv.slice(), 2)); return g;
 }
 
-export async function buildRoom(scene) {
+// opts (series 2 «Не тянет вытяжка» — a dolls' house cut: no ceiling, the room 3 m deep, its right wall a partition built by the series):
+// depth (m), ceiling, rightWall, backWall
+export async function buildRoom(scene, opts = {}) {
+  const O = { depth: 6.5, ceiling: true, rightWall: true, backWall: true, ...opts };
   const root = new THREE.Group(); scene.add(root);
   const M = {
     pvc: new THREE.MeshStandardMaterial({ color: 0xf3f3ef, roughness: 0.32 }),
@@ -83,7 +86,7 @@ export async function buildRoom(scene) {
   // (three takes scene.environment for every material at the scene's intensity — so it is not set: the shiny ones get it as their own map)
   const env = scene.userData.env;
   for (const [k, i] of [['pvc', 0.25], ['sill', 0.35], ['glass', 1.2], ['spacer', 0.8], ['tin', 0.6]]) { M[k].envMap = env; M[k].envMapIntensity = i; M[k].userData.env = i; }
-  const { win, frame, sash, bead, wall, reveal, sill, rad } = W;
+  const { win, frame, sash, bead, reveal, sill, rad } = W, wall = O.x1 ? { ...W.wall, x1: O.x1 } : W.wall;   // (?x1: a narrower room)
 
   // ---- the walls, the floor, the ceiling (the room's corner: the window wall and the left wall at x0)
   const ox = win.x1 + reveal.splay, oy0 = sill.top - sill.t, oy1 = win.y1 + 0.01 + reveal.splay, nx = W.niche.x, nz = W.niche.z;
@@ -114,20 +117,20 @@ export async function buildRoom(scene) {
     outerQ([ex, win.y0 - 0.02, oz], [ex, win.y1 + 0.02, oz], [ex, win.y1 + 0.02, frame.z0], [ex, win.y0 - 0.02, frame.z0]);
     outerQ([-ex, win.y1 + 0.02, oz], [-ex, win.y1 + 0.02, frame.z0], [ex, win.y1 + 0.02, frame.z0], [ex, win.y1 + 0.02, oz]);
     // the outer wall's face round the opening (seen past the reveals' edge, a little)
-    { const s2 = new THREE.Shape(); s2.moveTo(-3, -0.5); s2.lineTo(3, -0.5); s2.lineTo(3, 3.5); s2.lineTo(-3, 3.5); s2.lineTo(-3, -0.5);
+    { const s2 = new THREE.Shape(); const top2 = O.ceiling ? 3.5 : wall.h; s2.moveTo(-3, -0.5); s2.lineTo(3, -0.5); s2.lineTo(3, top2); s2.lineTo(-3, top2); s2.lineTo(-3, -0.5);   // (cut: no higher than the walls)
       const h2 = new THREE.Path(); h2.moveTo(-ex, win.y0 - 0.02); h2.lineTo(-ex, win.y1 + 0.02); h2.lineTo(ex, win.y1 + 0.02); h2.lineTo(ex, win.y0 - 0.02); h2.lineTo(-ex, win.y0 - 0.02); s2.holes.push(h2);
       const m2 = new THREE.Mesh(new THREE.ShapeGeometry(s2), M.outer); m2.position.z = oz; m2.rotation.y = Math.PI; m2.scale.x = -1; root.add(m2); }
     // the left wall (the room's corner), the floor, the ceiling
-    const D = 6.5;   // (the room's depth: the far shot stands inside it — a closed room, no street seen past a missing wall)
+    const D = O.depth;   // (the room's depth: the far shot stands inside it — a closed room, no street seen past a missing wall)
     const lw = metreUV(new THREE.PlaneGeometry(D, wall.h), 'z', 'y'); const lm = new THREE.Mesh(lw, M.plaster); lm.rotation.y = Math.PI / 2; lm.position.set(wall.x0, wall.h / 2, D / 2); lm.receiveShadow = true; root.add(lm);
-    const rw = metreUV(new THREE.PlaneGeometry(D, wall.h), 'z', 'y'); const rm = new THREE.Mesh(rw, M.plaster); rm.rotation.y = -Math.PI / 2; rm.position.set(wall.x1, wall.h / 2, D / 2); rm.receiveShadow = true; root.add(rm);
-    const bw = metreUV(new THREE.PlaneGeometry(wall.x1 - wall.x0, wall.h)); const bm = new THREE.Mesh(bw, M.plaster); bm.rotation.y = Math.PI; bm.position.set((wall.x0 + wall.x1) / 2, wall.h / 2, D); root.add(bm);
+    const rw = metreUV(new THREE.PlaneGeometry(D, wall.h), 'z', 'y'); const rm = new THREE.Mesh(rw, M.plaster); rm.rotation.y = -Math.PI / 2; rm.position.set(wall.x1, wall.h / 2, D / 2); rm.receiveShadow = true; rm.visible = O.rightWall; root.add(rm);
+    const bw = metreUV(new THREE.PlaneGeometry(wall.x1 - wall.x0, wall.h)); const bm = new THREE.Mesh(bw, M.plaster); bm.rotation.y = Math.PI; bm.position.set((wall.x0 + wall.x1) / 2, wall.h / 2, D); bm.visible = O.backWall; root.add(bm);
     const fg = new THREE.PlaneGeometry(wall.x1 - wall.x0, D); fg.rotateX(-Math.PI / 2); fg.translate((wall.x0 + wall.x1) / 2, 0, D / 2); metreUV(fg, 'x', 'z');
     const fm = new THREE.Mesh(fg, M.floor); fm.receiveShadow = true; root.add(fm);
-    const cg = new THREE.PlaneGeometry(wall.x1 - wall.x0, D); cg.rotateX(Math.PI / 2); cg.translate((wall.x0 + wall.x1) / 2, wall.h, D / 2); root.add(new THREE.Mesh(cg, M.ceil));
+    const cg = new THREE.PlaneGeometry(wall.x1 - wall.x0, D); cg.rotateX(Math.PI / 2); cg.translate((wall.x0 + wall.x1) / 2, wall.h, D / 2); if (O.ceiling) root.add(new THREE.Mesh(cg, M.ceil));
     // the skirting: 60 × 16 mm along both walls
     for (const [a, b] of [[wall.x0, -nx], [nx, wall.x1]]) { const sk1 = new THREE.Mesh(rbox(b - a, 0.06, 0.016, 0.003), M.skirt); sk1.position.set((a + b) / 2, 0.03, 0.008); root.add(sk1); }
-    for (const [x, sx] of [[wall.x0 + 0.008, 1], [wall.x1 - 0.008, -1]]) { const sk2 = new THREE.Mesh(rbox(D, 0.06, 0.016, 0.003), M.skirt); sk2.rotation.y = Math.PI / 2; sk2.position.set(x, 0.03, D / 2); root.add(sk2); }
+    for (const [x, sx] of O.rightWall ? [[wall.x0 + 0.008, 1], [wall.x1 - 0.008, -1]] : [[wall.x0 + 0.008, 1]]) { const sk2 = new THREE.Mesh(rbox(D, 0.06, 0.016, 0.003), M.skirt); sk2.rotation.y = Math.PI / 2; sk2.position.set(x, 0.03, D / 2); root.add(sk2); }
   }
 
   // ---- the window
