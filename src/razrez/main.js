@@ -125,7 +125,7 @@ async function boot() {
   { const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('assets/models/razrez/streetlamp.glb'); const m = g.scene; m.position.copy(LAMP_AT); m.rotation.y = 0.6;
     m.traverse((o) => { if (o.isMesh && /light/i.test(o.material?.name || o.name)) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffc890); o.material.emissiveIntensity = 0; streetLamp.userData.bulb = o.material; } });
     streetLamp.add(m); }
-  world = await SER.buildScene({ scene, renderer, camera, state, setLight, outdoor: [pano, snow.pts, streetLamp, halo], sky, shade, lamp, bounce });
+  world = await SER.buildScene({ scene, renderer, camera, state, setLight, outdoor: [pano, snow.pts, streetLamp, halo], sky, shade, lamp, bounce, winGlow, snowUp });
   labels = world.labels;
   resize();
   document.getElementById('rz-load').remove();

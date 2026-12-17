@@ -4725,9 +4725,17 @@ if (want("2rz")) {
         if (prev) { const st = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]) + Math.hypot(at[0] - prev.at[0], at[1] - prev.at[1], at[2] - prev.at[2]); maxStep = Math.max(maxStep, st); maxJerk = Math.max(maxJerk, Math.abs(st - prevStep)); prevStep = st; maxDay = Math.max(maxDay, Math.abs(S.day - prev.day)); }
         prev = { p, at, day: S.day }; }
       z.film(1); let inScene = 0; for (const k of ['pot', 'stove', 'door', 'grille']) if (z[k] && z.scene.getObjectById(z[k].id)) inScene++;
-      return { id: z.series, maxStep, maxJerk, maxDay, inScene, programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
+      // the story: before — the paper hangs off the wall, the steam stays (its puffs seen up in the kitchen's top layer), no valves, the
+      // door's gap 3 mm, the glass wet; after — the valves in, the gap 20 mm, the paper flat on the grille, the steam gone into the grille
+      const at = (t) => { z.film(t); const a = z.steam.geometry.attributes, p = a.position.array, al = a.a.array; let top = 0, nearG = 0;
+        for (let i = 0; i < al.length; i++) { if (al[i] > 0.01 && p[3 * i + 1] > 2.2 && Math.hypot(p[3 * i] - z.V.grille.x, p[3 * i + 2] - z.V.chan.z1) > 0.6) top++; }
+        return { t, paper: +z.paper.rotation.x.toFixed(3), gap: +z.door.position.y.toFixed(3), valves: z.valves.map((v) => v.visible ? +v.scale.x.toFixed(2) : 0), top, wet: +(z.state.film.dew.wetness * (1 - z.state.film.dew.dry)).toFixed(2) }; };
+      return { id: z.series, maxStep, maxJerk, maxDay, inScene, story: [at(8), at(23.5)], programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
     check('razrez vent: its page (?film=vent) — its scene (the pot, the stove, the door, the grille in it), the camera ≤ 6 cm a frame, no jerk, the light ≤ 5 % a frame, no errors',
       v.id === 'vent' && v.inScene === 4 && v.maxStep < 0.06 && v.maxJerk < 0.01 && v.maxDay <= 0.05 && !v.programs && !er.length, JSON.stringify(v) + ' ' + er.slice(0, 3).join(' | '));
+    const [b0, b1] = v.story;
+    check('razrez vent: the story — before: the paper off the wall, the steam staying up in the kitchen, no valves, the door shut to 3 mm, the glass wet; after: the valves in, a 20 mm gap, the paper flat on the grille, the steam gone, the glass dry',
+      b0.paper < -0.25 && b0.top > 40 && b0.valves.every((x) => x === 0) && b0.gap < 0.005 && b0.wet > 0.95 && b1.paper > -0.05 && b1.top < 5 && b1.valves.every((x) => x === 1) && Math.abs(b1.gap - 0.02) < 0.001 && b1.wet < 0.02, JSON.stringify(v.story));
     await P.close(); }
   const snd = ['wind-0', 'snap-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
   check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
