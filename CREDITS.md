@@ -188,6 +188,9 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | Файл в проекте | Модель | Автор | Лицензия | Источник |
 |---|---|---|---|---|
 | `assets/models/razrez/streetlamp.glb` — уличный фонарь за окном «Разреза» (к высоте 4 м, текстуры webp 512, meshopt) | Street Lamp | bez_glaza | CC BY 4.0 | https://sketchfab.com/3d-models/street-lamp-6881aa1e84b047d79860fa9297e05e22 |
+| `assets/models/razrez/stove.glb` — плита с вытяжным зонтом (серия 2 «Не тянет вытяжка»; webp 512, meshopt) | Stove with Hood | hippostance | CC BY 4.0 | https://sketchfab.com/3d-models/stove-with-hood-ce6f590e7cb848e398c80208ee3b6fdf |
+| `assets/models/razrez/pot.glb` — кастрюля (серия 2) | Kitchen Cooking Pot | Replexx | CC BY 4.0 | https://sketchfab.com/3d-models/kitchen-cooking-pot-c2acd4b4956c4a04a7bd7402bf918743 |
+| `assets/models/razrez/door.glb` — межкомнатная дверь (серия 2; повёрнута, к высоте 2,0 м) | Interior door 001 | eriks.indesign | CC BY 4.0 | https://sketchfab.com/3d-models/interior-door-001-25c899e4a6494bf483c081c1f6b2caf9 |
 | `assets/models/razrez/radiator.glb` — стальная панельная батарея «Разреза» (повёрнута, к размеру 600 × 1200, текстуры webp 512, meshopt) | Radiator | yryabchenko | CC BY 4.0 | https://sketchfab.com/3d-models/radiator-cec6a4d3ac3a426e85cedf2ff80aee20 |
 
 ## Окна, двери, гаражные ворота (Sketchfab, CC BY 4.0)
