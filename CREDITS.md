@@ -187,6 +187,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 
 | Файл в проекте | Модель | Автор | Лицензия | Источник |
 |---|---|---|---|---|
+| `assets/models/razrez/streetlamp.glb` — уличный фонарь за окном «Разреза» (к высоте 4 м, текстуры webp 512, meshopt) | Street Lamp | bez_glaza | CC BY 4.0 | https://sketchfab.com/3d-models/street-lamp-6881aa1e84b047d79860fa9297e05e22 |
 | `assets/models/razrez/radiator.glb` — стальная панельная батарея «Разреза» (повёрнута, к размеру 600 × 1200, текстуры webp 512, meshopt) | Radiator | yryabchenko | CC BY 4.0 | https://sketchfab.com/3d-models/radiator-cec6a4d3ac3a426e85cedf2ff80aee20 |
 
 ## Окна, двери, гаражные ворота (Sketchfab, CC BY 4.0)

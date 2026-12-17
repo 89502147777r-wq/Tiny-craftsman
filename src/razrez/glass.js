@@ -134,17 +134,18 @@ export function buildGlass(scene, rects) {
     const R = rng(911 + i * 77), runs = [];
     for (let k = 0; k < 44; k++) { const old = runs.length && R() < 0.3 ? runs[Math.floor(R() * runs.length)] : null;
       const x = old ? old.x + (R() - 0.5) * 0.004 : 0.03 + (w - 0.06) * R(), y0 = h * (0.12 + 0.36 * Math.pow(R(), 0.8));
-      runs.push({ x, y0, ts: 3.7 + 3.8 * (k + R()) / 44, wd: 0.0035 + 0.0025 * R(), dur: Math.max(0.6 + 0.9 * R(), y0 / 0.6), jerks: 3 + Math.floor(R() * 4) }); }
+      runs.push({ x, y0, u: (k + R()) / 44, wd: 0.0035 + 0.0025 * R(), dur: Math.max(0.6 + 0.9 * R(), y0 / 0.6), jerks: 3 + Math.floor(R() * 4) }); }
     return { mesh, m, w, h, runs };
   });
   // the state: th — the dew's threshold (°C; it rises to the dew point as the night goes), age 0…1 (the drops' growth), dry 0…1,
   // ice 0…1, t — the film's seconds (the runs move in them), runAge — the dew's age in the same units as each run's `at`;
   // fog/spec — the haze's colour lit (the day's light from behind; at night the room's lamp)
-  function set({ wetness = 0, age = 0, dry = 0, ice = 0, t = 0, fog, fogA = 0.7, light }) {
+  function set({ wetness = 0, age = 0, dry = 0, ice = 0, t = 0, fog, fogA = 0.7, light, runs: win = [6.6, 10.6] }) {
     const th = -3 + (TD + 3) * Math.min(1, wetness);
     for (const P of panes) { const u = P.m.uniforms; u.uTh.value = th; u.uAge.value = age; u.uDry.value = dry; u.uIce.value = ice; if (fog) u.uFog.value.copy(fog); u.uFogA.value = fogA;
       if (light) u.uLD.value.copy(light);
       // the freshest 24 runs alive now (started, not yet fogged over and grown back); a run's head: down in jerks, each moving 70 % of its step
+      for (const r of P.runs) r.ts = win[0] + (win[1] - win[0]) * r.u;   // (when each sets off: spread over the film's wet stretch)
       const live = dry > 0 || wetness < 0.3 ? [] : P.runs.filter((r) => t >= r.ts && t < r.ts + r.dur + 3.5).sort((a, b) => b.ts - a.ts).slice(0, 24);
       let n = 0;
       for (const r of live) { const k = Math.min(1, (t - r.ts) / r.dur), q = k * r.jerks, j = Math.floor(q), f = q - j, e = Math.min(1, (j + Math.min(1, f / 0.7)) / r.jerks);
