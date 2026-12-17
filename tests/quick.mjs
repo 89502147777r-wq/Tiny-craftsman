@@ -4725,17 +4725,29 @@ if (want("2rz")) {
         if (prev) { const st = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]) + Math.hypot(at[0] - prev.at[0], at[1] - prev.at[1], at[2] - prev.at[2]); maxStep = Math.max(maxStep, st); maxJerk = Math.max(maxJerk, Math.abs(st - prevStep)); prevStep = st; maxDay = Math.max(maxDay, Math.abs(S.day - prev.day)); }
         prev = { p, at, day: S.day }; }
       z.film(1); let inScene = 0; for (const k of ['pot', 'stove', 'door', 'grille']) if (z[k] && z.scene.getObjectById(z[k].id)) inScene++;
-      // the story: before — the paper hangs off the wall, the steam stays (its puffs seen up in the kitchen's top layer), no valves, the
-      // door's gap 3 mm, the glass wet; after — the valves in, the gap 20 mm, the paper flat on the grille, the steam gone into the grille
-      const at = (t) => { z.film(t); const a = z.steam.geometry.attributes, p = a.position.array, al = a.a.array; let top = 0, nearG = 0;
-        for (let i = 0; i < al.length; i++) { if (al[i] > 0.01 && p[3 * i + 1] > 2.2 && Math.hypot(p[3 * i] - z.V.grille.x, p[3 * i + 2] - z.V.chan.z1) > 0.6) top++; }
-        return { t, paper: +z.paper.rotation.x.toFixed(3), gap: +z.door.position.y.toFixed(3), valves: z.valves.map((v) => v.visible ? +v.scale.x.toFixed(2) : 0), top, wet: +(z.state.film.dew.wetness * (1 - z.state.film.dew.dry)).toFixed(2) }; };
-      return { id: z.series, maxStep, maxJerk, maxDay, inScene, story: [at(8), at(23.5)], programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
+      // the story (the realist's round 2026-12-17): before — the paper hangs straight 10 mm off the louvres, the steam stays up in the
+      // kitchen, no valves, the door's gap 3 mm, the glass wet; after — the valves seated, the gap 20 mm, the paper on the louvres (≤ 2 mm
+      // more than its resting 8,5), the steam gone into the grille, the glass dry
+      const at = (t) => { z.film(t); const a = z.steam.geometry.attributes, p = a.position.array, al = a.a.array; let top = 0;
+        for (let i = 0; i < al.length; i++) { if (al[i] > 0.01 && p[3 * i + 1] > 2.2 && p[3 * i] < 2.8) top++; }   // (the layer staying by the partition — not the puffs on their way along the ceiling to the grille)
+        const db = new z.camera.position.constructor(); return { t, paper: +(z.live.paperGap * 1000).toFixed(1), gap: +((z.door.position.y - z.V.door.sill) * 1000).toFixed(1), top: +((z.door.position.y + z.door.scale.y * 1.999) * 1000).toFixed(1), valves: z.valves.map((v) => v.visible ? +((v.position.z - v.userData.z) * 1000).toFixed(1) : -1), steam: top, wet: +(z.state.film.dew.wetness * (1 - z.state.film.dew.dry)).toFixed(2) }; };
+      // the chain: the air can't pass the door before its gap is ≥ 15 mm (no kitchen flow, no draft); the colours going down never warm; every
+      // stream starts at a face (a valve's head, a seal), not inside the wall; the low valve's head clear of the radiator and the niche
+      const { stateAt: st } = await import('/src/razrez/vent/film.js'); let early = 0; for (let i = 0; i <= DUR * 30; i++) { const s2 = st(i / 30); if (s2.doorGap < 0.015 && (s2.draft > 0 || s2.kflow > 0)) early++; }
+      const warmDown = []; for (const [k, list] of Object.entries(z.air)) for (const s2 of list) { const P = s2.mesh.geometry.attributes.position.array, Sx = s2.mesh.geometry.attributes.s.array, u = s2.u;
+        for (let i = 4; i < P.length / 3; i += 4) { const dy = P[3 * i + 1] - P[3 * (i - 4) + 1]; if (dy >= -0.01) continue; /* (a real descent: > 1 cm over 4 samples, not the spline's sag) */ const kk = Math.min(1, Sx[i] / u.uLen.value), st4 = u.uStops.value;
+          const c = kk < st4.y ? u.uC0.value.clone().lerp(u.uC1.value, Math.min(1, Math.max(0, (kk - st4.x) / (st4.y - st4.x || 1)))) : kk < st4.z ? u.uC1.value.clone().lerp(u.uC2.value, (kk - st4.y) / (st4.z - st4.y)) : u.uC2.value.clone().lerp(u.uC3.value, Math.min(1, (kk - st4.z) / (st4.w - st4.z || 1)));
+          if (c.r > 0.99 && c.g < 0.8) { warmDown.push(k); break; } } }
+      const inWall = []; for (const [k, list] of Object.entries(z.air)) for (const s2 of list) { const z0 = s2.mesh.geometry.attributes.position.array[2]; if (z0 < -0.26) inWall.push(k); }
+      const v1 = z.V.valve1, radHalf = 0.6 * z.room.radiator.scale.x, clear = Math.min((v1.x - 0.08) - radHalf, 0.7 - (v1.x + 0.08));
+      return { id: z.series, maxStep, maxJerk, maxDay, inScene, story: [at(8), at(24.9)], early, warmDown: [...new Set(warmDown)], inWall: [...new Set(inWall)], clear: +(clear * 1000).toFixed(0), programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
     check('razrez vent: its page (?film=vent) — its scene (the pot, the stove, the door, the grille in it), the camera ≤ 6 cm a frame, no jerk, the light ≤ 5 % a frame, no errors',
       v.id === 'vent' && v.inScene === 4 && v.maxStep < 0.06 && v.maxJerk < 0.01 && v.maxDay <= 0.05 && !v.programs && !er.length, JSON.stringify(v) + ' ' + er.slice(0, 3).join(' | '));
     const [b0, b1] = v.story;
-    check('razrez vent: the story — before: the paper off the wall, the steam staying up in the kitchen, no valves, the door shut to 3 mm, the glass wet; after: the valves in, a 20 mm gap, the paper flat on the grille, the steam gone, the glass dry',
-      b0.paper < -0.25 && b0.top > 40 && b0.valves.every((x) => x === 0) && b0.gap < 0.005 && b0.wet > 0.95 && b1.paper > -0.05 && b1.top < 5 && b1.valves.every((x) => x === 1) && Math.abs(b1.gap - 0.02) < 0.001 && b1.wet < 0.02, JSON.stringify(v.story));
+    check('razrez vent: the story — before: the paper straight 10 mm off the louvres, the steam staying up in the kitchen, no valves, the door\'s gap 3 mm; after: the valves seated, a 20 mm gap (the leaf\'s top never moved), the paper on the louvres, the steam gone, the glass dry',
+      Math.abs(b0.paper - 11) < 3 && b0.steam > 40 && b0.valves.every((x) => x === -1) && Math.abs(b0.gap - 3) < 0.5 && b0.wet > 0.95 && b1.paper <= 10.5 && b1.steam < 5 && b1.valves.every((x) => x === 0) && Math.abs(b1.gap - 20) < 0.5 && Math.abs(b1.top - b0.top) < 0.5 && b1.wet < 0.02, JSON.stringify(v.story));
+    check('razrez vent: the chain — no air past the door before its gap is ≥ 15 mm; going down the air is never warm-coloured; every stream starts at a face, not in the wall; the low valve\'s head ≥ 20 mm off the radiator and the niche (the realist)',
+      v.early === 0 && !v.warmDown.length && !v.inWall.length && v.clear >= 20, JSON.stringify({ early: v.early, warmDown: v.warmDown, inWall: v.inWall, clear: v.clear }));
     await P.close(); }
   const snd = ['wind-0', 'snap-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
   check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
