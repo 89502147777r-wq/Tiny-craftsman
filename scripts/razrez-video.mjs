@@ -3,7 +3,7 @@
 // razrez.html?film=… drawn frame by frame at 1080×1920 (its own film clock — the same frames its «record» button gives), its sound
 // rendered by the page itself (the same as in the button's mp4), joined by ffmpeg: H.264 + AAC, ready for Shorts / Reels / TikTok.
 // The contact sheet (every 0,1 s — check it before sending): node scripts/razrez-video.mjs --sheet <from> <to> <dir> [film]
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), os = await import('node:os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'razrez-'));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
@@ -31,6 +31,11 @@ const wav = await pg.evaluate(async () => { const { renderSound } = await import
   for (let i = 0; i < N; i++) { v.setInt16(44 + 4 * i, Math.max(-1, Math.min(1, L[i])) * 32767, true); v.setInt16(46 + 4 * i, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
   let s = ''; const u8 = new Uint8Array(ab); for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); });
 fs.writeFileSync(dir + '/sound.wav', Buffer.from(wav, 'base64'));
+// the loudness of Shorts / Reels / TikTok: −14 LUFS, true peak ≤ −1 dB (aimed at −2: AAC adds ≈ 0,7 dB) (the first film went out at −32 LUFS — the owner 2026-12-17), two passes
+{ const r = spawnSync('ffmpeg', ['-hide_banner', '-i', dir + '/sound.wav', '-af', 'loudnorm=I=-14:TP=-2:LRA=11:print_format=json', '-f', 'null', '-'], { encoding: 'utf8' });
+  const m = JSON.parse(r.stderr.slice(r.stderr.lastIndexOf('{'), r.stderr.lastIndexOf('}') + 1));
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', dir + '/sound.wav', '-af', `loudnorm=I=-14:TP=-2:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`, '-ar', '48000', dir + '/sound14.wav']);
+  fs.renameSync(dir + '/sound14.wav', dir + '/sound.wav'); console.log('sound', m.input_i, 'LUFS →', -14); }
 for (let i = 0; i < n; i++) { await pg.evaluate((t) => window.__rz.film(t), i / fps); await pg.screenshot({ path: `${dir}/f${String(i).padStart(4, '0')}.jpg`, quality: 92, type: 'jpeg' }); if (i % 60 === 0) console.log('frame', i, '/', n); }
 await b.close(); server.close();
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(fps), '-i', `${dir}/f%04d.jpg`, '-i', `${dir}/sound.wav`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'medium', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]);

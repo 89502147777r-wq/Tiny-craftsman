@@ -4749,8 +4749,11 @@ if (want("2rz")) {
     check('razrez vent: the chain — no air past the door before its gap is ≥ 15 mm; going down the air is never warm-coloured; every stream starts at a face, not in the wall; the low valve\'s head ≥ 20 mm off the radiator and the niche (the realist)',
       v.early === 0 && !v.warmDown.length && !v.inWall.length && v.clear >= 20, JSON.stringify({ early: v.early, warmDown: v.warmDown, inWall: v.inWall, clear: v.clear }));
     await P.close(); }
-  const snd = ['wind-0', 'snap-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
-  check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
+  // every sound the films name (both series): in assets/sounds and credited (the accents 2026-12-17: fx_* — Freesound, real recordings)
+  const { WINDOWS_SOUND } = await import(path.join(root, 'src/razrez/sound.js')).catch(() => ({}));
+  const names = [...new Set(Object.values(WINDOWS_SOUND?.NAMES || {}).flat())], cred = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');
+  const snd = names.filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')) || !cred.includes(n.replace(/-\d+$/, '')));
+  check('razrez: its sounds are in assets/sounds (recordings, credited) — the accents (whoosh, riser, hit, sub) among them', names.length >= 11 && snd.length === 0 && ['fx_whoosh-0', 'fx_riser-0', 'fx_hit-0', 'fx_sub-0'].every((n) => names.includes(n)), JSON.stringify({ names: names.length, missing: snd }));
   await browser.close();
 }
 // ---- 2m. The realist (.claude/agents/realist.md): checks of what the game shows against how it really is ----

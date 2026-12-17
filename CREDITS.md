@@ -368,6 +368,13 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 
 | Файлы в проекте | Запись | Автор | Лицензия | Источник |
 |---|---|---|---|---|
+| `assets/sounds/` — fx_whoosh-0 («Разрез», акцент) | Whoosh stereo light (transition) | xkeril | CC0 | https://freesound.org/people/xkeril/sounds/701104/ |
+| `assets/sounds/` — fx_riser-0 («Разрез», акцент) | Riser Ominous | original_sound | CC BY 3.0 | https://freesound.org/people/original_sound/sounds/376575/ |
+| `assets/sounds/` — fx_hit-0 («Разрез», акцент) | JM_FX_Hit 01a - Dark.wav | Julien_Matthey | CC0 | https://freesound.org/people/Julien_Matthey/sounds/201570/ |
+| `assets/sounds/` — fx_sub-0 («Разрез», акцент) | Sub Drop Smooth.wav | newagesoup | CC0 | https://freesound.org/people/newagesoup/sounds/428073/ |
+| `assets/sounds/` — fx_freeze-0 («Разрез», акцент) | Freeze sound effect FX | antonsoederberg | CC0 | https://freesound.org/people/antonsoederberg/sounds/685253/ |
+| `assets/sounds/` — fx_pop-0 («Разрез», акцент) | UI Button Click | benzix2 | CC0 | https://freesound.org/people/benzix2/sounds/467951/ |
+| `assets/sounds/` — fx_airhiss-0 («Разрез», акцент) | Air Hiss | Jofae | CC0 | https://freesound.org/people/Jofae/sounds/367125/ |
 | `assets/sounds/` — gravel_pour | rocks1.wav | mystiscool | CC BY 4.0 | https://freesound.org/people/mystiscool/sounds/7135/ |
 | `assets/sounds/` — gravel_pour | rocks2.wav | mystiscool | CC BY 4.0 | https://freesound.org/people/mystiscool/sounds/7136/ |
 | `assets/sounds/` — birds | morning_birds_ambience.wav | vibe_crc | CC0 | https://freesound.org/people/vibe_crc/sounds/50619/ |

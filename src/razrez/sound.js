@@ -5,7 +5,10 @@
 // окна»; src/razrez/vent/sound.js — «Не тянет вытяжка»).
 import { DUR } from './film.js';
 
-const NAMES = { wind: ['wind-0'], click: ['snap-0'], drip: ['drip-0', 'drip-1'], tick: ['radtick-0', 'radtick-1', 'radtick-2'] };
+const NAMES = { wind: ['wind-0'], click: ['snap-0'], drip: ['drip-0', 'drip-1'], tick: ['radtick-0', 'radtick-1', 'radtick-2'],
+  // the film's accents (the owner 2026-12-17: «выделять моменты кинематографичными эффектами… настоящие звуки», no music, no voice):
+  // Freesound recordings (CREDITS.md), trimmed, peaks at −3 dB; the whole mix is brought to −14 LUFS by scripts/razrez-video.mjs
+  whoosh: ['fx_whoosh-0'], riser: ['fx_riser-0'], hit: ['fx_hit-0'], sub: ['fx_sub-0'], freeze: ['fx_freeze-0'], pop: ['fx_pop-0'], air: ['fx_airhiss-0'] };
 // the events: [t, kind, gain, rate]
 export const EVENTS = (() => {
   let s = 0x51ed2701; const R = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -13,6 +16,12 @@ export const EVENTS = (() => {
   for (const t of [0.35, 0.9, 1.6, 2.4, 18.4, 19.2]) E.push([t, 'tick', 0.22, 1.6 + 0.5 * R()]);      // (the radiator warming)
   for (let t = 7.0; t < 12.2; t += 0.25 + 0.4 * R()) E.push([t, 'drip', 0.18 + 0.12 * R(), 0.9 + 0.25 * R()]);   // (the runs reaching the bead)
   E.push([17.2, 'click', 1.0, 1]);                                                                   // (the grille seats)
+  // the accents, each on its event (a recording's own peak: whoosh 0,3 s, riser 0,8 s — it ends at 1,0 s, freeze 0,9 s):
+  E.push([3.2, 'whoosh', 0.45, 1], [12.6, 'whoosh', 0.45, 0.9], [17.7, 'whoosh', 0.35, 1.1]);         // (the camera's moves peak)
+  E.push([6.9, 'freeze', 0.45, 1]);                                                                  // (the ice in the corners, 7,0–8,6)
+  E.push([7.9, 'pop', 0.5, 1]);                                                                      // (CONDENSATION comes in)
+  E.push([10.05, 'riser', 0.6, 1], [11.0, 'hit', 0.8, 1], [10.95, 'sub', 0.55, 1]);                  // (into the mould: MOLD at 11,0)
+  E.push([17.3, 'air', 0.3, 1]);                                                                     // (the air goes through the grille)
   return E.sort((a, b) => a[0] - b[0]);
 })();
 
