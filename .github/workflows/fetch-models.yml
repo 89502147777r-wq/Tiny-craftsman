@@ -17,7 +17,7 @@ jobs:
         run: |
           if [ -z "$TOKEN" ]; then echo "SKETCHFAB_TOKEN is not set"; exit 1; fi
           mkdir -p incoming
-          for pair in rz_lamp:6881aa1e84b047d79860fa9297e05e22 rz_lamp2:54bb278c862f46769ca3e624e2fc2727; do
+          for pair in vk_kitchen:76550bb22a75422db2393573efd4f9d7 vk_stove:ce6f590e7cb848e398c80208ee3b6fdf vk_pot:c2acd4b4956c4a04a7bd7402bf918743 vk_door:25c899e4a6494bf483c081c1f6b2caf9 vk_door2:ad7bba5d1eb64c22a9927b51d6030884; do
             name=${pair%%:*}; uid=${pair##*:}
             curl -sS -H "Authorization: Token $TOKEN" "https://api.sketchfab.com/v3/models/$uid/download" -o dl.json
             url=$(python3 -c "import json;d=json.load(open('dl.json'));print((d.get('glb') or d.get('gltf') or {}).get('url','') if isinstance(d,dict) else '')")
