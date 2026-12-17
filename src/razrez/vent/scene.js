@@ -8,7 +8,7 @@ import { VENT_SOUND } from './sound.js';
 
 // Series 2 «Разрез: не тянет вытяжка» (docs/ideas/razrez.md «Серия 2»): a flat cut like a dolls' house — the room with the window and
 // the radiator (series 1's), the partition with its door, the kitchen with the stove, its exhaust grille under the ceiling and its
-// channel up to the roof. No ceiling, the walls cut at 2,7 m (their cut dark — the section), the slab's cut along the front.
+// channel (cut with the walls, its flue a dark hole). No ceiling, the walls cut at 2,7 m (their cut dark — the section), the slab's cut along the front.
 export const series = { id: 'vent', DUR, stateAt, sound: VENT_SOUND, file: 'tiny-craftsman-razrez-vent.mp4' };
 
 // the plan (m): the window wall's room face z = 0, the rooms toward +z, 3 m deep; the room x −1,9…1,5 (narrower than series 1's: both
@@ -20,7 +20,7 @@ export const V = {
   kit: { x0: 1.6, x1: 4.0 },
   outer: { t: 0.5, side: 0.2 },             // (the outer wall's thickness — series 1's 500; the left wall 200)
   slab: 0.22,                               // (the floor slab's cut under the floor)
-  chan: { x0: 3.73, x1: 4.0, z1: 0.14, top: 3.6 },
+  chan: { x0: 3.73, x1: 4.0, z1: 0.14, flue: { x0: 3.79, x1: 3.95, z0: -0.07, z1: 0.08 } },
   grille: { x: 3.865, y: 2.5, w: 0.2, h: 0.15 },
   fridge: { x: 2.0 }, cab: { x0: 2.37, x1: 2.97 }, stove: { x: 3.34 },
 };
@@ -81,9 +81,12 @@ export async function buildScene(ctx) {
   // (on the front left burner)
   pot.position.set(V.stove.x - 0.16, 0.92, 0.52); pot.traverse((o) => { if (o.isMesh) o.castShadow = true; }); root.add(pot);
 
-  // ---- the exhaust: the channel's box in the corner (plastered, up through the cut to the roof's level), the grille 200 × 150 on it
-  { const c = V.chan, cm = [plaster, plaster, cut, plaster, plaster, plaster];
-    const m = new THREE.Mesh(new THREE.BoxGeometry(c.x1 - c.x0, c.top, c.z1 - oz), cm); metreUV(m.geometry, 'x', 'y'); m.position.set((c.x0 + c.x1) / 2, c.top / 2, (oz + c.z1) / 2); m.castShadow = m.receiveShadow = true; root.add(m); }
+  // ---- the exhaust: the channel's box in the corner, cut at 2,7 m as the walls are (the decision 2026-12-17 — no chimney hanging over a
+  // cut without a roof): its flue 160 × 150 seen as a dark hole in the section, the air shown leaving up out of it; its side to the
+  // missing right wall — the section too; the grille 200 × 150 on its kitchen face
+  { const c = V.chan, f = c.flue, cm = [cut, plaster, cut, plaster, plaster, plaster];
+    const m = new THREE.Mesh(new THREE.BoxGeometry(c.x1 - c.x0, H, c.z1 - oz), cm); metreUV(m.geometry, 'x', 'y'); m.position.set((c.x0 + c.x1) / 2, H / 2, (oz + c.z1) / 2); m.castShadow = m.receiveShadow = true; root.add(m);
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(f.x1 - f.x0, f.z1 - f.z0), new THREE.MeshBasicMaterial({ color: 0x0b0a0a })); hole.rotation.x = -Math.PI / 2; hole.position.set((f.x0 + f.x1) / 2, H + 0.012, (f.z0 + f.z1) / 2); root.add(hole); }
   const grille = new THREE.Group(); root.add(grille);
   { const g = V.grille, gm = new THREE.MeshStandardMaterial({ color: 0xf3f3f0, roughness: 0.45 }), z = V.chan.z1;
     const back = new THREE.Mesh(new THREE.PlaneGeometry(g.w - 0.02, g.h - 0.02), new THREE.MeshBasicMaterial({ color: 0x1d1c1b })); back.position.set(g.x, g.y, z + 0.001); grille.add(back);
