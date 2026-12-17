@@ -2,8 +2,7 @@
 // phone's own encoder (WebCodecs) — each frame exactly 1/60 s however long the phone takes to draw it, 1080×1920, the captions and the
 // sun / moon painted in, the sound rendered on the film's clock (AAC). As src/film/recorder.js does for the game's films.
 import { Muxer, ArrayBufferTarget } from '../../vendor/mp4-muxer/mp4-muxer.mjs';
-import { DUR } from './film.js';
-import { renderSound } from './sound.js';
+import { renderSound, WINDOWS_SOUND } from './sound.js';
 
 export const canRecord = () => typeof VideoEncoder === 'function' && typeof VideoFrame === 'function';
 
@@ -17,7 +16,8 @@ async function videoConfig(w, h, fps) {
 }
 
 // frame(t, ctx2d, W, H): draws the film at t into the 2D context (the 3D picture and what is over it)
-export async function record({ frame, onProgress, fps = 60, W = 1080, H = 1920 }) {
+export async function record({ frame, onProgress, fps = 60, W = 1080, H = 1920, sound = WINDOWS_SOUND }) {
+  const DUR = sound.DUR;
   const vcm = await videoConfig(W, H, fps); if (!vcm) throw new Error('no video encoder'); const vc = vcm.c;
   const out = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
   const ctx = out.getContext('2d', { alpha: false });
@@ -46,7 +46,7 @@ export async function record({ frame, onProgress, fps = 60, W = 1080, H = 1920 }
   // the sound: rendered, encoded as AAC (the decoder's config written by us — Safari's AAC encoder gives a wrong one, WebKit bug 302253:
   // the video plays silent — as src/film/recorder.js)
   if (ac) {
-    const buf = await renderSound(RATE), L = buf.getChannelData(0), Rc = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+    const buf = await renderSound(RATE, sound), L = buf.getChannelData(0), Rc = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
     const fi = [96000, 88200, 64000, 48000, 44100].indexOf(RATE), asc = new Uint8Array([(2 << 3) | (fi >> 1), ((fi & 1) << 7) | (2 << 3)]);
     const meta = { decoderConfig: { codec: 'mp4a.40.2', sampleRate: RATE, numberOfChannels: 2, description: asc } }; let first = true, aerr = null;
     const aenc = new AudioEncoder({ output: (c, m) => { if (ac === 'opus') { mux.addAudioChunk(c, m); return; }
