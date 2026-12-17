@@ -157,12 +157,17 @@ export async function buildScene(ctx) {
 
   // ---- the supply valves: a head Ø160 × 50 off its wall plate, the air leaving through the ring between them (8–12 mm), its slider
   // under; seated by sliding 40 mm along its axis onto its sleeve (a click) — the realist 2026-12-17
-  const valves = [V.valve1, V.valve2].map((v) => { const g = new THREE.Group(), vm = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.45 });
+  // (anthracite — the owner 2026-12-17: a white one is lost on the white wall; such heads are sold), its Ø125 sleeve through the wall shown
+  // «x-ray» with the cold air in it (the arrows' convention: the cause seen through what hides it)
+  const valves = [V.valve1, V.valve2].map((v) => { const g = new THREE.Group(), vm = new THREE.MeshStandardMaterial({ color: 0x3a3e43, roughness: 0.4, metalness: 0.15 });
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.006, 48), vm); plate.rotation.x = Math.PI / 2; plate.position.z = 0.003; plate.castShadow = true; g.add(plate);
     const ringGap = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.01, 48), new THREE.MeshBasicMaterial({ color: 0x2c2b29 })); ringGap.rotation.x = Math.PI / 2; ringGap.position.z = 0.011; g.add(ringGap);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.034, 48), vm); cap.rotation.x = Math.PI / 2; cap.position.z = 0.033; cap.castShadow = true; g.add(cap);
     const face = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.08, 0.006, 48), vm); face.rotation.x = Math.PI / 2; face.position.z = 0.053; g.add(face);
-    const slider = new THREE.Mesh(rbox(0.022, 0.012, 0.012, 0.003), new THREE.MeshStandardMaterial({ color: 0xd9d9d6, roughness: 0.4 })); slider.position.set(0, -0.068, 0.056); g.add(slider);
+    const slider = new THREE.Mesh(rbox(0.022, 0.012, 0.012, 0.003), new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.6 })); slider.position.set(0, -0.068, 0.056); g.add(slider);
+    ringGap.material.color.set(0x111213);
+    const depth = v.z - oz, sl = new THREE.Mesh(new THREE.CylinderGeometry(0.0625, 0.0625, depth, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fc4e8, transparent: true, opacity: 0.32, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    sl.rotation.x = Math.PI / 2; sl.position.z = -depth / 2; sl.renderOrder = 5; g.add(sl); g.userData.sleeve = sl;
     g.position.set(v.x, v.y, v.z); g.userData.z = v.z; g.visible = false; root.add(g); return g; });
 
   // ---- the paper strip (the household test: thin paper 30 × 180 mm, taped to the wall 30 mm over the grille, over the frame's top bar,
@@ -210,6 +215,8 @@ export async function buildScene(ctx) {
     .concat([[(kRect.x0 + kRect.x1) / 2, kRect.y1 + 0.03], [kRect.x1 + 0.03, 1.7]].map(([x, y]) => leakPath(x, y, -0.25, kw.y0, 0.03)));
   const S = {
     // the wrong take: the channel draws 2–5 m³/h — a trickle (thin, slow, faint); the cold threads through the seals
+    // the cold in through each valve's sleeve, from the street (inside the wall — drawn with the sleeve «x-ray»)
+    sleeve: [v1, v2].map((v) => stream(0, [[v.x, v.y, oz - 0.15], [v.x, v.y, (oz + v.z) / 2], [v.x, v.y, v.z + 0.05]], { v: 0.35, ramp: COLD, half: 0.045, sp: 0.22, L: 0.12 })),
     weak: [stream(0, [[3.3, 2.38, 0.6], [3.6, 2.5, 0.4], ...up], { v: 0.06, ramp: PALE, half: 0.035, sp: 0.5, L: 0.14 })],
     leak: leaks.map((p) => stream(0, p, { v: 0.15, ramp: COLD, half: 0.03, sp: 0.5, L: 0.12 })),
     // the right take, in three parts: the room (out of the low valve, up along the radiator's end, under the sill to its nose, up the
@@ -293,6 +300,7 @@ export async function buildScene(ctx) {
     setA(S.kitchen, t, Math.min(1, (S2.kflow ?? 0) * 3), S2.kflow ?? 0);
     setA(S.strong, t, S2.draft ?? 0);
     setA(S.high, t, Math.min(1, (S2.high ?? 0) * 3), S2.high ?? 0);
+    S.sleeve.forEach((st, i) => setA([st], t, (S2.valves?.[i] ?? 0) >= 1 ? 1 : 0));
     steamAt(t, S2);
     steamM.uniforms.uPx.value = ctx.renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     glass.set({ ...(S2.dew || {}), t, fog, fogA: 0.86, light: LD }); kGlass.set({ ...(S2.kdew || S2.dew || {}), t, fog, fogA: 0.86, light: LD });
