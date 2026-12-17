@@ -375,6 +375,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/` — fx_freeze-0 («Разрез», акцент) | Freeze sound effect FX | antonsoederberg | CC0 | https://freesound.org/people/antonsoederberg/sounds/685253/ |
 | `assets/sounds/` — fx_pop-0 («Разрез», акцент) | UI Button Click | benzix2 | CC0 | https://freesound.org/people/benzix2/sounds/467951/ |
 | `assets/sounds/` — fx_airhiss-0 («Разрез», акцент) | Air Hiss | Jofae | CC0 | https://freesound.org/people/Jofae/sounds/367125/ |
+| `assets/sounds/` — fx_paper-0 («Разрез», бумажка ложится на решётку) | Paper_1.wav | deleted_user_2104797 (аккаунт удалён) | CC0 | https://freesound.org/people/deleted_user_2104797/sounds/164678/ |
 | `assets/sounds/` — gravel_pour | rocks1.wav | mystiscool | CC BY 4.0 | https://freesound.org/people/mystiscool/sounds/7135/ |
 | `assets/sounds/` — gravel_pour | rocks2.wav | mystiscool | CC BY 4.0 | https://freesound.org/people/mystiscool/sounds/7136/ |
 | `assets/sounds/` — birds | morning_birds_ambience.wav | vibe_crc | CC0 | https://freesound.org/people/vibe_crc/sounds/50619/ |

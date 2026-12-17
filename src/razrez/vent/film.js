@@ -54,25 +54,37 @@ export function stateAt(t) {
   // (before each: its green phantom on its place ~1 s, as the game shows a thing about to be placed; gone as the valve seats)
   S.ghost = [cl((t - 4.7) / 0.3) * (1 - cl((t - 5.7) / 0.3)), cl((t - 7.1) / 0.3) * (1 - cl((t - 7.9) / 0.3))];
   S.flow = cl((t - 6.0) / 2.2);
+  // (the realist 2026-12-17: the chain is in series — one flow everywhere; before the door's gap the arrows of the whole chain are weak
+  // (≤ 35 % bright and slow), at full only once the gap is cut. Their clock: slow before, normal after — continuous)
+  S.flowT = t < 11.15 ? 0.35 * t : 0.35 * 11.15 + (t - 11.15);
   S.high = cl((t - 8.15) / 1.6);
   // the door: its leaf trimmed — the gap under it 3 → 20 mm; the air goes on only once it is ≥ 15 mm (the narrowest link holds the chain)
   S.doorGap = 0.003 + 0.017 * seg(t, 10.65, 11.25);
   const open = S.doorGap >= 0.015;
   S.kflow = open ? cl((t - 11.15) / 1.4) : 0;
-  S.draft = open ? seg(t, 11.15, 14.0) : 0;           // (the channel draws: the steam along the ceiling into the grille, the strong arrows in)
+  S.draft = open ? seg(t, 11.15, 12.6) : 0;
+  S.chain = open ? cl((t - 11.15) / 0.8) : 0;
+  // (the trim made seen — the realist: 17 mm on the wide shot is 5 px; the sawn-off strip 17 × 910 drops off the leaf's foot onto the
+  // floor beside it and fades, like the valves' phantoms)
+  S.strip = { k: seg(t, 10.65, 11.25), a: t < 10.65 ? 0 : 1 - cl((t - 11.25) / 0.3) };           // (the channel draws: the steam along the ceiling into the grille, the strong arrows in)
   // the cold threads through the seals: from the window shot on; ~2,5 times less once the valves are in (not none)
   // (dimmed while the lens is on the valve — the valve is the point there)
   S.leak = cl((t - 2.3) / 0.6) * (1 - 0.62 * cl((t - 6.2) / 1.5)) * (1 - 0.75 * cl((t - 4.8) / 0.6) * (1 - cl((t - 7.2) / 0.6)));
   S.boil = 1;
   // the paper: hangs straight (no draft); drawn onto the louvres once the channel draws — seen close in the kitchen shot
-  S.paper = seg(t, 13.0, 13.6);
+  S.paper = seg(t, 12.0, 12.5);
+  // (the arrows at the grille faint while the paper goes on and a second after — the payoff seen, not hidden under them)
+  S.paperHide = cl((t - 11.9) / 0.2) * (1 - cl((t - 13.5) / 0.4));
   // the clock: from the gap on the film runs fast — half an hour (minutes past 18:40)
-  S.clock = 30 * cl((t - 11.15) / (DUR - 11.15));
+  // (the realist 2026-12-17: the fast things — the draft, the paper (seconds) — in real time BEFORE the clock starts; the slow — the glass
+  // drying (20–60 min) — only under it; the clock's minutes on screen all the while: «+N MIN» at the top right)
+  S.clock = 30 * cl((t - 12.6) / (DUR - 12.6));
   // the dew: on both windows from the start; drying once the air moves (the room's over its radiator first, the kitchen's 1,3 s later)
-  S.dew = { wetness: 1, age: 0.75, dry: cl((t - 12.0) / 2.6), ice: 0, runs: [1.0, 9.0] };
-  S.kdew = { ...S.dew, dry: cl((t - 13.0) / 2.6) };
+  S.dew = { wetness: 1, age: 0.75, dry: cl((t - 13.0) / 6.0), ice: 0, runs: [1.0, 9.0] };
+  S.kdew = { ...S.dew, dry: 0.85 * cl((t - 13.5) / 6.3) };   // (the pot boils on: a wet band left at the kitchen's glass's foot)
   // (the captions pop in in 0,15 s and fade in 0,25 s — gone before a cut or a move, never carried onto the next shot — the breakdowns: the words come with the thing; the questions at the top)
   const pop = (a, b) => cl((t - a) / 0.15) * (1 - cl((t - b) / 0.25));
-  S.labels = { ask: pop(-1, 1.95), nodraft: pop(0.5, 1.95), outin: pop(3.2, 4.4), valve: pop(5.95, 7.3), gap: pop(10.7, 11.55), draws: pop(13.4, 14.9), ask2: pop(16.6, DUR + 1) };   // (the question is on the first frame — the cover)
+  S.labels = { ask: pop(-1, 1.95), nodraft: pop(0.5, 1.95), outin: pop(3.2, 4.4), valve: pop(5.95, 7.3), gap: pop(10.7, 11.55), draws: pop(12.4, 13.9), ask2: pop(16.6, DUR + 1) };   // (the question is on the first frame — the cover)
+  S.labels.minutes = S.clock > 0.05 ? S.clock : 0;   // (the counter, not a caption: drawn by labels.js at the top right)
   return S;
 }

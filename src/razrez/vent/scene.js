@@ -97,6 +97,12 @@ export async function buildScene(ctx) {
   const d = V.door, dz = (d.jz0 + d.jz1) / 2;
   const door = await load('assets/models/razrez/door.glb');
   door.rotation.y = Math.PI / 2; door.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); root.add(door);
+  // (the sawn-off strip: 17 × 910, the leaf's 40 mm thick, its colour; it drops off the foot to the floor on the room's side and fades)
+  const stripM = new THREE.MeshStandardMaterial({ color: 0xf1efe9, roughness: 0.6, transparent: true }), strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.017, 0.91), stripM);
+  strip.castShadow = true; strip.visible = false; root.add(strip);
+  const setStrip = (o) => { const a = o?.a ?? 0, k = o?.k ?? 0; strip.visible = a > 0.01; if (!strip.visible) return; stripM.opacity = a;
+    const x0 = (V.part.x0 + V.part.x1) / 2, x1 = V.part.x0 - 0.16, y0 = d.sill + 0.003 + 0.0085, y1 = 0.0085;
+    strip.position.set(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + 0.05 * Math.sin(Math.PI * k), dz); strip.rotation.z = 0.35 * Math.sin(Math.PI * k); };   // (it lies on its 40 mm face, as sawn; a tilt as it drops)
   const setGap = (gap) => { const h = d.top - d.sill - gap; door.scale.y = h / 1.999; door.position.set((V.part.x0 + V.part.x1) / 2, d.sill + gap, dz); };
   setGap(0.003);
   { const fm = new THREE.MeshStandardMaterial({ color: 0xf1efea, roughness: 0.5 }), px = (V.part.x0 + V.part.x1) / 2, pw = V.part.x1 - V.part.x0;
@@ -214,7 +220,8 @@ export async function buildScene(ctx) {
   // pale or cold wherever it goes down); their speed the air's (the jet 0,3, under the door ≈ 0,9, the grille fast)
   const A = new THREE.Group(); scene.add(A);
   const g = V.grille, fx = (V.chan.flue.x0 + V.chan.flue.x1) / 2, fz = (V.chan.flue.z0 + V.chan.flue.z1) / 2;
-  const up = [[g.x, g.y, gz + 0.02], [fx, g.y, fz], [fx, g.y + 0.25, fz], [fx, H + 0.2, fz], [fx, H + 0.7, fz]];   // (into the grille, up the flue, out of the cut)
+  // (into the grille 75 mm left of the paper (taped at +45 mm) — the realist: the arrows don't lie over the payoff)
+  const up = [[g.x - 0.03, g.y, gz + 0.02], [fx, g.y, fz], [fx, g.y + 0.25, fz], [fx, H + 0.2, fz], [fx, H + 0.7, fz]];   // (into the grille, up the flue, out of the cut)
   const PALE = [0xffe2a8, 0xffe9bd, 0xfff0d2, 0xfff4dc];
   const v1 = V.valve1, v2 = V.valve2, fy = d.sill + 0.01;
   const gl0 = room.glassRects[0], gl1 = room.glassRects[1];
@@ -233,12 +240,13 @@ export async function buildScene(ctx) {
     // the right take, in three parts: the room (out of the low valve, up along the radiator's end, under the sill to its nose, up the
     // glass to 2,2, under the ceiling into the room, down by the partition to the door's foot); under the door (fast, 16 mm high); the
     // kitchen (low across, up past the stove, under the ceiling into the grille, up the flue)
-    room: [stream(0, [[v1.x, v1.y, v1.z + 0.055], [v1.x - 0.02, 0.6, -0.07], [v1.x - 0.05, 0.76, -0.05], [v1.x - 0.1, 0.84, 0.06], [v1.x - 0.14, 0.84, 0.3], [v1.x - 0.16, 1.05, 0.33], [v1.x - 0.18, 1.7, 0.3], [v1.x - 0.2, 2.2, 0.28], [0.5, 2.44, 0.55], [0.85, 2.45, 0.95], [1.15, 2.3, 1.25], [1.3, 1.6, 1.4], [1.34, 0.7, dz], [1.36, 0.08, dz], [1.38, 0.03, dz]],
+    room: [stream(0, [[v1.x, v1.y, v1.z + 0.055], [v1.x - 0.02, 0.6, -0.07], [v1.x - 0.05, 0.7, -0.03], [v1.x - 0.1, 0.74, 0.1], [v1.x - 0.14, 0.75, W.sill.z1 + 0.03], [v1.x - 0.16, 1.0, W.sill.z1 + 0.06], [v1.x - 0.18, 1.7, 0.3], [v1.x - 0.2, 2.2, 0.28], [0.5, 2.44, 0.55], [0.85, 2.45, 0.95], [1.0, 2.1, 1.35], [0.95, 1.1, 1.6], [0.98, 0.2, 1.62], [1.15, 0.025, 1.55], [1.38, 0.012, dz]],
       { v: 0.3, ramp: [COLD[0], COLD[3], HOT[2], PALE[2]], stops: [0, 0.04, 0.1, 0.34], half: 0.09, sp: 0.45, L: 0.2 })],
-    door: [stream(0, [[1.36, fy, dz], [1.55, fy, dz], [1.78, fy, dz]], { v: 0.9, ramp: PALE, half: 0.008, sp: 0.12, L: 0.07 })],
-    kitchen: [stream(0, [[1.8, 0.04, dz], [2.3, 0.1, 1.25], [2.85, 0.35, 0.98], [3.05, 0.9, 0.86], [3.1, 1.5, 0.8], [3.2, 2.25, 0.72], [3.45, 2.48, 0.5], [3.75, 2.5, 0.28], ...up],
-      { v: 0.45, ramp: [PALE[2], HOT[3], PALE[1], PALE[3]], stops: [0, 0.3, 0.5, 1], half: 0.09, sp: 0.42, L: 0.2 })],
-    strong: [stream(0, [[3.45, 2.5, 0.45], [3.7, 2.5, 0.28], ...up], { v: 0.7, ramp: PALE, half: 0.08, sp: 0.36, L: 0.2 })],
+    door: [stream(0, [[1.36, fy, dz], [1.55, fy, dz], [1.78, fy, dz]], { v: 0.5, ramp: PALE, half: 0.008, sp: 0.12, L: 0.07 })],
+    kitchen: [stream(0, [[1.8, 0.03, dz], [2.3, 0.06, 1.3], [2.75, 0.1, 1.0], [3.1, 0.12, 0.8]], { v: 0.4, ramp: PALE, half: 0.08, sp: 0.42, L: 0.2 }),
+      stream(0, [[3.18, 1.12, 0.52], [3.18, 1.4, 0.52], [3.18, 1.43, 0.6], [3.2, 1.75, 0.64], [3.3, 2.3, 0.6], [3.5, 2.47, 0.45], [3.7, 2.5, 0.3], ...up],
+      { v: 0.45, ramp: [HOT[3], PALE[1], PALE[2], PALE[3]], stops: [0, 0.3, 0.6, 1], half: 0.08, sp: 0.42, L: 0.2 })],
+    strong: [stream(0, [[3.45, 2.5, 0.45], [3.7, 2.5, 0.28], ...up], { v: 0.5, ramp: PALE, half: 0.08, sp: 0.36, L: 0.2 })],
     // the high valve: up 0,2–0,3 off its head, 0,5–1 m along the ceiling, then down — blue to pale, never warm-coloured
     high: [stream(0, [[v2.x, v2.y, v2.z + 0.06], [v2.x, 2.38, 0.12], [v2.x + 0.3, 2.47, 0.55], [v2.x + 0.6, 2.45, 1.0], [v2.x + 0.9, 2.0, 1.4], [v2.x + 1.2, 1.5, 1.7]],
       { v: 0.3, ramp: [COLD[0], COLD[2], PALE[2], PALE[3]], stops: [0.1, 0.3, 0.6, 1], half: 0.07, sp: 0.4, L: 0.2 })],
@@ -311,15 +319,17 @@ export async function buildScene(ctx) {
     hands.m.rotation.z = -((40 + ck) / 60) * Math.PI * 2; hands.h.rotation.z = -((6 + (40 + ck) / 60) / 12) * Math.PI * 2;
     setA(S.weak, t, 0.3 * (1 - (S2.draft ?? 0)));
     setA(S.leak, t, S2.leak ?? 0);
-    setA(S.room, t, Math.min(1, (S2.flow ?? 0) * 3), S2.flow ?? 0);
+    const chain = 0.35 + 0.65 * (S2.chain ?? 1), ft = S2.flowT ?? t, hide = 1 - 0.7 * (S2.paperHide ?? 0);   // (weak before the gap; faint at the grille while the paper goes on)
+    setA(S.room, ft, Math.min(1, (S2.flow ?? 0) * 3) * chain, S2.flow ?? 0);
     setA(S.door, t, S2.kflow > 0 ? 1 : 0, S2.kflow > 0 ? 1 : 0);
-    setA(S.kitchen, t, Math.min(1, (S2.kflow ?? 0) * 3), S2.kflow ?? 0);
-    setA(S.strong, t, S2.draft ?? 0);
-    setA(S.high, t, Math.min(1, (S2.high ?? 0) * 3), S2.high ?? 0);
+    setA(S.kitchen, t, Math.min(1, (S2.kflow ?? 0) * 3) * hide, S2.kflow ?? 0);
+    setA(S.strong, t, (S2.draft ?? 0) * hide);
+    setA(S.high, ft, Math.min(1, (S2.high ?? 0) * 3) * chain, S2.high ?? 0);
+    setStrip(S2.strip);
     S.sleeve.forEach((st, i) => setA([st], t, (S2.valves?.[i] ?? 0) >= 1 ? 1 : 0));
     steamAt(t, S2);
     steamM.uniforms.uPx.value = ctx.renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     glass.set({ ...(S2.dew || {}), t, fog, fogA: 0.86, light: LD }); kGlass.set({ ...(S2.kdew || S2.dew || {}), t, fog, fogA: 0.86, light: LD });
   }
-  return { apply, labels, envMats: Object.values(M), expose: { room, V, W, door, grille, pot, stove, paper, valves, steam, glass, kGlass, clock, hands, hood, live, air: S } };
+  return { apply, labels, envMats: Object.values(M), expose: { room, V, W, door, strip, grille, pot, stove, paper, valves, steam, glass, kGlass, clock, hands, hood, live, air: S } };
 }

@@ -4742,12 +4742,24 @@ if (want("2rz")) {
           if (c.r > 0.99 && c.g < 0.8) { warmDown.push(k); break; } } }
       const inWall = []; for (const [k, list] of Object.entries(z.air)) if (k !== 'sleeve') for (const s2 of list) {   /* (the sleeves: drawn inside the wall on purpose, with the sleeve «x-ray» — the owner 2026-12-17) */ const z0 = s2.mesh.geometry.attributes.position.array[2]; if (z0 < -0.26) inWall.push(k); }
       const v1 = z.V.valve1, radHalf = 0.6 * z.room.radiator.scale.x, clear = Math.min((v1.x - 0.08) - radHalf, 0.7 - (v1.x + 0.08));
-      return { id: z.series, maxStep, maxJerk, maxDay, inScene, story: [at(1.65), at(DUR - 0.1)], early, warmDown: [...new Set(warmDown)], inWall: [...new Set(inWall)], clear: +(clear * 1000).toFixed(0), programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
+      // (the realist 2026-12-17: the kitchen's arrows go round the stove, the pot and the hood (20 mm clear), nothing below 0,8 m rises
+      // steeper than it goes along; the room's stream clear of the sill; the sawn strip ≥ 200 px long at 1080 wide at 10,8 s)
+      const pts = (st) => { const P = st.mesh.geometry.attributes.position, o = []; for (let i = 0; i < P.count; i += 2) o.push([P.getX(i), P.getY(i), P.getZ(i)]); return o; };
+      const inBox = (p, b, m = 0.02) => p[0] > b[0][0] - m && p[0] < b[1][0] + m && p[1] > b[0][1] - m && p[1] < b[1][1] + m && p[2] > b[0][2] - m && p[2] < b[1][2] + m;
+      const boxes = [[[2.95, 0, 0.005], [3.73, 0.91, 0.716]], [[3.06, 0.92, 0.336], [3.3, 1.083, 0.704]], [[z.hood.min.x, z.hood.min.y, z.hood.min.z], [z.hood.max.x, z.hood.max.y, z.hood.max.z]]];
+      let through = 0, steep = 0; for (const st of [...z.air.kitchen, ...z.air.strong]) { const P = pts(st); P.forEach((p, i) => { if (boxes.some((b) => inBox(p, b))) through++;
+        if (i && p[1] < 0.8) { const q = P[i - 1], dv = Math.abs(p[1] - q[1]), dh = Math.hypot(p[0] - q[0], p[2] - q[2]); if (dv > dh + 1e-4 && dv > 0.002) steep++; } }); }
+      const sb = [[z.W.sill.x0, z.W.sill.top - z.W.sill.t, z.W.sill.z0], [z.W.sill.x1, z.W.sill.top, z.W.sill.z1]]; let sill = 0; for (const p of pts(z.air.room[0])) if (inBox(p, sb, 0)) sill++;
+      z.film(10.8); const sp = z.strip, e = (k) => { const v = sp.position.clone(); v.z += k * 0.455; v.project(z.camera); return [(v.x + 1) * 540, (1 - v.y) * 960]; }, a0 = e(-1), a1 = e(1);
+      const stripPx = sp.visible ? Math.hypot(a0[0] - a1[0], a0[1] - a1[1]) : 0;
+      return { id: z.series, maxStep, maxJerk, maxDay, inScene, through, steep, sill, stripPx: +stripPx.toFixed(0), story: [at(1.65), at(DUR - 0.1)], early, warmDown: [...new Set(warmDown)], inWall: [...new Set(inWall)], clear: +(clear * 1000).toFixed(0), programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
     check('razrez vent: its page (?film=vent) — its scene (the pot, the stove, the door, the grille in it), the camera ≤ 6 cm a frame, no jerk, the light ≤ 5 % a frame, no errors',
       v.id === 'vent' && v.inScene === 4 && v.maxStep < 0.06 && v.maxJerk < 0.01 && v.maxDay <= 0.05 && !v.programs && !er.length, JSON.stringify(v) + ' ' + er.slice(0, 3).join(' | '));
     const [b0, b1] = v.story;
     check('razrez vent: the story — before: the paper straight 10 mm off the louvres, the steam staying up in the kitchen, no valves, the door\'s gap 3 mm; after: the valves seated, a 20 mm gap (the leaf\'s top never moved), the paper on the louvres, the steam gone, the glass dry',
       Math.abs(b0.paper - 11) < 3 && b0.steam > 40 && b0.valves.every((x) => x === -1) && Math.abs(b0.gap - 3) < 0.5 && b0.wet > 0.95 && b1.paper <= 10.5 && b1.steam < 5 && b1.valves.every((x) => x === 0) && Math.abs(b1.gap - 20) < 0.5 && Math.abs(b1.top - b0.top) < 0.5 && b1.wet < 0.02, JSON.stringify(v.story));
+    check('razrez vent v2 (the realist): the kitchen\'s arrows round the stove, the pot and the hood, none rising steeper than along below 0,8 m; the room\'s stream clear of the sill; the sawn strip seen (≥ 200 px at 1080 wide)',
+      v.through === 0 && v.steep === 0 && v.sill === 0 && v.stripPx >= 200, JSON.stringify({ through: v.through, steep: v.steep, sill: v.sill, stripPx: v.stripPx }));
     check('razrez vent: the chain — no air past the door before its gap is ≥ 15 mm; going down the air is never warm-coloured; every stream starts at a face, not in the wall; the low valve\'s head ≥ 20 mm off the radiator and the niche (the realist)',
       v.early === 0 && !v.warmDown.length && !v.inWall.length && v.clear >= 20, JSON.stringify({ early: v.early, warmDown: v.warmDown, inWall: v.inWall, clear: v.clear }));
     await P.close(); }
@@ -4766,6 +4778,24 @@ if (want("2rz")) {
     const r = { DUR: D, ask: S0.labels.ask, nodraft: +firstLabel('nodraft').toFixed(2), still: +still.toFixed(2), title: +sz?.[1], question: +sz?.[2], loop, ask2: E.labels.ask2 };
     check('razrez vent v2: the hook (a question from 0 s, NO DRAFT by 0,6 s), nothing static > 2,5 s, letters ≥ 4,5 % of the height, the loop back to the opening shot with a question, 15–22 s',
       D >= 15 && D <= 22 && r.ask > 0.5 && r.nodraft <= 0.6 && r.still <= 2.5 && r.title >= 0.045 && r.question >= 0.04 && loop && r.ask2 > 0.5, JSON.stringify(r)); }
+  // series 2 v2 — the realist's round 2026-12-17 (each finding a check): the fast things (the draft, the paper) in real time before the
+  // fast clock starts, the slow (the glass drying, ≥ 20 clock-minutes) only under it, its «+N MIN» on screen all the while; the kitchen's
+  // glass not dry at the end (the pot boils on); no hiss at the gap (a natural draft is silent), a sound on the paper; the chain weak
+  // (≤ 35 %) before the gap, full after
+  { const F = await import(path.join(root, 'src/razrez/vent/film.js')), Snd = await import(path.join(root, 'src/razrez/vent/sound.js')), D = F.DUR;
+    let paper1 = 99, clock0 = 99, draft1 = 99, dryEarly = 0, rate = 0, counterOff = 0, prevDry = null, prevClk = null;
+    for (let i = 0; i <= D * 30; i++) { const t = i / 30, S = F.stateAt(t);
+      if (S.paper >= 1 && paper1 > 98) paper1 = t; if (S.clock > 0 && clock0 > 98) clock0 = t; if (S.draft >= 1 && draft1 > 98) draft1 = t;
+      if (S.clock === 0 && (S.dew.dry > 0 || S.kdew.dry > 0)) dryEarly++;
+      if ((S.kdew.dry > 0 && S.kdew.dry < 0.85) || (S.dew.dry > 0 && S.dew.dry < 1)) { if (!(S.labels.minutes > 0)) counterOff++; }
+      if (prevDry !== null && S.clock - prevClk > 1e-6) rate = Math.max(rate, (Math.max(S.dew.dry - prevDry[0], (S.kdew.dry - prevDry[1]) / 0.85)) / (S.clock - prevClk));
+      prevDry = [S.dew.dry, S.kdew.dry]; prevClk = S.clock; }
+    const E = Snd.EVENTS, tick0 = Math.min(...E.filter((e) => e[1] === 'tick').map((e) => e[0])), hiss = E.filter((e) => e[1] === 'air' && e[0] > 11 && e[2] > 0.1).length;
+    const pStart = (() => { for (let i = 0; i <= D * 30; i++) if (F.stateAt(i / 30).paper > 0) return (i - 1) / 30; return 99; })(), pSnd = E.some((e) => e[1] === 'paper' && Math.abs(e[0] - pStart) <= 0.1);
+    const bright = (t) => { const S = F.stateAt(t); return Math.min(1, S.flow * 3) * (0.35 + 0.65 * (S.chain ?? 1)); };
+    const r = { paper1: +paper1.toFixed(2), clock0: +clock0.toFixed(2), draft1: +draft1.toFixed(2), dryEarly, perMin: +rate.toFixed(3), counterOff, kdewEnd: +F.stateAt(D).kdew.dry.toFixed(2), tick0, hiss, pSnd, b105: +bright(10.5).toFixed(2), b125: +bright(12.5).toFixed(2) };
+    check('razrez vent v2 (the realist): the draft and the paper before the fast clock, the drying only under it (≥ 20 clock-min, «+N MIN» on screen), the kitchen\'s glass not dry at the end; no hiss at the gap, a sound on the paper, the ticks with the clock; the chain ≤ 35 % before the gap, full after',
+      paper1 < clock0 && draft1 <= 12.7 && !dryEarly && rate <= 1 / 20 + 1e-3 && !counterOff && r.kdewEnd <= 0.9 && tick0 >= clock0 - 0.05 && !hiss && pSnd && r.b105 <= 0.35 && r.b125 >= 0.99, JSON.stringify(r)); }
   // every sound the films name (both series): in assets/sounds and credited (the accents 2026-12-17: fx_* — Freesound, real recordings)
   const { WINDOWS_SOUND } = await import(path.join(root, 'src/razrez/sound.js')).catch(() => ({}));
   const names = [...new Set(Object.values(WINDOWS_SOUND?.NAMES || {}).flat())], cred = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');

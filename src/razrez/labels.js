@@ -26,6 +26,11 @@ export function buildLabels(camera) {
       for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r * 0.95, cy + Math.sin(a) * r * 0.95); ctx.lineTo(cx + Math.cos(a) * r * 1.3, cy + Math.sin(a) * r * 1.3); ctx.stroke(); } }
     if (day < 0.99) { ctx.globalAlpha = 0.55 * (1 - day); ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2); ctx.arc(cx + r * 0.42, cy - r * 0.22, r * 0.72, 0, Math.PI * 2, true); ctx.fill('evenodd'); }
+    // ---- the fast clock's counter «+N MIN» under the sun (the realist 2026-12-17: the sign that time runs fast on screen all the while
+    // the slow things go on — the glass drying)
+    if ((alphas.minutes ?? 0) > 0) { const fs = 3.4 * H / 100; ctx.globalAlpha = Math.min(1, alphas.minutes / 1.5); ctx.font = `800 ${fs}px ${FONT}`; ctx.textAlign = 'right';
+      ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.16; ctx.strokeStyle = 'rgba(0,0,0,.8)'; const txt = `+${Math.round(alphas.minutes)} MIN`, x = W - 4 * u, y = cy + r * 1.6 + fs;
+      ctx.strokeText(txt, x, y); ctx.fillStyle = '#ffd23f'; ctx.fillText(txt, x, y); ctx.globalAlpha = 1; }
     // ---- the captions
     for (const [id, l] of L) {
       const a = alphas[id] ?? 0; if (a < 0.01) continue;
