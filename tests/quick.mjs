@@ -4689,7 +4689,7 @@ if (want("2rz")) {
         o.maxStep = Math.max(o.maxStep, st); o.maxJerk = Math.max(o.maxJerk, Math.abs(st - prevStep)); prevStep = st; o.maxDay = Math.max(o.maxDay, Math.abs(S.day - prev.day)); }
       prev = { p, at, day: S.day }; }
     const at = (t) => { z.film(t); const S = z.state.film; return { t, wet: r(S.dew.wetness * (1 - (S.dew.dry || 0))), mould: r(S.stain.mould || 0), grille: S.grille, mix: r(S.mix), dry: S.dew.dry, roll: S.stain.roll, puddle: S.stain.puddle, ice: S.dew.ice, gy: r(z.room.grille.position.y) }; };
-    o.s = [10.5, 14.0, 13.65, 14.3, 17.6, 17.8, 18.3, 19.0, 20.8].map(at);
+    o.s = [12.0, 16.7, 16.55, 17.2, 20.7, 21.1, 21.6, 22.3, 23.8].map(at);
     o.blueUp = [...z.air.streams.wrong, ...z.air.streams.right].filter((st) => [st.u.uC0, st.u.uC1, st.u.uC2, st.u.uC3].some((c) => c.value.b > c.value.r)).length;
     o.programs = z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length;
     return o; });
@@ -4703,7 +4703,7 @@ if (want("2rz")) {
   check('razrez: day and night change gently — ≤ 5 % a frame (≥ 1,2 s a change), no flicker', W.maxDay <= 0.05, W.maxDay.toFixed(4));
   check('razrez: the story — fogged and mouldy before the grille, still fogged while it goes in; dry, clean, the air through the grille at the end',
     b4.wet > 0.95 && b4.mould > 0.9 && b4.grille === 0 && mid.wet > 0.95 && end.wet < 0.02 && end.mould < 0.02 && end.grille === 1 && end.mix === 1, JSON.stringify(W.s));
-  check('razrez: the grille comes down into the sill (13,65 s > 100 mm up) and seats (14,3 s: 0)', drop.gy > 0.1 && Math.abs(seat.gy) < 0.0005, `${drop.gy} ${seat.gy}`);
+  check('razrez: the grille comes down into the sill (16,55 s > 100 mm up) and seats (17,2 s: 0)', drop.gy > 0.1 && Math.abs(seat.gy) < 0.0005, `${drop.gy} ${seat.gy}`);
   check('razrez: drying — the haze first, then the ice, the bead\'s water, the puddles (the realist)', d1.dry > 0.9 && d2.ice < 0.05 && d3.roll < 0.05 && d4.puddle < 0.05 && d1.roll > 0.5, JSON.stringify([d1, d2, d3, d4]));
   check('razrez: no rising arrow is blue (warm air is warmer than the room)', W.blueUp === 0, W.blueUp);
   check('razrez: no shader failed, no errors', W.programs === 0 && errors.length === 0, errors.slice(0, 3).join(' | '));
