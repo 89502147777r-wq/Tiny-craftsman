@@ -44,9 +44,11 @@ export function stateAt(t) {
   const win = (a, b, d = 0.4) => cl((t - a) / d) * (1 - cl((t - b) / d));
   const S = { day: 1, cam: cameraAt(t) };
   // the valves slide 40 mm onto their sleeves in 0,25 s (a click as each seats); the air goes from the first across the room to the door
-  S.valves = [seg(t, 13.4, 13.65), seg(t, 15.9, 16.15)];
-  S.flow = cl((t - 13.7) / 2.4);
-  S.high = cl((t - 16.2) / 1.6);
+  S.valves = [seg(t, 13.6, 13.85), seg(t, 16.1, 16.35)];
+  // (before each: its green phantom on its place ~1 s, as the game shows a thing about to be placed; gone as the valve seats)
+  S.ghost = [cl((t - 12.4) / 0.3) * (1 - cl((t - 13.6) / 0.3)), cl((t - 15.2) / 0.3) * (1 - cl((t - 16.1) / 0.3))];
+  S.flow = cl((t - 13.9) / 2.4);
+  S.high = cl((t - 16.4) / 1.6);
   // the door: its leaf trimmed — the gap under it 3 → 20 mm; the air goes on only once it is ≥ 15 mm (the narrowest link holds the chain)
   S.doorGap = 0.003 + 0.017 * seg(t, 19.1, 19.7);
   const open = S.doorGap >= 0.015;
@@ -63,6 +65,6 @@ export function stateAt(t) {
   // the dew: on both windows from the start; drying once the air moves (the room's over its radiator first, the kitchen's 1,3 s later)
   S.dew = { wetness: 1, age: 0.75, dry: cl((t - 20.6) / 3.0), ice: 0, runs: [1.0, 9.0] };
   S.kdew = { ...S.dew, dry: cl((t - 21.9) / 3.0) };
-  S.labels = { nodraft: win(5.7, 7.1), outin: win(10.8, 12.2), valve: win(13.8, 15.4), gap: win(19.15, 20.0) };
+  S.labels = { nodraft: win(5.7, 7.1), outin: win(10.8, 12.2), valve: win(13.95, 15.4), gap: win(19.15, 20.0) };
   return S;
 }
