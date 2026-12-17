@@ -157,18 +157,29 @@ export async function buildScene(ctx) {
 
   // ---- the supply valves: a head Ø160 × 50 off its wall plate, the air leaving through the ring between them (8–12 mm), its slider
   // under; seated by sliding 40 mm along its axis onto its sleeve (a click) — the realist 2026-12-17
-  // (anthracite — the owner 2026-12-17: a white one is lost on the white wall; such heads are sold), its Ø125 sleeve through the wall shown
-  // «x-ray» with the cold air in it (the arrows' convention: the cause seen through what hides it)
-  const valves = [V.valve1, V.valve2].map((v) => { const g = new THREE.Group(), vm = new THREE.MeshStandardMaterial({ color: 0x3a3e43, roughness: 0.4, metalness: 0.15 });
+  // (white, as they are; before it goes in its green phantom on its place — the game's placing ghost, the owner 2026-12-17: «тогда станет
+  // понятнее, что это установка»), its Ø125 sleeve through the wall shown «x-ray» with the cold air in it
+  const ghostMats = [];
+  const valves = [V.valve1, V.valve2].map((v) => { const g = new THREE.Group(), vm = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.45 });
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.006, 48), vm); plate.rotation.x = Math.PI / 2; plate.position.z = 0.003; plate.castShadow = true; g.add(plate);
     const ringGap = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.01, 48), new THREE.MeshBasicMaterial({ color: 0x2c2b29 })); ringGap.rotation.x = Math.PI / 2; ringGap.position.z = 0.011; g.add(ringGap);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.034, 48), vm); cap.rotation.x = Math.PI / 2; cap.position.z = 0.033; cap.castShadow = true; g.add(cap);
     const face = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.08, 0.006, 48), vm); face.rotation.x = Math.PI / 2; face.position.z = 0.053; g.add(face);
-    const slider = new THREE.Mesh(rbox(0.022, 0.012, 0.012, 0.003), new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.6 })); slider.position.set(0, -0.068, 0.056); g.add(slider);
-    ringGap.material.color.set(0x111213);
+    const slider = new THREE.Mesh(rbox(0.022, 0.012, 0.012, 0.003), new THREE.MeshStandardMaterial({ color: 0xdcdcd8, roughness: 0.4 })); slider.position.set(0, -0.068, 0.056); g.add(slider);
     const depth = v.z - oz, sl = new THREE.Mesh(new THREE.CylinderGeometry(0.0625, 0.0625, depth, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fc4e8, transparent: true, opacity: 0.32, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    // (fading out toward the room's face: seen from above it lies over the head — the head stays clear)
+    { const c = document.createElement('canvas'); c.width = 1; c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#000'); gr.addColorStop(0.35, '#000'); gr.addColorStop(0.6, '#fff'); gr.addColorStop(1, '#fff'); x.fillStyle = gr; x.fillRect(0, 0, 1, 64); sl.material.alphaMap = new THREE.CanvasTexture(c); }
     sl.rotation.x = Math.PI / 2; sl.position.z = -depth / 2; sl.renderOrder = 5; g.add(sl); g.userData.sleeve = sl;
-    g.position.set(v.x, v.y, v.z); g.userData.z = v.z; g.visible = false; root.add(g); return g; });
+    ringGap.material.color.set(0x0f0f10); ringGap.scale.set(1.03, 1, 1.03);
+    // (its soft contact shadow on the wall round the plate — a white head on a pale wall reads by it, as in life)
+    { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 18, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      const ao = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+      ao.position.set(v.x, v.y - 0.008, v.z + 0.0015); ao.renderOrder = 1; ao.visible = false; root.add(ao); g.userData.ao = ao; }
+    g.position.set(v.x, v.y, v.z); g.userData.z = v.z; g.visible = false; root.add(g);
+    // (the phantom: the same shape, the game's green, see-through, on the seated place)
+    const gm = new THREE.MeshBasicMaterial({ color: 0x35d06a, transparent: true, opacity: 0, depthWrite: false }); ghostMats.push(gm);
+    const ghost = g.clone(true); ghost.traverse((o) => { if (o.isMesh) { o.material = gm; o.castShadow = false; o.renderOrder = 6; } }); ghost.visible = false; root.add(ghost); g.userData.ghost = ghost;
+    return g; });
 
   // ---- the paper strip (the household test: thin paper 30 × 180 mm, taped to the wall 30 mm over the grille, over the frame's top bar,
   // hanging down over the louvres; pale yellow note paper — white on the white grille is lost): no draft — straight down, 10 mm off them (the bar), swaying slowly; the draft — drawn onto the
@@ -216,7 +227,7 @@ export async function buildScene(ctx) {
   const S = {
     // the wrong take: the channel draws 2–5 m³/h — a trickle (thin, slow, faint); the cold threads through the seals
     // the cold in through each valve's sleeve, from the street (inside the wall — drawn with the sleeve «x-ray»)
-    sleeve: [v1, v2].map((v) => stream(0, [[v.x, v.y, oz - 0.15], [v.x, v.y, (oz + v.z) / 2], [v.x, v.y, v.z + 0.05]], { v: 0.35, ramp: COLD, half: 0.045, sp: 0.22, L: 0.12 })),
+    sleeve: [v1, v2].map((v) => stream(0, [[v.x, v.y, oz - 0.15], [v.x, v.y, (oz + v.z) / 2 - 0.05], [v.x, v.y, v.z - 0.12]], { v: 0.35, ramp: COLD, half: 0.045, sp: 0.22, L: 0.12 })),
     weak: [stream(0, [[3.3, 2.38, 0.6], [3.6, 2.5, 0.4], ...up], { v: 0.06, ramp: PALE, half: 0.035, sp: 0.5, L: 0.14 })],
     leak: leaks.map((p) => stream(0, p, { v: 0.15, ramp: COLD, half: 0.03, sp: 0.5, L: 0.12 })),
     // the right take, in three parts: the room (out of the low valve, up along the radiator's end, under the sill to its nose, up the
@@ -289,7 +300,8 @@ export async function buildScene(ctx) {
     // (the window's glow and the snow's light up were made for series 1's closed room; the cut is lit from above — off, or the sill burns out)
     ctx.winGlow.intensity = 0; ctx.snowUp.intensity = 0;
     setGap(S2.doorGap ?? 0.003);
-    valves.forEach((m, i) => { const k = S2.valves?.[i] ?? 0; m.visible = k > 0; m.position.z = m.userData.z + 0.04 * (1 - k); });
+    valves.forEach((m, i) => { const k = S2.valves?.[i] ?? 0; m.visible = k > 0; m.position.z = m.userData.z + 0.04 * (1 - k); m.userData.ao.visible = k >= 1;
+      const a = S2.ghost?.[i] ?? 0, gh = m.userData.ghost; gh.visible = a > 0.01; ghostMats[i].opacity = 0.5 * a * (0.75 + 0.25 * Math.sin(t * Math.PI * 3)); });
     live.paperGap = setPaper(S2.paper ?? 0, t);
     const ck = S2.clock ?? 0;   // (minutes past 18:40)
     hands.m.rotation.z = -((40 + ck) / 60) * Math.PI * 2; hands.h.rotation.z = -((6 + (40 + ck) / 60) / 12) * Math.PI * 2;
