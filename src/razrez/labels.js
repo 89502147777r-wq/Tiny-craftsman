@@ -29,6 +29,23 @@ export function buildLabels(camera, { brand = false } = {}) {
   // add(id, { at: [x,y,z], x: 0.06 (of the width), right, dy (of the height, from the anchor), title, sub, color })
   const add = (id, o) => L.set(id, { o, at: new THREE.Vector3(...o.at) });
   const v = new THREE.Vector3();
+  // (brand: a figure stands on a tile in its situation's colour — chamfered, like the logo's red letters; its text white, or ink on a light tile)
+  const ink = (hex) => { const c = parseInt(String(hex).slice(1), 16); return (0.299 * (c >> 16) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255)) / 255 > 0.6 ? '#16161a' : '#fafaf8'; };
+  // (a stock colour → the brand colour nearest to it: the gauge's red/orange/white readout → danger/warm/fact tile)
+  const rgb = (h) => { const c = parseInt(String(h).slice(1), 16); return [c >> 16, (c >> 8) & 255, c & 255]; };
+  const nearBrand = (h) => { const p = rgb(h); let best = BRAND_COLORS.danger, d0 = 1e9;
+    for (const c of Object.values(BRAND_COLORS)) { const q = rgb(c), d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (d < d0) { d0 = d; best = c; } } return best; };
+  const isFigure = (t) => /^[−+\-]?\d/.test(t);
+  function tile(ctx, x, y, w, h, color) { const c = 0.2 * Math.min(w, h); ctx.fillStyle = color; ctx.beginPath();
+    ctx.moveTo(x + c, y); ctx.lineTo(x + w - c, y); ctx.lineTo(x + w, y + c); ctx.lineTo(x + w, y + h - c); ctx.lineTo(x + w - c, y + h); ctx.lineTo(x + c, y + h); ctx.lineTo(x, y + h - c); ctx.lineTo(x, y + c); ctx.closePath(); ctx.fill(); }
+  // (a figure's text on its tile: right- or left-aligned at x, its baseline y; fs the letters' size)
+  function onTile(ctx, txt, x, y, fs, color, right) { const tw = ctx.measureText(txt).width, px = 0.28 * fs, py = 0.2 * fs, x0 = right ? x - tw - px : x - px;
+    const sb = ctx.shadowBlur; tile(ctx, x0, y - fs * 0.78 - py, tw + 2 * px, fs * 0.78 + 2 * py, color); ctx.shadowBlur = 0; ctx.fillStyle = ink(color); ctx.fillText(txt, x, y); ctx.shadowBlur = sb; }
+  // (brand: the house-pin on the thing instead of the leader — the logo's house, in the caption's colour, white-edged, standing on the point)
+  function housePin(ctx, x, y, s, color) { const P = [[0, 0], [-0.13, -0.26], [-0.42, -0.26], [-0.42, -0.92], [-0.62, -0.92], [0, -1.5], [0.62, -0.92], [0.42, -0.92], [0.42, -0.26], [0.13, -0.26]];
+    const sb = ctx.shadowBlur; ctx.shadowBlur = 0; ctx.beginPath(); P.forEach(([a, b], n) => (n ? ctx.lineTo : ctx.moveTo).call(ctx, x + a * s, y + b * s)); ctx.closePath();
+    ctx.lineJoin = 'miter'; ctx.lineWidth = 0.14 * s; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = color; ctx.fill();
+    ctx.fillStyle = ink(color); ctx.fillRect(x - 0.12 * s, y - 0.64 * s, 0.24 * s, 0.38 * s); ctx.shadowBlur = sb; }
   // draw everything onto ctx of W×H (CSS pixels × k): alphas {id: 0…1}; day 0…1
   function draw(ctx, W, H, alphas = {}, day = 1) {
     ctx.save();
@@ -45,13 +62,13 @@ export function buildLabels(camera, { brand = false } = {}) {
     // the slow things go on — the glass drying)
     if ((alphas.minutes ?? 0) > 0) { const fs = 3.4 * H / 100; ctx.globalAlpha = Math.min(1, alphas.minutes / 1.5); ctx.font = `800 ${fs}px ${FH}`; ctx.textAlign = 'right';
       ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.16; ctx.strokeStyle = 'rgba(0,0,0,.8)'; const txt = `+${Math.round(alphas.minutes)} MIN`, x = W - 4 * u, y = cy + r * 1.6 + fs;
-      ctx.strokeText(txt, x, y); ctx.fillStyle = '#ffd23f'; ctx.fillText(txt, x, y); ctx.globalAlpha = 1; }
+      if (brand) onTile(ctx, txt, x, y, fs, BRAND_COLORS.warm, true); else { ctx.strokeText(txt, x, y); ctx.fillStyle = '#ffd23f'; ctx.fillText(txt, x, y); } ctx.globalAlpha = 1; }
     // ---- a big readout under the moon (series 3: the gauge's «275 ATM»): {a, text, color, shake}
     const ro = alphas.readout; if (ro && ro.a > 0.01) { const fs = 6.2 * H / 100, sh = ro.shake ? Math.sin((ro.text.length + parseInt(ro.text, 10)) * 7.3) * 0.25 * u : 0;
       ctx.globalAlpha = ro.a; ctx.font = `900 ${fs}px ${FH}`; ctx.textAlign = 'right'; ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.15; ctx.strokeStyle = 'rgba(0,0,0,.85)';
-      const x = W - 4 * u + sh, y = cy + r * 1.7 + fs; ctx.strokeText(ro.text, x, y); ctx.fillStyle = ro.color || '#fff'; ctx.fillText(ro.text, x, y);
+      const x = W - 4 * u + sh, y = cy + r * 1.7 + fs; if (brand) onTile(ctx, ro.text, x, y, fs, PAL[ro.tile] || nearBrand(ro.color || BRAND_COLORS.danger), true); else { ctx.strokeText(ro.text, x, y); ctx.fillStyle = ro.color || '#fff'; ctx.fillText(ro.text, x, y); }
       // (smaller lines under it: {sub: [..]} — the psi, the fast clock)
-      (ro.sub || []).forEach((s, i) => { const f2 = fs * 0.5; ctx.font = `800 ${f2}px ${FB}`; ctx.lineWidth = f2 * 0.15; const y2 = y + fs * 0.25 + f2 * 1.25 * (i + 1); ctx.strokeText(s, W - 4 * u, y2); ctx.fillStyle = '#fff'; ctx.fillText(s, W - 4 * u, y2); });
+      (ro.sub || []).forEach((s, i) => { const f2 = fs * 0.5; ctx.font = `800 ${f2}px ${FB}`; ctx.lineWidth = f2 * 0.15; const y2 = y + fs * (brand ? 0.45 : 0.25) + f2 * 1.25 * (i + 1); ctx.strokeText(s, W - 4 * u, y2); ctx.fillStyle = '#fff'; ctx.fillText(s, W - 4 * u, y2); });
       ctx.globalAlpha = 1; }
     // ---- the captions
     for (const [id, l] of L) {
@@ -78,14 +95,15 @@ export function buildLabels(camera, { brand = false } = {}) {
       ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 0.9 * u; ctx.shadowOffsetY = 0.2 * u;
       ctx.textAlign = l.o.right ? 'right' : 'left'; ctx.textBaseline = 'alphabetic';
       ctx.font = `800 ${ts}px ${FH}`; ctx.fillStyle = PAL[l.o.color] || l.o.color || '#fff';
-      const title = l.o.title.toUpperCase(); ctx.fillText(title, tx, ty);
+      const title = l.o.title.toUpperCase(); if (brand && isFigure(title)) onTile(ctx, title, tx, ty, ts, ctx.fillStyle, l.o.right); else ctx.fillText(title, tx, ty);
       const tw = ctx.measureText(title).width; let bottom = ty, w = tw;
       if (l.o.sub) { ctx.font = `600 ${ss}px ${FB}`; ctx.fillStyle = '#fff'; ctx.fillText(l.o.sub, tx, ty + ss * 1.3); w = Math.max(w, ctx.measureText(l.o.sub).width); bottom = ty + ss * 1.3; }
       // the leader: from beside the text toward the dot on the thing
       const ex = l.o.right ? tx - w - 0.8 * u : tx + w + 0.8 * u, ey = bottom - ss * 0.35;
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.4, 0.38 * u); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(px, py); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, Math.max(2.5, 0.8 * u), 0, Math.PI * 2); ctx.fill();
+      if (brand) housePin(ctx, px, py, 6.5 * u * k, PAL[l.o.color] || l.o.color || BRAND_COLORS.fact);
+      else { ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.4, 0.38 * u); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(px, py); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, Math.max(2.5, 0.8 * u), 0, Math.PI * 2); ctx.fill(); }
       ctx.shadowOffsetY = 0;
     }
     ctx.restore();

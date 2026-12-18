@@ -4897,6 +4897,21 @@ if (want("2rz")) {
     const src = ['pipes/scene.js', 'vent/scene.js', 'windowsScene.js'].map((f2) => fs.readFileSync(path.join(root, 'src/razrez', f2), 'utf8'));
     check('razrez: our caption font — both faces load, every capital, digit and sign drawn by it (lower case as capitals), not the stock font; series 1–3 keep the stock one',
       f.faces === 2 && !f.miss.length && f.own && f.lower && src.every((x) => !/buildLabels\(camera, \{ brand/.test(x)), JSON.stringify(f));
+    // (the owner 2026-12-18: «домик-метку вместо линии-указателя и красную плитку под цифрой»): in our font a figure (the readout, a title
+    // that is a number) stands on a tile in its situation's colour, the thing is marked by a house-pin, not a leader; the stock mode keeps both
+    await P.waitForFunction(() => window.__rz?.ready, null, { timeout: 300000 });
+    const g = await P.evaluate(async () => { const m = await import('/src/razrez/labels.js'); const cam = window.__rz.camera; cam.updateMatrixWorld();
+      const at = cam.getWorldDirection(cam.position.clone()).multiplyScalar(0.3).add(cam.position).toArray();
+      const run = (brand) => { const L = m.buildLabels(cam, { brand }); L.add('n', { at, x: 0.06, dy: -0.2, title: '−20°C outside', color: 'cold' }); L.add('b', { at, x: 0.94, right: true, dy: 0.2, title: 'Burst here', color: 'bad' });
+        const cv = document.createElement('canvas'); cv.width = 360; cv.height = 640; const c = cv.getContext('2d');
+        L.draw(c, 360, 640, { n: 1, b: 1, readout: { a: 1, text: '275 ATM', color: '#ff4b33' } }, 0); const d = c.getImageData(0, 0, 360, 640).data;
+        const near = (r, gg, b) => { let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250 && Math.abs(d[i] - r) + Math.abs(d[i + 1] - gg) + Math.abs(d[i + 2] - b) < 12) k++; return k; };
+        const v = new window.__rz.camera.position.constructor(...at).project(cam), px = (v.x + 1) * 180, py = (1 - v.y) * 320, u = 360 / 100, s = 6.5 * u;
+        const q = c.getImageData(Math.round(px + 0.3 * s), Math.round(py - 0.6 * s), 1, 1).data, w = c.getImageData(Math.round(px), Math.round(py - 0.05 * s), 1, 1).data;
+        return { red: near(206, 24, 30), cold: near(120, 196, 255), pin: [...q.slice(0, 3)], tip: w[3] }; };
+      return { brand: run(true), stock: run(false) }; });
+    check('razrez: our font — the readout and a figure stand on a tile (red / the situation\'s colour, > 1500 px each), the thing is marked by a house-pin in its colour; the stock captions keep no tile, no pin',
+      g.brand.red > 1500 && g.brand.cold > 1500 && g.brand.pin.join() === '206,24,30' && g.brand.tip > 200 && g.stock.red < 50 && g.stock.cold < 300, JSON.stringify(g));
     await P.close(); }
   await browser.close();
 }
