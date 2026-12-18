@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, metreUV, tex } from '../room.js';
 import { stream, COLD } from '../air.js';
 import { buildLabels } from '../labels.js';
-import { stateAt, DUR, EXT } from './film.js';
+import { stateAt, DUR, EXT, PL } from './film.js';
 import { PIPES_SOUND, gurgle } from './sound.js';
+import { buildIce } from './ice.js';
+import { buildPlinth } from './plinth.js';
 
 // Series 3 «Разрез: почему лопаются трубы» (docs/ideas/razrez.md «Серия 3»). Two sets:
 //  · the section (at the origin): a dacha's wall cut open — the warm room over the floor (plank wall, the sink, the tap, the gauge) and the
@@ -21,7 +24,7 @@ export const series = { id: 'pipes', DUR, stateAt, sound: PIPES_SOUND, file: 'ti
 // riser at x 0,45 to the tap at 1,02; the gauge on a tee at 0,6; the burst between 0,2 and 0,4 (the warm part, by the sink)
 export const V = {
   r: 0.011, wall: 0.0009, z: 0.026, floor: 0, joist: -0.19, soil: -0.75, depth: 0.9, x0: -1.3, x1: 1.1, roomTop: 1.75,
-  run: { y: -0.33, x0: -0.55, x1: 0.45 }, vent: { x0: -0.35, x1: -0.15, y0: -0.43, y1: -0.27, t: 0.4 },
+  run: { y: -0.33, x0: -0.55, x1: 0.45 }, vent: { x0: -0.345, x1: -0.155, y0: -0.46, y1: -0.23, t: 0.35 },   // (0,19 × 0,23 through a 0,35 stone plinth — the realist)
   riser: { x: 0.45, top: 1.02 }, tap: { x: 0.25 }, gauge: { y: 0.6 }, burst: { y0: 0.2, y1: 0.4 }, plug: { x0: -0.4, x1: -0.1 },
   sink: { x: 0.13, top: 0.86 }, theta: 1.0,   // (the split faces the hook's camera)
 };
@@ -55,6 +58,7 @@ function canvasTex(w, h, draw, srgb = true) { const c = document.createElement('
 
 export async function buildScene(ctx) {
   const { scene, camera, renderer } = ctx;
+  renderer.localClippingEnabled = true;   // (the pipe cut open at the vent: ice.js)
   const R = rng(0x91e0a5);
   // ---- the shell's day lights off (its night lamp too): this series lights itself
   for (const o of ctx.outdoor) if (!o.isPoints) o.visible = false;
@@ -105,24 +109,35 @@ export async function buildScene(ctx) {
     cut: new THREE.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.95 }),
     snow: new THREE.MeshStandardMaterial({ color: 0xeef3ff, roughness: 0.8, emissive: 0x2a3f66, emissiveIntensity: 0.35 }),
     // (the moonlit snow at the vent's end: the brightest thing in the crawlspace, cold — it lights itself)
-    ventSnow: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xb4c8f0).multiplyScalar(1.15) }),
+    ventSnow: new THREE.MeshBasicMaterial({ color: 0x3a4a70 }),
   };
   const box = (x0, x1, y0, y1, z0, z1, mat, uv = 'xy', grp = room) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     if (uv === 'auto') boxUV(g); else if (uv) metreUV(g, uv[0], uv[1]); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; grp.add(m); return m; };
   const { x0, x1, depth: D, vent: vt } = V;
   // the foundation (its inner face z = 0, 400 thick) round its vent; the vent's tunnel (its sides concrete); the snow outside seen through it
-  box(x0, x1, V.soil - 0.3, vt.y0, -vt.t, 0, M.conc, 'auto'); box(x0, x1, vt.y1, V.joist, -vt.t, 0, M.conc, 'auto');
-  box(x0, vt.x0, vt.y0, vt.y1, -vt.t, 0, M.conc, 'auto'); box(vt.x1, x1, vt.y0, vt.y1, -vt.t, 0, M.conc, 'auto');
+  // (the plinth is split stone, as seen outside — its channel's sides the same stones, cut through)
+  M.stoneF = pbr('assets/textures/rustic_stone_wall_02', 1.25, { color: 0x8c939c });
+  box(x0, x1, V.soil - 0.3, vt.y0, -vt.t, 0, M.stoneF, 'auto'); box(x0, x1, vt.y1, V.joist, -vt.t, 0, M.stoneF, 'auto');
+  box(x0, vt.x0, vt.y0, vt.y1, -vt.t, 0, M.stoneF, 'auto'); box(vt.x1, x1, vt.y0, vt.y1, -vt.t, 0, M.stoneF, 'auto');
   { const g = new THREE.PlaneGeometry(1.4, 0.7), m = new THREE.Mesh(g, M.ventSnow); m.position.set(-0.25, -0.45, -vt.t - 0.35); room.add(m);
     // (the snow drifted into the vent: a wedge on its floor, thicker outside)
     const w = new THREE.BufferGeometry(), a = vt.x0 + 0.003, b = vt.x1 - 0.003, y = vt.y0 + 0.001;
-    w.setAttribute('position', new THREE.Float32BufferAttribute([a, y, -vt.t, b, y, -vt.t, b, y + 0.05, -vt.t, a, y, -vt.t, b, y + 0.05, -vt.t, a, y + 0.05, -vt.t,
-      a, y + 0.05, -vt.t, b, y + 0.05, -vt.t, b, y, -0.12, a, y + 0.05, -vt.t, b, y, -0.12, a, y, -0.12], 3)); w.computeVertexNormals();
+    w.setAttribute('position', new THREE.Float32BufferAttribute([a, y, -vt.t, b, y, -vt.t, b, y + 0.022, -vt.t, a, y, -vt.t, b, y + 0.022, -vt.t, a, y + 0.022, -vt.t,
+      a, y + 0.022, -vt.t, b, y + 0.022, -vt.t, b, y, -0.12, a, y + 0.022, -vt.t, b, y, -0.12, a, y, -0.12], 3)); w.computeVertexNormals();
     const wm = new THREE.Mesh(w, M.snow); wm.material = M.snow.clone(); M.wedge = wm.material; M.ventSnowMesh = m; wm.material.side = THREE.DoubleSide; wm.receiveShadow = true; room.add(wm);
-    // (the rodent mesh at its outer mouth: galvanised wire Ø1,2, cells 10 × 10)
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(vt.x1 - vt.x0, vt.y1 - vt.y0), new THREE.MeshStandardMaterial({ color: 0x3e4449, metalness: 0.3, roughness: 0.6, alphaTest: 0.5, side: THREE.DoubleSide,
-      alphaMap: (() => { const t = canvasTex(64, 64, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.fillRect(0, 0, w, 6); x.fillRect(0, 0, 6, h); }, false); t.repeat.set((vt.x1 - vt.x0) / 0.01, (vt.y1 - vt.y0) / 0.01); return t; })() }));
-    mesh.position.set((vt.x0 + vt.x1) / 2, (vt.y0 + vt.y1) / 2, -vt.t + 0.012); room.add(mesh); }
+    // (the grille at its outer mouth — the same rusty louvered steel grille seen outside (grille.glb): 8 louvers 45°, the outer edge
+    // down; the moonlight through them in bands on the pipe and the soil)
+    const lv = new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.8, metalness: 0.4, side: THREE.DoubleSide });   // (backlit: their inner faces in the dark, their lips catching the snow's light)
+    const rimeM = new THREE.MeshStandardMaterial({ color: 0x7d8aa3, roughness: 0.9 }); M.rime = rimeM;   // (backlit: grey on the slits' blue, not white stripes)
+    for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(vt.x1 - vt.x0, 0.022, 0.0012), lv); m.rotation.x = -0.6;
+      m.position.set((vt.x0 + vt.x1) / 2, vt.y0 + (k + 0.5) * (vt.y1 - vt.y0) / 7, -vt.t + 0.012); m.castShadow = true; room.add(m);
+      // (the rime and blown snow on each louver's upper lip)
+      const r = new THREE.Mesh(new THREE.BoxGeometry(vt.x1 - vt.x0 - 0.004, 0.0025, 0.004), rimeM); r.position.set(0, 0.011, 0.0012); m.add(r); }
+    // (the snow blown in and fallen off the channel's lip: a fan on the soil under the vent, 0,3 m out, thin at its edge)
+    const fg = new THREE.CircleGeometry(1, 40, 0, Math.PI); fg.rotateX(-Math.PI / 2); fg.scale(0.28, 1, -0.3); const fp = fg.attributes.position;
+    for (let i = 0; i < fp.count; i++) { const r = Math.hypot(fp.getX(i) / 0.28, fp.getZ(i) / 0.3); fp.setY(i, 0.025 * Math.max(0, 1 - r) ** 1.5); } fg.computeVertexNormals();
+    const fan = new THREE.Mesh(fg, M.snow.clone()); fan.material.color.set(0xb8c4dc); fan.material.emissiveIntensity = 0.12; fan.material.side = THREE.DoubleSide;
+    fan.position.set((vt.x0 + vt.x1) / 2, V.soil + 0.002, 0.004); fan.receiveShadow = true; room.add(fan); M.fan = fan; }
   // the soil of the crawlspace, its cut along the front; the floor: boards 40 over joists 150, its cut along the front; the plank wall over it
   box(x0, x1, V.soil - 0.3, V.soil, 0, D, M.soil, 'auto');
   box(x0, x1, -0.04, 0, 0, D, M.floor, 'xz');
@@ -232,9 +247,10 @@ export async function buildScene(ctx) {
   const frostM = new THREE.MeshStandardMaterial({ color: 0xf2f8ff, roughness: 0.6, transparent: true, alphaMap: frostTex, depthWrite: false, emissive: 0x30466e, emissiveIntensity: 0.25 });
   const frostPath = new THREE.LineCurve3(new THREE.Vector3(V.plug.x0 - 0.06, ry, z), new THREE.Vector3(V.plug.x1 + 0.06, ry, z));
   const frost = new THREE.Mesh(new THREE.TubeGeometry(frostPath, 40, V.r + 0.0008, 28, false), frostM); frost.renderOrder = 4; room.add(frost);
+  const iceC = buildIce({ V, ry, z, room, R });
 
   // ---- clips on the wall (steel saddles, a screw each) — along the run and up the riser
-  { const st = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.9, roughness: 0.4 }); env(st, 0.8);
+  { const st = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.9, roughness: 0.4 }); env(st, 0.8); M.clipSt = st;
     const clip = (x, y, alongY) => { const g = new THREE.Group(); const sad = new THREE.Mesh(new THREE.TorusGeometry(V.r + 0.0015, 0.0016, 6, 20, Math.PI), st); sad.rotation.z = Math.PI / 2;
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.05, 0.012), st); foot.position.set(0, 0, -V.z + 0.006);
       const legs = [-1, 1].map((s) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.0032, V.z), st); l.position.set(0, s * (V.r + 0.0015), -V.z / 2); return l; });
@@ -390,8 +406,10 @@ export async function buildScene(ctx) {
     const a = td - (Math.floor(td / 0.55) - i) * 0.55; if (a > 0.9 || i > 1) return;   // (two at a time at most: one swelling, one falling)
     m.visible = true; if (a < 0.35) { const s = 0.4 + 0.6 * a / 0.35; m.scale.set(s, s * 1.25, s); m.position.copy(spout); m.position.y -= 0.0022 * s; }
     else { const f = a - 0.35, y = spout.y - 0.003 - 4.9 * f * f, sp = 9.8 * f, st = Math.max(1.3, Math.min(5, sp / 30 / 0.0046)); m.scale.set(0.9, st, 0.9); m.position.set(spout.x, y, spout.z); if (y < basin) m.visible = false; } }); }
-  const IR = V.r + 0.013, insM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide, map: canvasTex(256, 128, (x, w, h) => { x.fillStyle = '#d2d5d8'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4000; i++) { const v = 180 + 60 * R(); x.fillStyle = `rgba(${v},${v},${v + 3},0.5)`; x.fillRect(R() * w, R() * h, 1.5, 1.5); } }) });
+  const IR = V.r + 0.013, insM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide, map: canvasTex(256, 128, (x, w, h) => { x.fillStyle = '#c8ccd0'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4000; i++) { const v = 175 + 55 * R(); x.fillStyle = `rgba(${v},${v},${v + 3},0.5)`; x.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    // (the slit's two edges: the seam when it shuts — the realist)
+    x.fillStyle = 'rgba(70,74,80,0.85)'; x.fillRect(0, 0, 3, h); x.fillRect(w - 3, 0, 3, h); }) });
   const RUN0 = V.run.x0 + rr + 0.005, RUN1 = rx - rr - 0.005, CLIPS = [0.0, 0.32];
   const pieces = [[RUN0, CLIPS[0] - 0.007], [CLIPS[0] + 0.007, CLIPS[1] - 0.007], [CLIPS[1] + 0.007, RUN1]].map(([a, b]) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), insM); m.castShadow = m.receiveShadow = true; m.rotation.z = Math.PI / 2; room.add(m); return { m, a, b, key: '' }; });
   // (each piece: in from the front 0,1 s with its slit open toward the wall, round the pipe, then shut — 0,15 s; one every 0,1 s)
@@ -402,13 +420,28 @@ export async function buildScene(ctx) {
   // (the vent's cover: a galvanised plate sliding across its outer mouth — vents are shut from outside for the winter)
   const ventPlug = new THREE.Mesh(new THREE.BoxGeometry(vt.x1 - vt.x0 + 0.06, vt.y1 - vt.y0 + 0.06, 0.012), env(new THREE.MeshStandardMaterial({ color: 0x5d6266, roughness: 0.5, metalness: 0.7 }), 0.1));
   ventPlug.castShadow = true; room.add(ventPlug);
-  function setVent(k) { ventPlug.visible = k > 0.002; ventPlug.position.set((vt.x0 + vt.x1) / 2 - 0.26 * (1 - k), (vt.y0 + vt.y1) / 2, -vt.t - 0.008); ventS.intensity = 2.6 * (1 - k); M.wedge.emissiveIntensity = 0.35 * (1 - k); M.ventSnowMesh.visible = k < 0.99; }
+  function setVent(k) { ventPlug.visible = k > 0.002; ventPlug.position.set((vt.x0 + vt.x1) / 2 - 0.26 * (1 - k), (vt.y0 + vt.y1) / 2, -vt.t - 0.008); ventS.intensity = 2.6 * (1 - k); M.wedge.emissiveIntensity = 0.35 * (1 - k); M.rime.emissiveIntensity = 0.6 * (1 - k); M.ventSnowMesh.visible = k < 0.99; }
 
   // ---- the cold air through the vent: blue arrows in, onto the pipe, sinking to the soil (the realist series 2: cold air sinks)
   const vc = (vt.x0 + vt.x1) / 2, vy = (vt.y0 + vt.y1) / 2;
   const coldS = [-0.06, 0, 0.06].map((dx, i) => stream(0, [[vc + dx, vy + 0.03 - 0.02 * i, -0.75], [vc + dx, vy + 0.02 - 0.02 * i, -0.2], [vc + dx * 1.4, vy - 0.01, 0.06], [vc + dx * 2, vy - 0.14, 0.17], [vc + dx * 2.8, V.soil + 0.04, 0.3]],
     { v: 0.35, ramp: COLD, stops: [0, 0.4, 0.75, 1], half: 0.007, sp: 0.08, L: 0.04, phase: i * 0.3 }));
   for (const s of coldS) room.add(s.mesh);
+  // (the owner 2026-12-18: the arrows — out. The cold seen as it is: the snow dust blown in through the louvers, lit by the moon in the
+  // shaft — drifting in, slowing, sinking onto the soil and the pipe; ~2,5 s each, 320 at a time)
+  const DN = 320, dP = new Float32Array(DN * 3), dS = new Float32Array(DN), dGeo = new THREE.BufferGeometry(), dust = [];
+  for (let i = 0; i < DN; i++) dust.push({ x: vt.x0 + 0.01 + (vt.x1 - vt.x0 - 0.02) * R(), y: vt.y0 + 0.01 + (vt.y1 - vt.y0 - 0.02) * R(), ph: R() * 2.6, sp: 0.16 + 0.12 * R(), sw: R() * 6.28, sz: 0.0006 + 0.0012 * R() });
+  dGeo.setAttribute('position', new THREE.BufferAttribute(dP, 3)); dGeo.setAttribute('size', new THREE.BufferAttribute(dS, 1));
+  const dustM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uA: { value: 0 }, uH: { value: 1000 } },
+    vertexShader: 'attribute float size; varying float vA; uniform float uH; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = step(0.0001, size); gl_PointSize = max(1.5, size * uH / -mv.z); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform float uA; varying float vA; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.78, 0.86, 1.0) * smoothstep(0.5, 0.1, d) * uA * vA, 1.0); }' });
+  const dustP = new THREE.Points(dGeo, dustM); dustP.frustumCulled = false; dustP.renderOrder = 6; room.add(dustP);
+  function setDust(a, t) { dustP.visible = a > 0.01; if (!dustP.visible) return; dustM.uniforms.uA.value = a; dustM.uniforms.uH.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+    dust.forEach((d, i) => { const u = (t + d.ph) % 2.6, zz = -vt.t + d.sp * u * (1 - 0.18 * u), fall = Math.max(0, zz) * 0.9 + 0.025 * u * u;
+      // (through the tunnel straight, swirling once out of it, sinking; gone on the soil)
+      const sw = Math.max(0, zz) * 0.6; let y = d.y - fall + 0.008 * Math.sin(d.sw + u * 5) * sw * 8, x = d.x + 0.02 * Math.sin(d.sw * 2 + u * 3.1) * sw * 6 + (d.x - vc) * zz * 0.8;
+      const on = y > V.soil + 0.003 && zz < 0.55; dP[3 * i] = x; dP[3 * i + 1] = Math.max(y, V.soil + 0.003); dP[3 * i + 2] = zz; dS[i] = on ? d.sz : 0; });
+    dGeo.attributes.position.needsUpdate = true; dGeo.attributes.size.needsUpdate = true; }
 
   // ================= the exterior =================
   const cabin = await load('assets/models/razrez/pipes/cabin.glb'); cabin.position.set(...EXT); ext.add(cabin);
@@ -444,22 +477,36 @@ export async function buildScene(ctx) {
   const frontAt = (x, y) => { ray.set(new THREE.Vector3(x, y, cb.max.z + 3), new THREE.Vector3(0, 0, -1)); const h = ray.intersectObject(cabin, true)[0]; return h ? h.point.z : cb.max.z - 1; };
   // (the stone plinth left of the porch, its face at z ≈ 1,6)
   const PV = [EXT[0] - 3.05, 0.32], pz = frontAt(PV[0], 0.32) - 0.12;
-  { const hole = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.16), new THREE.MeshBasicMaterial({ color: 0x07080a })); hole.position.set(PV[0], PV[1], pz + 0.121); ext.add(hole);
-    const net = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.16), new THREE.MeshStandardMaterial({ color: 0x9aa2aa, metalness: 0.6, roughness: 0.5, alphaTest: 0.5, alphaMap: (() => { const t = canvasTex(64, 64, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.fillRect(0, 0, w, 9); x.fillRect(0, 0, 9, h); }, false); t.repeat.set(20, 16); return t; })() }));
-    net.position.set(PV[0], PV[1], pz + 0.123); ext.add(net);
-    // (the rime round the vent: the crawlspace's damp air freezing on its edge)
-    const rime = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 4, 1), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.7, transparent: true, opacity: 0.85, alphaMap: frostTex, depthWrite: false }));
-    rime.rotation.z = Math.PI / 4; rime.scale.set(1.15, 0.92, 1); rime.position.set(PV[0], PV[1], pz + 0.122); ext.add(rime); }
+  const plinth = await buildPlinth({ ext, load, R, P0: PL });
   // (the drifts along the walls, 0,3–0,5 m — half-buried ellipsoids — and a softer one against the plinth under the vent)
   { const sg = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
     for (const [x, w, h, d] of [[-3.75, 0.35, 0.4, 0.45], [-2.9, 0.25, 0.1, 0.25], [3.3, 0.9, 0.42, 0.6]]) { const m = new THREE.Mesh(sg, snowM); m.scale.set(w, h, d); m.position.set(EXT[0] + x, 0, pz + 0.12); m.receiveShadow = m.castShadow = true; ext.add(m); } }
+  // the stone skirt (the realist: the wide shot showed the cabin on open posts under its wings — the close-up's stone plinth must be
+  // there too): along the front and the sides, wherever the wall at 1,2 m has nothing under it at 0,3 m, stone 0,62 high, 0,3 deep, a
+  // vent 0,2 × 0,16 in two of its bays
+  { const pts = [], st = 0.1, dirs = [[0, 0, -1, 'x', cb.min.x, cb.max.x, cb.max.z + 3], [1, 0, 0, 'z', cb.min.z, cb.max.z, cb.min.x - 3], [-1, 0, 0, 'z', cb.min.z, cb.max.z, cb.max.x + 3]];
+    const hit = (o, d) => { ray.set(o, d); ray.far = 8; return ray.intersectObject(cabin, true)[0]; };
+    for (const [dx, , dz, ax, a0, a1, c] of dirs) { const d = new THREE.Vector3(dx, 0, dz);
+      for (let u = a0 + st / 2; u < a1; u += st) { const o = (y) => ax === 'x' ? new THREE.Vector3(u, y, c) : new THREE.Vector3(c, y, u);
+        const w = hit(o(1.2), d); if (!w) continue; const lo = hit(o(0.3), d), wd = ax === 'x' ? w.point.z : w.point.x;
+        const lw = lo ? (ax === 'x' ? lo.point.z : lo.point.x) : null; if (lw !== null && Math.abs(lw - wd) < 0.35) continue;
+        pts.push({ ax, u, f: wd, s: ax === 'x' ? -dz : dx }); } }
+    ext.updateMatrixWorld(true); const L = (v) => ext.worldToLocal(v.clone()), gs = [];
+    pts.forEach((p) => { const off = p.f - p.s * 0.13;   // (its face 2 cm proud of the wall)
+      const g = p.ax === 'x' ? new THREE.BoxGeometry(st + 0.002, 0.62, 0.3) : new THREE.BoxGeometry(0.3, 0.62, st + 0.002);
+      const c = L(p.ax === 'x' ? new THREE.Vector3(p.u, 0.21, off) : new THREE.Vector3(off, 0.21, p.u)); g.translate(c.x, c.y, c.z);
+      metreUV(g, p.ax === 'x' ? 'x' : 'z', 'y'); gs.push(g); });
+    const sk = new THREE.Mesh(gs.length ? mergeGeometries(gs) : new THREE.BufferGeometry(), pbr('assets/textures/rustic_stone_wall_02', 1.25, { color: 0x8c939c })); sk.castShadow = sk.receiveShadow = true;
+    ext.add(sk); ext.userData.skirt = pts.length;
+    const fr = pts.filter((p) => p.ax === 'x'); for (const k of [0.2, 0.8]) { const p = fr[Math.floor(fr.length * k)]; if (!p) continue;
+      const v = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.02), new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.9 })); v.position.copy(L(new THREE.Vector3(p.u, 0.3, p.f + 0.025))); ext.add(v); } }
   ext.userData.box = cb;
 
   // ---- the captions
   const labels = buildLabels(camera);
   labels.add('ask', { at: [0, 0, 0], top: 0.13, title: 'Why did the pipe burst\n*where it wasn\'t frozen?*', hl: '#62b0ff' });
-  labels.add('temp', { at: [PV[0], PV[1], pz + 0.13], x: 0.06, dy: -0.2, title: '−20°C outside', sub: '+8°C inside, the heating on low', color: 'cold' });
-  labels.add('ice', { at: [(V.plug.x0 + V.plug.x1) / 2, ry + 0.012, z + 0.01], x: 0.06, dy: 0.16, title: 'Ice plug', sub: 'ice takes 9% more room than water', color: 'cold' });
+  labels.add('temp', { at: plinth.top.toArray(), x: 0.06, dy: -0.14, title: '−20°C outside', sub: '+8°C inside, the heating on low', color: 'cold' });
+  labels.add('ice', { at: [(V.plug.x0 + V.plug.x1) / 2, ry + 0.012, z + 0.01], x: 0.06, dy: -0.14, title: 'Ice plug', sub: 'ice takes 9% more room than water', color: 'cold' });
   labels.add('trapped', { at: [rx, V.gauge.y - 0.12, z + 0.01], x: 0.06, dy: 0.12, title: 'Trapped water', sub: 'ice on one side, a shut tap on the other', color: 'hot' });
   labels.add('burst', { at: [rx + 0.004, BY, z + V.r], x: 0.94, right: true, dy: -0.2, title: 'Burst here', sub: 'no ice — the warm part', color: 'bad' });
   labels.add('drip', { at: [spout.x, spout.y - 0.02, spout.z], x: 0.06, dy: 0.14, title: 'Let it drip', sub: 'the pressure has a way out', color: 'good' });
@@ -474,7 +521,8 @@ export async function buildScene(ctx) {
       fragmentShader: `#include <packing>
         uniform sampler2D tCol, tDep; uniform float uNear, uFar, uFocus, uAp; uniform vec2 uRes; varying vec2 vUv;
         float coc(vec2 uv) { float zv = -perspectiveDepthToViewZ(texture2D(tDep, uv).x, uNear, uFar); return min(1.0, uAp * 0.11 * abs(zv - uFocus) / (zv * uFocus)); }
-        void main() { float maxR = 22.0 * uRes.x / 1080.0; float c0 = coc(vUv); vec3 acc = texture2D(tCol, vUv).rgb; float ws = 1.0;
+        void main() { float maxR = 22.0 * max(1.0, uAp / 1.5) * uRes.x / 1080.0;   // (a wider lens than 1,5 — a bigger circle too: the vent's louvers behind the pipe a soft glow)
+         float c0 = coc(vUv); vec3 acc = texture2D(tCol, vUv).rgb; float ws = 1.0;
           if (c0 * maxR > 0.6) { for (int i = 0; i < 28; i++) { float r = sqrt((float(i) + 0.5) / 28.0), a = float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * r * c0 * maxR / uRes;
             float cs = coc(vUv + o); float w = clamp((cs - r * c0) * maxR + 1.0, 0.0, 1.0); acc += texture2D(tCol, vUv + o).rgb * w; ws += w; } }
           gl_FragColor = vec4(acc / ws, 1.0);
@@ -503,7 +551,11 @@ export async function buildScene(ctx) {
     scene.background.set(outside ? 0x0a1322 : 0x05070b); scene.fog = outside ? new THREE.FogExp2(0x0d1828, 0.012) : null;
     camera.near = outside ? 0.1 : 0.01; camera.far = outside ? 400 : 20;
     // (the snowfall: in front of the cabin outside; behind the vent in the section, its flakes small at this scale)
-    const sn = ctx.outdoor.find((o) => o.isPoints); if (sn) { sn.position.set(outside ? EXT[0] - 3 : 0, outside ? 0.5 : -1.5, outside ? EXT[2] + 13 : 0.4); sn.material.color.set(0xdfe8ff); sn.material.size = outside ? 0.05 : 0.006; }
+    const near = outside && t >= 2.9, sn = ctx.outdoor.find((o) => o.isPoints); if (sn) { sn.position.set(near ? PL[0] : outside ? EXT[0] - 3 : 0, near ? -0.6 : outside ? 0.5 : -1.5, near ? PL[2] + 0.2 : outside ? EXT[2] + 13 : 0.4); sn.material.color.set(0xdfe8ff); sn.material.size = near ? 0.0035 : outside ? 0.05 : 0.006; }
+    // (the moon's shadow over the close set there — the louvers' and the frost's shadows; over the cabin otherwise)
+    { const c = near ? PL : EXT, w = near ? 1.2 : 12; moon.position.set(c[0] - 14, 18, c[2] + 10); moon.target.position.set(c[0], 0, c[2]); moon.target.updateMatrixWorld();
+      if (moon.shadow.camera.right !== w) { Object.assign(moon.shadow.camera, { left: -w, right: w, top: w, bottom: -w }); moon.shadow.camera.updateProjectionMatrix(); } moon.shadow.normalBias = near ? 0.002 : 0.02; moon.shadow.bias = near ? -0.0002 : -0.0005; }
+    plinth.set.visible = near; if (near) { plinth.setHoar(cl((t - 2.9) / 1.3)); plinth.setDust(t); }
     const b = S2.burst; setBurst(b.bulge, b.split); setJet(b.jet, t);
     burstMesh.visible = true;
     // the x-ray: the copper see-through, the core and the ice seen
@@ -518,11 +570,20 @@ export async function buildScene(ctx) {
     coreU.uFlow.value = S2.ice >= 1 ? 0 : 1;
     // (the frost thinner in the x-ray: the ice inside is the point)
     frostM.opacity = 0.95 * S2.frost * (S2.insul > 0 ? 0 : 1) * (1 - 0.6 * x) * (S2.plug || t < 11.2 ? 1 : 0); frost.visible = frostM.opacity > 0.01;
-    for (const s of coldS) { s.u.uT.value = t + s.phase; s.u.uAlpha.value = S2.cold * 0.7; s.mesh.visible = S2.cold > 0.01; }
+    // the cut open pipe at the vent (4,2–6,8): the copper's and the frost's front half clipped, the cut's face with the water and the ice
+    const cut = S2.cut > 0; if (cut) iceC.setWipe(S2.cutW); iceC.clipOn(copper, cut); iceC.clipOn(frostM, cut); iceC.clipOn(M.clipSt, cut); iceC.face.visible = cut;
+    if (cut) { const q = S2.sec, U = iceC.U; U.uT.value = t; U.uA.value = q.A; U.uB.value = q.B; U.uAnn.value = q.ann; U.uNucW.value = q.nucW; U.uTaper.value = q.taper;
+      U.uP.value = Math.min(1, S2.p / 275); U.uPush.value = t > 5.7 ? 1 : 0; U.uFlow.value = 1 - cl((t - 4.75) / 0.5);
+      const f = q.front ?? -0.25; labels.labels.get('ice').at.set(Math.max(f, -0.14) - 0.004, ry + V.r + 0.002, z); live.sec = q; }
+    else labels.labels.get('ice').at.set((V.plug.x0 + V.plug.x1) / 2, ry + 0.012, z + 0.01);
+    crawlKey.intensity = cut ? 0.4 : 1.1;
+    iceC.setNeedles(cut ? S2.sec.hoar : frostM.opacity > 0.01 ? 1 : 0);
+    for (const s of coldS) s.mesh.visible = false;
+    setDust(S2.cold * (1 - S2.ventShut), t);
     // the gauge: 0…300 over 270° (0 at the lower left), a tremor near the top
     const p = S2.p + (S2.p > 200 ? Math.sin(t * 61) * 1.5 : 0); needle.rotation.z = (135 - 270 * Math.min(300, p) / 300) * Math.PI / 180;
     setDrips(S2.drip); setInsul(S2.insul); setVent(S2.ventShut);
     live.p = S2.p; live.split = b.split; live.cling = 0.65;
   }
-  return { apply, render, labels, envMats: [], expose: { V, copper, burstMesh, lips, core, coreU, needle, gauge, face, dial, tee, tap, sink, dropsI, mist, puddle, pieces, ventPlug, cabin, frost, live, sPlug, sAt, coldS, drops, inlet, IR, lit, PV, pz, frontAt } };
+  return { apply, render, labels, envMats: [], expose: { plinth, iceC, V, copper, burstMesh, lips, core, coreU, needle, gauge, face, dial, tee, tap, sink, dropsI, mist, puddle, pieces, ventPlug, cabin, frost, live, sPlug, sAt, coldS, drops, inlet, IR, lit, PV, pz, frontAt } };
 }

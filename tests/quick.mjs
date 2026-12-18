@@ -4862,6 +4862,18 @@ if (want("2rz")) {
     const near = (k, t, d = 0.12) => E.some((e) => e[1] === k && Math.abs(e[0] - t) <= d);
     check('razrez pipes: its sounds recorded and credited; the split heard at each split (0,8 and 10,1), a whoosh before each cut, no ice crackle (ice grows in silence — the realist) but the copper clicking as it cools, the run-out gurgling (4–5 Hz), the gauge ticking while the needle climbs',
       !miss.length && near('burst', 0.8) && near('burst', 10.1) && [1.6, 2.9, 4.2, 6.8, 11.2, 16.2].every((c) => near('whoosh', c - 0.3)) && E.some((e) => e[1] === 'click' && e[0] > 4.2 && e[0] < 6.8) && !E.some((e) => e[1] === 'ice') && PIPES_SOUND.loops.some((l) => l.name === 'spray' && [0, 1, 2, 3, 4].some((k) => Math.abs(l.gain(10.3 + k * 0.022) - l.gain(10.3 + k * 0.022 + 0.111)) > 0.05)) && E.filter((e) => e[1] === 'tick' && e[0] > 6.7 && e[0] < 9.6).length >= 20, JSON.stringify({ miss }));
+    // (the owner 2026-12-18: «не понравилось, как изобразил продух и замерзание — реалистично и залипательно»; the realist's round on it)
+    { const o = await P.evaluate(async () => { const z = window.__rz, { stateAt } = await import('/src/razrez/pipes/film.js');
+        const S43 = stateAt(4.3), S46 = stateAt(4.6), cam = stateAt(4.15).cam, at = cam.at, d = Math.hypot(cam.pos[0] - at[0], cam.pos[1] - at[1], cam.pos[2] - at[2]);
+        let v0 = 99, v1 = 99; for (let i = 14 * 100; i < 16.2 * 100; i++) { const k = stateAt(i / 100).ventShut; if (k > 0 && v0 > 90) v0 = i / 100; if (k >= 1 && v1 > 90) v1 = i / 100; }
+        z.film(4.3); const face43 = z.iceC.face.visible; z.film(4.6); const face46 = z.iceC.face.visible, wipe = z.iceC.U.uWipe.value;
+        const fs = z.iceC.face.material.fragmentShader, H = z.plinth.hoarU, gs = z.plinth.gr.children.length ? (() => { let f = ''; z.plinth.gr.traverse((m) => { if (m.isMesh && !f) f = m.material.onBeforeCompile.toString(); }); return f; })() : '';
+        return { cut43: S43.cut, face43, face46, wipe: +wipe.toFixed(0), cutW: +S46.cutW.toFixed(2), push: +d.toFixed(2), v0, v1, needles: z.iceC.needles.count,
+          denGone: /smoothstep\(5\.5, 5\.75, uT\)/.test(fs), noTrap: !/0\.16, 0\.08, 0\.06/.test(fs), wav: /\* 0\.2 \+/.test(fs), band: +(H.uY1.value - H.uY0.value).toFixed(3), upper: /smoothstep\(0\.35, 0\.95, hgt\)/.test(gs), lowSnow: /lower slits/.test(gs),
+          skirt: z.cabin.parent.userData.skirt || 0 }; });
+      check('razrez pipes (the owner 2026-12-18, the realist): the pipe whole at 4,3 then cut open by a wipe (4,45–4,75); the dendrites gone by 5,75, no tint on the trapped water, the front\'s wave ≤ 0,2 mm; ≤ 3000 needles on the pipe; the rime on the grille\'s upper part only (its frame 0,2–0,25 m), the snow in its lower slits; the push ends ≥ 0,6 m off; the vent shut in ≤ 0,16 s on the thud (15,05); the cabin on a stone skirt',
+        o.cut43 === 0 && !o.face43 && o.face46 && o.cutW > 0 && o.cutW < 1 && o.wipe < 120 && o.denGone && o.noTrap && o.wav && o.needles <= 3000 && o.band > 0.2 && o.band < 0.25 && o.upper && o.lowSnow
+          && o.push >= 0.6 && o.v1 - o.v0 <= 0.16 && Math.abs(o.v1 - 15.05) < 0.02 && o.skirt >= 30, JSON.stringify(o)); }
     await P.close(); }
   const { WINDOWS_SOUND } = await import(path.join(root, 'src/razrez/sound.js')).catch(() => ({}));
   const names = [...new Set(Object.values(WINDOWS_SOUND?.NAMES || {}).flat())], cred = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');
