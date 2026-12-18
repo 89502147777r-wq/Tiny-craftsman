@@ -28,7 +28,7 @@ export const PL = E(-40, 0, 25);
 const P = (x, y, z) => [PL[0] + x, PL[1] + y, PL[2] + z];
 // the camera's places (m); focus — the distance in focus (default: to `at`), blur — the lens's opening (0 — all sharp)
 export const SHOTS = {
-  macro: { pos: [0.6, 0.335, 0.13], at: [0.452, 0.3, 0.03], fov: 30, blur: 1 },
+  macro: { pos: [0.6, 0.335, 0.13], at: [0.452, 0.3, 0.03], fov: 30, blur: 1.8 },
   ext: { pos: E(-9.5, 2.6, 15.5), at: E(-0.6, 1.6, 0), fov: 38, blur: 0 },
   ext2: { pos: E(-9.2, 2.45, 15.0), at: E(-0.7, 1.5, 0.2), fov: 37, blur: 0 },
   // (the plinth's vent, pushed in on: from 1,1 m (the plinth, its snowy cap, the drift) to 0,65 (the grille ≤ 45 % of the width — the realist)
@@ -41,7 +41,7 @@ export const SHOTS = {
   // (the fix at the vent: wider — its cover sliding shut over the louvers, the insulation snapping on the pipe in front)
   fixv: { pos: [-0.04, -0.28, 0.6], at: [-0.21, -0.37, 0.0], fov: 40, blur: 0.4 },
   gauge: { pos: [0.53, 0.65, 0.44], at: [0.452, 0.6, 0.12], fov: 30, blur: 0.8 },
-  burst: { pos: [0.64, 0.36, 0.2], at: [0.452, 0.3, 0.035], fov: 32, blur: 0.8 },
+  burst: { pos: [0.64, 0.36, 0.2], at: [0.452, 0.3, 0.035], fov: 32, blur: 1.6 },
   wide: { pos: [0.0, -0.12, 2.6], at: [-0.04, 0.12, 0], fov: 46, blur: 0.15 },
 };
 export const CUTS = [1.6, 2.9, 4.2, 6.8, 11.2, 16.2];

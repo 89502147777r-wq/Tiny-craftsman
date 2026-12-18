@@ -4870,10 +4870,13 @@ if (want("2rz")) {
         const fs = z.iceC.face.material.fragmentShader, H = z.plinth.hoarU, gs = z.plinth.gr.children.length ? (() => { let f = ''; z.plinth.gr.traverse((m) => { if (m.isMesh && !f) f = m.material.onBeforeCompile.toString(); }); return f; })() : '';
         return { cut43: S43.cut, face43, face46, wipe: +wipe.toFixed(0), cutW: +S46.cutW.toFixed(2), push: +d.toFixed(2), v0, v1, needles: z.iceC.needles.count,
           denGone: /smoothstep\(5\.5, 5\.75, uT\)/.test(fs), noTrap: !/0\.16, 0\.08, 0\.06/.test(fs), wav: /\* 0\.2 \+/.test(fs), band: +(H.uY1.value - H.uY0.value).toFixed(3), upper: /smoothstep\(0\.35, 0\.95, hgt\)/.test(gs), lowSnow: /lower slits/.test(gs),
-          skirt: z.cabin.parent.userData.skirt || 0 }; });
+          skirt: z.cabin.parent.userData.skirt || 0, inDark: /gl_FrontFacing/.test(z.copper.onBeforeCompile.toString()), wet: z.dropsI.material.transmission === 1 && z.dropsI.material.opacity <= 0.4 }; });
       check('razrez pipes (the owner 2026-12-18, the realist): the pipe whole at 4,3 then cut open by a wipe (4,45–4,75); the dendrites gone by 5,75, no tint on the trapped water, the front\'s wave ≤ 0,2 mm; ≤ 3000 needles on the pipe; the rime on the grille\'s upper part only (its frame 0,2–0,25 m), the snow in its lower slits; the push ends ≥ 0,6 m off; the vent shut in ≤ 0,16 s on the thud (15,05); the cabin on a stone skirt',
         o.cut43 === 0 && !o.face43 && o.face46 && o.cutW > 0 && o.cutW < 1 && o.wipe < 120 && o.denGone && o.noTrap && o.wav && o.needles <= 3000 && o.band > 0.2 && o.band < 0.25 && o.upper && o.lowSnow
-          && o.push >= 0.6 && o.v1 - o.v0 <= 0.16 && Math.abs(o.v1 - 15.05) < 0.02 && o.skirt >= 30, JSON.stringify(o)); }
+          && o.push >= 0.6 && o.v1 - o.v0 <= 0.16 && Math.abs(o.v1 - 15.05) < 0.02 && o.skirt >= 30, JSON.stringify(o));
+      // (the owner 2026-12-18: «прозрачная труба и прозрачная вода сливаются в кашу» — the pipe's inside dark through the split (it is full of
+      // water), the water clear by refraction and glints, not a grey tint)
+      check('razrez pipes (the owner 2026-12-18): the burst — the pipe\'s inside dark through the split, the water refracting (transmission), its streaks faint', o.inDark && o.wet, JSON.stringify({ inDark: o.inDark, wet: o.wet })); }
     await P.close(); }
   const { WINDOWS_SOUND } = await import(path.join(root, 'src/razrez/sound.js')).catch(() => ({}));
   const names = [...new Set(Object.values(WINDOWS_SOUND?.NAMES || {}).flat())], cred = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');

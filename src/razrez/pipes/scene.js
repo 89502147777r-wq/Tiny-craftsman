@@ -68,12 +68,12 @@ export async function buildScene(ctx) {
 
   // ---- the reflections for the metal: a small warm room (the lamp a bright panel, the plank walls dark brown, a cold blue patch — the vent)
   const envMap = (() => { const es = new THREE.Scene(), bm = (c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide });
-    es.add(new THREE.Mesh(new THREE.BoxGeometry(6, 4, 6), bm(0x5a3a24)));
+    es.add(new THREE.Mesh(new THREE.BoxGeometry(6, 4, 6), bm(0x7a5638)));
     { const f = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ color: 0x3a2414 })); f.rotation.x = -Math.PI / 2; f.position.y = -1.2; es.add(f); }
     const pan = (c, w, h, p, lookAt) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(...p); m.lookAt(...lookAt); es.add(m); };
     pan(new THREE.Color(0xffc690).multiplyScalar(14), 0.9, 0.6, [-0.6, 1.6, 1.6], [0, 0, 0]);
     // (one tall bright strip — a doorway's light — the copper's long highlight line from the macro's side; the realist: ≤ 2 highlights)
-    pan(new THREE.Color(0xffd9b4).multiplyScalar(9), 0.35, 3.2, [1.8, 0.5, 2.2], [0, 0.5, 0]);
+    pan(new THREE.Color(0xffd9b4).multiplyScalar(3.2), 1.1, 3.2, [1.8, 0.5, 2.2], [0, 0.5, 0]);   // (wide and soft: a broad metal sheen, not a glass tube's hard line — the owner 2026-12-18)
     pan(new THREE.Color(0xffe2c4).multiplyScalar(6), 0.6, 0.6, [0.4, 2.0, 0.4], [0, 0, 0]);
     pan(new THREE.Color(0x6f9cff).multiplyScalar(1.6), 0.8, 0.4, [-1.2, -0.8, -2.9], [0, 0, 0]);
     const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(es, 0.03).texture; pm.dispose(); return t; })();
@@ -84,7 +84,7 @@ export async function buildScene(ctx) {
   const room = new THREE.Group(), ext = new THREE.Group(); scene.add(room, ext);
   const lampS = new THREE.SpotLight(0xffb978, 9, 0, 1.0, 0.9, 2); lampS.position.set(-0.35, 1.65, 1.0); lampS.target.position.set(0.35, 0.45, 0);
   lampS.castShadow = true; lampS.shadow.mapSize.set(1024, 1024); lampS.shadow.bias = -0.0002; lampS.shadow.normalBias = 0.004; lampS.shadow.radius = 6; lampS.shadow.camera.near = 0.2; lampS.shadow.camera.far = 4;
-  const lampFill = new THREE.PointLight(0xffa766, 0.7, 1.35, 2); lampFill.position.set(0.95, 0.75, 0.75);   // (a second, lower warm source on the right: the copper's lit side toward the macro's camera; no shadow — so it ends at 1,35 m, short of the crawlspace and the snow outside)
+  const lampFill = new THREE.PointLight(0xffa766, 0.5, 1.35, 2); lampFill.position.set(0.95, 0.75, 0.75);   // (a second, lower warm source on the right: the copper's lit side toward the macro's camera; no shadow — so it ends at 1,35 m, short of the crawlspace and the snow outside)
   const ventS = new THREE.SpotLight(0x8fb4ff, 2.6, 0, 0.42, 0.6, 2); ventS.position.set(-0.26, -0.18, -1.1); ventS.target.position.set(-0.22, -0.5, 0.55);
   ventS.castShadow = true; ventS.shadow.mapSize.set(1024, 1024); ventS.shadow.bias = -0.0015; ventS.shadow.normalBias = 0.012; ventS.shadow.radius = 8; ventS.shadow.camera.near = 0.3; ventS.shadow.camera.far = 3;
   const crawlFill = new THREE.HemisphereLight(0x3d5a88, 0x0b0c10, 0.25);
@@ -103,7 +103,7 @@ export async function buildScene(ctx) {
       for (let i = 0; i < 8; i++) { const y = i * h / 8; x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, y, w, 1.5); x.fillStyle = `rgba(0,0,0,${0.03 + 0.05 * R()})`; x.fillRect(0, y + 2, w, h / 8 - 3); }
       x.fillStyle = 'rgba(20,20,20,0.85)'; for (const [a, b] of [[0.25, 0.31], [0.75, 0.81]]) { x.beginPath(); x.arc(a * w, b * h, 3.0, 0, 7); x.fill(); } }, false); ao.repeat.set(1 / 0.8, 1 / 0.8);
       return new THREE.MeshStandardMaterial({ map: tex('assets/textures/rough_concrete/diff.jpg', r, true), normalMap: tex('assets/textures/rough_concrete/nor_gl.jpg', r), aoMap: ao, color: 0xf2eee6, roughness: 0.92 }); })(),   // (no arm map in this set)
-    planks: pbr('assets/textures/raw_plank_wall', 1.0, { color: 0xd8b48a }),
+    planks: pbr('assets/textures/raw_plank_wall', 1.0, { color: 0x8c8e8a }),   // (the boards grey with age — the copper and the water read on them, not lost in one orange; the owner 2026-12-18)
     floor: pbr('assets/textures/hinoki_planks', 0.9, { color: 0xc89c6c }),
     soil: pbr('assets/textures/excavated_soil_wall', 0.9, { color: 0xd6bf9f, emissive: 0x1c1610 }),
     cut: new THREE.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.95 }),
@@ -157,9 +157,13 @@ export async function buildScene(ctx) {
   // (half a year at a dacha: dull brownish copper, darker patches 10–30 mm (the realist), drawing lines faint)
   const coppTex = canvasTex(512, 128, (x, w, h) => { x.fillStyle = '#c98f70'; x.fillRect(0, 0, w, h);
     for (let i = 0; i < 700; i++) { const y = R() * h, a = 0.04 + 0.06 * R(); x.strokeStyle = R() < 0.5 ? `rgba(240,190,160,${a})` : `rgba(80,40,20,${a})`; x.lineWidth = 0.5 + R(); x.beginPath(); x.moveTo(R() * w, y); x.lineTo(R() * w + 200, y); x.stroke(); }
-    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${60 + 30 * R() | 0},${32 + 10 * R() | 0},20,${0.12 + 0.18 * R()})`; x.beginPath(); x.ellipse(R() * w, R() * h, 10 + 28 * R(), 6 + 16 * R(), R() * 3, 0, Math.PI * 2); x.fill(); } });
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${70 + 30 * R() | 0},${38 + 10 * R() | 0},22,${0.05 + 0.08 * R()})`; x.beginPath(); x.ellipse(R() * w, R() * h, 6 + 14 * R(), 4 + 8 * R(), R() * 3, 0, Math.PI * 2); x.fill(); } });
   const roughTex = canvasTex(512, 128, (x, w, h) => { x.fillStyle = '#6a6a6a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { const v = 70 + 90 * R(); x.strokeStyle = `rgba(${v},${v},${v},0.35)`; x.beginPath(); const y = R() * h; x.moveTo(R() * w, y); x.lineTo(R() * w + 160, y); x.stroke(); } }, false);
-  const copper = env(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: coppTex, metalness: 1, roughness: 0.5, roughnessMap: roughTex, side: THREE.DoubleSide }), 1.2);
+  const copper = env(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: coppTex, metalness: 1, roughness: 0.5, roughnessMap: roughTex, side: THREE.DoubleSide }), 0.85);
+  // (the pipe's inside, seen through the split: dark — full of water, no light gets in; lit like the outside it read as a see-through tube)
+  const inDark = { value: 1 };   // (off in the x-ray: there the far wall is seen through the near one)
+  copper.onBeforeCompile = (sh) => { sh.uniforms.uInDark = inDark; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uInDark;')
+    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (gl_FrontFacing) gl_FragColor.rgb *= mix(1.0, 0.12, uInDark);   // (these tubes wind inward: their outside is the back face)'); };
   const z = V.z, rr = 0.035, ry = V.run.y, rx = V.riser.x;
   const pathA = rounded([[V.run.x0, V.soil - 0.05, z], [V.run.x0, ry, z], [rx, ry, z], [rx, V.burst.y0, z]], rr);
   const pathB = rounded([[rx, V.burst.y1, z], [rx, V.riser.top, z], [V.tap.x, V.riser.top, z]], rr);
@@ -350,10 +354,14 @@ export async function buildScene(ctx) {
   const md = Array.from({ length: NM }, () => { const th = V.theta + (JR() - 0.5) * 1.2, sp = 1.5 + 3.5 * JR(); return { b: 0.04 * JR(), th, y0: BY + (JR() - 0.5) * 0.04, v: [Math.sin(th) * sp, (JR() - 0.3) * 1.5, Math.cos(th) * sp], sz: 0.0002 + 0.0003 * JR(), life: 0.08 + 0.07 * JR() }; });
   // (the drops: streaks along their speed — cylinders, one instance each)
   const waterM = env(new THREE.MeshPhysicalMaterial({ color: 0xa9c6e2, roughness: 0.04, transparent: true, opacity: 0.3, depthWrite: false }), 1.1);
-  const streamM = env(new THREE.MeshPhysicalMaterial({ color: 0x5a7088, roughness: 0.0, clearcoat: 1, transparent: true, opacity: 0.35, depthWrite: false }), 2.8);
+  // (water is clear: it shows by bending what is behind it and by the lamp's sharp glints on it — transmission with water's ior, not a grey tint)
+  const streamM = env(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transmission: 1, ior: 1.33, thickness: 0.002, specularIntensity: 1, attenuationColor: 0xd6ecff, attenuationDistance: 0.05 }), 2.2);
   // (a falling drop's streak: the light of a 2 mm drop spread over its 30–50 mm — faint)
-  const streakM = env(new THREE.MeshPhysicalMaterial({ color: 0xb4cde6, roughness: 0.04, transparent: true, opacity: 0.22, depthWrite: false }), 0.9);
-  const ND = 60, dropsI = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1), streakM, ND); dropsI.frustumCulled = false; dropsI.renderOrder = 7; room.add(dropsI);
+  const streakM = env(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, transmission: 1, ior: 1.33, thickness: 0.0015, specularIntensity: 1, transparent: true, opacity: 0.38, depthWrite: false }), 2.0);
+  const ND = 60, dropsI = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 0.45, 1, 8, 1, true), streakM, ND);   // (+y along its speed: the drop's head thick, its blur thinning behind)
+  // (each drop's head: a clear bead catching the lamp — water reads by its glint)
+  const beadM = env(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.0, transmission: 1, ior: 1.33, thickness: 0.002, specularIntensity: 1 }), 2.6);
+  const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), beadM, ND); beads.frustumCulled = false; beads.renderOrder = 7; room.add(beads); dropsI.frustumCulled = false; dropsI.renderOrder = 7; room.add(dropsI);
   const dd = []; while (dd.length < ND) { const b = 3 * Math.pow(JR(), 1.25); if (JR() > flowAt(b) / 1.0) continue; const th = V.theta + (JR() - 0.5) * 0.5;
     dd.push({ b, th, y0: BY + (JR() - 0.5) * 0.03, v0: (0.18 + 0.4 * JR()) * (0.4 + 0.6 * Math.max(0, 1 - b / 3)), r: 0.0005 + 0.0005 * JR() }); }
   const mtx = new THREE.Matrix4(), qd = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), vd = new THREE.Vector3(), pd = new THREE.Vector3(), sd = new THREE.Vector3();
@@ -364,7 +372,11 @@ export async function buildScene(ctx) {
     const pts = []; let u = 0, L = 0, prev = null; const du = 0.004;
     while (L < st.len * (0.6 + 0.4 * flow) && u < 0.5) { const p = new THREE.Vector3(o[0] + n[0] * v0 * u, o[1] - 4.9 * u * u, o[2] + n[1] * v0 * u); if (prev) L += p.distanceTo(prev); pts.push(p); prev = p; u += du; }
     if (pts.length < 3) { st.m.visible = false; continue; }
-    st.m.geometry.dispose(); st.m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0011 * (0.4 + 0.6 * flow), 8, false); } }
+    const cv = new THREE.CatmullRomCurve3(pts), TS = 40, RS = 8, g = new THREE.TubeGeometry(cv, TS, 0.0008 * (0.4 + 0.6 * flow), RS, false), gp = g.attributes.position, c = new THREE.Vector3(), q2 = new THREE.Vector3();
+    // (a thin stream is never a smooth rod: it necks and swells (Rayleigh–Plateau), more and more along it, till it breaks into the drops)
+    for (let i = 0; i <= TS; i++) { const u = i / TS; cv.getPointAt(u, c); const k = 1 + (0.15 + 0.55 * u) * Math.sin(u * 38 - tj * 40 + st.dth * 20);
+      for (let j = 0; j <= RS; j++) { const vi = i * (RS + 1) + j; q2.fromBufferAttribute(gp, vi).sub(c).multiplyScalar(k).add(c); gp.setXYZ(vi, q2.x, q2.y, q2.z); } }
+    g.computeVertexNormals(); st.m.geometry.dispose(); st.m.geometry = g; } }
   // (the rivulets down the riser's face from the split's lower lip to the floor: grow at 0,35 m/s, 1–3 mm wide, slightly flattened)
   // (water on copper reads by its gloss: a dark film with a sharp highlight, not a grey tint)
   const rivM = env(new THREE.MeshPhysicalMaterial({ color: 0x2a3a4a, roughness: 0.0, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.4, depthWrite: false }), 3.2);
@@ -381,18 +393,19 @@ export async function buildScene(ctx) {
   puddle.rotation.x = -Math.PI / 2; puddle.position.set(rx, 0.0035, z + 0.012); puddle.renderOrder = 1; room.add(puddle);
   function setJet(tj, t) {
     setStreams(tj); setRivs(tj);
-    if (tj < 0) { mist.visible = false; dropsI.visible = false; puddle.visible = false; return; }
+    if (tj < 0) { mist.visible = false; dropsI.visible = beads.visible = false; puddle.visible = false; return; }
     mist.visible = tj < 0.2; md.forEach((d, i) => { const age = tj - d.b; let a = 0; if (age > 0 && age < d.life) { a = 0.7 * (1 - age / d.life); const r0 = V.r * 1.1;
       mp[3 * i] = rx + Math.sin(d.th) * r0 + d.v[0] * age; mp[3 * i + 1] = d.y0 + d.v[1] * age - 4.9 * age * age; mp[3 * i + 2] = z + Math.cos(d.th) * r0 + d.v[2] * age; } ma[i] = a; ms[i] = d.sz; });
     mg.attributes.position.needsUpdate = mg.attributes.a.needsUpdate = mg.attributes.sz.needsUpdate = true;
     mistM.uniforms.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
-    dropsI.visible = true; let n = 0;
+    dropsI.visible = beads.visible = true; let n = 0;
     for (const d of dd) { const age = tj - d.b; if (age <= 0) continue; const n2 = [Math.sin(d.th), Math.cos(d.th)], r0 = V.r * 1.1;
       // (it leaves the stream's end: placed by its fall from the lip, its first ~60 mm hidden in the stream)
       const y = d.y0 - 4.9 * age * age; if (y < 0.004) continue; const dist = Math.hypot(d.v0 * age, d.y0 - y); if (dist < 0.05) continue;
       pd.set(rx + n2[0] * (r0 + d.v0 * age), y, z + n2[1] * (r0 + d.v0 * age)); vd.set(n2[0] * d.v0, -9.8 * age, n2[1] * d.v0); const sp = vd.length(), len = Math.min(0.014, Math.max(d.r * 2.2, sp / 30));   // (≥ 3 : 1 once it falls; capped — a faint streak)
-      vd.normalize(); qd.setFromUnitVectors(up, vd); pd.addScaledVector(vd, -len / 2); sd.set(d.r, len, d.r); mtx.compose(pd, qd, sd); dropsI.setMatrixAt(n++, mtx); if (n >= ND) break; }
-    dropsI.count = n; dropsI.instanceMatrix.needsUpdate = true;
+      vd.normalize(); qd.setFromUnitVectors(up, vd); pd.addScaledVector(vd, -len / 2); sd.set(d.r, len, d.r); mtx.compose(pd, qd, sd); dropsI.setMatrixAt(n, mtx);
+      pd.addScaledVector(vd, len / 2); sd.setScalar(d.r * 1.15); mtx.compose(pd, qd, sd); beads.setMatrixAt(n++, mtx); if (n >= ND) break; }
+    dropsI.count = beads.count = n; dropsI.instanceMatrix.needsUpdate = beads.instanceMatrix.needsUpdate = true;
     const pr = 0.012 + 0.05 * Math.sqrt(cl((tj - 0.6) / 2.5)); puddle.visible = tj > 0.6; puddle.scale.set(pr, pr, 1);
   }
 
@@ -559,7 +572,7 @@ export async function buildScene(ctx) {
     const b = S2.burst; setBurst(b.bulge, b.split); setJet(b.jet, t);
     burstMesh.visible = true;
     // the x-ray: the copper see-through, the core and the ice seen
-    const x = S2.xray; copper.transparent = x > 0.01; copper.opacity = 1 - 0.78 * x; copper.depthWrite = x < 0.5;
+    const x = S2.xray; inDark.value = x > 0.01 ? 0 : 1; copper.transparent = x > 0.01; copper.opacity = 1 - 0.78 * x; copper.depthWrite = x < 0.5;
     // (the halo by this frame's camera — apply runs before it is set)
     coreU.uX.value = x; core.visible = halo.visible = x > 0.01; haloM.uniforms.uX.value = x * cl((Math.hypot(...S2.cam.pos) - 0.9) / 1.2);
     coreU.uT.value = t;
