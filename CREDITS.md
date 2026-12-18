@@ -6,6 +6,7 @@
 
 | Файл в проекте | Ассет | Авторы | Лицензия | Источник |
 |---|---|---|---|---|
+| `assets/textures/rustic_stone_wall_02/` (1k) — каменный цоколь у продуха («Разрез», трубы) | Rustic Stone Wall 02 | Amal Kumar | CC0 | https://polyhaven.com/a/rustic_stone_wall_02 |
 | `assets/textures/gravelly_sand/` (diff 2k, nor_gl и arm 1k) — песок участка | Gravelly Sand | Dario Barresi | CC0 | https://polyhaven.com/a/gravelly_sand |
 | `assets/textures/excavated_soil_wall/` (1k) | Excavated Soil Wall | Amal Kumar | CC0 | https://polyhaven.com/a/excavated_soil_wall |
 | `assets/textures/wood_table_worn/` (1k) | Wood Table Worn | Dimitrios Savva (фото), Rico Cilliers (обработка) | CC0 | https://polyhaven.com/a/wood_table_worn |
@@ -539,6 +540,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/razrez/pipes/snow.glb` — снег у дома | Patch of Old Snow | simonspata | CC BY 4.0 | https://sketchfab.com/3d-models/d87fd353cf604345967156ee3679c5b2 |
 | `assets/models/razrez/pipes/trees.glb` — зимний лес фоном | Low Poly Winter Tree Pack | 99.Miles | CC BY 4.0 | https://sketchfab.com/3d-models/824b124215fe4e459b895c9a5ff6f5a5 |
 | `assets/models/razrez/pipes/copper.glb` — медные трубы на кронштейнах (герой) | Copper Pipe Section | pixol3d | CC BY 4.0 | https://sketchfab.com/3d-models/91807ce330af449bbd3c59b5ede8ce67 |
+| `assets/models/razrez/pipes/grille.glb` — решётка продуха в цоколе (скан, упрощён до 34 тыс. треугольников) | Rusty Ventilation Grille | superTea | CC BY 4.0 | https://sketchfab.com/3d-models/4ed403c73ba74653965d3b5f9726c3b3 |
 | `assets/models/razrez/pipes/fittings.glb` — медные фитинги, вентиль, манометр, кран | Small Modular Pipes (Copper) | Osian CG | CC BY 4.0 | https://sketchfab.com/3d-models/02a9298f15bf452993a60b155d29b532 |
 | `assets/models/razrez/pipes/gauge.glb` — манометр крупно | Pressure gauge | takeboncog | CC BY 4.0 | https://sketchfab.com/3d-models/95cf5b63b15549a2a173bb480577b6a9 |
 | `assets/models/razrez/pipes/tap.glb` — садовый кран (финал: приоткрыт) | Garden Water tap | Shahriar Shahrabi | CC BY 4.0 | https://sketchfab.com/3d-models/8ae753ddcfcc4f3a9830d6bec7925017 |
