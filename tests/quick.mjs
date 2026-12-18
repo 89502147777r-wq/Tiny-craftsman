@@ -4862,6 +4862,11 @@ if (want("2rz")) {
     const near = (k, t, d = 0.12) => E.some((e) => e[1] === k && Math.abs(e[0] - t) <= d);
     check('razrez pipes: its sounds recorded and credited; the split heard at each split (0,8 and 10,1), a whoosh before each cut, no ice crackle (ice grows in silence — the realist) but the copper clicking as it cools, the run-out gurgling (4–5 Hz), the gauge ticking while the needle climbs',
       !miss.length && near('burst', 0.8) && near('burst', 10.1) && [1.6, 2.9, 4.2, 6.8, 11.2, 16.2].every((c) => near('whoosh', c - 0.3)) && E.some((e) => e[1] === 'click' && e[0] > 4.2 && e[0] < 6.8) && !E.some((e) => e[1] === 'ice') && PIPES_SOUND.loops.some((l) => l.name === 'spray' && [0, 1, 2, 3, 4].some((k) => Math.abs(l.gain(10.3 + k * 0.022) - l.gain(10.3 + k * 0.022 + 0.111)) > 0.05)) && E.filter((e) => e[1] === 'tick' && e[0] > 6.7 && e[0] < 9.6).length >= 20, JSON.stringify({ miss }));
+    // (the owner 2026-12-18, from the viral right/wrong reels: «дзынь» on the right, «эррор» on the wrong, the draft blowing, the siphoning, the burst)
+    { const lg = (n, t) => (PIPES_SOUND.loops.find((l) => l.name === n)?.gain(t) || 0);
+      check('razrez pipes (the owner 2026-12-18): the cues — an error buzz on the trapped water (7,0) and the burst (10,1–10,4), a ding on the fix (15,0); the draft howling in the vent (4,2–6,8), the riser glugging out after each split, the pipe ringing as it bursts',
+        near('error', 7.0) && E.some((e) => e[1] === 'error' && e[0] >= 10.1 && e[0] <= 10.4) && near('ding', 15.0) && lg('howl', 5.0) > 0.2 && lg('howl', 9) === 0 && lg('glug', 1.2) > 0.1 && lg('glug', 10.5) > 0.1 && near('ring', 0.8) && near('ring', 10.1),
+        JSON.stringify({ howl: lg('howl', 5.0), glug: [lg('glug', 1.2), lg('glug', 10.5)] })); }
     // (the owner 2026-12-18: «не понравилось, как изобразил продух и замерзание — реалистично и залипательно»; the realist's round on it)
     { const o = await P.evaluate(async () => { const z = window.__rz, { stateAt } = await import('/src/razrez/pipes/film.js');
         const S43 = stateAt(4.3), S46 = stateAt(4.6), cam = stateAt(4.15).cam, at = cam.at, d = Math.hypot(cam.pos[0] - at[0], cam.pos[1] - at[1], cam.pos[2] - at[2]);

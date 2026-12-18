@@ -497,6 +497,11 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/lid-0.mp3` — дребезг крышки кастрюли («Разрез», серия 2; 0,55 с) | Pot_Lid.mp3 | schoman3 | CC0 | https://freesound.org/s/507452/ |
 | `assets/sounds/clocktick-0.mp3` — тик настенных часов («Разрез», серия 2: ускоренное время; один тик) | Kitchen Wall Clock Ticking 2 | giddster | CC0 | https://freesound.org/s/434841/ |
 | `assets/sounds/fx_snap-0.mp3` — сухой щелчок разрыва меди («Разрез», серия 3; 0,07 с от 2,075 с, затухание, ФВЧ 300 Гц) | Ice cracking | timbreknight | CC0 | https://freesound.org/people/timbreknight/sounds/342546/ |
+| `assets/sounds/fx_ding-0.mp3` — «дзынь» на правильном решении («Разрез», серия 3) | Quiz Gameshow Correct Ding 02 | craigscottuk | CC0 | https://freesound.org/people/craigscottuk/sounds/644944/ |
+| `assets/sounds/fx_error-0.mp3` — «ошибка» на неправильном (запертая вода, разрыв) | Incorrect Buzzer | Producing_RayLite | CC0 | https://freesound.org/people/Producing_RayLite/sounds/700641/ |
+| `assets/sounds/glug-0.mp3` — бульканье: стояк сифонит через трещину | drain finishing/glug | brittmosel | CC0 | https://freesound.org/people/brittmosel/sounds/529300/ |
+| `assets/sounds/windpipe-0.mp3` — вой сквозняка в канале продуха | Wind Howl 4 inch Pipe | Takkyi | CC0 | https://freesound.org/people/Takkyi/sounds/543809/ |
+| `assets/sounds/fx_pipering-0.mp3` — металлический звон трубы при разрыве (первые 1,6 с, затухание) | hit - metallic - basketball hoop pipe 01 | Anthousai | CC0 | https://freesound.org/people/Anthousai/sounds/406490/ |
 | `assets/sounds/fx_groan-0.mp3` — медь стонет под давлением («Разрез», серия 3; 3,5 с от 0,65 с) | The metal groans. Strain noise 4. | tosha73 | CC BY 4.0 | https://freesound.org/people/tosha73/sounds/885058/ |
 | `assets/sounds/spray-0.mp3` — струя воды из разрыва («Разрез», серия 3; 6 с от 1,5 с, петля) | Garden Hose Spraying Hitting Pavement | (удалённый пользователь Freesound) | CC0 | https://freesound.org/people/deleted_user_7146007/sounds/383714/ |
 | `assets/sounds/` — thud | Sound Design Elements SFX PS 0015 | AudioPapkin | CC0 | https://freesound.org/people/AudioPapkin/sounds/750941/ |
