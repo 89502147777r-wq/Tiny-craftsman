@@ -4797,6 +4797,52 @@ if (want("2rz")) {
     check('razrez vent v2 (the realist): the draft and the paper before the fast clock, the drying only under it (≥ 20 clock-min, «+N MIN» on screen), the kitchen\'s glass not dry at the end; no hiss at the gap, a sound on the paper, the ticks with the clock; the chain ≤ 35 % before the gap, full after',
       paper1 < clock0 && draft1 <= 12.7 && !dryEarly && rate <= 1 / 20 + 1e-3 && !counterOff && r.kdewEnd <= 0.9 && tick0 >= clock0 - 0.05 && !hiss && pSnd && r.b105 <= 0.35 && r.b125 >= 0.99, JSON.stringify(r)); }
   // every sound the films name (both series): in assets/sounds and credited (the accents 2026-12-17: fx_* — Freesound, real recordings)
+  // series 3 «Почему лопаются трубы» (?film=pipes, src/razrez/pipes/; docs/ideas/razrez.md «Серия 3»): its page, its scene (the models in it),
+  // the camera and the light by the same rules (the cuts skipped); the physics of the story — the plug in the cold at the vent, the burst
+  // where there is no ice (the warm part over the floor), the pressure 3 → 275 only once the plug is shut, gone at the split; the fix: the
+  // tap a crack open — 3 atm; the hook (a question from 0 s, the split by 1 s), nothing static > 2,5 s, the loop (the last frame = the first)
+  { const P = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 })).newPage(), er = [];
+    P.on('pageerror', (e) => er.push(e.message)); P.on('console', (m) => { if (m.type() === 'error') er.push(m.text()); });
+    await P.goto(`${base}razrez.html?film=pipes&offline=1&dpr=1`); await P.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
+    const v = await P.evaluate(async () => { const z = window.__rz, F = await import('/src/razrez/pipes/film.js'), { stateAt, DUR, CUTS } = F; let prev = null, prevStep = 0, maxStep = 0, maxJerk = 0, maxDay = 0;
+      for (let i = 0; i <= DUR * 30; i++) { const S = stateAt(i / 30), p = S.cam.pos, at = S.cam.at;
+        if (prev && CUTS.some((c) => c > (i - 1) / 30 - 1e-6 && c < i / 30 + 1e-6)) { prev = { p, at, day: S.day }; prevStep = 0; continue; }
+        if (prev) { const st = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]) + Math.hypot(at[0] - prev.at[0], at[1] - prev.at[1], at[2] - prev.at[2]); maxStep = Math.max(maxStep, st); maxJerk = Math.max(maxJerk, Math.abs(st - prevStep)); prevStep = st; maxDay = Math.max(maxDay, Math.abs(S.day - prev.day)); }
+        prev = { p, at, day: S.day }; }
+      z.film(1); let inScene = 0; for (const k of ['gauge', 'tap', 'sink', 'cabin']) if (z[k] && z.scene.getObjectById(z[k].id)) inScene++;
+      const V = z.V, P = (t) => stateAt(t).p;
+      // the pressure: 3 until the plug has closed (ice 1); climbing only after; 275 before the split; ≤ 1 after it; 3 in the fix
+      let early = 0, down = 0; for (let i = 0; i <= DUR * 30; i++) { const t = i / 30, S = stateAt(t); if (S.p > 3.01 && S.ice < 1 && t >= 4.2) early++; if (t > 5.7 && t < 9.5 && P(t) < P(t - 1 / 30) - 1e-6) down++; }
+      // where: the plug's ends within the vent ± 0,1 m, under the floor; the split on the riser over the floor, by the sink; the ice zone (s) not at the split
+      const plugInCold = V.plug.x0 >= V.vent.x0 - 0.1 && V.plug.x1 <= V.vent.x1 + 0.1 && V.run.y < V.joist, splitWarm = V.burst.y0 > V.floor + 0.05;
+      // (the split's place along the core: s of the riser at y 0,3 — past the plug's far end)
+      const sSplit = z.sPlug[2] - (V.riser.top - 0.3) - (V.riser.x - V.tap.x), iceClear = sSplit > z.sPlug[1] + 0.3;
+      // the burst piece: whole at 0 and in the fix; split at 1,2 and 10,5 (the copper opened ≥ 3 mm at its widest)
+      const gapAt = (t) => { z.film(t); const p = z.burstMesh.geometry.attributes.position, NA = 64, j = 28; const a = [p.getX(j * NA), p.getZ(j * NA)], b = [p.getX(j * NA + NA - 1), p.getZ(j * NA + NA - 1)]; return +(Math.hypot(a[0] - b[0], a[1] - b[1]) * 1000).toFixed(1); };
+      const gaps = [0, 1.2, 5, 10.5, 13, DUR].map(gapAt);
+      const s0 = stateAt(0), sE = stateAt(DUR), loop = Math.hypot(...sE.cam.pos.map((x, j) => x - s0.cam.pos[j])) < 1e-3 && sE.burst.split === 0 && sE.burst.jet < 0 && s0.burst.jet < 0;
+      // the hook and the pace: the question at 0 s, the split by 1 s; the events (a caption, a cut, a move's start/end, the split, the readout) ≤ 2,5 s apart
+      const ev = [...CUTS, 0, DUR]; let pv = null; for (let i = 0; i <= DUR * 30; i++) { const t = i / 30, S = stateAt(t), n = stateAt(Math.min(DUR, t + 1 / 30)), mv = Math.hypot(...S.cam.pos.map((x, j) => x - n.cam.pos[j])) + Math.hypot(...S.cam.at.map((x, j) => x - n.cam.at[j])) > 0.004;
+        const key = { mv, sp: S.burst.split > 0.5, ro: !!S.labels.readout, ...Object.fromEntries(Object.entries(S.labels).filter(([k]) => k !== 'readout').map(([k, x]) => [k, x > 0.5])) };
+        if (pv) for (const k in key) if ((key[k] && !pv[k]) || (k === 'mv' && !key[k] && pv[k])) ev.push(t); pv = key; }
+      ev.sort((a, b) => a - b); let still = 0; for (let i = 1; i < ev.length; i++) still = Math.max(still, ev[i] - ev[i - 1]);
+      let split1 = 99; for (let i = 0; i <= 60; i++) if (stateAt(i / 30).burst.split > 0.5) { split1 = i / 30; break; }
+      return { id: z.series, DUR, maxStep: +maxStep.toFixed(4), maxJerk: +maxJerk.toFixed(4), maxDay, inScene, early, down, p: [P(5), P(9.6), P(10.4), P(13)].map((x) => +x.toFixed(1)), plugInCold, splitWarm, iceClear, gaps, loop, ask: s0.labels.ask, ask2: sE.labels.ask2, split1, still: +still.toFixed(2),
+        programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
+    check('razrez pipes: its page (?film=pipes) — its scene (the gauge, the tap, the sink, the cabin), the camera ≤ 6 cm a frame, no jerk (the cuts aside), the light ≤ 5 % a frame, no errors',
+      v.id === 'pipes' && v.inScene === 4 && v.maxStep < 0.06 && v.maxJerk < 0.01 && v.maxDay <= 0.05 && !v.programs && !er.length, JSON.stringify(v) + ' ' + er.slice(0, 3).join(' | '));
+    check('razrez pipes: the physics — the plug in the cold (at the vent, under the floor), the split in the warm part with no ice; the pressure 3 until the plug shuts, only climbing then, 275 before the split, gone after it; the fix 3 atm',
+      v.plugInCold && v.splitWarm && v.iceClear && !v.early && !v.down && v.p[0] === 3 && v.p[1] === 275 && v.p[2] <= 1 && v.p[3] === 3, JSON.stringify(v));
+    check('razrez pipes: the copper whole at 0 s, in the fix and at the end; split (≥ 3 mm) at 1,2 and 10,5 s',
+      v.gaps[0] < 0.5 && v.gaps[2] < 0.5 && v.gaps[4] < 0.5 && v.gaps[5] < 0.5 && v.gaps[1] >= 3 && v.gaps[3] >= 3, JSON.stringify(v.gaps));
+    check('razrez pipes: the hook (a question from 0 s, the split by 1 s), nothing static > 2,5 s, the loop (the last frame the first, a question), 15–22 s',
+      v.DUR >= 15 && v.DUR <= 22 && v.ask > 0.5 && v.split1 <= 1 && v.still <= 2.5 && v.loop && v.ask2 > 0.5, JSON.stringify({ ask: v.ask, split1: v.split1, still: v.still, loop: v.loop, ask2: v.ask2 }));
+    const { PIPES_SOUND } = await import(path.join(root, 'src/razrez/pipes/sound.js')), cr = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8'), nm = [...new Set(Object.values(PIPES_SOUND.NAMES).flat())];
+    const miss = nm.filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')) || !cr.includes(n.replace(/-\d+$/, ''))), E = PIPES_SOUND.EVENTS;
+    const near = (k, t, d = 0.12) => E.some((e) => e[1] === k && Math.abs(e[0] - t) <= d);
+    check('razrez pipes: its sounds recorded and credited; the split heard at each split (0,8 and 10,1), a whoosh before each cut, the ice as the plug forms, the gauge ticking while the needle climbs',
+      !miss.length && near('burst', 0.8) && near('burst', 10.1) && [1.6, 4.2, 6.8, 11.2, 16.2].every((c) => near('whoosh', c - 0.3)) && near('ice', 4.45) && E.filter((e) => e[1] === 'tick' && e[0] > 6.7 && e[0] < 9.6).length >= 20, JSON.stringify({ miss }));
+    await P.close(); }
   const { WINDOWS_SOUND } = await import(path.join(root, 'src/razrez/sound.js')).catch(() => ({}));
   const names = [...new Set(Object.values(WINDOWS_SOUND?.NAMES || {}).flat())], cred = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');
   const snd = names.filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')) || !cred.includes(n.replace(/-\d+$/, '')));

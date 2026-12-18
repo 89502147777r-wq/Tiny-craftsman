@@ -31,6 +31,10 @@ export function buildLabels(camera) {
     if ((alphas.minutes ?? 0) > 0) { const fs = 3.4 * H / 100; ctx.globalAlpha = Math.min(1, alphas.minutes / 1.5); ctx.font = `800 ${fs}px ${FONT}`; ctx.textAlign = 'right';
       ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.16; ctx.strokeStyle = 'rgba(0,0,0,.8)'; const txt = `+${Math.round(alphas.minutes)} MIN`, x = W - 4 * u, y = cy + r * 1.6 + fs;
       ctx.strokeText(txt, x, y); ctx.fillStyle = '#ffd23f'; ctx.fillText(txt, x, y); ctx.globalAlpha = 1; }
+    // ---- a big readout under the moon (series 3: the gauge's «275 ATM»): {a, text, color, shake}
+    const ro = alphas.readout; if (ro && ro.a > 0.01) { const fs = 6.2 * H / 100, sh = ro.shake ? Math.sin((ro.text.length + parseInt(ro.text, 10)) * 7.3) * 0.25 * u : 0;
+      ctx.globalAlpha = ro.a; ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'right'; ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.15; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+      const x = W - 4 * u + sh, y = cy + r * 1.7 + fs; ctx.strokeText(ro.text, x, y); ctx.fillStyle = ro.color || '#fff'; ctx.fillText(ro.text, x, y); ctx.globalAlpha = 1; }
     // ---- the captions
     for (const [id, l] of L) {
       const a = alphas[id] ?? 0; if (a < 0.01) continue;

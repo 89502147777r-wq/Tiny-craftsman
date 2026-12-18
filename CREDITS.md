@@ -495,6 +495,10 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/boil-0.mp3` — кастрюля кипит («Разрез», серия 2; 10 с из середины, моно, нормализовано) | Water Boiling in a Pot | RyanKingArt | CC0 | https://freesound.org/s/843352/ |
 | `assets/sounds/lid-0.mp3` — дребезг крышки кастрюли («Разрез», серия 2; 0,55 с) | Pot_Lid.mp3 | schoman3 | CC0 | https://freesound.org/s/507452/ |
 | `assets/sounds/clocktick-0.mp3` — тик настенных часов («Разрез», серия 2: ускоренное время; один тик) | Kitchen Wall Clock Ticking 2 | giddster | CC0 | https://freesound.org/s/434841/ |
+| `assets/sounds/fx_icecrack-0.mp3` — лёд трещит, пробка растёт («Разрез», серия 3; 3 с от 2,0 с, моно, пик −3 дБ) | Ice cracking | timbreknight | CC0 | https://freesound.org/people/timbreknight/sounds/342546/ |
+| `assets/sounds/fx_groan-0.mp3` — медь стонет под давлением («Разрез», серия 3; 3,5 с от 0,65 с) | The metal groans. Strain noise 4. | tosha73 | CC BY 4.0 | https://freesound.org/people/tosha73/sounds/885058/ |
+| `assets/sounds/fx_burst-0.mp3` — разрыв трубы («Разрез», серия 3; целиком) | 20061111AirHoseDisconnect1.wav | daveincamas | CC BY 4.0 | https://freesound.org/people/daveincamas/sounds/25578/ |
+| `assets/sounds/spray-0.mp3` — струя воды из разрыва («Разрез», серия 3; 6 с от 1,5 с, петля) | Garden Hose Spraying Hitting Pavement | (удалённый пользователь Freesound) | CC0 | https://freesound.org/people/deleted_user_7146007/sounds/383714/ |
 | `assets/sounds/` — thud | Sound Design Elements SFX PS 0015 | AudioPapkin | CC0 | https://freesound.org/people/AudioPapkin/sounds/750941/ |
 | `assets/sounds/` — wire | 230104-018_normalized_and_low_pass_twist_wire.wav | mmmtoop | CC0 | https://freesound.org/people/mmmtoop/sounds/674023/ |
 | `assets/sounds/` — pipe | Metal pipe drop | gamer500 | CC0 | https://freesound.org/people/gamer500/sounds/680841/ |

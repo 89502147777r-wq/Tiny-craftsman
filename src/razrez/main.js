@@ -7,10 +7,11 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // «Разрез: потеют окна» (docs/ideas/razrez.md, docs/films.md «Формат «Разрез»») — a scene of its own, not the building site: the room's
 // corner with the window, winter outside (Poly Haven snowy_park_01, CC0; at night a street lamp's light), one film (film.js) recorded
 // by its button into an mp4 (record.js). window.__rz — for the tests and the offline frames: set the film's time, read the state.
-// The series: ?film=vent — «Не тянет вытяжка» (src/razrez/vent/), else «Потеют окна» (windowsScene.js); each gives its scene, its film
+// The series: ?film=vent — «Не тянет вытяжка» (src/razrez/vent/), ?film=pipes — «Почему лопаются трубы» (src/razrez/pipes/), else «Потеют окна» (windowsScene.js); each gives its scene, its film
 // (DUR, stateAt) and its sounds — this file is the shell they share (the renderer, the light, the panorama, the snow, the HUD, the record).
 const q = new URLSearchParams(location.search);
-const SER = await import(q.get('film') === 'vent' ? './vent/scene.js' : './windowsScene.js'), { stateAt, DUR } = SER.series;
+const FILMS = { vent: './vent/scene.js', pipes: './pipes/scene.js' };   // (?film=… → its scene; none — «Потеют окна»)
+const SER = await import(FILMS[q.get('film')] || './windowsScene.js'), { stateAt, DUR } = SER.series;
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(+(q.get('dpr') || devicePixelRatio), 2));
@@ -130,10 +131,12 @@ async function boot() {
   resize();
   document.getElementById('rz-load').remove();
   // the film at t: the light, the camera, the dew, the stains, the arrows, the grille, the captions and the sun / moon over it
+  // (a series may draw the frame itself — series 3's depth of field)
+  const draw = () => (world.render ? world.render() : renderer.render(scene, camera));
   const film = (t, ctx, w, h) => { const S = stateAt(t); state.t = t; state.film = S; setLight(S.day);
     snow.step(t); world.apply(S, t);
-    if (ctx) { setCam(S.cam, w / h); renderer.render(scene, camera); ctx.drawImage(renderer.domElement, 0, 0, w, h); labels.draw(ctx, w, h, S.labels, S.day); return; }
-    setCam(S.cam, view.w / view.h); renderer.render(scene, camera);
+    if (ctx) { setCam(S.cam, w / h); draw(); ctx.drawImage(renderer.domElement, 0, 0, w, h); labels.draw(ctx, w, h, S.labels, S.day); return; }
+    setCam(S.cam, view.w / view.h); draw();
     hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.clearRect(0, 0, hud.width, hud.height); labels.draw(hctx, hud.width, hud.height, S.labels, S.day); };
   window.__rz = { film, ready: true, state, setLight, snow, labels, camera, scene, renderer, DUR, series: SER.series.id, ...world.expose };
   if (q.get('offline')) { document.getElementById('rz-ui').hidden = true; return; }
