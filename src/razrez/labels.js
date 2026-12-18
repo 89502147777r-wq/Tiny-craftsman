@@ -25,7 +25,7 @@ export function buildLabels(camera, { brand = false } = {}) {
   // (brand: our font and colours — await loadBrandFont() before the first frame)
   const FH = brand ? '"TC Caption Heavy"' : FONT, FB = brand ? '"TC Caption Bold"' : FONT;
   const PAL = brand ? Object.fromEntries(Object.entries(COLORS).map(([k]) => [k, BRAND_COLORS[BRAND_OF[k]] || COLORS[k]]).concat(Object.entries(BRAND_COLORS))) : COLORS;
-  const L = new Map();
+  const L = new Map(); const bends = {};
   // add(id, { at: [x,y,z], x: 0.06 (of the width), right, dy (of the height, from the anchor), title, sub, color })
   const add = (id, o) => L.set(id, { o, at: new THREE.Vector3(...o.at) });
   const v = new THREE.Vector3();
@@ -95,18 +95,31 @@ export function buildLabels(camera, { brand = false } = {}) {
       ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 0.9 * u; ctx.shadowOffsetY = 0.2 * u;
       ctx.textAlign = l.o.right ? 'right' : 'left'; ctx.textBaseline = 'alphabetic';
       ctx.font = `800 ${ts}px ${FH}`; ctx.fillStyle = PAL[l.o.color] || l.o.color || '#fff';
-      const title = l.o.title.toUpperCase(); if (brand && isFigure(title)) onTile(ctx, title, tx, ty, ts, ctx.fillStyle, l.o.right); else ctx.fillText(title, tx, ty);
-      const tw = ctx.measureText(title).width; let bottom = ty, w = tw;
-      if (brand) {   // (the owner 2026-12-18: a broken leader from the house-pin, the title standing on its shelf, the sub under it)
-        const fig = isFigure(title), sy = ty + (fig ? 0.34 : 0.22) * ts, s = 6.5 * u * k, col = PAL[l.o.color] || l.o.color || BRAND_COLORS.fact;
-        ctx.font = `600 ${ss}px ${FB}`; const sw = l.o.sub ? ctx.measureText(l.o.sub).width : 0; w = Math.max(tw + (fig ? 0.56 * ts : 0), sw);
-        if (l.o.sub) { ctx.fillStyle = '#fff'; ctx.fillText(l.o.sub, tx, sy + ss * 1.15); }
-        const x0 = l.o.right ? tx - w : tx - (fig ? 0.28 * ts : 0), x1 = x0 + w + (fig && l.o.right ? 0.28 * ts : 0), toR = px > (x0 + x1) / 2;
-        const ex = toR ? x1 + 0.8 * u : x0 - 0.8 * u, hx = px, hy = py - 1.5 * s;
+      const title = l.o.title.toUpperCase();
+      if (brand) {   // (the owner 2026-12-18: a broken leader from the house-pin, the title on its shelf, the sub under it; the bend ALWAYS
+        // obtuse — the slant goes on outward from the shelf's end, never back under the text: the text moves aside if the pin is under it)
+        const fig = isFigure(title), pad = fig ? 0.28 * ts : 0, sy = ty + (fig ? 0.34 : 0.22) * ts, s = 6.5 * u * k, col = ctx.fillStyle;
+        const tw = ctx.measureText(title).width; ctx.font = `600 ${ss}px ${FB}`; const sw = l.o.sub ? ctx.measureText(l.o.sub).width : 0;
+        const w = Math.max(tw + 2 * pad, sw), hx = px, hy = py - 1.5 * s, g = 0.8 * u, m = Math.max(3 * u, 0.6 * Math.abs(hy - sy)), lo = 2 * u, hi = W - 2 * u;
+        let x0 = l.o.right ? tx - w + pad : tx - pad;                  // (the block as placed: x0 … x0 + w)
+        const okR = x0 + w + g + m <= hx, okL = x0 - g - m >= hx;   // (the pin clear of the block, the bend obtuse, as placed)
+        if (!okR && !okL) {   // (aside: m as wanted where it fits, steeper where the screen is short — down to 110° at the bend)
+          const mMin = 0.36 * Math.abs(hy - sy), roomR = Math.min(m, hi - w - g - hx), roomL = Math.min(m, hx - g - w - lo), rightFirst = x0 + w / 2 > hx;
+          const right = rightFirst ? (roomR >= mMin || roomR >= roomL) : !(roomL >= mMin || roomL >= roomR);
+          x0 = right ? hx + g + roomR : hx - g - roomL - w;
+        }
+        const toR = hx > x0 + w / 2, ex = toR ? x0 + w + g : x0 - g;
+        ctx.textAlign = 'left'; ctx.font = `800 ${ts}px ${FH}`; ctx.fillStyle = col;
+        if (fig) onTile(ctx, title, x0 + pad, ty, ts, col, false); else ctx.fillText(title, x0, ty);
+        if (l.o.sub) { ctx.font = `600 ${ss}px ${FB}`; ctx.fillStyle = '#fff'; ctx.fillText(l.o.sub, x0, sy + ss * 1.15); }
         ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.6, 0.45 * u); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath(); ctx.moveTo(toR ? x0 : x1, sy); ctx.lineTo(ex, sy); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(toR ? x0 : x0 + w, sy); ctx.lineTo(ex, sy); ctx.lineTo(hx, hy); ctx.stroke();
+        const v1x = (toR ? x0 : x0 + w) - ex, v2x = hx - ex, v2y = hy - sy;   // (the bend's angle, for the test)
+        bends[id] = Math.acos((v1x * v2x) / (Math.abs(v1x) * Math.hypot(v2x, v2y) || 1)) * 180 / Math.PI;
         housePin(ctx, px, py, s, col); ctx.shadowOffsetY = 0; continue;
       }
+      ctx.fillText(title, tx, ty);
+      const tw = ctx.measureText(title).width; let bottom = ty, w = tw;
       if (l.o.sub) { ctx.font = `600 ${ss}px ${FB}`; ctx.fillStyle = '#fff'; ctx.fillText(l.o.sub, tx, ty + ss * 1.3); w = Math.max(w, ctx.measureText(l.o.sub).width); bottom = ty + ss * 1.3; }
       // the leader: from beside the text toward the dot on the thing
       const ex = l.o.right ? tx - w - 0.8 * u : tx + w + 0.8 * u, ey = bottom - ss * 0.35;
@@ -117,5 +130,5 @@ export function buildLabels(camera, { brand = false } = {}) {
     }
     ctx.restore();
   }
-  return { add, draw, labels: L };
+  return { add, draw, labels: L, bends };
 }
