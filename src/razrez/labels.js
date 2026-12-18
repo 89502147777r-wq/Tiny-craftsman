@@ -97,13 +97,22 @@ export function buildLabels(camera, { brand = false } = {}) {
       ctx.font = `800 ${ts}px ${FH}`; ctx.fillStyle = PAL[l.o.color] || l.o.color || '#fff';
       const title = l.o.title.toUpperCase(); if (brand && isFigure(title)) onTile(ctx, title, tx, ty, ts, ctx.fillStyle, l.o.right); else ctx.fillText(title, tx, ty);
       const tw = ctx.measureText(title).width; let bottom = ty, w = tw;
+      if (brand) {   // (the owner 2026-12-18: a broken leader from the house-pin, the title standing on its shelf, the sub under it)
+        const fig = isFigure(title), sy = ty + (fig ? 0.34 : 0.22) * ts, s = 6.5 * u * k, col = PAL[l.o.color] || l.o.color || BRAND_COLORS.fact;
+        ctx.font = `600 ${ss}px ${FB}`; const sw = l.o.sub ? ctx.measureText(l.o.sub).width : 0; w = Math.max(tw + (fig ? 0.56 * ts : 0), sw);
+        if (l.o.sub) { ctx.fillStyle = '#fff'; ctx.fillText(l.o.sub, tx, sy + ss * 1.15); }
+        const x0 = l.o.right ? tx - w : tx - (fig ? 0.28 * ts : 0), x1 = x0 + w + (fig && l.o.right ? 0.28 * ts : 0), toR = px > (x0 + x1) / 2;
+        const ex = toR ? x1 + 0.8 * u : x0 - 0.8 * u, hx = px, hy = py - 1.5 * s;
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.6, 0.45 * u); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(toR ? x0 : x1, sy); ctx.lineTo(ex, sy); ctx.lineTo(hx, hy); ctx.stroke();
+        housePin(ctx, px, py, s, col); ctx.shadowOffsetY = 0; continue;
+      }
       if (l.o.sub) { ctx.font = `600 ${ss}px ${FB}`; ctx.fillStyle = '#fff'; ctx.fillText(l.o.sub, tx, ty + ss * 1.3); w = Math.max(w, ctx.measureText(l.o.sub).width); bottom = ty + ss * 1.3; }
       // the leader: from beside the text toward the dot on the thing
       const ex = l.o.right ? tx - w - 0.8 * u : tx + w + 0.8 * u, ey = bottom - ss * 0.35;
-      if (brand) housePin(ctx, px, py, 6.5 * u * k, PAL[l.o.color] || l.o.color || BRAND_COLORS.fact);
-      else { ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.4, 0.38 * u); ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(px, py); ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, Math.max(2.5, 0.8 * u), 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.4, 0.38 * u); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(px, py); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, Math.max(2.5, 0.8 * u), 0, Math.PI * 2); ctx.fill();
       ctx.shadowOffsetY = 0;
     }
     ctx.restore();
