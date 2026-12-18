@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }</script></head>
+<body style="margin:0;background:#222"><canvas id="c" width="400" height="400"></canvas><script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { HDRLoader as RGBELoader } from 'three/addons/loaders/HDRLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x3a3f46);
+const env = await new RGBELoader().loadAsync('/assets/hdri/snowy_park_01_1k.hdr'); env.mapping = THREE.EquirectangularReflectionMapping; scene.environment = env;
+scene.add(new THREE.DirectionalLight(0xffffff, 1.5).translateX(2).translateY(4).translateZ(3));
+const cam = new THREE.PerspectiveCamera(35, 1, 0.001, 1000); let cur = null;
+window.show = async (url) => { if (cur) scene.remove(cur); const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url); cur = g.scene; scene.add(cur);
+  const b = new THREE.Box3().setFromObject(cur), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();
+  cam.position.copy(c).add(new THREE.Vector3(0.75, 0.55, 1).normalize().multiplyScalar(s * 1.25)); cam.lookAt(c); cam.near = s / 100; cam.far = s * 10; cam.updateProjectionMatrix(); r.render(scene, cam); return s; };
+window.ready = true;
+</script></body></html>

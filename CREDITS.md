@@ -527,3 +527,18 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/` — fabric | crumple plastic | florianreichelt | CC0 | https://freesound.org/people/florianreichelt/sounds/447396/ |
 | `assets/sounds/` — cord | Rope Tightening.wav | EugeneEverett | CC0 | https://freesound.org/people/EugeneEverett/sounds/596513/ |
 | `assets/sounds/` — water_pour | pouring water on grass - 1 | FOSSarts | CC0 | https://freesound.org/people/FOSSarts/sounds/763461/ |
+
+## «Разрез», серия 3 «Почему лопаются трубы» (Sketchfab; масштаб к реальному, текстуры webp, meshopt)
+
+| Файл в проекте | Модель | Автор | Лицензия | Источник |
+|---|---|---|---|---|
+| `assets/models/razrez/pipes/cabin.glb` — дача в снегу (общий план) | Log Cabin Dollhouse | Michaela Blanchfield | CC BY 4.0 | https://sketchfab.com/3d-models/a619c05d0c3649258e635d9b0058a559 |
+| `assets/models/razrez/pipes/snow.glb` — снег у дома | Patch of Old Snow | simonspata | CC BY 4.0 | https://sketchfab.com/3d-models/d87fd353cf604345967156ee3679c5b2 |
+| `assets/models/razrez/pipes/trees.glb` — зимний лес фоном | Low Poly Winter Tree Pack | 99.Miles | CC BY 4.0 | https://sketchfab.com/3d-models/824b124215fe4e459b895c9a5ff6f5a5 |
+| `assets/models/razrez/pipes/copper.glb` — медные трубы на кронштейнах (герой) | Copper Pipe Section | pixol3d | CC BY 4.0 | https://sketchfab.com/3d-models/91807ce330af449bbd3c59b5ede8ce67 |
+| `assets/models/razrez/pipes/fittings.glb` — медные фитинги, вентиль, манометр, кран | Small Modular Pipes (Copper) | Osian CG | CC BY 4.0 | https://sketchfab.com/3d-models/02a9298f15bf452993a60b155d29b532 |
+| `assets/models/razrez/pipes/gauge.glb` — манометр крупно | Pressure gauge | takeboncog | CC BY 4.0 | https://sketchfab.com/3d-models/95cf5b63b15549a2a173bb480577b6a9 |
+| `assets/models/razrez/pipes/tap.glb` — садовый кран (финал: приоткрыт) | Garden Water tap | Shahriar Shahrabi | CC BY 4.0 | https://sketchfab.com/3d-models/8ae753ddcfcc4f3a9830d6bec7925017 |
+| `assets/models/razrez/pipes/icicle.glb` — сосульки | Icicle 01 | Elin | CC BY 4.0 | https://sketchfab.com/3d-models/2dc75ae22f1c4d11abbfd32819312a12 |
+| `assets/models/razrez/pipes/pe.glb` — ПНД-фитинги (современная дача) | PE / HDPE / PID / Plastic Water Supply Pipe | YouniqueĪdeaStudio | CC BY 4.0 | https://sketchfab.com/3d-models/85372e7a047b4753859f1c626b83a731 |
+| `assets/models/razrez/pipes/sink.glb` — железная раковина с сифоном в подполе | Filthy Metal Sink - 4096px² | Mark Peters | CC BY 4.0 | https://sketchfab.com/3d-models/dcd2b91f54014e95bd488e12f0d54d61 |
