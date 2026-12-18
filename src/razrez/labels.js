@@ -34,7 +34,10 @@ export function buildLabels(camera) {
     // ---- a big readout under the moon (series 3: the gauge's «275 ATM»): {a, text, color, shake}
     const ro = alphas.readout; if (ro && ro.a > 0.01) { const fs = 6.2 * H / 100, sh = ro.shake ? Math.sin((ro.text.length + parseInt(ro.text, 10)) * 7.3) * 0.25 * u : 0;
       ctx.globalAlpha = ro.a; ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'right'; ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.15; ctx.strokeStyle = 'rgba(0,0,0,.85)';
-      const x = W - 4 * u + sh, y = cy + r * 1.7 + fs; ctx.strokeText(ro.text, x, y); ctx.fillStyle = ro.color || '#fff'; ctx.fillText(ro.text, x, y); ctx.globalAlpha = 1; }
+      const x = W - 4 * u + sh, y = cy + r * 1.7 + fs; ctx.strokeText(ro.text, x, y); ctx.fillStyle = ro.color || '#fff'; ctx.fillText(ro.text, x, y);
+      // (smaller lines under it: {sub: [..]} — the psi, the fast clock)
+      (ro.sub || []).forEach((s, i) => { const f2 = fs * 0.5; ctx.font = `800 ${f2}px ${FONT}`; ctx.lineWidth = f2 * 0.15; const y2 = y + fs * 0.25 + f2 * 1.25 * (i + 1); ctx.strokeText(s, W - 4 * u, y2); ctx.fillStyle = '#fff'; ctx.fillText(s, W - 4 * u, y2); });
+      ctx.globalAlpha = 1; }
     // ---- the captions
     for (const [id, l] of L) {
       const a = alphas[id] ?? 0; if (a < 0.01) continue;

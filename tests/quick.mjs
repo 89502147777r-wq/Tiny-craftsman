@@ -4816,7 +4816,7 @@ if (want("2rz")) {
       // where: the plug's ends within the vent ± 0,1 m, under the floor; the split on the riser over the floor, by the sink; the ice zone (s) not at the split
       const plugInCold = V.plug.x0 >= V.vent.x0 - 0.1 && V.plug.x1 <= V.vent.x1 + 0.1 && V.run.y < V.joist, splitWarm = V.burst.y0 > V.floor + 0.05;
       // (the split's place along the core: s of the riser at y 0,3 — past the plug's far end)
-      const sSplit = z.sPlug[2] - (V.riser.top - 0.3) - (V.riser.x - V.tap.x), iceClear = sSplit > z.sPlug[1] + 0.3;
+      const sSplit = z.sPlug[2] - (V.riser.top - 0.3) - (V.riser.x - V.tap.x), iceClear = sSplit > z.sAt(Math.max(...[5.7, 8, 10.1].map((t) => F.plugAt(t)[1]))) + 0.3;
       // the burst piece: whole at 0 and in the fix; split at 1,2 and 10,5 (the copper opened ≥ 3 mm at its widest)
       const gapAt = (t) => { z.film(t); const p = z.burstMesh.geometry.attributes.position, NA = 64, j = 28; const a = [p.getX(j * NA), p.getZ(j * NA)], b = [p.getX(j * NA + NA - 1), p.getZ(j * NA + NA - 1)]; return +(Math.hypot(a[0] - b[0], a[1] - b[1]) * 1000).toFixed(1); };
       const gaps = [0, 1.2, 5, 10.5, 13, DUR].map(gapAt);
@@ -4827,12 +4827,32 @@ if (want("2rz")) {
         if (pv) for (const k in key) if ((key[k] && !pv[k]) || (k === 'mv' && !key[k] && pv[k])) ev.push(t); pv = key; }
       ev.sort((a, b) => a - b); let still = 0; for (let i = 1; i < ev.length; i++) still = Math.max(still, ev[i] - ev[i - 1]);
       let split1 = 99; for (let i = 0; i <= 60; i++) if (stateAt(i / 30).burst.split > 0.5) { split1 = i / 30; break; }
-      return { id: z.series, DUR, maxStep: +maxStep.toFixed(4), maxJerk: +maxJerk.toFixed(4), maxDay, inScene, early, down, p: [P(5), P(9.6), P(10.4), P(13)].map((x) => +x.toFixed(1)), plugInCold, splitWarm, iceClear, gaps, loop, ask: s0.labels.ask, ask2: sE.labels.ask2, split1, still: +still.toFixed(2),
+      // the realist 2026-12-18: the plug lengthens while the needle climbs (0,30 m at 5,7 → ≥ 0,6 at 10,1, its tap end ≥ 3 × its vent end); the ice
+      // no fatter than the water (no push along the normal); the climb nearly linear then a shelf (dp/dt 6–7 s ≥ 8–9 s), the bulge only at
+      // p ≥ 230; the clock on screen 4,4–10,0; the split ≤ 6 mm, its lips drawn, the bulge ≤ 15 %; the drops streaks ≥ 3 : 1; the puddle at
+      // the riser's foot (≤ 2 cm), longer along the boards (≥ 1,5); most water clinging (≥ 60 %); the vent shut before the insulation, the
+      // insulation ≥ 13 mm, no ice at 16,1; a drop Ø 4,4–5; the inlet's valve and drain there; ≤ 2 windows lit; the gauge's own needle cut
+      const L = (t) => { const q = F.plugAt(t); return q ? q[1] - q[0] : 0; }, g0 = F.plugAt(5.7), g1 = F.plugAt(10.1);
+      const dp = (a, b) => (P(b) - P(a)) / (b - a); let bulgeLow = 0; for (let i = 0; i <= DUR * 30; i++) { const S = stateAt(i / 30); if (S.burst.bulge > 0.05 && S.burst.split === 0 && i / 30 > 5 && S.p < 230) bulgeLow++; }
+      let clockMiss = 0; for (let t = 4.45; t <= 10.0; t += 0.1) { const ro = stateAt(t).labels.readout; if (!ro || !(ro.sub || []).some((x) => /AM$/.test(x))) clockMiss++; }
+      z.film(10.09); let rMax = 0; { const p = z.burstMesh.geometry.attributes.position; for (let i = 0; i < p.count; i++) rMax = Math.max(rMax, Math.hypot(p.getX(i) - V.riser.x, p.getZ(i) - V.z)); }
+      let ratio = 99, nStreak = 0; for (const t of [10.5, 10.8, 11.1]) { z.film(t); const m = new (z.face.matrix.constructor)(), pos = z.face.position.clone(), q = z.face.quaternion.clone(), sc = z.face.scale.clone(); for (let i = 0; i < z.dropsI.count; i++) { z.dropsI.getMatrixAt(i, m); m.decompose(pos, q, sc); ratio = Math.min(ratio, sc.y / (2 * sc.x)); nStreak++; } }
+      const lipsOn = z.lips.visible && z.lips.geometry.attributes.position.array.some((x) => x !== 0);
+      z.film(11.0); z.puddle.geometry.computeBoundingBox(); const bb = z.puddle.geometry.boundingBox, pAsp = (bb.max.x - bb.min.x) / (bb.max.y - bb.min.y), pOff = Math.hypot(z.puddle.position.x - V.riser.x, z.puddle.position.z - V.z);
+      let vent0 = 99, ins0 = 99; for (let i = 11.2 * 30; i < 16.2 * 30; i++) { const S = stateAt(i / 30); if (S.ventShut > 0 && vent0 > 90) vent0 = i / 30; if (S.insul > 0 && ins0 > 90) ins0 = i / 30; }
+      const real = { L57: +L(5.7).toFixed(3), L101: +L(10.1).toFixed(3), grow: +((g1[1] - g0[1]) / Math.max(1e-6, g0[0] - g1[0])).toFixed(1), push: /normal\s*\*/.test(z.core.material.vertexShader),
+        dp67: +dp(6, 7).toFixed(1), dp89: +dp(8, 9).toFixed(1), bulgeLow, clockMiss, gapMax: 0, rMax: +(rMax / V.r).toFixed(3), lipsOn, ratio: +ratio.toFixed(1), nStreak, pAsp: +pAsp.toFixed(2), pOff: +pOff.toFixed(3), cling: z.live.cling,
+        vent0, ins0, IR: +((z.IR - V.r) * 1000).toFixed(1), ice161: !!stateAt(16.1).plug, drop: +(z.drops[0].geometry.parameters.radius * 2000).toFixed(1), inlet: !!z.inlet && z.inlet.children.length >= 5, lit: z.lit.length, dialCut: z.dial.cut || 0 };
+      real.gapMax = Math.max(...[10.3, 10.5, 10.8, 1.0, 1.3].map(gapAt));
+      return { id: z.series, DUR, maxStep: +maxStep.toFixed(4), maxJerk: +maxJerk.toFixed(4), maxDay, inScene, early, down, p: [P(5), P(10.09), P(10.4), P(13)].map((x) => +x.toFixed(1)), plugInCold, splitWarm, iceClear, gaps, loop, ask: s0.labels.ask, ask2: sE.labels.ask2, split1, still: +still.toFixed(2), real,
         programs: z.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length }; });
     check('razrez pipes: its page (?film=pipes) — its scene (the gauge, the tap, the sink, the cabin), the camera ≤ 6 cm a frame, no jerk (the cuts aside), the light ≤ 5 % a frame, no errors',
       v.id === 'pipes' && v.inScene === 4 && v.maxStep < 0.06 && v.maxJerk < 0.01 && v.maxDay <= 0.05 && !v.programs && !er.length, JSON.stringify(v) + ' ' + er.slice(0, 3).join(' | '));
-    check('razrez pipes: the physics — the plug in the cold (at the vent, under the floor), the split in the warm part with no ice; the pressure 3 until the plug shuts, only climbing then, 275 before the split, gone after it; the fix 3 atm',
+    check('razrez pipes: the physics — the plug in the cold (at the vent, under the floor), the split in the warm part with no ice; the pressure 3 until the plug shuts, only climbing then, 275 just before the split, gone after it; the fix 3 atm',
       v.plugInCold && v.splitWarm && v.iceClear && !v.early && !v.down && v.p[0] === 3 && v.p[1] === 275 && v.p[2] <= 1 && v.p[3] === 3, JSON.stringify(v));
+    { const r = v.real; check('razrez pipes (the realist 2026-12-18): the plug grows while the needle climbs (0,30 → ≥ 0,6 m, toward the tap), the ice no fatter than the water; the climb linear then a shelf, the bulge at ≥ 230 atm; the clock on screen; the split ≤ 6 mm with its lips drawn, the bulge ≤ 15 %; the drops streaks ≥ 3 : 1; the puddle at the riser (≤ 2 cm), longer along the boards; ≥ 60 % clinging; the vent shut before the insulation (≥ 13 mm), no ice at the end; a drop Ø 4,4–5; the inlet valve and drain; ≤ 2 windows lit; the gauge\'s own needle cut',
+      Math.abs(r.L57 - 0.3) <= 0.02 && r.L101 >= 0.6 && r.grow >= 3 && !r.push && r.dp67 >= r.dp89 && !r.bulgeLow && !r.clockMiss && r.gapMax <= 6 && r.gapMax >= 3 && r.lipsOn && r.rMax <= 1.15 && r.ratio >= 3 && r.nStreak > 5
+        && r.pOff <= 0.02 && r.pAsp >= 1.5 && r.cling >= 0.6 && r.vent0 < r.ins0 && r.IR >= 13 && !r.ice161 && r.drop >= 4.4 && r.drop <= 5 && r.inlet && r.lit <= 2 && r.dialCut > 0, JSON.stringify(r)); }
     check('razrez pipes: the copper whole at 0 s, in the fix and at the end; split (≥ 3 mm) at 1,2 and 10,5 s',
       v.gaps[0] < 0.5 && v.gaps[2] < 0.5 && v.gaps[4] < 0.5 && v.gaps[5] < 0.5 && v.gaps[1] >= 3 && v.gaps[3] >= 3, JSON.stringify(v.gaps));
     check('razrez pipes: the hook (a question from 0 s, the split by 1 s), nothing static > 2,5 s, the loop (the last frame the first, a question), 15–22 s',
@@ -4840,8 +4860,8 @@ if (want("2rz")) {
     const { PIPES_SOUND } = await import(path.join(root, 'src/razrez/pipes/sound.js')), cr = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8'), nm = [...new Set(Object.values(PIPES_SOUND.NAMES).flat())];
     const miss = nm.filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')) || !cr.includes(n.replace(/-\d+$/, ''))), E = PIPES_SOUND.EVENTS;
     const near = (k, t, d = 0.12) => E.some((e) => e[1] === k && Math.abs(e[0] - t) <= d);
-    check('razrez pipes: its sounds recorded and credited; the split heard at each split (0,8 and 10,1), a whoosh before each cut, the ice as the plug forms, the gauge ticking while the needle climbs',
-      !miss.length && near('burst', 0.8) && near('burst', 10.1) && [1.6, 4.2, 6.8, 11.2, 16.2].every((c) => near('whoosh', c - 0.3)) && near('ice', 4.45) && E.filter((e) => e[1] === 'tick' && e[0] > 6.7 && e[0] < 9.6).length >= 20, JSON.stringify({ miss }));
+    check('razrez pipes: its sounds recorded and credited; the split heard at each split (0,8 and 10,1), a whoosh before each cut, no ice crackle (ice grows in silence — the realist) but the copper clicking as it cools, the run-out gurgling (4–5 Hz), the gauge ticking while the needle climbs',
+      !miss.length && near('burst', 0.8) && near('burst', 10.1) && [1.6, 2.9, 4.2, 6.8, 11.2, 16.2].every((c) => near('whoosh', c - 0.3)) && E.some((e) => e[1] === 'click' && e[0] > 4.2 && e[0] < 6.8) && !E.some((e) => e[1] === 'ice') && PIPES_SOUND.loops.some((l) => l.name === 'spray' && [0, 1, 2, 3, 4].some((k) => Math.abs(l.gain(10.3 + k * 0.022) - l.gain(10.3 + k * 0.022 + 0.111)) > 0.05)) && E.filter((e) => e[1] === 'tick' && e[0] > 6.7 && e[0] < 9.6).length >= 20, JSON.stringify({ miss }));
     await P.close(); }
   const { WINDOWS_SOUND } = await import(path.join(root, 'src/razrez/sound.js')).catch(() => ({}));
   const names = [...new Set(Object.values(WINDOWS_SOUND?.NAMES || {}).flat())], cred = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');

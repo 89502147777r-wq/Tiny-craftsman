@@ -61,6 +61,6 @@ export async function renderSound(rate = 48000, spec = WINDOWS_SOUND) {
   if (buf.wind) wind(oc, oc.destination, buf.wind[0], 0, spec.wind);
   spec.EVENTS.forEach(([x, k, g, r], i) => play(oc, oc.destination, pick(buf[k], i), x, g, r));
   for (const L of spec.loops || []) { const s = oc.createBufferSource(); s.buffer = buf[L.name][0]; s.loop = true; const g = oc.createGain();
-    for (let t = 0; t <= spec.DUR; t += 0.05) g.gain.setValueAtTime(L.gain(t), t); s.connect(g).connect(oc.destination); s.start(0); }
+    for (let t = 0; t <= spec.DUR; t += 0.02) g.gain.setValueAtTime(L.gain(t), t); s.connect(g).connect(oc.destination); s.start(0); }
   return oc.startRendering();
 }
