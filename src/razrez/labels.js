@@ -8,8 +8,23 @@ export const COLORS = { hot: '#ff4b33', warm: '#ff9a3c', cool: '#ffd27a', cooled
 // the letters' heights (of the frame's height): the breakdowns' captions are 4,5–6,5 % (ours were 2,6–3,2 % — too small on a phone)
 export const SIZE = { title: 0.05, sub: 0.027, question: 0.046 };
 const FONT = '-apple-system, "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif';
+// our own caption font (the owner 2026-12-18: «шрифт будет наш, цвета — по ситуации»; for the films from series 4 on — series 1–3 are
+// published and stay as they are): assets/fonts/TinyCraftsmanCaption-*.ttf (scripts/font-build-caption.py), Latin capitals only.
+// One font; the colour says the situation: danger / a mistake — the logo's red, cold / ice — ice blue, right / the fix — green, warm — amber,
+// a fact or a figure — white. The old colour names map onto these.
+export const BRAND_COLORS = { danger: '#ce181e', cold: '#78c4ff', good: '#34c454', warm: '#ffb048', fact: '#fafaf8' };
+const BRAND_OF = { hot: 'danger', bad: 'danger', warm: 'warm', cool: 'warm', cooled: 'cold', cold: 'cold', white: 'fact', good: 'good' };
+let brandFont = null;
+export function loadBrandFont() {
+  if (!brandFont) brandFont = Promise.all([['TC Caption Heavy', 'Heavy'], ['TC Caption Bold', 'Bold']].map(([fam, w]) =>
+    new FontFace(fam, `url(${new URL(`../../assets/fonts/TinyCraftsmanCaption-${w}.ttf`, import.meta.url)})`).load().then((f) => { document.fonts.add(f); return f; })));
+  return brandFont;
+}
 
-export function buildLabels(camera) {
+export function buildLabels(camera, { brand = false } = {}) {
+  // (brand: our font and colours — await loadBrandFont() before the first frame)
+  const FH = brand ? '"TC Caption Heavy"' : FONT, FB = brand ? '"TC Caption Bold"' : FONT;
+  const PAL = brand ? Object.fromEntries(Object.entries(COLORS).map(([k]) => [k, BRAND_COLORS[BRAND_OF[k]] || COLORS[k]]).concat(Object.entries(BRAND_COLORS))) : COLORS;
   const L = new Map();
   // add(id, { at: [x,y,z], x: 0.06 (of the width), right, dy (of the height, from the anchor), title, sub, color })
   const add = (id, o) => L.set(id, { o, at: new THREE.Vector3(...o.at) });
@@ -28,15 +43,15 @@ export function buildLabels(camera) {
       ctx.beginPath(); ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2); ctx.arc(cx + r * 0.42, cy - r * 0.22, r * 0.72, 0, Math.PI * 2, true); ctx.fill('evenodd'); }
     // ---- the fast clock's counter «+N MIN» under the sun (the realist 2026-12-17: the sign that time runs fast on screen all the while
     // the slow things go on — the glass drying)
-    if ((alphas.minutes ?? 0) > 0) { const fs = 3.4 * H / 100; ctx.globalAlpha = Math.min(1, alphas.minutes / 1.5); ctx.font = `800 ${fs}px ${FONT}`; ctx.textAlign = 'right';
+    if ((alphas.minutes ?? 0) > 0) { const fs = 3.4 * H / 100; ctx.globalAlpha = Math.min(1, alphas.minutes / 1.5); ctx.font = `800 ${fs}px ${FH}`; ctx.textAlign = 'right';
       ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.16; ctx.strokeStyle = 'rgba(0,0,0,.8)'; const txt = `+${Math.round(alphas.minutes)} MIN`, x = W - 4 * u, y = cy + r * 1.6 + fs;
       ctx.strokeText(txt, x, y); ctx.fillStyle = '#ffd23f'; ctx.fillText(txt, x, y); ctx.globalAlpha = 1; }
     // ---- a big readout under the moon (series 3: the gauge's «275 ATM»): {a, text, color, shake}
     const ro = alphas.readout; if (ro && ro.a > 0.01) { const fs = 6.2 * H / 100, sh = ro.shake ? Math.sin((ro.text.length + parseInt(ro.text, 10)) * 7.3) * 0.25 * u : 0;
-      ctx.globalAlpha = ro.a; ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'right'; ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.15; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+      ctx.globalAlpha = ro.a; ctx.font = `900 ${fs}px ${FH}`; ctx.textAlign = 'right'; ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.15; ctx.strokeStyle = 'rgba(0,0,0,.85)';
       const x = W - 4 * u + sh, y = cy + r * 1.7 + fs; ctx.strokeText(ro.text, x, y); ctx.fillStyle = ro.color || '#fff'; ctx.fillText(ro.text, x, y);
       // (smaller lines under it: {sub: [..]} — the psi, the fast clock)
-      (ro.sub || []).forEach((s, i) => { const f2 = fs * 0.5; ctx.font = `800 ${f2}px ${FONT}`; ctx.lineWidth = f2 * 0.15; const y2 = y + fs * 0.25 + f2 * 1.25 * (i + 1); ctx.strokeText(s, W - 4 * u, y2); ctx.fillStyle = '#fff'; ctx.fillText(s, W - 4 * u, y2); });
+      (ro.sub || []).forEach((s, i) => { const f2 = fs * 0.5; ctx.font = `800 ${f2}px ${FB}`; ctx.lineWidth = f2 * 0.15; const y2 = y + fs * 0.25 + f2 * 1.25 * (i + 1); ctx.strokeText(s, W - 4 * u, y2); ctx.fillStyle = '#fff'; ctx.fillText(s, W - 4 * u, y2); });
       ctx.globalAlpha = 1; }
     // ---- the captions
     for (const [id, l] of L) {
@@ -48,24 +63,24 @@ export function buildLabels(camera) {
       // question on screen from 0 s, the keyword coloured, letters ≈ 4,5 % of the height, in Shorts' safe zone — below the top 12 %)
       if (l.o.top !== undefined) {
         const lines = l.o.title.split('\n'); let fs = SIZE.question * H;
-        ctx.font = `900 ${fs}px ${FONT}`; const wide = Math.max(...lines.map((x) => ctx.measureText(x.replace(/\*/g, '').toUpperCase()).width));
+        ctx.font = `900 ${fs}px ${FH}`; const wide = Math.max(...lines.map((x) => ctx.measureText(x.replace(/\*/g, '').toUpperCase()).width));
         fs *= Math.min(1, 0.9 * W / wide) * k;   // (the widest line within 90 % of the width)
-        ctx.globalAlpha = a; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `900 ${fs}px ${FONT}`; ctx.lineJoin = 'round';
+        ctx.globalAlpha = a; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `900 ${fs}px ${FH}`; ctx.lineJoin = 'round';
         lines.forEach((line, n) => {
           const parts = line.split('*'), y = l.o.top * H + fs * (1 + 1.18 * n);
           const w = parts.reduce((sum, p) => sum + ctx.measureText(p.toUpperCase()).width, 0); let x = (W - w) / 2;
           parts.forEach((p, j) => { const txt = p.toUpperCase(); ctx.lineWidth = fs * 0.16; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 0.8 * u;
-            ctx.strokeText(txt, x, y); ctx.shadowBlur = 0; ctx.fillStyle = j % 2 ? (COLORS[l.o.hl] || l.o.hl || '#ffd23f') : '#fff'; ctx.fillText(txt, x, y); x += ctx.measureText(txt).width; });
+            ctx.strokeText(txt, x, y); ctx.shadowBlur = 0; ctx.fillStyle = j % 2 ? (PAL[l.o.hl] || l.o.hl || '#ffd23f') : '#fff'; ctx.fillText(txt, x, y); x += ctx.measureText(txt).width; });
         });
         continue;
       }
       const tx = l.o.x * W, ty = py + (l.o.dy || 0) * H, ts = Math.min(8.6 * u, SIZE.title * H) * k, ss = Math.min(4.6 * u, SIZE.sub * H) * k;
       ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 0.9 * u; ctx.shadowOffsetY = 0.2 * u;
       ctx.textAlign = l.o.right ? 'right' : 'left'; ctx.textBaseline = 'alphabetic';
-      ctx.font = `800 ${ts}px ${FONT}`; ctx.fillStyle = COLORS[l.o.color] || l.o.color || '#fff';
+      ctx.font = `800 ${ts}px ${FH}`; ctx.fillStyle = PAL[l.o.color] || l.o.color || '#fff';
       const title = l.o.title.toUpperCase(); ctx.fillText(title, tx, ty);
       const tw = ctx.measureText(title).width; let bottom = ty, w = tw;
-      if (l.o.sub) { ctx.font = `600 ${ss}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(l.o.sub, tx, ty + ss * 1.3); w = Math.max(w, ctx.measureText(l.o.sub).width); bottom = ty + ss * 1.3; }
+      if (l.o.sub) { ctx.font = `600 ${ss}px ${FB}`; ctx.fillStyle = '#fff'; ctx.fillText(l.o.sub, tx, ty + ss * 1.3); w = Math.max(w, ctx.measureText(l.o.sub).width); bottom = ty + ss * 1.3; }
       // the leader: from beside the text toward the dot on the thing
       const ex = l.o.right ? tx - w - 0.8 * u : tx + w + 0.8 * u, ey = bottom - ss * 0.35;
       ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.4, 0.38 * u); ctx.lineCap = 'round';

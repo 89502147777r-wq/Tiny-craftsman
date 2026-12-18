@@ -552,3 +552,4 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/razrez/pipes/icicle.glb` — сосульки | Icicle 01 | Elin | CC BY 4.0 | https://sketchfab.com/3d-models/2dc75ae22f1c4d11abbfd32819312a12 |
 | `assets/models/razrez/pipes/pe.glb` — ПНД-фитинги (современная дача) | PE / HDPE / PID / Plastic Water Supply Pipe | YouniqueĪdeaStudio | CC BY 4.0 | https://sketchfab.com/3d-models/85372e7a047b4753859f1c626b83a731 |
 | `assets/models/razrez/pipes/sink.glb` — железная раковина с сифоном в подполе | Filthy Metal Sink - 4096px² | Mark Peters | CC BY 4.0 | https://sketchfab.com/3d-models/dcd2b91f54014e95bd488e12f0d54d61 |
+| `assets/fonts/TinyCraftsmanCaption-Heavy.ttf`, `-Bold.ttf` — шрифт подписей роликов | Tiny Craftsman Caption (наш рисунок, `scripts/font-build-caption.py`) | Tiny Craftsman | собственный | — |

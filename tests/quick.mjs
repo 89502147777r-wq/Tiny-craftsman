@@ -4887,6 +4887,17 @@ if (want("2rz")) {
   const names = [...new Set(Object.values(WINDOWS_SOUND?.NAMES || {}).flat())], cred = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');
   const snd = names.filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')) || !cred.includes(n.replace(/-\d+$/, '')));
   check('razrez: its sounds are in assets/sounds (recordings, credited) — the accents (whoosh, riser, hit, sub) among them', names.length >= 11 && snd.length === 0 && ['fx_whoosh-0', 'fx_riser-0', 'fx_hit-0', 'fx_sub-0'].every((n) => names.includes(n)), JSON.stringify({ names: names.length, missing: snd }));
+  // our caption font (the owner 2026-12-18: «шрифт будет наш» — for the films from series 4 on): it loads, covers what captions use, differs
+  // from the stock font; series 1–3 (published) keep the stock font
+  { const P = await (await browser.newContext()).newPage(); await P.goto(`${base}razrez.html?film=pipes&offline=1&dpr=1`);
+    const f = await P.evaluate(async () => { const m = await import('/src/razrez/labels.js'); const ff = await m.loadBrandFont(); const c = document.createElement('canvas').getContext('2d');
+      const w = (font, s) => { c.font = font; return c.measureText(s).width; }, S = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789°%+=×/()!?:,.—→';
+      const miss = [...S].filter((ch) => !document.fonts.check(`40px "TC Caption Heavy"`, ch) || Math.abs(w('40px "TC Caption Heavy"', ch) - w('40px "TC Caption Heavy", monospace', ch)) > 0.01);
+      return { faces: ff.length, miss, own: Math.abs(w('900 40px "TC Caption Heavy"', 'BURST HERE 275 ATM') - w('900 40px Arial', 'BURST HERE 275 ATM')) > 5, lower: w('40px "TC Caption Heavy"', 'ice') === w('40px "TC Caption Heavy"', 'ICE') }; });
+    const src = ['pipes/scene.js', 'vent/scene.js', 'windowsScene.js'].map((f2) => fs.readFileSync(path.join(root, 'src/razrez', f2), 'utf8'));
+    check('razrez: our caption font — both faces load, every capital, digit and sign drawn by it (lower case as capitals), not the stock font; series 1–3 keep the stock one',
+      f.faces === 2 && !f.miss.length && f.own && f.lower && src.every((x) => !/buildLabels\(camera, \{ brand/.test(x)), JSON.stringify(f));
+    await P.close(); }
   await browser.close();
 }
 // ---- 2m. The realist (.claude/agents/realist.md): checks of what the game shows against how it really is ----
