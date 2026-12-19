@@ -1,6 +1,7 @@
 // Puzzle 1's sounds (assets/sounds, CREDITS.md): the valve, the water (silent while frozen), the freeze, the clock ticking over the «?»,
 // the tape speeding up, the ding of the answer
-import { DUR, stateAt, MARKS } from './film.js';
+import { DUR, stateAt, F } from './film.js';
+const MARKS = { F0: F.F0, F2: F.F2, F3: F.F6 };
 const cl = (x) => Math.max(0, Math.min(1, x));
 const NAMES = { click: ['snap-0'], water: ['water-0'], pour: ['water_pour-0'], freeze: ['snap-1'], tick: ['clocktick-0'], ff: ['rewind-0'], ding: ['cash-0'] };
 const run = (t) => { const S = stateAt(t); return S.frozen ? 0 : 1; };

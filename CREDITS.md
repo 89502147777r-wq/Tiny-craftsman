@@ -362,6 +362,9 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/interior/vase4.glb` | ceramic_vase_04 | Poly Haven | CC0 | https://polyhaven.com/a/ceramic_vase_04 |
 | `assets/models/interior/wardrobe_white.glb` | Modern Wardrobe IKEA Style (White colors) | Relowsky | CC BY 4.0 | https://sketchfab.com/3d-models/b1c75cea276f4239b65d08d34c5eabe5 |
 | `assets/models/interior/wardrobe_wood.glb` | Modern Wooden Wardrobe | M4nt1core | CC BY 4.0 | https://sketchfab.com/3d-models/aff452c30e724283ae2c4f17297e0ef7 |
+| `assets/models/puzzles/barrel.glb` (без крышки) | Plastic barrel | BlackMike | CC BY 4.0 | https://sketchfab.com/3d-models/36eed80bde5b4346be3c8de19c15a006 |
+| `assets/models/puzzles/bibcock.glb` | Bib Cock Water trap | blenderboybd | CC BY 4.0 | https://sketchfab.com/3d-models/41eb6e71324d4774aec902bcf64da62e |
+| `assets/models/puzzles/pallet.glb` | EUR Pallet .::RAWscan::. | spogna | CC BY 4.0 | https://sketchfab.com/3d-models/f318b6e1cceb4473a1c35dc9196fd1a4 |
 
 ## Звуки (Freesound, CC0 / CC BY)
 
@@ -520,3 +523,4 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/` — fabric | crumple plastic | florianreichelt | CC0 | https://freesound.org/people/florianreichelt/sounds/447396/ |
 | `assets/sounds/` — cord | Rope Tightening.wav | EugeneEverett | CC0 | https://freesound.org/people/EugeneEverett/sounds/596513/ |
 | `assets/sounds/` — water_pour | pouring water on grass - 1 | FOSSarts | CC0 | https://freesound.org/people/FOSSarts/sounds/763461/ |
+| `assets/fonts/TinyCraftsmanCaption-Heavy.ttf`, `-Bold.ttf` — шрифт подписей роликов | Tiny Craftsman Caption (наш рисунок, `scripts/font-build-caption.py`) | Tiny Craftsman | собственный | — |
