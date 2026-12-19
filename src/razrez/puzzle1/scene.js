@@ -36,16 +36,16 @@ export async function buildScene(ctx) {
   const load = (f) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(f).then((g) => g.scene);
   const shadows = (o) => o.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } });
 
-  // ---- the ground (compacted sand) and the site far behind
-  { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#8e8470'; x.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 9000; i++) { const v = 110 + 90 * rnd(); x.fillStyle = `rgba(${v + 30},${v + 12},${v - 18},${0.25 + 0.4 * rnd()})`; const s = 1 + 3 * rnd() * rnd(); x.fillRect(512 * rnd(), 512 * rnd(), s, s); }
-    const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(60, 60); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
-    // (a disc of ground, its edge fading into the photo's own ground)
+  // ---- the ground: the game's site sand (gravelly_sand, Poly Haven CC0 — CREDITS) — the owner 2026-12-19: the floor was a flat light
+  // plane; a disc of 22 m, its edge fading into the photo's own ground at the horizon
+  { const tl = new THREE.TextureLoader(), rep = (t, srgb) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 16); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const [dif, nor] = await Promise.all(['diff', 'nor_gl'].map((n) => tl.loadAsync(`assets/textures/gravelly_sand/${n}.jpg`)));
     const a = document.createElement('canvas'); a.width = a.height = 256; const ax = a.getContext('2d'), gr = ax.createRadialGradient(128, 128, 40, 128, 128, 128);
-    gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#fff'); gr.addColorStop(1, '#000'); ax.fillStyle = gr; ax.fillRect(0, 0, 256, 256);
-    const g = new THREE.CircleGeometry(20, 64); g.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tx, alphaMap: new THREE.CanvasTexture(a), transparent: true, depthWrite: false, roughness: 0.95 }));
-    tx.repeat.set(12, 12); m.receiveShadow = true; m.renderOrder = -1; root.add(m); }
+    gr.addColorStop(0, '#fff'); gr.addColorStop(0.6, '#fff'); gr.addColorStop(1, '#000'); ax.fillStyle = gr; ax.fillRect(0, 0, 256, 256);
+    const g = new THREE.CircleGeometry(22, 72); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: rep(dif, true), normalMap: rep(nor), normalScale: new THREE.Vector2(1.2, 1.2), color: 0xb4aa98,
+      alphaMap: new THREE.CanvasTexture(a), transparent: true, depthWrite: false, roughness: 1 }));
+    m.receiveShadow = true; m.renderOrder = -1; root.add(m); }
   for (const [f, x, z, ry] of [['brickpallet', -2.9, -3.8, 0.4], ['mixer', 2.6, -4.8, -0.7], ['bags', 2.0, -3.2, 0.9]]) {
     try { const m = await load(`assets/models/site/${f}.glb`); if (new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).y > 8) m.scale.setScalar(1 / 10.4651);
       m.position.set(x, 0, z); m.rotation.y = ry; m.updateMatrixWorld(true); m.position.y -= new THREE.Box3().setFromObject(m).min.y; shadows(m); root.add(m); } catch (e) { console.warn(f, e); }
@@ -186,8 +186,15 @@ export async function buildScene(ctx) {
         c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 1.5 * u; c.shadowOffsetY = 0.4 * u; c.fillStyle = col; c.beginPath();
         c.moveTo(x0 + k, y0); c.lineTo(x0 + w - k, y0); c.lineTo(x0 + w, y0 + k); c.lineTo(x0 + w, y0 + h - k); c.lineTo(x0 + w - k, y0 + h); c.lineTo(x0 + k, y0 + h); c.lineTo(x0, y0 + h - k); c.lineTo(x0, y0 + k); c.closePath(); c.fill(); c.restore();
         c.fillStyle = '#16161a'; c.fillText(s, W / 2, y + fs * 0.04); }); }
-    if (L.line > 0.01) { const y = P.TB + levelsAt(T_FULL).dA; const [x0, y0] = scr(V(XL - 0.36, y, 0.3), W, H), [x1] = scr(V(XA + RW + 0.06, y, 0.3), W, H);
-      c.globalAlpha = L.line; c.strokeStyle = '#ff3b30'; c.lineWidth = 0.7 * u; c.setLineDash([2.2 * u, 1.4 * u]); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.stroke(); c.setLineDash([]); }
+    // (the level the builders' way — the owner 2026-12-19: a green laser line, as a line laser from off the frame throws it: a faint beam
+    // across, bright where it falls on L and A; the water in both stands on it)
+    if (L.line > 0.01) { const y = P.TB + levelsAt(T_FULL).dA, [, yy] = scr(V(XA, y, RW), W, H), [, yl] = scr(V(XL, y, RW), W, H);
+      const at = (x) => yl + (yy - yl) * (x - scr(V(XL, y, RW), W, H)[0]) / (scr(V(XA, y, RW), W, H)[0] - scr(V(XL, y, RW), W, H)[0] || 1);
+      const seg = (xa, xb, w, col, blur, alpha) => { c.save(); c.globalAlpha = L.line * alpha; c.shadowColor = '#39ff6a'; c.shadowBlur = blur; c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(xa, at(xa)); c.lineTo(xb, at(xb)); c.stroke(); c.restore(); };
+      const grow = Math.min(1, L.line * 1.6), xe = W * grow;
+      seg(0, xe, 0.35 * u, 'rgba(90,255,120,.9)', 1.2 * u, 0.55);
+      for (const bx of [XL, XA]) { const [xa] = scr(V(bx - RW, y, RW), W, H), [xb] = scr(V(bx + RW, y, RW), W, H); if (xa < xe) seg(xa, Math.min(xb, xe), 0.8 * u, '#d9ffe0', 2.6 * u, 1); } }
     if (L.win > 0.01) { const pop = 0.6 + 0.4 * L.win + 0.15 * Math.sin(Math.min(1, L.win) * Math.PI);
       for (const [b, ok] of [[barrels.R, true], [barrels.L, false]]) { const [x, y] = scr(V(b.x, b.y0 + BH + 0.3, 0), W, H), r = 7.5 * u * pop;
         c.globalAlpha = L.win; c.fillStyle = ok ? '#2fc456' : '#e3262c'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();

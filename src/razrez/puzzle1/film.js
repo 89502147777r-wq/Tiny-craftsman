@@ -4,7 +4,7 @@
 // A and L rise level (communicating vessels) till A reaches the side pipe: from then all of it goes to R; L stays at ~3/4 for good,
 // R fills — R first. The film: the tap opens, the water pours; freeze — «?», the water's way in arrows, L and R pulsing orange; the
 // walls go clear; time speeds up — slowing down where the water reaches the side pipe (the owner: why L stops must be seen); ✓ R ✗ L.
-export const DUR = 19.3;
+export const DUR = 16.5;
 const cl = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 
@@ -48,14 +48,14 @@ export function levelsAt(tr) {
 // ---- the film's clock → the real seconds: real to 2,4 s (the tap opens in a close-up); faster till the water has just begun to run
 // into R (the owner 2026-12-19: freeze then — L already ~1/5 full, it seems to win); frozen; real for 1 s; fast till R is full, slow at
 // both ends; monotone cubics (no jumps in the speed; no badge — the owner: speeding up is plain without it)
-// (the owner 2026-12-19: the close-up first killed the hook — the film opens on the whole scene with the question, then in on the tap)
-export const F = { HOOK: 0.9, T1: 3.6, F0: 5.4, F1: 7.9, F2: 8.9, F6: 16.4 };
+// (the owner 2026-12-19: open with the tap already running, the whole scene and the question — motion from the first frame; no close-up)
+export const F = { T0: P.tapOn + 0.6, T1: 0.8, F0: 2.6, F1: 5.1, F2: 6.1, F6: 13.6 };
 const RF = T_IN + 3;
 const herm = (t, K) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const [t0, r0, m0] = K[i], [t1, r1, m1] = K[i + 1], h = t1 - t0, s = (t - t0) / h, s2 = s * s, s3 = s2 * s;
   return (2 * s3 - 3 * s2 + 1) * r0 + (s3 - 2 * s2 + s) * h * m0 + (-2 * s3 + 3 * s2) * r1 + (s3 - s2) * h * m1; };
 export function realAt(t) {
-  if (t < F.T1) return t; if (t < F.F0) return herm(t, [[F.T1, F.T1, 1], [F.F0, RF, 1]]);
+  if (t < F.T1) return F.T0 + t; if (t < F.F0) return herm(t, [[F.T1, F.T0 + F.T1, 1], [F.F0, RF, 1]]);
   if (t < F.F1) return RF; if (t < F.F2) return RF + (t - F.F1);
   if (t >= F.F6) return T_FULL + (t - F.F6);
   return herm(t, [[F.F2, RF + F.F2 - F.F1, 1], [F.F6, T_FULL, 1]]);
@@ -71,7 +71,7 @@ const AR = [[0.2, 1.95, 7.1], [0.05, 1.42, 0]];
 // (the start: the tap close — its lever turns, the water bursts out — then back to the whole scene before the freeze)
 export const TAPY = P.TB + 0.93 + 0.33;
 const TAP = [[0.32, TAPY + 0.12, 1.25], [0.02, TAPY - 0.13, 0]];
-const KEYS = [[0, WIDE], [0.9, WIDE], [1.65, TAP], [2.8, TAP], [3.7, WIDE], [8.9, WIDE2], [9.8, AL], [12.8, AL], [13.6, AR], [15.7, AR], [16.5, WIDE2], [DUR, WIDE2]];
+const KEYS = [[0, WIDE], [6.1, WIDE2], [7.0, AL], [10.0, AL], [10.8, AR], [12.9, AR], [13.7, WIDE2], [DUR, WIDE2]];
 function camAt(t) {
   let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
   const [t0, a] = KEYS[i], [t1, b] = KEYS[i + 1], k = ease((t - t0) / (t1 - t0)), lerp = (x, y) => x.map((v, j) => v + (y[j] - v) * k);
@@ -81,8 +81,8 @@ function camAt(t) {
 export function stateAt(t) {
   t = cl(t / DUR) * DUR;
   const tr = realAt(t), lv = levelsAt(tr), frozen = t >= F.F0 && t < F.F1, out = t >= F.F1 ? 1 - ease((t - F.F1) / 0.4) : 0;
-  const inQ = frozen ? 1 : out, hook = t < F.HOOK + 0.35 ? 1 - ease((t - F.HOOK) / 0.35) : 0;
-  return { day: 1, t, tr, frozen, cam: camAt(t), valve: ease((tr - 1.5) / 0.65), clear: ease((t - 3.8) / 1.3),   // (walls clear before the freeze: L's ~1/5 and the water into R must be seen in it)
+  const inQ = frozen ? 1 : out, hook = t < F.F0 ? 1 : 0;
+  return { day: 1, t, tr, frozen, cam: camAt(t), valve: ease((tr - 1.5) / 0.65), clear: ease((t - 0.7) / 1.3),   // (walls clear before the freeze: L's ~1/5 and the water into R must be seen in it)
     labels: { q: Math.max(hook, frozen ? ease((t - F.F0) / 0.2) : out), blink: t, cap: Math.max(hook, frozen ? ease((t - F.F0 - 0.15) / 0.3) : out),
       // (the freeze: the water's way drawn from the tap on, 1,6 s; L and R pulsing orange)
       way: frozen ? cl((t - F.F0 - 0.1) / 1.6) : t >= F.F1 ? 1 : 0, wayA: inQ * 0.85, glow: inQ * (0.5 - 0.5 * Math.cos((t - F.F0) * Math.PI * 2 / 1.1)),
