@@ -363,8 +363,8 @@ export class ConcreteGear {
       const M = (v) => v / 1000 / MODEL_SCALE, butt = new THREE.Vector3(M(185), M(100), M(45)), ax = new THREE.Vector3(0.95, 0.31, 0).normalize();
       const c = new THREE.Vector3(camPos.x - this.goal.x, 0, camPos.z - this.goal.z).normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(ax, new THREE.Vector3(0, -1, 0));
-      const side = new THREE.Vector3(0, 0, 1).applyQuaternion(q); side.y = 0;   // (the blade's width: turned to face the camera)
-      const yaw = side.lengthSq() > 1e-6 ? Math.atan2(c.x, c.z) - Math.atan2(side.x, side.z) : 0;
+      const side = new THREE.Vector3(0, 0, 1).applyQuaternion(q); side.y = 0;   // (the blade's width: across the view)
+      const yaw = side.lengthSq() > 1e-6 ? Math.atan2(c.x, c.z) - Math.atan2(side.x, side.z) + Math.PI / 2 : 0;   // (the blade's flat to the camera, not its edge)
       q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw));
       this.ktrowel.quaternion.copy(q);
       this.ktrowel.position.copy(this.goal).sub(butt.applyQuaternion(q)); this.ktrowel.position.y += this.kbuttLift || 0;
