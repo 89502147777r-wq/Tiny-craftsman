@@ -10,7 +10,8 @@ import { waterSurface, waterJet } from '../water.js';
 export const series = { id: 'puzzle1', DUR, stateAt, sound: PUZZLE1_SOUND, file: 'tiny-craftsman-puzzle1.mp4' };
 const R = 0.2925, XA = 0, XL = -1.25, XR = 1.0;
 const NOZ = { x: 0.06, z: 0, y: 2.38, r0: 0.01, v0: 2.55 };                  // (the tap: 20 mm bore, 0,8 l/s)
-const PL = [new THREE.Vector3(XA - R + 0.01, P.TB + 0.05, 0), new THREE.Vector3(XL + R - 0.01, P.LB + 0.05, 0)];   // (A's floor → L's floor, ~33°)
+// (out of A's side just over its floor (the owner 2026-12-19: seen leaving A, clear of the deck) → into L near its floor, 30°)
+const PL = [new THREE.Vector3(XA - R + 0.01, P.TB + P.LOW, 0), new THREE.Vector3(XL + R - 0.01, P.TB + P.LOW - (2 * R - (XA - XL) + 0.02) * -Math.tan(Math.PI / 6), 0)];
 const OUTY = P.TB + P.OUT + 0.025, ENDX = 0.85, ENDY = OUTY - (ENDX - (XA + R)) * Math.tan(Math.PI / 6);
 const PR = [new THREE.Vector3(XA + R - 0.01, OUTY, 0), new THREE.Vector3(ENDX, ENDY, 0)];                          // (A's side → over R, 30°)
 const OUTLET = { x: ENDX, z: 0, y: ENDY - 0.06 };
@@ -42,6 +43,8 @@ export async function buildScene(ctx) {
       m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); root.add(m); } catch (e) { console.warn(f, e); }
   }
   const box = (w, h, d, x, y, z, m, parent = root) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
+  // what a pipe must not pass through (the owner 2026-12-19: the pipe went through the deck) — checked once built: an error printed
+  const solids = [], solid = (o) => { solids.push(o); return o; };
   const steel = new THREE.MeshStandardMaterial({ color: 0x9aa1a8, metalness: 0.8, roughness: 0.35 });
   const deck = new THREE.MeshStandardMaterial({ color: 0x8a7458, roughness: 0.85 });
 
@@ -50,14 +53,15 @@ export async function buildScene(ctx) {
     for (let p = 0; p < 5; p++) { const y = p * 0.144;
       for (const x of [-0.35, 0, 0.35]) box(0.1, 0.022, 1.2, XL + x, y + 0.011, 0, wood2);
       for (const x of [-0.35, 0, 0.35]) for (const z of [-0.55, 0, 0.55]) box(0.1, 0.078, 0.145, XL + x, y + 0.061, z, wood);
-      for (const z of [-0.55, 0, 0.55]) box(0.8, 0.022, 0.1, XL, y + 0.111, z, wood2);
-      for (let i = 0; i < 5; i++) box(i % 2 ? 0.1 : 0.145, 0.022, 1.2, XL - 0.33 + i * 0.165, y + 0.133, 0, i % 2 ? wood2 : wood); } }
+      for (const z of [-0.55, 0, 0.55]) solid(box(0.8, 0.022, 0.1, XL, y + 0.111, z, wood2));
+      for (let i = 0; i < 5; i++) solid(box(i % 2 ? 0.1 : 0.145, 0.022, 1.2, XL - 0.33 + i * 0.165, y + 0.133, 0, i % 2 ? wood2 : wood)); } }
   // ---- the scaffold under A: 4 posts Ø48, ledgers, a brace, a deck of boards
   { const top = P.TB - 0.004;
-    for (const x of [-0.45, 0.45]) for (const z of [-0.45, 0.45]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, top - 0.04, 12), steel); c.position.set(XA + x, (top - 0.04) / 2, z); c.castShadow = true; root.add(c); }
-    for (const y of [0.25, top - 0.06]) for (const z of [-0.45, 0.45]) box(0.95, 0.048, 0.048, XA, y, z, steel);
-    { const len = Math.hypot(0.9, top - 0.35), b = box(len, 0.04, 0.04, XA, (top - 0.06 + 0.25) / 2, 0.45, steel); b.rotation.z = Math.atan2(top - 0.31, 0.9); }
-    for (let i = 0; i < 5; i++) box(0.2, 0.04, 1.0, XA - 0.4 + i * 0.2, top - 0.02, 0, deck); }
+    // (as wide as the barrel across the screen — the pipes leave A clear of it; 1 m deep)
+    for (const x of [-0.29, 0.29]) for (const z of [-0.45, 0.45]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, top - 0.04, 12), steel); c.position.set(XA + x, (top - 0.04) / 2, z); c.castShadow = true; root.add(c); }
+    for (const y of [0.25, top - 0.06]) for (const z of [-0.45, 0.45]) solid(box(0.63, 0.048, 0.048, XA, y, z, steel));
+    { const len = Math.hypot(0.58, top - 0.31), b = box(len, 0.04, 0.04, XA, (top - 0.06 + 0.25) / 2, 0.45, steel); b.rotation.z = Math.atan2(top - 0.31, 0.58); }
+    for (let i = 0; i < 3; i++) solid(box(0.2, 0.04, 1.0, XA - 0.205 + i * 0.205, top - 0.02, 0, deck)); }
 
   // ---- the barrels: blue HDPE, open top; the back half opaque (its inside lighter), the front half fading to clear; hoops
   const blue = new THREE.MeshStandardMaterial({ color: 0x1f5fb8, roughness: 0.45 });
@@ -83,6 +87,9 @@ export async function buildScene(ctx) {
   const tube = (a, b, r, mat, ro = 0) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 20), mat);
     m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; m.renderOrder = ro; root.add(m); return m; };
   tube(PL[0], PL[1], 0.025, pvc, 6); tube(PR[0], PR[1], 0.025, pvc, 6);
+  { root.updateMatrixWorld(true); const bx = solids.map((o) => new THREE.Box3().setFromObject(o)), q = new THREE.Vector3();
+    for (const [n, [a, b]] of [['A→L', PL], ['A→R', PR]]) for (let i = 0; i <= 40; i++) { q.lerpVectors(a, b, i / 40);
+      const hit = bx.findIndex((x) => x.clone().expandByScalar(0.025).containsPoint(q)); if (hit >= 0) { console.error(`clash: pipe ${n} through a solid at`, q.toArray().map((v) => v.toFixed(3)).join(' ')); break; } } }
   tube(PR[1], new THREE.Vector3(ENDX, OUTLET.y, 0), 0.025, pvc, 6);
   const wPipe = new THREE.MeshPhysicalMaterial({ color: 0x3f93ab, roughness: 0.1, transparent: true, opacity: 0, depthWrite: false });
   const inL = tube(PL[0], PL[1], 0.021, wPipe, 5); inL.castShadow = false;
@@ -91,7 +98,7 @@ export async function buildScene(ctx) {
   const PY = 2.62;
   tube(new THREE.Vector3(-2.4, PY, 0), new THREE.Vector3(NOZ.x, PY, 0), 0.025, pvc);
   tube(new THREE.Vector3(NOZ.x, PY + 0.025, 0), new THREE.Vector3(NOZ.x, NOZ.y, 0), 0.025, pvc);
-  box(0.05, PY + 0.05, 0.05, -0.7, (PY + 0.05) / 2, -0.06, steel);
+  solid(box(0.05, PY + 0.05, 0.05, -0.7, (PY + 0.05) / 2, -0.3, steel));
   const valve = new THREE.Group(); valve.position.set(NOZ.x, 2.47, 0); root.add(valve);
   valve.add(new THREE.Mesh(new THREE.SphereGeometry(0.042, 20, 12), brass));
   const lever = new THREE.Group(); lever.position.z = 0.07; valve.add(lever);

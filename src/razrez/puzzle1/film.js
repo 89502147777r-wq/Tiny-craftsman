@@ -8,10 +8,11 @@ const cl = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 
 // ---- the levels: a step-by-step simulation (real seconds), once, at load
-export const P = { TB: 1.15, LB: 0.72, RB: 0.004, H: 0.88, ri: 0.2885, OUT: 0.15, Q: 0.8e-3, tapOn: 0.62 };
+export const P = { TB: 1.15, LB: 0.72, RB: 0.004, H: 0.88, ri: 0.2885, OUT: 0.15, LOW: 0.07, Q: 0.8e-3, tapOn: 0.62 };   // (LOW: the A→L pipe's axis over A's floor)
 const AB = Math.PI * P.ri * P.ri;
 const KL = 0.00166 * Math.sqrt(2 * 9.81 / 3);             // (50 mm pipe A→L, losses: entry 0,5 + exit 1 + friction 0,5)
 const WEIR = 0.0815;                                       // (into the side pipe: Q = 0,6·⅔·√2g·b·h^1,5, b ≈ 46 mm)
+const PEND = P.TB + P.LOW - (2 * 0.2925 - 1.25 + 0.02) * -Math.tan(Math.PI / 6);   // (its end in L: 30° down)
 const DT = 0.01, STORE = 0.05, TMAX = 900;
 const tab = [];
 export let T_FULL = TMAX, T_STALL = TMAX;
@@ -19,10 +20,11 @@ export let T_FULL = TMAX, T_STALL = TMAX;
   for (let i = 0, t = 0; t <= TMAX; i++, t = i * DT) {
     if (i % (STORE / DT) === 0) tab.push([dA, dL, dR, qR]);
     const qin = t < P.tapOn ? 0 : P.Q * cl((t - P.tapOn) / 0.3);
-    const hA = P.TB + dA, hL = Math.max(P.LB + dL, P.LB + 0.05), d = hA - hL;
-    let qL = Math.sign(d) * KL * Math.sqrt(Math.abs(d));
-    if (qL > 0) qL = Math.min(qL, qin + dA * AB / DT); else qL = Math.max(qL, -dL * AB / DT);
-    if (P.TB + dA < P.LB + 0.05 + 1e-9 && dA <= 0) qL = Math.min(qL, qin);
+    // A→L: nothing leaves A till its water is over the pipe's invert (the owner 2026-12-19: not before it reaches the pipe); the
+    // pipe flows full from a 5 cm depth over the invert; into L freely while L is under its end, submerged after (both ways)
+    const inv = P.LOW - 0.025, hA = P.TB + dA, hL = Math.max(P.LB + dL, PEND), d = hA - hL;
+    let qL = Math.sign(d) * KL * Math.sqrt(Math.abs(d)) * cl((Math.max(dA, P.LB + dL - P.TB) - inv) / 0.05);
+    if (qL > 0) qL = Math.min(qL, qin + (dA - inv) * AB / DT); else qL = Math.max(qL, -dL * AB / DT);
     qR = WEIR * Math.pow(Math.max(0, dA - P.OUT), 1.5);
     dA = Math.max(0, dA + (qin - qL - qR) * DT / AB);
     dL = Math.min(P.H, Math.max(0, dL + qL * DT / AB));
