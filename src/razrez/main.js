@@ -10,7 +10,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // The series: ?film=vent — «Не тянет вытяжка» (src/razrez/vent/), else «Потеют окна» (windowsScene.js); each gives its scene, its film
 // (DUR, stateAt) and its sounds — this file is the shell they share (the renderer, the light, the panorama, the snow, the HUD, the record).
 const q = new URLSearchParams(location.search);
-const SER = await import(q.get('film') === 'vent' ? './vent/scene.js' : './windowsScene.js'), { stateAt, DUR } = SER.series;
+const SERIES = { vent: './vent/scene.js', barrels: './barrels/scene.js' };
+const SER = await import(SERIES[q.get('film')] || './windowsScene.js'), { stateAt, DUR } = SER.series;
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(+(q.get('dpr') || devicePixelRatio), 2));

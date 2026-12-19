@@ -14,6 +14,8 @@ const [out = 'razrez.mp4', fps = '30', film = 'vent'] = sheet ? [A[3] || 'sheet'
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const pg = await (await b.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: sheet ? 1 : 3 })).newPage();
 pg.on('pageerror', (e) => console.log('ERR', e.message));
+// (a shader that does not compile draws nothing and says nothing else: its error, and any other, printed here)
+pg.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 600)); });
 await pg.goto(`http://127.0.0.1:${server.address().port}/razrez.html?offline=1&dpr=${sheet ? 1 : 3}&film=${film}`);
 await pg.waitForFunction(() => window.__rz?.ready, null, { timeout: 300000 });
 const D = await pg.evaluate(() => window.__rz.DUR), n = Math.round(D * fps);
@@ -24,7 +26,7 @@ if (sheet) { // (frames every 0,1 s from A[1] to A[2], timestamped, 12 × 5 a sh
   for (let k = 0; k * 60 < i; k++) execFileSync('ffmpeg', ['-v', 'error', '-y', '-start_number', String(k * 60), '-i', `${dir}/t%03d.png`, '-frames:v', '1', '-vf', 'tile=12x5:color=black', `${out}/sheet${k}.png`]);
   console.log('sheets in', out); await b.close(); server.close(); process.exit(0); }
 // the sound: the page renders it (as the record button does), sent back as 16-bit WAV
-const wav = await pg.evaluate(async () => { const { renderSound } = await import('/src/razrez/sound.js'), { series } = await import(new URLSearchParams(location.search).get('film') === 'vent' ? '/src/razrez/vent/scene.js' : '/src/razrez/windowsScene.js');
+const wav = await pg.evaluate(async () => { const { renderSound } = await import('/src/razrez/sound.js'), { series } = await import(({ vent: '/src/razrez/vent/scene.js', barrels: '/src/razrez/barrels/scene.js' })[new URLSearchParams(location.search).get('film')] || '/src/razrez/windowsScene.js');
   const buf = await renderSound(48000, series.sound), L = buf.getChannelData(0), R = buf.getChannelData(buf.numberOfChannels > 1 ? 1 : 0), N = L.length;
   const ab = new ArrayBuffer(44 + N * 4), v = new DataView(ab), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, 'RIFF'); v.setUint32(4, 36 + N * 4, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, 48000, true); v.setUint32(28, 192000, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, N * 4, true);
