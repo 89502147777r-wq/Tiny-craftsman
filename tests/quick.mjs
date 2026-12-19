@@ -3938,6 +3938,40 @@ if (want("2xp")) {
   check('export: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2ml — the mallet and the spirit level (the owner 2026-12-19: «физика укладки не плоская и топорная»; approved: taps of their own pace and
+// force with a bounce and a shiver — item 2; the level — a 3D model, his pick №11 — on single blocks only — item 5)
+if (want('2ml')) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, THREE = await import('three'), K = 1 / ((await import('/src/config.js')).MODEL_SCALE) / 1000;
+    const WT = await import('/src/tools/wallTool.js'), PH = await import('/src/world/physics.js'); await PH.loadPhysics();
+    const g = tc.concreteGear; for (let i = 0; i < 100 && !g.levelBubble; i++) await new Promise((r) => setTimeout(r, 100));
+    const run = (kind, fast, x) => {
+      const s = kind === 'brick' ? new THREE.Vector3(250 * K, 65 * K, 120 * K) : new THREE.Vector3(600 * K, 250 * K, 300 * K), bedT = (kind === 'brick' ? 12 : 3) * K;
+      const y = tc.terrain.heightAt(x, 0) + bedT + s.y / 2, p = new THREE.Vector3(x, y, 0), q = new THREE.Quaternion();
+      const u = { type: 'unit', free: true, kind, row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT, s: s.toArray() };
+      const J = new WT.LayJob(tc, null, u, { p, q, s, bedY: y - s.y / 2 - bedT / 2, bedT }, null, [], null, null, fast, false);
+      let lvSeen = 0, bubMax = 0, bubEnd = null, shiver = 0, steps = 0; const hits = () => (J.plan || []).filter((t) => t.hit).length;
+      for (; steps < 900 && J.busy; steps++) {
+        J.update(1 / 60);
+        if (!J.busy) break;
+        if (g.level.visible) { lvSeen++; const b = (g.levelBubble.position.x - g.levelBubble0) * 1000; bubMax = Math.max(bubMax, Math.abs(b)); bubEnd = b; }
+        if (J.phase === 'tap' && J.wob && J.wob.t > 0.04) { const { q: qq } = J._pose(); shiver = Math.max(shiver, 2 * Math.acos(Math.min(1, Math.abs(qq.dot(J.fromQ))))); }
+      }
+      const laid = tc.objects.all('unit').at(-1), err = laid ? new THREE.Vector3().fromArray(laid.p).distanceTo(p) / K : 99;
+      return { kind, fast, taps: hits(), plan: (J.plan || []).length, T: (J.plan || []).map((t) => +t.T.toFixed(3)), lvSeen, bubMax: +bubMax.toFixed(1), bubEnd: bubEnd == null ? null : +bubEnd.toFixed(2), shiverMrad: +(shiver * 1000).toFixed(2), errMm: +err.toFixed(3), lvAfter: g.level.visible, sec: +(steps / 60).toFixed(2) };
+    };
+    return { model: !!g.levelBubble, block: [run('block', false, 0.1), run('block', false, 0.25), run('block', false, 0.4)], course: run('block', true, 0.55), brick: run('brick', false, 0.7) };
+  });
+  const B = o.block;
+  check('masonry — the mallet: a single block takes 3–4 taps (the level read before the last), each its own pace (not all the same), the block shivers after a tap (0,5–10 mrad), set home exactly',
+    B.every((b) => b.taps >= 3 && b.taps <= 4 && b.taps === b.plan && b.shiverMrad >= 0.5 && b.shiverMrad <= 10 && b.errMm < 0.01) && B.some((b) => new Set(b.T).size > 1), JSON.stringify(B));
+  check('…the spirit level (the 3D model, the owner\'s №11): put on a single block, its bubble off the mark while it is read (≥ 1 mm), on it at the end (≤ 0,3 mm), taken off',
+    o.model && B.every((b) => b.lvSeen > 20 && b.bubMax >= 1 && Math.abs(b.bubEnd) <= 0.3 && !b.lvAfter), JSON.stringify(B));
+  check('…not in a course (one quick tap, no level), not on a brick', o.course.taps === 1 && o.course.lvSeen === 0 && o.brick.lvSeen === 0 && o.course.errMm < 0.01, JSON.stringify({ course: o.course, brick: o.brick }));
+  check('mallet and level: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 // 2gp — the owner's project 2026-12-12 (tests/fixtures/owner-gap.json.gz): the end of a block wall's two top courses by the cross wall under
 // the upper slab — «в нижний ряд ровно заходит половинка, а в верхнем целый не влезет — должна вставать половинка, а по краям равномерно
 // заполняться раствором»: the lower gap 304 mm (its course 14 mm higher than the slab's underside — went red), the upper ~406 mm to the slab's edge

@@ -207,6 +207,16 @@ export class ConcreteGear {
         this.ktBlade.add(g);
       }).catch(() => {});
     }
+    // spirit level (уровень, a CC BY model, CREDITS.md): a 600 mm box level put along the top of a block just laid (wallTool's LayJob,
+    // single blocks) — shown beside the mallet, not instead of it (setLevel). The model: in metres, its length along X, the bottom face
+    // on y = 0 at the origin; the middle (horizontal) vial's bubble is its own node, slid along X to show the tilt
+    this.level = new THREE.Group(); this.level.visible = false; this.levelBubble = null; this.levelBubble0 = 0;
+    loadModel('level').then(({ scene }) => {
+      scene.scale.setScalar(1 / MODEL_SCALE);
+      scene.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      this.levelBubble = scene.getObjectByName('bubble_mid') || null; if (this.levelBubble) this.levelBubble0 = this.levelBubble.position.x;
+      this.level.add(scene);
+    }).catch(() => {});
     // crowbar (лом): a steel bar Ø 28 × 1500 mm, a flat chisel at the foot, a point at the top;
     // dull dark steel, the chisel end bright from the work. Local +y up the bar, the tip at 0
     this.bar = new THREE.Group();
@@ -224,7 +234,7 @@ export class ConcreteGear {
     this.plate = makePlateCompactor();
     this.plateOn = false;
     this._t = 0;
-    for (const o of [this.pump.group, this.rule, this.vib, this.cable, this.trowel, this.brush, this.plate, this.mallet, this.pail, this.ktrowel, this.bar]) {
+    for (const o of [this.pump.group, this.rule, this.vib, this.cable, this.trowel, this.brush, this.plate, this.mallet, this.pail, this.ktrowel, this.bar, this.level]) {
       o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
       o.visible = false;
       this.root.add(o);
@@ -262,6 +272,14 @@ export class ConcreteGear {
       B.setMatrixAt(n++, m4.compose(p, q, sc));
     }
     B.count = n; B.instanceMatrix.needsUpdate = true;
+  }
+
+  // the spirit level on a block (null: off): p — the middle of its bottom face (world), q — its turn (its X along the block), bubble —
+  // how far the middle vial's bubble is off its mark, mm (+ toward the level's +X)
+  setLevel(p, q, bubble = 0) {
+    this.level.visible = !!p; if (!p) return;
+    this.level.position.copy(p); this.level.quaternion.copy(q);
+    if (this.levelBubble) this.levelBubble.position.x = this.levelBubble0 + Math.max(-7, Math.min(7, bubble)) / 1000;   // (in the model's metres; the vial's window ±7 mm)
   }
 
   // which tool is in hand (null = none), where (tip on the surface) and facing

@@ -1793,6 +1793,8 @@ export class LayJob {
       }
     }
     this.body = this.ep.box(s.x / 2, s.y / 2, s.z / 2, p0, q0, { density: unit.lintel ? 2400 : unit.kind === 'block' || unit.kind === 'ublock' || unit.kind === 'prop' ? 500 : unit.kind === 'cinder' ? 1300 : 1800, friction: 0.9, kinematic: !!this.slide });
+    // (the owner 2026-12-19: the spirit level on single blocks only — not in a course, not on bricks, not on a lintel or a block slid in)
+    this.lvl = !fast && !unit.lintel && !this.slide && (unit.kind === 'block' || unit.kind === 'cinder');
     this.t = 0;
     this.phase = 'drop';
     this.done = false;
@@ -1818,30 +1820,49 @@ export class LayJob {
       return;
     }
     if (this.phase === 'drop' && (this.fast ? this.t > 0.18 && ep.still() || this.t > 0.35 : this.t > 0.35 && ep.still() || this.t > 0.9)) {
-      this.phase = 'tap'; this.tapT = 0; this.taps = 0;
+      this.phase = 'tap'; this.tapT = 0; this.taps = 0; this.plan = this._tapPlan();
       ep.pose(this.body, this.from, this.fromQ);
       ep.kinematic(this.body);
     }
     if (this.phase === 'tap') {
-      // the mallet: three taps, each takes half of what is left to the cord / level
+      // the mallet (the owner 2026-12-19: «не плоско и топорно»): 2–4 taps, each its own pace and force, the last brings it home;
+      // lifted slowly, brought down fast, the rubber head bounces off; the block shivers on its bed after each tap
+      const P = this.plan[this.taps], g = this.app.concreteGear;
       this.tapT += dt;
-      const g = this.app.concreteGear, top = this.target.p.clone(); top.y += this.target.s.y / 2;
-      // (lifted slowly, brought down fast)
-      const TP = this.fast ? 0.18 : 0.22, f = (this.tapT % TP) / TP, swing = f < 0.7 ? Math.sin(f / 0.7 * Math.PI / 2) : Math.cos((f - 0.7) / 0.3 * Math.PI / 2);
-      // the flat face of the head strikes the middle of the top; between taps it is swung up
-      g.malletSwing = swing * 0.75;
-      g.set('mallet', top, 0);
-      if (this.tapT > (this.taps + 1) * TP) {
-        this.taps++;
-        this.app.sfx?.play?.('mallet');
-        this.from.lerp(this.target.p, this.fast ? 1 : 0.6); this.fromQ.slerp(this.target.q, this.fast ? 1 : 0.6);
-        ep.moveTo(this.body, this.from, this.fromQ);
-        if (this.taps >= (this.fast ? 1 : 3)) {
+      const f = Math.min(1, this.tapT / P.T);
+      const swing = f < 0.62 ? Math.sin(f / 0.62 * Math.PI / 2) : f < 0.8 ? Math.cos((f - 0.62) / 0.18 * Math.PI / 2) : 0.16 * Math.sin((f - 0.8) / 0.2 * Math.PI);
+      g.malletSwing = swing * P.amp;
+      g.set('mallet', this._strike(), 0);
+      if (!P.hit && f >= 0.8) {
+        P.hit = true;
+        this.app.sfx?.play?.('mallet', { vol: 0.55 + 0.5 * P.amp });
+        this.from.lerp(this.target.p, P.k); this.fromQ.slerp(this.target.q, P.k);
+        const a = Math.random() * Math.PI * 2;
+        this.wob = { t: 0, a: (this.fast ? 0.0015 : 0.0025 + 0.003 * Math.random()) * P.amp, ax: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)) };
+      }
+      this._wobble(dt);
+      if (this.lvOn) this._level(dt, P.hit);
+      if (f >= 1) {
+        this.taps++; this.tapT = 0;
+        if (P.lvl) { this.phase = 'level'; this.lvT = 0; }
+        else if (this.taps >= this.plan.length) {
+          if (this.lvOn) { this.phase = 'levelOff'; this.lvT = 0; }
           // a brick: the pressed-out mortar is cut off with the trowel, side by side
-          if (this.sq && this.sq.order.length) { this.phase = 'trim'; this.trimT = 0; this.trimK = 0; g.ktrowelLump = 0; }
+          else if (this.sq && this.sq.order.length) { this.phase = 'trim'; this.trimT = 0; this.trimK = 0; g.ktrowelLump = 0; }
           else { this._commit(); return; }
         }
       }
+    }
+    if (this.phase === 'level' || this.phase === 'levelOff') {
+      // the spirit level (single blocks): put down along the top (0,28 s), read (0,34 s) — its bubble off to the high end — then the last
+      // tap with it on; after it the bubble on its mark, held 0,3 s, lifted off (0,22 s)
+      const g = this.app.concreteGear; this.lvT += dt; this.lvOn = true;
+      this._wobble(dt);
+      const off = this.phase === 'levelOff';
+      this._level(dt, off, off ? Math.max(0, (this.lvT - 0.3) / 0.22) : Math.max(0, 1 - this.lvT / 0.28));
+      g.malletSwing = 0.35; g.set('mallet', this._strike(), 0);   // (held a little up meanwhile)
+      if (!off && this.lvT >= 0.62) this.phase = 'tap';
+      if (off && this.lvT >= 0.52) { this._commit(); return; }
     }
     if (this.phase === 'trim') {
       // the trowel: set against the face at the joint, slanted, drawn along it in 0,18 s
@@ -1873,6 +1894,49 @@ export class LayJob {
 
   _pose() { const p = new THREE.Vector3(), q = new THREE.Quaternion(); this.ep.pose(this.body, p, q); return { p, q }; }
 
+  // the taps to come: [{ T (s), k (how much of what is left it takes), amp (the swing, rad), lvl (the level read after it) }]
+  _tapPlan() {
+    if (this.fast) return [{ T: 0.18, k: 1, amp: 0.75 }];
+    const r = Math.random, n = Math.max(this.lvl ? 3 : 2, 2 + (r() < 0.6 ? 1 : 0) + (r() < 0.25 ? 1 : 0));
+    const plan = Array.from({ length: n }, () => ({ T: 0.22 * (0.85 + 0.4 * r()), k: 0.45 + 0.25 * r(), amp: 0.6 + 0.25 * r() }));
+    plan[n - 1].k = 1; plan[n - 1].amp *= 0.8;   // (the last one light: it only sets it)
+    if (this.lvl) plan[n - 2].lvl = true;
+    return plan;
+  }
+
+  // the strike point: the middle of the top; with the level on it — the near half (the level lies along the far edge)
+  _strike() {
+    const { p, q } = this._pose(), s = this.target.s, top = p.clone().add(new THREE.Vector3(0, s.y / 2, 0).applyQuaternion(q));
+    if (this.lvOn) top.add(new THREE.Vector3(0, 0, -this.lvSide * s.z / 4).applyQuaternion(q));
+    return top;
+  }
+
+  // the shiver after a tap: a few degrees' hundredths, ~14 Hz, gone in 0,35 s
+  _wobble(dt) {
+    const q = this.fromQ.clone();
+    if (this.wob) {
+      this.wob.t += dt;
+      const e = Math.exp(-this.wob.t / 0.07) * Math.sin(this.wob.t * Math.PI * 2 * 14) * this.wob.a;
+      if (this.wob.t > 0.35) this.wob = null; else q.multiply(new THREE.Quaternion().setFromAxisAngle(this.wob.ax, e));
+    }
+    this.ep.moveTo(this.body, this.from, q);
+  }
+
+  // the level on the block's top along its far edge: up — 0 on it … 1 lifted 90 mm; home — the bubble goes on its mark
+  _level(dt, home, up = 0) {
+    const { p, q } = this._pose(), s = this.target.s;
+    if (this.lvSide === undefined) {   // (the far edge from the camera)
+      const nz = new THREE.Vector3(0, 0, 1).applyQuaternion(q), cam = this.app.camera?.position;
+      this.lvSide = cam && (cam.x - p.x) * nz.x + (cam.z - p.z) * nz.z > 0 ? -1 : 1;
+    }
+    const e = up * up * (3 - 2 * up), at = p.clone().add(new THREE.Vector3(0, s.y / 2 + MM(90) * e, this.lvSide * (s.z / 2 - MM(16))).applyQuaternion(q));
+    // the bubble: to the high end, 4 mm a milliradian of tilt off the target's (the vial's window ±7 mm)
+    const ax = new THREE.Vector3(1, 0, 0), tilt = Math.asin(ax.clone().applyQuaternion(q).y) - Math.asin(ax.applyQuaternion(this.target.q).y);
+    const want = home ? 0 : tilt * 4000;
+    this.lvBubble = this.lvBubble === undefined ? want : this.lvBubble + (want - this.lvBubble) * (1 - Math.exp(-dt / 0.06));
+    this.app.concreteGear.setLevel(at, q, this.lvBubble);
+  }
+
   _show() {
     const { p, q } = this._pose();
     this.app.wallView.live = { ...this.unit, p: p.toArray(), q: q.toArray() };
@@ -1897,6 +1961,7 @@ export class LayJob {
     this.done = true;
     if (this.sq) { const v = this.app.wallView; v.squeeze.visible = false; this.sq = null; }
     if (this.bedMesh) { this.bedMesh.removeFromParent(); this.bedMesh.geometry.dispose(); this.bedMesh = null; }
+    this.app.concreteGear?.setLevel?.(null);
     this.ep?.dispose(); this.ep = null;
     this.app.wallView.live = null; this.app.wallView.dirty = true;
     if (this.app.physJob === this) this.app.physJob = null;

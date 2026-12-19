@@ -159,6 +159,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/bucket.glb` — ведро для бетона | Plasticbucket | Alexander.Treiner | CC BY 4.0 | https://sketchfab.com/3d-models/10d60b25c7ac4c0c9de056686ed01002 |
 | `assets/models/trowel.glb` — кельма каменщика | Trowel | vcotta | CC BY 4.0 | https://sketchfab.com/3d-models/b22da70bd64a49539d6226950c5355ca |
 | `assets/models/mallet.glb` — резиновая киянка | Rubber Mallet Photoscan | evan4129 | CC BY 4.0 | https://sketchfab.com/3d-models/1179b853a6ef40cca6a4f0893a85c1ef |
+| `assets/models/level.glb` — строительный уровень 600 мм (упрощён до 18 тыс. треугольников, текстуры 512 WebP, пузырёк среднего глазка — отдельный узел; `scripts/blender/prep-level.py`) | Spirit level | Jethro-Cz | CC BY 4.0 | https://sketchfab.com/3d-models/spirit-level-033a7dbe043f4b5b9be2cfafb3fb66a0 |
 | `assets/models/scoop.glb` — совковая лопата | Old Shovel | MaX3Dd | CC BY 4.0 | https://sketchfab.com/3d-models/d8d94ee9523542fc946b56f04c725c87 |
 | `assets/models/spade.glb` — штыковая лопата | Garden Shovel | ivankov.danila | CC BY 4.0 | https://sketchfab.com/3d-models/7f13e5cfa7644cedbccd24544cf58a94 |
 
