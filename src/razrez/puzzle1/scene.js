@@ -13,9 +13,9 @@ const { XA, XL, XR } = P, RW = P.WALL, PR = P.PR;
 const OUTY = P.TB + P.OUT + PR, ENDX = P.ENDX, ENDY = OUTY - (ENDX - (XA + RW)) * Math.tan(Math.PI / 6);
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 const PIPE_L = [V(XA - RW + 0.01, P.TB + P.LOW), V(P.STUB, P.TB + P.LOW), V(XL + RW - 0.01, PEND)];       // (A → elbow → L, 30°)
-const PIPE_R = [V(XA + RW - 0.01, OUTY), V(ENDX, ENDY), V(ENDX, ENDY - 0.07)];                             // (A → 30° → down into R)
-const OUTLET = { x: ENDX, z: 0, y: ENDY - 0.07 };
-const BGROT = -50 * Math.PI / 180;   // (three shows the photo's column 270° + this: 220° — the block pallets — behind; checked by a frame)
+const PIPE_R = [V(XA + RW - 0.01, OUTY), V(ENDX, ENDY), V(ENDX, ENDY - 0.05)];                             // (A → 30° → down into R)
+const OUTLET = { x: ENDX, z: 0, y: ENDY - 0.05 };
+const BGROT = 90 * Math.PI / 180;   // (the frame going up with its tower crane behind — found by a probe of 0/90/180°)
 
 export async function buildScene(ctx) {
   const { scene, sky, renderer } = ctx;
@@ -23,10 +23,10 @@ export async function buildScene(ctx) {
   for (const o of ctx.outdoor) o.visible = false;
   for (const l of [ctx.winGlow, ctx.snowUp, ctx.lamp, ctx.shade, sky]) l.visible = false;
   scene.environment = scene.userData.env;
-  // (the background — the owner 2026-12-19: blurred, cinematic: the 360° photo of a building site (Poly Haven, CC0), out of focus as
-  // if shot with an open lens; turned so the site's block pallets stand behind and the sun is off the frame)
-  { const bg = await new THREE.TextureLoader().loadAsync('assets/backdrops/360/construction_yard_4k.jpg'); bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace;
-    scene.background = bg; scene.backgroundBlurriness = 0.09; scene.backgroundIntensity = 0.95; scene.backgroundRotation.set(0, BGROT, 0); scene.fog = null; }
+  // (the background — the owner 2026-12-19: a building site going up (Portland, Poly Haven, CC0; not a yard in Russia), only softly out
+  // of focus — the photo must read)
+  { const bg = await new THREE.TextureLoader().loadAsync('assets/backdrops/360/portland_landing_pad_4k.jpg'); bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace;
+    scene.background = bg; scene.backgroundBlurriness = 0.012; scene.backgroundIntensity = 0.95; scene.backgroundRotation.set(0, BGROT, 0); scene.fog = null; }
   const sun = new THREE.DirectionalLight(0xfff1de, 2.6); sun.position.set(-3, 6, 5); sun.target.position.set(-0.2, 0.8, 0);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3.5, bottom: -2, near: 1, far: 18 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target);
@@ -43,7 +43,7 @@ export async function buildScene(ctx) {
     // (a disc of ground, its edge fading into the photo's own ground)
     const a = document.createElement('canvas'); a.width = a.height = 256; const ax = a.getContext('2d'), gr = ax.createRadialGradient(128, 128, 40, 128, 128, 128);
     gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#fff'); gr.addColorStop(1, '#000'); ax.fillStyle = gr; ax.fillRect(0, 0, 256, 256);
-    const g = new THREE.CircleGeometry(16, 64); g.rotateX(-Math.PI / 2);
+    const g = new THREE.CircleGeometry(20, 64); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tx, alphaMap: new THREE.CanvasTexture(a), transparent: true, depthWrite: false, roughness: 0.95 }));
     tx.repeat.set(12, 12); m.receiveShadow = true; m.renderOrder = -1; root.add(m); }
   for (const [f, x, z, ry] of [['brickpallet', -2.9, -3.8, 0.4], ['mixer', 2.6, -4.8, -0.7], ['bags', 2.0, -3.2, 0.9]]) {
@@ -125,7 +125,11 @@ export async function buildScene(ctx) {
   let lever = null; tm.traverse((m) => { if (m.isMesh) { m.castShadow = true; if (/blue/i.test(m.material.name)) lever = m; } });
   const pivot = new THREE.Group(); pivot.position.set(0.135, 0, 0); tm.add(pivot); if (lever) { pivot.attach(lever); }
   tap.position.set(0, 0, 0); tap.updateMatrixWorld(true);
-  const tip = tm.localToWorld(V(0.005, -0.039, 0)), thread = tm.localToWorld(V(0.335, 0.044, 0));
+  // (the spout's mouth: the middle of the model's lowest ring of vertices — the owner: the jet ran a little left of the spout)
+  const tip = (() => { const pts = [], v = new THREE.Vector3(); let lo = Infinity;
+    tm.traverse((m) => { if (m.isMesh && m !== lever) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); pts.push(v.clone()); lo = Math.min(lo, v.y); } } });
+    const ring = pts.filter((q) => q.y < lo + 0.006), c = ring.reduce((s, q) => s.add(q), V(0, 0, 0)).multiplyScalar(1 / ring.length);
+    const box = new THREE.Box3().setFromPoints(ring); return V((box.min.x + box.max.x) / 2, c.y, (box.min.z + box.max.z) / 2); })(), thread = tm.localToWorld(V(0.335, 0.044, 0));
   const NOZ = { x: XA + 0.05, z: 0, y: TAPY, r0: 0.024, v0: P.Q / (Math.PI * 0.024 * 0.024) };
   tap.position.set(NOZ.x - tip.x, NOZ.y - tip.y, -tip.z); tap.updateMatrixWorld(true); thread.add(tap.position);
   // (the 90 mm supply, a reducer onto the tap's thread)
@@ -160,10 +164,11 @@ export async function buildScene(ctx) {
     if (line.length < 2) return;
     const stroke = (w, col) => { c.beginPath(); c.moveTo(...line[0]); for (const q of line.slice(1)) c.lineTo(...q); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
     c.lineCap = 'round'; c.lineJoin = 'round'; c.globalAlpha = a;
-    c.save(); c.shadowColor = 'rgba(120,220,255,.9)'; c.shadowBlur = 2.2 * u; stroke(0.75 * u, 'rgba(225,248,255,.95)'); c.restore();
+    // (the owner 2026-12-19: not the water's colour, dashed — our yellow, a dark soft edge)
+    c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 1.2 * u; c.setLineDash([2.4 * u, 1.5 * u]); stroke(0.85 * u, '#ffd23f'); c.restore();
     c.globalAlpha = a; const e = line[line.length - 1], b = line[Math.max(0, line.length - 3)], ang = Math.atan2(e[1] - b[1], e[0] - b[0]);
     c.save(); c.translate(...e); c.rotate(ang); c.beginPath(); c.moveTo(1.5 * u, 0); c.lineTo(-1.1 * u, 1.25 * u); c.quadraticCurveTo(-0.5 * u, 0, -1.1 * u, -1.25 * u); c.closePath();
-    c.shadowColor = 'rgba(120,220,255,.9)'; c.shadowBlur = 2 * u; c.fillStyle = 'rgba(225,248,255,.95)'; c.fill(); c.restore(); }
+    c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 1.2 * u; c.fillStyle = '#ffd23f'; c.fill(); c.restore(); }
   const easeIO = (x) => { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
   const labels = { draw(c, W, H, L = {}) {
     const u = W / 100; c.save();
@@ -174,7 +179,13 @@ export async function buildScene(ctx) {
     if (L.way > 0.01 && L.wayA > 0.01) for (let k = 0; k < 3; k++) arrowPath(c, WAY[k], W, H, u, k ? easeIO((L.way - 0.3) / 0.7) : easeIO(L.way / 0.35), L.wayA * 0.85);
     if (L.q > 0.01) { const bl = 0.6 + 0.4 * Math.cos(L.blink * Math.PI * 2 * 1.1);
       for (const b of [barrels.L, barrels.R]) { const [x, y] = scr(V(b.x, b.y0 + 0.47, 0.3), W, H); txt('?', x, y, 20 * u, '#ffd23c', L.q * bl); } }
-    if (L.cap > 0.01) txt('WHICH ONE FILLS FIRST?', W / 2, H * 0.11, 7.6 * u, '#ffffff', L.cap);
+    // (the question in our brand: the caption font on chamfered tiles — white, then our warm orange; bigger and lower — the owner)
+    if (L.cap > 0.01) { const fs = 9.6 * u; c.font = `${fs}px ${FH}`; c.globalAlpha = L.cap;
+      [['WHICH ONE', '#fafaf8', H * 0.155], ['FILLS FIRST?', '#ffb048', H * 0.155 + fs * 1.32]].forEach(([s, col, y]) => {
+        const tw = c.measureText(s).width, px = 0.3 * fs, py = 0.2 * fs, w = tw + 2 * px, h = fs * 0.82 + 2 * py, x0 = W / 2 - w / 2, y0 = y - h / 2, k = 0.2 * h;
+        c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 1.5 * u; c.shadowOffsetY = 0.4 * u; c.fillStyle = col; c.beginPath();
+        c.moveTo(x0 + k, y0); c.lineTo(x0 + w - k, y0); c.lineTo(x0 + w, y0 + k); c.lineTo(x0 + w, y0 + h - k); c.lineTo(x0 + w - k, y0 + h); c.lineTo(x0 + k, y0 + h); c.lineTo(x0, y0 + h - k); c.lineTo(x0, y0 + k); c.closePath(); c.fill(); c.restore();
+        c.fillStyle = '#16161a'; c.fillText(s, W / 2, y + fs * 0.04); }); }
     if (L.line > 0.01) { const y = P.TB + levelsAt(T_FULL).dA; const [x0, y0] = scr(V(XL - 0.36, y, 0.3), W, H), [x1] = scr(V(XA + RW + 0.06, y, 0.3), W, H);
       c.globalAlpha = L.line; c.strokeStyle = '#ff3b30'; c.lineWidth = 0.7 * u; c.setLineDash([2.2 * u, 1.4 * u]); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.stroke(); c.setLineDash([]); }
     if (L.win > 0.01) { const pop = 0.6 + 0.4 * L.win + 0.15 * Math.sin(Math.min(1, L.win) * Math.PI);

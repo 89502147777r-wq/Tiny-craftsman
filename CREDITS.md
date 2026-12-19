@@ -134,6 +134,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 |---|---|---|---|---|
 | `assets/hdri/carpentry_shop_02_1k.hdr` | Carpentry Shop 02 | Greg Zaal | CC0 | https://polyhaven.com/a/carpentry_shop_02 |
 | `assets/hdri/construction_yard_1k.hdr` (свет) и `assets/backdrops/360/construction_yard_4k.jpg` (тонмапированный JPG Poly Haven, уменьшен до 4096×2048) — панорама стройплощадки 360° | Construction Yard | Sergej Majboroda | CC0 | https://polyhaven.com/a/construction_yard |
+| `assets/backdrops/360/portland_landing_pad_4k.jpg` (тонмапированный JPG Poly Haven, уменьшен до 4096×2048) — фон загадки 1: стройка с башенным краном, 360° | Portland Landing Pad | Philip Modin | CC0 | https://polyhaven.com/a/portland_landing_pad |
 | `assets/hdri/spiaggia_di_mondello_1k.hdr` (свет) и `assets/backdrops/360/spiaggia_di_mondello_4k.jpg` (тонмапированный JPG Poly Haven, уменьшен до 4096×2048) — фон «У моря» 360° | Spiaggia di Mondello | Andreas Mischok | CC0 | https://polyhaven.com/a/spiaggia_di_mondello |
 | `assets/hdri/lakeside_1k.hdr` (свет) и `assets/backdrops/360/lakeside_4k.jpg` (тонмапированный JPG Poly Haven, уменьшен до 4096×2048) — фон «У озера» 360° | Lakeside | Greg Zaal | CC0 | https://polyhaven.com/a/lakeside |
 | `assets/hdri/forest_slope_1k.hdr` (свет) и `assets/backdrops/360/forest_slope_4k.jpg` (тонмапированный JPG Poly Haven, уменьшен до 4096×2048) — фон «В лесу» 360° | Forest Slope | Andreas Mischok | CC0 | https://polyhaven.com/a/forest_slope |
