@@ -3938,6 +3938,106 @@ if (want("2xp")) {
   check('export: no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
+// 2ml — the mallet and the spirit level (the owner 2026-12-19: «физика укладки не плоская и топорная»; approved: taps of their own pace and
+// force with a bounce and a shiver — item 2; the level — a 3D model, his pick №11 — on single blocks only — item 5)
+if (want('2ml')) {
+  // the realist 416: where it hits decides what it puts right; a tap is a lift of 30–150 mm and a blow of 2–4 m/s with a pause after it,
+  // not a drumroll; the block is set down with a list and rolls onto its bed once, a blow presses it in without ringing; the level is read
+  // ≥ 0,5 s with its bubble ≥ 3,5 mm off, the high end tapped beside it; a brick is set with the trowel's butt; a cinder block sinks 2–4 mm
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, THREE = await import('three'), SC = (await import('/src/config.js')).MODEL_SCALE, K = 1 / SC / 1000;
+    const WT = await import('/src/tools/wallTool.js'), PH = await import('/src/world/physics.js'); await PH.loadPhysics();
+    const g = tc.concreteGear; for (let i = 0; i < 100 && (!g.levelBubble || g.malletL < 0.3 / SC * 0.8); i++) await new Promise((r) => setTimeout(r, 100));
+    const Lm = g.malletL * SC, dt = 1 / 60, mm = (v) => +(v / K).toFixed(2), r2 = (v) => +v.toFixed(2);
+    // the level's own box (its local frame), for the mallet's handle kept off it
+    g.level.updateMatrixWorld(true); const lvInv = g.level.matrixWorld.clone().invert(), lvBox = new THREE.Box3();
+    g.level.traverse((m) => { if (m.isMesh) { m.geometry.computeBoundingBox(); lvBox.union(m.geometry.boundingBox.clone().applyMatrix4(lvInv.clone().multiply(m.matrixWorld))); } });
+    const run = (kind, fast, x) => {
+      const S = { brick: [250, 65, 120, 12], cinder: [390, 188, 190, 10], block: [600, 250, 300, 3] }[kind];
+      const s = new THREE.Vector3(S[0] * K, S[1] * K, S[2] * K), bedT = S[3] * K;
+      const y = tc.terrain.heightAt(x, 0) + bedT + s.y / 2, p = new THREE.Vector3(x, y, 0), q = new THREE.Quaternion();
+      const u = { type: 'unit', free: true, kind, row: 0, i: 0, s0: 0, s1: 0, off: 0, bedT, s: s.toArray() };
+      const J = new WT.LayJob(tc, null, u, { p, q, s, bedY: y - s.y / 2 - bedT / 2, bedT }, null, [], null, null, fast, false);
+      const R = { kind, fast, hits: [], set: { peak: 0, flips: 0, at04: null, rise: 0 }, wob: [], bub: [], malletSeen: 0, buttSeen: 0, clear: 999, trim: false, sinkMm: 0 };
+      let lastLean = 0, touch = null, low0 = null, wobPk = 0, wobMin = 0, prevHit = null, t = 0, workT = null;
+      const corner = () => { const { p: pp, q: qq } = J._pose(); let m = Infinity; for (const sx of [-1, 1]) for (const sz of [-1, 1]) m = Math.min(m, new THREE.Vector3(sx * s.x / 2, -s.y / 2, sz * s.z / 2).applyQuaternion(qq).add(pp).y); return m; };
+      for (let n = 0; n < 1200 && J.busy; n++) {
+        const pre = J.phase === 'work' ? J.steps[J.si] : null, e0 = J.err && { ...J.err };
+        J.update(dt); t += dt; g.update(1e-6, tc.camera.position);
+        if (!J.busy) break;
+        if (J.phase === 'set' || (J.phase === 'work' && workT === null && J.set)) {
+          const L = J.set.lean, f = J._leanNow ?? 0; R.set.peak = Math.max(R.set.peak, Math.abs(f));
+          if (Math.sign(f) !== Math.sign(lastLean) && Math.abs(f) > 1e-5 && Math.abs(lastLean) > 1e-5) R.set.flips++;
+          if (Math.abs(f) > 1e-5) lastLean = f;
+          if (J.set.touched && touch === null) { touch = t; low0 = corner(); }
+          if (touch !== null) { R.set.rise = Math.max(R.set.rise, (corner() - low0) / K); if (t - touch >= 0.4 && R.set.at04 === null) R.set.at04 = Math.abs(f) * 1000; }
+        }
+        if (J.phase === 'work' && workT === null) workT = t;
+        if (J.phase === 'trim' && !R.trim) { R.trim = true; R.tapSec = r2(t - workT); }
+        if (g.show === 'mallet') R.malletSeen++; if (g.show === 'kbutt') R.buttSeen++;
+        if (pre && pre.k === 'tap' && pre.hit && !pre._seen) {
+          pre._seen = true;
+          const e1 = J.err, d = (c) => Math.abs(e1[c] - e0[c]) / K;
+          R.hits.push({ t: r2(t), at: pre.at, tool: pre.tool, amp: +pre.amp.toFixed(3), v: pre.tool === 'mallet' ? r2(2 * pre.amp / pre.down * Lm) : null, liftMm: pre.tool === 'mallet' ? Math.round(Lm * 1000 * Math.sin(pre.amp)) : Math.round(pre.amp / K),
+            xFrac: r2(pre.pt[0] / s.x * Math.sign(e0.tilt || 1)), dH: +Math.max(d('x'), d('z')).toFixed(3), dY: +d('y').toFixed(3), tilt0: r2(e0.tilt * 1000), tilt1: r2(e1.tilt * 1000), read: !!prevHit && J.steps.slice(prevHit, J.si).some((x) => x.k === 'read') });
+          prevHit = J.si + 1;
+          R.sinkMm += Math.max(0, e0.y - e1.y) / K;
+          if (pre.at === 'high' && J.lvOn) {
+            // (the strike point to the level's near face, across the block)
+            const side = J.lvSide0(), face = s.z / 2 - 16 * K - (lvBox.max.z - lvBox.min.z) / 2;
+            R.hits.at(-1).toLevelMm = Math.round(Math.abs(side * face - pre.pt[2]) / K);
+          }
+        }
+        if (J.wob) { const a = J._wobNow ?? 0; wobPk = Math.max(wobPk, a); wobMin = Math.min(wobMin, a); } else if (wobPk) { R.wob.push({ pk: r2(wobPk * 1000), under: r2(-wobMin / wobPk) }); wobPk = 0; wobMin = 0; }
+        if (g.level.visible) {
+          const b = (g.levelBubble.position.x - g.levelBubble0) * 1000;
+          R.bub.push([r2(t), r2(b), J.phase === 'work' ? J.steps[J.si].k : J.phase]);
+          if (g.show === 'mallet') {
+            g.mallet.updateMatrixWorld(true); g.level.updateMatrixWorld(true); const inv = g.level.matrixWorld.clone().invert();
+            for (let i = 0; i <= 10; i++) { const w = g.mallet.localToWorld(new THREE.Vector3(0, 0, -g.malletL * 0.75 * i / 10)).applyMatrix4(inv); R.clear = Math.min(R.clear, lvBox.distanceToPoint(w) * SC * 1000); }
+          }
+        }
+      }
+      const laid = tc.objects.all('unit').at(-1);
+      R.errMm = laid ? +(new THREE.Vector3().fromArray(laid.p).distanceTo(p) / K).toFixed(3) : 99;
+      R.workSec = R.tapSec ?? (workT === null ? null : r2(t - workT)); R.lvAfter = g.level.visible; R.sinkMm = r2(R.sinkMm); R.clear = Math.round(R.clear); R.set.peak = r2(R.set.peak * 1000); R.set.at04 = R.set.at04 == null ? null : r2(R.set.at04); R.set.rise = r2(R.set.rise);
+      // the bubble: still (±0,2 mm) and ≥ 3,5 mm off for how long; 90 % of the way after the touch; over the end; in the mark before lifted
+      const B = R.bub, rd = B.filter((b) => b[2] === 'read');
+      let still = 0, best = 0; for (let i = 1; i < B.length; i++) { if (B[i][2] === 'read' && Math.abs(B[i][1]) >= 3.5 && Math.abs(B[i][1] - B[i - 1][1]) < 0.2 * dt * 10) { still += dt; best = Math.max(best, still); } else still = 0; }
+      const firstRead = B.findIndex((b) => b[2] === 'read'); let lastRead = firstRead; while (lastRead + 1 < B.length && B[lastRead + 1][2] === 'read') lastRead++;
+      const read0 = firstRead >= 0 ? B[lastRead][1] : null;
+      let t90 = null; if (firstRead > 0 && read0) { const i = B.findIndex((b, k) => k >= firstRead && Math.abs(b[1]) >= 0.9 * Math.abs(read0)); if (i >= 0) t90 = r2(B[i][0] - B[firstRead][0]); }
+      const down = B.filter((b) => b[2] === 'lvDown').slice(0, -1);
+      let inMark = 0; for (let i = B.length - 1; i >= 0 && B[i][2] !== 'tap'; i--) if (Math.abs(B[i][1]) <= 0.3 && B[i][2] === 'read') inMark += dt;
+      R.bubble = rd.length ? { stillOff: r2(best), read0, t90, over: r2(Math.max(0, Math.max(...B.slice(firstRead, lastRead + 1).map((b) => Math.abs(b[1]))) - Math.abs(read0))), downMax: r2(Math.max(0, ...down.map((b) => Math.abs(b[1])))), inMark: r2(inMark) } : null;
+      delete R.bub;
+      return R;
+    };
+    return { block: [run('block', false, 0.1), run('block', false, 0.25), run('block', false, 0.4), run('block', false, 0.55)], cinder: run('cinder', false, 0.7), brick: run('brick', false, 0.85), course: run('block', true, 1.0) };
+  });
+  const B = o.block, BC = [...B, o.cinder], H = BC.flatMap((b) => b.hits);
+  const iv = BC.flatMap((b) => b.hits.slice(1).map((h, i) => (h.read ? null : h.t - b.hits[i].t)).filter((v) => v !== null));
+  check('masonry — single blocks: 3–4 taps; the head meets it at 2–4 m/s (the last light ones ≥ 1,3), lifted ≤ 160 mm (the last ≤ 70), none harder than the first; 0,35–0,9 s between taps, uneven (max/min ≥ 1,4); 3,0–5,2 s a block after it is down (to the trowel); set home exactly',
+    BC.every((b) => b.hits.length >= 3 && b.hits.length <= 4 && b.hits[0].liftMm <= 160 && b.hits.at(-1).liftMm <= 70 && b.hits.every((h) => h.amp <= b.hits[0].amp + 1e-9 && h.v >= 1.3 && h.v <= 4) && b.hits[0].v >= 2 && b.workSec >= 3 && b.workSec <= 5.2 && b.errMm < 0.01)
+    && iv.length > 2 && iv.every((v) => v >= 0.35 && v <= 0.9) && Math.max(...iv) / Math.min(...iv) >= 1.4, JSON.stringify({ iv: iv.map((v) => +v.toFixed(2)), B: BC.map((b) => ({ hits: b.hits, sec: b.workSec, err: b.errMm })) }));
+  check('…where it hits puts right what it hits (two on the high end: the first leaves 30–50 % of the tilt): over the high end ¼ of its length in (0,2–0,3) on the near half ≥ 30 mm off the level; from above the position along / across does not change (< 0,05 mm), on an end or a side its height does not',
+    BC.every((b) => b.hits.every((h, i) => h.at !== 'high' || b.hits[i + 1]?.at !== 'high' || Math.abs(h.tilt1 / h.tilt0) >= 0.3 && Math.abs(h.tilt1 / h.tilt0) <= 0.5))
+    && H.filter((h) => h.at === 'high').every((h) => h.xFrac >= 0.2 && h.xFrac <= 0.3 && (h.toLevelMm ?? 99) >= 30) && H.filter((h) => h.at === 'top' || h.at === 'high').every((h) => h.dH < 0.05) && H.filter((h) => h.at === 'end' || h.at === 'side').every((h) => h.dY < 0.05),
+    JSON.stringify(H.map((h) => [h.at, h.xFrac, h.toLevelMm, h.dH, h.dY])));
+  check('…set down with a list and rolled onto its bed once: peak 9–17 mrad, one change of side, < 0,5 mrad 0,4 s after it touches, its low edge never up off the bed (≤ 0,5 mm); a blow presses it in without ringing (no swing back over 10 %, peak ≤ 2,4 mrad: 1–2 × swing / 0,5)',
+    BC.every((b) => b.set.peak >= 9 && b.set.peak <= 17 && b.set.flips === 1 && b.set.at04 !== null && b.set.at04 < 0.5 && b.set.rise <= 0.5 && b.wob.length && b.wob.every((w) => w.under <= 0.1 && w.pk > 0.1 && w.pk <= 2.4)),
+    JSON.stringify(BC.map((b) => ({ set: b.set, wob: b.wob }))));
+  check('…the level (the owner\'s №11) read with its bubble ≥ 3,5 mm off (≤ 7), still ≥ 0,5 s; it moves slowly (90 % of the way in 0,35–0,6 s, ≤ 0,5 mm over), stays in the middle while let down; in its mark ≥ 0,4 s before lifted; then taken off; the handle ≥ 15 mm off it',
+    BC.every((b) => b.bubble && Math.abs(b.bubble.read0) >= 3.5 && Math.abs(b.bubble.read0) <= 7 && b.bubble.stillOff >= 0.5 && b.bubble.t90 >= 0.35 && b.bubble.t90 <= 0.6 && b.bubble.over <= 0.5 && b.bubble.downMax <= 0.05 && b.bubble.inMark >= 0.4 && !b.lvAfter && b.clear >= 15),
+    JSON.stringify(BC.map((b) => ({ bubble: b.bubble, clear: b.clear }))));
+  check('…a brick: set with the trowel\'s butt (1–3 taps, no mallet), its mortar cut off; a cinder block sinks 2–4 mm into its mortar and it is cut off; an aerated block ≤ 1,5 mm',
+    o.brick.malletSeen === 0 && o.brick.buttSeen > 10 && o.brick.hits.length >= 1 && o.brick.hits.length <= 3 && o.brick.trim && o.brick.errMm < 0.01 && o.cinder.sinkMm >= 2 && o.cinder.sinkMm <= 4 && o.cinder.trim && B.every((b) => b.sinkMm <= 1.5),
+    JSON.stringify({ brick: { ...o.brick, set: undefined, wob: undefined }, cinder: o.cinder.sinkMm, block: B.map((b) => b.sinkMm) }));
+  check('…in a course: one quick tap, no level, home', o.course.hits.length === 1 && !o.course.bubble && o.course.errMm < 0.01, JSON.stringify(o.course));
+  check('mallet and level: no console errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+}
 // 2gp — the owner's project 2026-12-12 (tests/fixtures/owner-gap.json.gz): the end of a block wall's two top courses by the cross wall under
 // the upper slab — «в нижний ряд ровно заходит половинка, а в верхнем целый не влезет — должна вставать половинка, а по краям равномерно
 // заполняться раствором»: the lower gap 304 mm (its course 14 mm higher than the slab's underside — went red), the upper ~406 mm to the slab's edge

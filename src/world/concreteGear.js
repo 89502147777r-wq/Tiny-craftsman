@@ -90,7 +90,7 @@ export class ConcreteGear {
     // at the strike, the head's axis upright: it hits with its flat face; the swing
     // turns it up about the wrist (malletSwing, rad)
     this.mallet = new THREE.Group();
-    this.malletSwing = 0;
+    this.malletSwing = 0; this.malletN = null;
     {
       const rub = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.85 });
       const wood2 = new THREE.MeshStandardMaterial({ color: 0xb5895a, roughness: 0.7 });
@@ -207,6 +207,16 @@ export class ConcreteGear {
         this.ktBlade.add(g);
       }).catch(() => {});
     }
+    // spirit level (уровень, a CC BY model, CREDITS.md): a 600 mm box level put along the top of a block just laid (wallTool's LayJob,
+    // single blocks) — shown beside the mallet, not instead of it (setLevel). The model: in metres, its length along X, the bottom face
+    // on y = 0 at the origin; the middle (horizontal) vial's bubble is its own node, slid along X to show the tilt
+    this.level = new THREE.Group(); this.level.visible = false; this.levelBubble = null; this.levelBubble0 = 0;
+    loadModel('level').then(({ scene }) => {
+      scene.scale.setScalar(1 / MODEL_SCALE);
+      scene.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      this.levelBubble = scene.getObjectByName('bubble_mid') || null; if (this.levelBubble) this.levelBubble0 = this.levelBubble.position.x;
+      this.level.add(scene);
+    }).catch(() => {});
     // crowbar (лом): a steel bar Ø 28 × 1500 mm, a flat chisel at the foot, a point at the top;
     // dull dark steel, the chisel end bright from the work. Local +y up the bar, the tip at 0
     this.bar = new THREE.Group();
@@ -224,7 +234,7 @@ export class ConcreteGear {
     this.plate = makePlateCompactor();
     this.plateOn = false;
     this._t = 0;
-    for (const o of [this.pump.group, this.rule, this.vib, this.cable, this.trowel, this.brush, this.plate, this.mallet, this.pail, this.ktrowel, this.bar]) {
+    for (const o of [this.pump.group, this.rule, this.vib, this.cable, this.trowel, this.brush, this.plate, this.mallet, this.pail, this.ktrowel, this.bar, this.level]) {
       o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
       o.visible = false;
       this.root.add(o);
@@ -264,6 +274,14 @@ export class ConcreteGear {
     B.count = n; B.instanceMatrix.needsUpdate = true;
   }
 
+  // the spirit level on a block (null: off): p — the middle of its bottom face (world), q — its turn (its X along the block), bubble —
+  // how far the middle vial's bubble is off its mark, mm (+ toward the level's +X)
+  setLevel(p, q, bubble = 0) {
+    this.level.visible = !!p; if (!p) return;
+    this.level.position.copy(p); this.level.quaternion.copy(q);
+    if (this.levelBubble) this.levelBubble.position.x = this.levelBubble0 + Math.max(-7, Math.min(7, bubble)) / 1000;   // (in the model's metres; the vial's window ±7 mm)
+  }
+
   // which tool is in hand (null = none), where (tip on the surface) and facing
   set(which, p, yaw = this.yawGoal, snap = false) {
     if (which !== this.show) snap = true;
@@ -290,7 +308,7 @@ export class ConcreteGear {
     this.bar.visible = w === 'breaker';
     this.mallet.visible = w === 'mallet';
     this.pail.visible = w === 'pail';
-    this.ktrowel.visible = w === 'ktrowel';
+    this.ktrowel.visible = w === 'ktrowel' || w === 'kbutt';
     if (w !== 'pail') this.pailFlow.visible = false;
     if (w === 'hose') {
         // (the spout held 0,6–0,7 m over the concrete — the hose's weight lets it hang ~0,4 m under where the hand aims: aimed at 0,5 it
@@ -329,12 +347,27 @@ export class ConcreteGear {
       // goal: the strike point (the middle of the top of the unit); the hand is off
       // towards the camera, the handle level at the strike
       // (to the right of the unit and a little towards the camera: the swing is seen side-on)
+      // malletN: the outward normal of the face it hits (null — the top); the head's face on it, the handle off level towards the camera
+      // for the top, upright for an end or a side (the swing then all but level, along the normal) — the realist 416
       const c = new THREE.Vector3(camPos.x - this.goal.x, 0, camPos.z - this.goal.z).normalize();
-      const d = new THREE.Vector3(-c.z, 0, c.x).multiplyScalar(0.85).addScaledVector(c, 0.5).normalize();
-      const yaw = Math.atan2(d.x, d.z);
-      this.mallet.position.copy(this.goal).addScaledVector(d, this.malletL);
-      this.mallet.position.y += this.malletH / 2;
-      this.mallet.rotation.set(this.malletSwing, yaw, 0, 'YXZ');
+      const n = this.malletN ? this.malletN.clone().normalize() : new THREE.Vector3(0, 1, 0);
+      let d = n.y > 0.7 ? new THREE.Vector3(-c.z, 0, c.x).multiplyScalar(0.85).addScaledVector(c, 0.5) : new THREE.Vector3(0, 1, 0).addScaledVector(c, 0.35);
+      d.addScaledVector(n, -d.dot(n)).normalize();
+      const X = new THREE.Vector3().crossVectors(n, d), M4 = new THREE.Matrix4().makeBasis(X, n, d);
+      this.mallet.quaternion.setFromRotationMatrix(M4).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.malletSwing));
+      this.mallet.position.copy(this.goal).addScaledVector(d, this.malletL).addScaledVector(n, this.malletH / 2);
+    } else if (w === 'kbutt') {
+      // the trowel upside down, its handle's butt on the goal (a brick is set with it, not with the mallet — the realist 416), lifted
+      // kbuttLift (model units) over it; the blade up and away from the camera. The butt and the handle's axis: measured on the model
+      this.ktrowel.visible = true; this.ktLump.visible = false; this.ktBlade.rotation.set(0, 0, 0);
+      const M = (v) => v / 1000 / MODEL_SCALE, butt = new THREE.Vector3(M(185), M(100), M(45)), ax = new THREE.Vector3(0.95, 0.31, 0).normalize();
+      const c = new THREE.Vector3(camPos.x - this.goal.x, 0, camPos.z - this.goal.z).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(ax, new THREE.Vector3(0, -1, 0));
+      const side = new THREE.Vector3(0, 0, 1).applyQuaternion(q); side.y = 0;   // (the blade's width: across the view)
+      const yaw = side.lengthSq() > 1e-6 ? Math.atan2(c.x, c.z) - Math.atan2(side.x, side.z) + Math.PI / 2 : 0;   // (the blade's flat to the camera, not its edge)
+      q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw));
+      this.ktrowel.quaternion.copy(q);
+      this.ktrowel.position.copy(this.goal).sub(butt.applyQuaternion(q)); this.ktrowel.position.y += this.kbuttLift || 0;
     } else if (w === 'ktrowel') {
       // goal: the bottom of the joint on the face; yaw: the face's outward normal (+z)
       this.ktrowel.position.copy(this.pos);
