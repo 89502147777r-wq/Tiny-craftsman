@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { stateAt, DUR, P, PEND, levelsAt, realAt, T_FULL } from './film.js';
+import { stateAt, DUR, P, PEND, levelsAt, realAt, T_FULL, TAPY as TAPY0 } from './film.js';
 import { PUZZLE1_SOUND } from './sound.js';
 import { waterSurface, waterJet } from '../water.js';
 
@@ -9,12 +9,13 @@ import { waterSurface, waterJet } from '../water.js';
 // scanned euro pallet (spogna) — assets/models/puzzles, CREDITS.md. The pipes: grey PVC
 // drawn here (a model gives nothing over a cylinder): printed marking, sockets at the joints, elbows. Captions — our font, English.
 export const series = { id: 'puzzle1', DUR, stateAt, sound: PUZZLE1_SOUND, file: 'tiny-craftsman-puzzle1.mp4' };
-const { XA, XL, XR } = P, RW = P.WALL, PR = 0.025;
-const OUTY = P.TB + P.OUT + 0.025, ENDX = P.ENDX, ENDY = OUTY - (ENDX - (XA + RW)) * Math.tan(Math.PI / 6);
+const { XA, XL, XR } = P, RW = P.WALL, PR = P.PR;
+const OUTY = P.TB + P.OUT + PR, ENDX = P.ENDX, ENDY = OUTY - (ENDX - (XA + RW)) * Math.tan(Math.PI / 6);
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 const PIPE_L = [V(XA - RW + 0.01, P.TB + P.LOW), V(P.STUB, P.TB + P.LOW), V(XL + RW - 0.01, PEND)];       // (A → elbow → L, 30°)
 const PIPE_R = [V(XA + RW - 0.01, OUTY), V(ENDX, ENDY), V(ENDX, ENDY - 0.07)];                             // (A → 30° → down into R)
 const OUTLET = { x: ENDX, z: 0, y: ENDY - 0.07 };
+const BGROT = -50 * Math.PI / 180;   // (three shows the photo's column 270° + this: 220° — the block pallets — behind; checked by a frame)
 
 export async function buildScene(ctx) {
   const { scene, sky, renderer } = ctx;
@@ -22,7 +23,10 @@ export async function buildScene(ctx) {
   for (const o of ctx.outdoor) o.visible = false;
   for (const l of [ctx.winGlow, ctx.snowUp, ctx.lamp, ctx.shade, sky]) l.visible = false;
   scene.environment = scene.userData.env;
-  scene.background = new THREE.Color(0xcad6e0); scene.fog = new THREE.Fog(0xcad6e0, 30, 160);
+  // (the background — the owner 2026-12-19: blurred, cinematic: the 360° photo of a building site (Poly Haven, CC0), out of focus as
+  // if shot with an open lens; turned so the site's block pallets stand behind and the sun is off the frame)
+  { const bg = await new THREE.TextureLoader().loadAsync('assets/backdrops/360/construction_yard_4k.jpg'); bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace;
+    scene.background = bg; scene.backgroundBlurriness = 0.09; scene.backgroundIntensity = 0.95; scene.backgroundRotation.set(0, BGROT, 0); scene.fog = null; }
   const sun = new THREE.DirectionalLight(0xfff1de, 2.6); sun.position.set(-3, 6, 5); sun.target.position.set(-0.2, 0.8, 0);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3.5, bottom: -2, near: 1, far: 18 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target);
@@ -33,11 +37,15 @@ export async function buildScene(ctx) {
   const shadows = (o) => o.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } });
 
   // ---- the ground (compacted sand) and the site far behind
-  { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#a99273'; x.fillRect(0, 0, 512, 512);
+  { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#8e8470'; x.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 9000; i++) { const v = 110 + 90 * rnd(); x.fillStyle = `rgba(${v + 30},${v + 12},${v - 18},${0.25 + 0.4 * rnd()})`; const s = 1 + 3 * rnd() * rnd(); x.fillRect(512 * rnd(), 512 * rnd(), s, s); }
     const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(60, 60); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
-    const g = new THREE.PlaneGeometry(160, 160); g.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tx, roughness: 0.95 })); m.receiveShadow = true; root.add(m); }
+    // (a disc of ground, its edge fading into the photo's own ground)
+    const a = document.createElement('canvas'); a.width = a.height = 256; const ax = a.getContext('2d'), gr = ax.createRadialGradient(128, 128, 40, 128, 128, 128);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#fff'); gr.addColorStop(1, '#000'); ax.fillStyle = gr; ax.fillRect(0, 0, 256, 256);
+    const g = new THREE.CircleGeometry(16, 64); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tx, alphaMap: new THREE.CanvasTexture(a), transparent: true, depthWrite: false, roughness: 0.95 }));
+    tx.repeat.set(12, 12); m.receiveShadow = true; m.renderOrder = -1; root.add(m); }
   for (const [f, x, z, ry] of [['brickpallet', -2.9, -3.8, 0.4], ['mixer', 2.6, -4.8, -0.7], ['bags', 2.0, -3.2, 0.9]]) {
     try { const m = await load(`assets/models/site/${f}.glb`); if (new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).y > 8) m.scale.setScalar(1 / 10.4651);
       m.position.set(x, 0, z); m.rotation.y = ry; m.updateMatrixWorld(true); m.position.y -= new THREE.Box3().setFromObject(m).min.y; shadows(m); root.add(m); } catch (e) { console.warn(f, e); }
@@ -84,12 +92,12 @@ export async function buildScene(ctx) {
       b.water.geometry.dispose(); b.water.geometry = new THREE.LatheGeometry(pts, 40); }
     b.water.position.set(b.x, b.y0, 0); const r = rAt(d + 0.012); b.s.mesh.scale.set(r, r, 1); b.s.mesh.position.set(b.x, b.y0 + d, 0); };
 
-  // ---- the pipes: grey PVC 50 mm — a printed line along them, faint lengthwise streaks; a socket at each joint, elbows rounded
+  // ---- the pipes: grey PVC 75 mm (the owner 2026-12-19: thicker) — a printed line along them, faint lengthwise streaks; a socket at each joint, elbows rounded
   const pipeTex = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d');
     x.fillStyle = '#9ea4a8'; x.fillRect(0, 0, 1024, 128);
     for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '60,65,70'},${0.03 + 0.05 * rnd()})`; x.fillRect(0, 128 * rnd(), 1024, 1 + 2 * rnd()); }
     x.font = 'bold 30px Arial, sans-serif'; x.fillStyle = 'rgba(25,30,40,.8)'; x.textBaseline = 'middle';
-    x.fillText('PVC-U  Ø50×1,8  SN4  EN 1329  ▸▸  12/2026  ▸▸', 20, 64); return c; })();
+    x.fillText('PVC-U  Ø75×1,8  SN4  EN 1329  ▸▸  12/2026  ▸▸', 20, 64); return c; })();
   const pvcMats = [];
   const pvcMat = (len) => { const t = new THREE.CanvasTexture(pipeTex); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.rotation = Math.PI / 2;
     t.repeat.set(1, Math.max(0.3, len / 0.9)); t.anisotropy = 8;
@@ -97,7 +105,7 @@ export async function buildScene(ctx) {
   const plain = new THREE.MeshStandardMaterial({ color: 0x9ea4a8, roughness: 0.4, transparent: true }); pvcMats.push(plain);
   const tube = (a, b, r, mat, ro = 6) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 24, 1, true), mat);
     m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); m.castShadow = true; m.renderOrder = ro; root.add(m); return m; };
-  const wMat = new THREE.MeshPhysicalMaterial({ color: 0x3f93ab, roughness: 0.1, transparent: true, opacity: 0, depthWrite: false });
+  const wMat = new THREE.MeshPhysicalMaterial({ color: 0x1f7fc4, roughness: 0.1, transparent: true, opacity: 0, depthWrite: false });
   const inWater = [];
   function pipeline(pts, r) {
     for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], len = a.distanceTo(b);
@@ -112,21 +120,21 @@ export async function buildScene(ctx) {
     if (solids.some((x) => x.clone().expandByScalar(PR).containsPoint(q))) { console.error(`clash: pipe ${n} through a solid at`, q.toArray().map((v) => v.toFixed(3)).join(' ')); break; } }
 
   // ---- the tap: the bib cock (3/4″, 0,14 m) on a 3/4″ line from the left; its lever across the body shut, along it open
-  const TAPY = P.TB + BH + 0.33;
-  const tap = new THREE.Group(), tm = await load('assets/models/puzzles/bibcock.glb'); tap.add(tm); tap.scale.setScalar(0.4); tap.rotation.y = Math.PI; root.add(tap);
+  const TAPY = TAPY0 + (BH - 0.93);
+  const tap = new THREE.Group(), tm = await load('assets/models/puzzles/bibcock.glb'); tap.add(tm); tap.scale.setScalar(0.6); tap.rotation.y = Math.PI; root.add(tap);
   let lever = null; tm.traverse((m) => { if (m.isMesh) { m.castShadow = true; if (/blue/i.test(m.material.name)) lever = m; } });
   const pivot = new THREE.Group(); pivot.position.set(0.135, 0, 0); tm.add(pivot); if (lever) { pivot.attach(lever); }
   tap.position.set(0, 0, 0); tap.updateMatrixWorld(true);
   const tip = tm.localToWorld(V(0.005, -0.039, 0)), thread = tm.localToWorld(V(0.335, 0.044, 0));
-  const NOZ = { x: XA + 0.05, z: 0, y: TAPY, r0: 0.008, v0: P.Q / (Math.PI * 0.008 * 0.008) };
+  const NOZ = { x: XA + 0.05, z: 0, y: TAPY, r0: 0.0125, v0: P.Q / (Math.PI * 0.0125 * 0.0125) };
   tap.position.set(NOZ.x - tip.x, NOZ.y - tip.y, -tip.z); tap.updateMatrixWorld(true); thread.add(tap.position);
-  tube(thread, V(-2.6, thread.y), 0.0135, pvcMat(2.6), 0);
+  tube(thread, V(-2.6, thread.y), 0.02, pvcMat(2.6), 0);
   { const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, thread.y + 0.03, 0.05), new THREE.MeshStandardMaterial({ color: 0x8d9298, metalness: 0.7, roughness: 0.4 }));
     post.position.set(-1.95, (thread.y + 0.03) / 2, -0.35); post.castShadow = true; root.add(post); }
   { const g = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.4), new THREE.MeshStandardMaterial({ color: 0x8d9298, metalness: 0.7, roughness: 0.4 })); g.position.set(-1.95, thread.y - 0.03, -0.17); root.add(g); }
 
   // ---- the jets: from the tap into A, from the side pipe into R
-  const jetA = waterJet(sunDir, NOZ), jetR = waterJet(sunDir, { x: OUTLET.x, z: 0, r0: 0.016, v0: 0.6 }); root.add(jetA.mesh, jetR.mesh);
+  const jetA = waterJet(sunDir, NOZ), jetR = waterJet(sunDir, { x: OUTLET.x, z: 0, r0: 0.03, v0: 0.9 }); root.add(jetA.mesh, jetR.mesh);
   barrels.A.s.U.uImp.value.set(NOZ.x, 0); barrels.R.s.U.uImp.value.set(OUTLET.x, 0); barrels.L.s.U.uImp.value.set(XL - 1, 0);
 
   // ---- over the picture (our font, English): «?», the question, the water's way in arrows, the speed, the level line, ✓ and ✗
@@ -138,29 +146,33 @@ export async function buildScene(ctx) {
   // (the way: tap → A; A → L; A → R)
   const WAY = [[V(NOZ.x, NOZ.y - 0.03, 0.3), V(NOZ.x, P.TB + 0.35, 0.3)], [V(XA - 0.18, P.TB + 0.12, 0.3), V(P.STUB, P.TB + P.LOW, 0.3), V(XL + RW - 0.05, PEND, 0.3), V(XL - 0.05, PEND - 0.05, 0.3)],
     [V(XA + 0.18, OUTY + 0.02, 0.3), V(ENDX, ENDY, 0.3), V(ENDX, P.RB + 0.45, 0.3)]];
-  function arrowPath(c, pts, W, H, u, grow, a, ph) {
-    const sp = pts.map((p) => scr(p, W, H)); let total = 0; const seg = []; for (let i = 0; i < sp.length - 1; i++) { const l = Math.hypot(sp[i + 1][0] - sp[i][0], sp[i + 1][1] - sp[i][1]); seg.push(l); total += l; }
-    const upto = total * grow; c.globalAlpha = a; c.lineCap = 'round'; c.lineJoin = 'round';
-    const pathTo = () => { c.beginPath(); c.moveTo(...sp[0]); let acc = 0; for (let i = 0; i < seg.length; i++) { if (acc + seg[i] <= upto) { c.lineTo(...sp[i + 1]); acc += seg[i]; } else { const f = (upto - acc) / seg[i]; c.lineTo(sp[i][0] + (sp[i + 1][0] - sp[i][0]) * f, sp[i][1] + (sp[i + 1][1] - sp[i][1]) * f); break; } } };
-    pathTo(); c.strokeStyle = 'rgba(10,30,45,.45)'; c.lineWidth = 2.6 * u; c.stroke(); pathTo(); c.strokeStyle = '#bff0ff'; c.lineWidth = 1.5 * u; c.setLineDash([3 * u, 2.2 * u]); c.lineDashOffset = -ph * 12 * u; c.stroke(); c.setLineDash([]);
-    // (the head at the drawn end)
-    let acc = 0, i = 0; while (i < seg.length - 1 && acc + seg[i] < upto) acc += seg[i++]; const f = Math.min(1, (upto - acc) / (seg[i] || 1));
-    const hx = sp[i][0] + (sp[i + 1][0] - sp[i][0]) * f, hy = sp[i][1] + (sp[i + 1][1] - sp[i][1]) * f, ang = Math.atan2(sp[i + 1][1] - sp[i][1], sp[i + 1][0] - sp[i][0]);
-    c.save(); c.translate(hx, hy); c.rotate(ang); c.beginPath(); c.moveTo(2.6 * u, 0); c.lineTo(-1.6 * u, 2.1 * u); c.lineTo(-1.6 * u, -2.1 * u); c.closePath();
-    c.fillStyle = '#bff0ff'; c.strokeStyle = 'rgba(10,30,45,.45)'; c.lineWidth = 0.5 * u; c.fill(); c.stroke(); c.restore(); }
+  // (the owner 2026-12-19: the arrows were heavy and jerky — now a thin line with a soft glow, its corners rounded (Chaikin), growing
+  // with an ease, a small head; the tap's arrow first, then the two branches together)
+  const smooth = (pts) => { let p = pts; for (let k = 0; k < 4; k++) { const q = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]];
+    q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q.push(p[p.length - 1]); p = q; } return p; };
+  function arrowPath(c, pts, W, H, u, grow, a) {
+    if (grow <= 0.001) return;
+    const sp = smooth(pts.map((p) => scr(p, W, H))), cum = [0]; for (let i = 1; i < sp.length; i++) cum.push(cum[i - 1] + Math.hypot(sp[i][0] - sp[i - 1][0], sp[i][1] - sp[i - 1][1]));
+    const upto = cum[cum.length - 1] * grow, line = []; for (let i = 0; i < sp.length; i++) { if (cum[i] <= upto) { line.push(sp[i]); continue; }
+      const f = (upto - cum[i - 1]) / (cum[i] - cum[i - 1]); line.push([sp[i - 1][0] + (sp[i][0] - sp[i - 1][0]) * f, sp[i - 1][1] + (sp[i][1] - sp[i - 1][1]) * f]); break; }
+    if (line.length < 2) return;
+    const stroke = (w, col) => { c.beginPath(); c.moveTo(...line[0]); for (const q of line.slice(1)) c.lineTo(...q); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+    c.lineCap = 'round'; c.lineJoin = 'round'; c.globalAlpha = a;
+    c.save(); c.shadowColor = 'rgba(120,220,255,.9)'; c.shadowBlur = 2.2 * u; stroke(0.75 * u, 'rgba(225,248,255,.95)'); c.restore();
+    c.globalAlpha = a; const e = line[line.length - 1], b = line[Math.max(0, line.length - 3)], ang = Math.atan2(e[1] - b[1], e[0] - b[0]);
+    c.save(); c.translate(...e); c.rotate(ang); c.beginPath(); c.moveTo(1.5 * u, 0); c.lineTo(-1.1 * u, 1.25 * u); c.quadraticCurveTo(-0.5 * u, 0, -1.1 * u, -1.25 * u); c.closePath();
+    c.shadowColor = 'rgba(120,220,255,.9)'; c.shadowBlur = 2 * u; c.fillStyle = 'rgba(225,248,255,.95)'; c.fill(); c.restore(); }
+  const easeIO = (x) => { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
   const labels = { draw(c, W, H, L = {}) {
-    const u = W / 100; c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    const u = W / 100; c.save();
+    // (a soft vignette — the frame reads as a shot, not a viewport)
+    { const g = c.createRadialGradient(W / 2, H * 0.48, H * 0.3, W / 2, H * 0.48, H * 0.72); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,8,4,.42)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     const txt = (s, x, y, size, fill, a) => { c.globalAlpha = a; c.font = `${size}px ${FH}`; c.lineWidth = size * 0.16; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(s, x, y); c.fillStyle = fill; c.fillText(s, x, y); };
-    if (L.way > 0.01 && L.wayA > 0.01) for (let k = 0; k < 3; k++) { const g = Math.max(0, Math.min(1, L.way * 3 - (k ? 1 + (k - 1) * 0.0 : 0))); if (g > 0.01) arrowPath(c, WAY[k], W, H, u, k ? Math.min(1, (L.way - 0.33) / 0.67) : Math.min(1, L.way * 3), L.wayA * 0.8, L.tm); }
-    if (L.flowL > 0.01 && !(L.wayA > 0.01)) arrowPath(c, WAY[1].slice(0, 3), W, H, u * 0.8, 1, 0.55 * L.flowL, L.tm * 0.4);
-    if (L.flowR > 0.01 && !(L.wayA > 0.01)) arrowPath(c, WAY[2], W, H, u * 0.8, 1, 0.7 * L.flowR, L.tm * 0.4);
+    if (L.way > 0.01 && L.wayA > 0.01) for (let k = 0; k < 3; k++) arrowPath(c, WAY[k], W, H, u, k ? easeIO((L.way - 0.3) / 0.7) : easeIO(L.way / 0.35), L.wayA * 0.85);
     if (L.q > 0.01) { const bl = 0.6 + 0.4 * Math.cos(L.blink * Math.PI * 2 * 1.1);
       for (const b of [barrels.L, barrels.R]) { const [x, y] = scr(V(b.x, b.y0 + 0.47, 0.3), W, H); txt('?', x, y, 20 * u, '#ffd23c', L.q * bl); } }
     if (L.cap > 0.01) txt('WHICH ONE FILLS FIRST?', W / 2, H * 0.11, 7.6 * u, '#ffffff', L.cap);
-    if (L.fast > 0.01 && L.speed > 1.5) { const s = L.speed > 30 ? Math.round(L.speed / 10) * 10 : Math.round(L.speed);
-      c.globalAlpha = L.fast * 0.9; c.fillStyle = '#ffffff'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 0.5 * u; const x0 = 6 * u, y0 = H * 0.075;
-      for (const dx of [0, 3.4 * u]) { c.beginPath(); c.moveTo(x0 + dx, y0 - 2.2 * u); c.lineTo(x0 + dx + 3.6 * u, y0); c.lineTo(x0 + dx, y0 + 2.2 * u); c.closePath(); c.fill(); c.stroke(); }
-      c.textAlign = 'left'; txt(`×${s}`, x0 + 8.6 * u, y0 + 0.2 * u, 6.4 * u, '#ffffff', L.fast * 0.9); c.textAlign = 'center'; }
     if (L.line > 0.01) { const y = P.TB + levelsAt(T_FULL).dA; const [x0, y0] = scr(V(XL - 0.36, y, 0.3), W, H), [x1] = scr(V(XA + RW + 0.06, y, 0.3), W, H);
       c.globalAlpha = L.line; c.strokeStyle = '#ff3b30'; c.lineWidth = 0.7 * u; c.setLineDash([2.2 * u, 1.4 * u]); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.stroke(); c.setLineDash([]); }
     if (L.win > 0.01) { const pop = 0.6 + 0.4 * L.win + 0.15 * Math.sin(Math.min(1, L.win) * Math.PI);
@@ -177,7 +189,7 @@ export async function buildScene(ctx) {
     for (const m of frontMats) { m.opacity = 1 - 0.93 * S.clear; m.depthWrite = S.clear < 0.05; }
     for (const m of pvcMats) { m.opacity = 1 - 0.6 * S.clear; m.depthWrite = S.clear < 0.05; }
     glowMat.opacity = 0.5 * S.labels.glow;
-    wMat.opacity = 0.8 * S.clear; inWater[0].visible = inWater[1].visible = lv.qL > 1e-5 || lv.dL > 0.005; inWater[2].visible = inWater[3].visible = lv.qR > 1e-5;
+    wMat.opacity = 0.9 * S.clear; inWater[0].visible = inWater[1].visible = lv.qL > 1e-5 || lv.dL > 0.005; inWater[2].visible = inWater[3].visible = lv.qR > 1e-5;
     const depth = { A: on && tr > P.tapOn + 0.5 ? Math.max(0.006, lv.dA) : lv.dA, L: lv.dL, R: lv.dR };
     for (const id of ['A', 'L', 'R']) { const b = barrels[id]; setWater(b, depth[id]); b.s.U.uT.value = tr; b.s.U.uCam.value.copy(cam); }
     barrels.A.s.U.uOn.value = on ? 1 : 0; barrels.L.s.U.uOn.value = lv.qL > 1e-4 && lv.dL < (PEND - P.LB) ? 0.6 : 0; barrels.L.s.U.uImp.value.set(XL + RW - 0.08, 0);

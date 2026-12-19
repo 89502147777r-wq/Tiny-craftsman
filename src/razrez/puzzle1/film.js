@@ -4,31 +4,32 @@
 // A and L rise level (communicating vessels) till A reaches the side pipe: from then all of it goes to R; L stays at ~3/4 for good,
 // R fills — R first. The film: the tap opens, the water pours; freeze — «?», the water's way in arrows, L and R pulsing orange; the
 // walls go clear; time speeds up — slowing down where the water reaches the side pipe (the owner: why L stops must be seen); ✓ R ✗ L.
-export const DUR = 17;
+export const DUR = 18;
 const cl = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 
 // ---- the layout (m; x across the screen): the models' sizes (assets/models/puzzles: the pallet 0,129 high, the barrel Ø 0,58 × 0,93)
 const PAL = 0.129, FL = 0.012;
 // (the owner 2026-12-19: R on 2 pallets — the drop to it less plain; so A on 11 for the 30° pipe over R's rim, L on 7 to stay over the level)
-export const P = { PAL, nA: 11, nL: 7, nR: 2, TB: 11 * PAL + FL, LB: 7 * PAL + FL, RB: 2 * PAL + FL, ENDX: 0.78, H: 0.91, ri: 0.27, OUT: 0.15, LOW: 0.07, Q: 0.8e-3, tapOn: 0.62,
+export const P = { PAL, nA: 11, nL: 7, nR: 2, TB: 11 * PAL + FL, LB: 7 * PAL + FL, RB: 2 * PAL + FL, ENDX: 0.78, H: 0.91, ri: 0.27, OUT: 0.15, LOW: 0.085, Q: 2.5e-3, tapOn: 0.95, PR: 0.0375,
   XA: 0, XL: -1.25, XR: 1.0, STUB: -0.52, WALL: 0.275 };
+// (the owner 2026-12-19: thicker pipes, a stronger flow — 75 mm pipes, 2,5 l/s from the tap)
 // (the A→L pipe: out of A, level to x STUB (clear of A's pallets), an elbow, 30° down to L's wall: its end)
 export const PEND = P.TB + P.LOW - ((P.STUB) - (P.XL + P.WALL)) * Math.tan(Math.PI / 6);
 
 // ---- the levels: a step-by-step simulation (real seconds), once, at load
 const AB = Math.PI * P.ri * P.ri;
-const KL = 0.00166 * Math.sqrt(2 * 9.81 / 3.6);            // (50 mm pipe A→L: entry 0,5 + 2 elbows… + exit 1 + friction)
-const WEIR = 0.0815;                                        // (into the side pipe: Q = 0,6·⅔·√2g·b·h^1,5, b ≈ 46 mm)
+const KL = 0.00374 * Math.sqrt(2 * 9.81 / 3.6);            // (75 mm pipe A→L, area 0,0037 m²: entry 0,5 + 2 elbows… + exit 1 + friction)
+const WEIR = 0.124;                                         // (into the side pipe: Q = 0,6·⅔·√2g·b·h^1,5, b ≈ 70 mm)
 const DT = 0.01, STORE = 0.05, TMAX = 900, tab = [];
 export let T_FULL = TMAX, T_STALL = TMAX, T_IN = TMAX;
 { let dA = 0, dL = 0, dR = 0, qR = 0, qL = 0;
   for (let i = 0, t = 0; t <= TMAX; i++, t = i * DT) {
     if (i % (STORE / DT) === 0) tab.push([dA, dL, dR, qR, qL]);
-    const qin = t < P.tapOn ? 0 : P.Q * cl((t - P.tapOn) / 0.3);
+    const qin = t < P.tapOn ? 0 : P.Q * cl((t - P.tapOn) / 0.25);
     // A→L: nothing leaves A till its water is over the pipe's invert (the owner: not before it reaches the pipe); full from 5 cm over
     // it; into L freely while L is under the pipe's end, submerged after (both ways)
-    const inv = P.LOW - 0.025, hA = P.TB + dA, hL = Math.max(P.LB + dL, PEND), d = hA - hL;
+    const inv = P.LOW - P.PR, hA = P.TB + dA, hL = Math.max(P.LB + dL, PEND), d = hA - hL;
     qL = Math.sign(d) * KL * Math.sqrt(Math.abs(d)) * cl((Math.max(dA, P.LB + dL - P.TB) - inv) / 0.05);
     if (qL > 0) qL = Math.min(qL, qin + (dA - inv) * AB / DT); else qL = Math.max(qL, -dL * AB / DT);
     qR = WEIR * Math.pow(Math.max(0, dA - P.OUT), 1.5);
@@ -42,10 +43,12 @@ export function levelsAt(tr) {
   return { dA: m(0), dL: m(1), dR: m(2), qR: m(3), qL: m(4) };
 }
 
-// ---- the film's clock → the real seconds: real to 2 s, frozen 2–4,5, real to 6; then fast, slow round the moment the water reaches
-// the side pipe (T_IN − 12 … T_IN + 40 s), fast till R is full (14 s); a monotone cubic through the keys (no jumps in the speed)
-export const F = { F0: 2.0, F1: 4.5, F2: 6.0, F4: 9.2, F5: 11.6, F6: 14.0 };
-const KR = [[F.F2, F.F0 + F.F2 - F.F1, 1], [F.F4, T_IN - 12, 21], [F.F5, T_IN + 40, 21], [F.F6, T_FULL, 1]];
+// ---- the film's clock → the real seconds: real to 3 s (the tap opens in a close-up, the owner: its opening must be seen), frozen
+// 3–5,5, real to 7; then fast, slow round the moment the water reaches the side pipe (a window relative to the whole fill), fast till
+// R is full (15 s); a monotone cubic through the keys (no jumps in the speed; no badge — the owner: speeding up is plain without it)
+export const F = { F0: 3.0, F1: 5.5, F2: 7.0, F4: 10.2, F5: 12.6, F6: 15.0 };
+const W0 = T_IN - 0.025 * T_FULL, W1 = T_IN + 0.08 * T_FULL, WS = (W1 - W0) / (F.F5 - F.F4);
+const KR = [[F.F2, F.F0 + F.F2 - F.F1, 1], [F.F4, W0, WS], [F.F5, W1, WS], [F.F6, T_FULL, 1]];
 export function realAt(t) {
   if (t < F.F0) return t; if (t < F.F1) return F.F0; if (t < F.F2) return F.F0 + (t - F.F1);
   if (t >= F.F6) return T_FULL + (t - F.F6);
@@ -58,8 +61,13 @@ export const speedAt = (t) => (realAt(t + 0.02) - realAt(t - 0.02)) / 0.04;
 // ---- the camera: the whole scene for the question; in on L, A and the side pipe's start while L races and stops (and the water
 // turns into the side pipe — slowed down); across to A and R while R fills; out for the answer. Keys [t, [pos, at]], eased.
 const WIDE = [[-0.05, 2.25, 9.2], [-0.2, 1.38, 0]], WIDE2 = [[-0.12, 2.2, 8.7], [-0.2, 1.35, 0]];
-const AL = [[-0.1, 2.1, 6.3], [-0.3, 1.48, 0]], AR = [[0.75, 1.85, 5.2], [0.45, 1.3, 0]];
-const KEYS = [[0, WIDE], [6.0, WIDE2], [7.0, AL], [11.7, AL], [12.5, AR], [13.6, AR], [14.3, WIDE2], [DUR, WIDE2]];
+const AL = [[-0.1, 2.1, 6.3], [-0.3, 1.48, 0]];
+// (the owner: while R fills, half of L stays in the frame — L's and A's levels seen with R's)
+const AR = [[0.2, 1.95, 7.1], [0.05, 1.42, 0]];
+// (the start: the tap close — its lever turns, the water bursts out — then back to the whole scene before the freeze)
+export const TAPY = P.TB + 0.93 + 0.33;
+const TAP = [[0.32, TAPY + 0.12, 1.25], [0.02, TAPY - 0.13, 0]];
+const KEYS = [[0, TAP], [1.75, TAP], [2.85, WIDE], [7.0, WIDE2], [8.0, AL], [12.7, AL], [13.5, AR], [14.6, AR], [15.3, WIDE2], [DUR, WIDE2]];
 function camAt(t) {
   let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
   const [t0, a] = KEYS[i], [t1, b] = KEYS[i + 1], k = ease((t - t0) / (t1 - t0)), lerp = (x, y) => x.map((v, j) => v + (y[j] - v) * k);
@@ -69,13 +77,12 @@ function camAt(t) {
 export function stateAt(t) {
   t = cl(t / DUR) * DUR;
   const tr = realAt(t), lv = levelsAt(tr), frozen = t >= F.F0 && t < F.F1, out = t >= F.F1 ? 1 - ease((t - F.F1) / 0.4) : 0;
-  const inQ = frozen ? 1 : out, sp = speedAt(t);
-  return { day: 1, t, tr, frozen, cam: camAt(t), valve: ease((tr - 0.25) / 0.35), clear: ease((t - F.F1) / 1.3),
+  const inQ = frozen ? 1 : out;
+  return { day: 1, t, tr, frozen, cam: camAt(t), valve: ease((tr - 0.35) / 0.7), clear: ease((t - F.F1) / 1.3),
     labels: { q: frozen ? ease((t - F.F0) / 0.2) : out, blink: t, cap: frozen ? ease((t - F.F0 - 0.15) / 0.3) : out,
-      // (the freeze: the water's way drawn from the tap on, 1,2 s; L and R pulsing orange)
-      way: frozen ? cl((t - F.F0 - 0.1) / 1.2) : t >= F.F1 ? 1 : 0, wayA: inQ * 0.85, glow: inQ * (0.5 - 0.5 * Math.cos((t - F.F0) * Math.PI * 2 / 1.1)),
-      // (after it: arrows on a pipe while the water runs in it)
-      flowL: t > F.F2 ? cl(lv.qL / (0.25 * P.Q)) : 0, flowR: t > F.F2 ? cl(lv.qR / (0.25 * P.Q)) : 0, tm: t,
-      fast: t > F.F2 + 0.2 && t < F.F6 + 0.2 ? ease((t - F.F2 - 0.2) / 0.3) * (1 - ease((t - F.F6) / 0.3)) : 0, speed: sp,
+      // (the freeze: the water's way drawn from the tap on, 1,6 s; L and R pulsing orange)
+      way: frozen ? cl((t - F.F0 - 0.1) / 1.6) : t >= F.F1 ? 1 : 0, wayA: inQ * 0.85, glow: inQ * (0.5 - 0.5 * Math.cos((t - F.F0) * Math.PI * 2 / 1.1)),
+      // (no arrows while the water runs, no speed badge — the owner 2026-12-19: plain without them)
+      tm: t,
       line: ease((tr - T_STALL + 5) / 20) * (t > F.F2 ? 1 : 0), win: ease((t - F.F6 - 0.2) / 0.35) } };
 }
