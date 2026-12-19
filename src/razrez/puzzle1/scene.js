@@ -121,20 +121,22 @@ export async function buildScene(ctx) {
 
   // ---- the tap: the bib cock (3/4″, 0,14 m) on a 3/4″ line from the left; its lever across the body shut, along it open
   const TAPY = TAPY0 + (BH - 0.93);
-  const tap = new THREE.Group(), tm = await load('assets/models/puzzles/bibcock.glb'); tap.add(tm); tap.scale.setScalar(0.6); tap.rotation.y = Math.PI; root.add(tap);
+  const tap = new THREE.Group(), tm = await load('assets/models/puzzles/bibcock.glb'); tap.add(tm); tap.scale.setScalar(1.0); tap.rotation.y = Math.PI; root.add(tap);
   let lever = null; tm.traverse((m) => { if (m.isMesh) { m.castShadow = true; if (/blue/i.test(m.material.name)) lever = m; } });
   const pivot = new THREE.Group(); pivot.position.set(0.135, 0, 0); tm.add(pivot); if (lever) { pivot.attach(lever); }
   tap.position.set(0, 0, 0); tap.updateMatrixWorld(true);
   const tip = tm.localToWorld(V(0.005, -0.039, 0)), thread = tm.localToWorld(V(0.335, 0.044, 0));
-  const NOZ = { x: XA + 0.05, z: 0, y: TAPY, r0: 0.0125, v0: P.Q / (Math.PI * 0.0125 * 0.0125) };
+  const NOZ = { x: XA + 0.05, z: 0, y: TAPY, r0: 0.024, v0: P.Q / (Math.PI * 0.024 * 0.024) };
   tap.position.set(NOZ.x - tip.x, NOZ.y - tip.y, -tip.z); tap.updateMatrixWorld(true); thread.add(tap.position);
-  tube(thread, V(-2.6, thread.y), 0.02, pvcMat(2.6), 0);
+  // (the 90 mm supply, a reducer onto the tap's thread)
+  { const red = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.045, 0.09, 24), plain); red.rotation.z = Math.PI / 2; red.position.set(thread.x - 0.045, thread.y, 0); red.castShadow = true; root.add(red); }
+  tube(V(thread.x - 0.09, thread.y), V(-2.6, thread.y), 0.045, pvcMat(2.6), 0);
   { const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, thread.y + 0.03, 0.05), new THREE.MeshStandardMaterial({ color: 0x8d9298, metalness: 0.7, roughness: 0.4 }));
     post.position.set(-1.95, (thread.y + 0.03) / 2, -0.35); post.castShadow = true; root.add(post); }
-  { const g = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.4), new THREE.MeshStandardMaterial({ color: 0x8d9298, metalness: 0.7, roughness: 0.4 })); g.position.set(-1.95, thread.y - 0.03, -0.17); root.add(g); }
+  { const g = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.4), new THREE.MeshStandardMaterial({ color: 0x8d9298, metalness: 0.7, roughness: 0.4 })); g.position.set(-1.95, thread.y - 0.06, -0.17); root.add(g); }
 
   // ---- the jets: from the tap into A, from the side pipe into R
-  const jetA = waterJet(sunDir, NOZ), jetR = waterJet(sunDir, { x: OUTLET.x, z: 0, r0: 0.03, v0: 0.9 }); root.add(jetA.mesh, jetR.mesh);
+  const jetA = waterJet(sunDir, NOZ), jetR = waterJet(sunDir, { x: OUTLET.x, z: 0, r0: 0.03, v0: 2.5 }); root.add(jetA.mesh, jetR.mesh);
   barrels.A.s.U.uImp.value.set(NOZ.x, 0); barrels.R.s.U.uImp.value.set(OUTLET.x, 0); barrels.L.s.U.uImp.value.set(XL - 1, 0);
 
   // ---- over the picture (our font, English): «?», the question, the water's way in arrows, the speed, the level line, ✓ and ✗
