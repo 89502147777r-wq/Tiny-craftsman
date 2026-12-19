@@ -90,7 +90,7 @@ export class ConcreteGear {
     // at the strike, the head's axis upright: it hits with its flat face; the swing
     // turns it up about the wrist (malletSwing, rad)
     this.mallet = new THREE.Group();
-    this.malletSwing = 0;
+    this.malletSwing = 0; this.malletN = null;
     {
       const rub = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.85 });
       const wood2 = new THREE.MeshStandardMaterial({ color: 0xb5895a, roughness: 0.7 });
@@ -308,7 +308,7 @@ export class ConcreteGear {
     this.bar.visible = w === 'breaker';
     this.mallet.visible = w === 'mallet';
     this.pail.visible = w === 'pail';
-    this.ktrowel.visible = w === 'ktrowel';
+    this.ktrowel.visible = w === 'ktrowel' || w === 'kbutt';
     if (w !== 'pail') this.pailFlow.visible = false;
     if (w === 'hose') {
         // (the spout held 0,6–0,7 m over the concrete — the hose's weight lets it hang ~0,4 m under where the hand aims: aimed at 0,5 it
@@ -347,12 +347,27 @@ export class ConcreteGear {
       // goal: the strike point (the middle of the top of the unit); the hand is off
       // towards the camera, the handle level at the strike
       // (to the right of the unit and a little towards the camera: the swing is seen side-on)
+      // malletN: the outward normal of the face it hits (null — the top); the head's face on it, the handle off level towards the camera
+      // for the top, upright for an end or a side (the swing then all but level, along the normal) — the realist 416
       const c = new THREE.Vector3(camPos.x - this.goal.x, 0, camPos.z - this.goal.z).normalize();
-      const d = new THREE.Vector3(-c.z, 0, c.x).multiplyScalar(0.85).addScaledVector(c, 0.5).normalize();
-      const yaw = Math.atan2(d.x, d.z);
-      this.mallet.position.copy(this.goal).addScaledVector(d, this.malletL);
-      this.mallet.position.y += this.malletH / 2;
-      this.mallet.rotation.set(this.malletSwing, yaw, 0, 'YXZ');
+      const n = this.malletN ? this.malletN.clone().normalize() : new THREE.Vector3(0, 1, 0);
+      let d = n.y > 0.7 ? new THREE.Vector3(-c.z, 0, c.x).multiplyScalar(0.85).addScaledVector(c, 0.5) : new THREE.Vector3(0, 1, 0).addScaledVector(c, 0.35);
+      d.addScaledVector(n, -d.dot(n)).normalize();
+      const X = new THREE.Vector3().crossVectors(n, d), M4 = new THREE.Matrix4().makeBasis(X, n, d);
+      this.mallet.quaternion.setFromRotationMatrix(M4).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.malletSwing));
+      this.mallet.position.copy(this.goal).addScaledVector(d, this.malletL).addScaledVector(n, this.malletH / 2);
+    } else if (w === 'kbutt') {
+      // the trowel upside down, its handle's butt on the goal (a brick is set with it, not with the mallet — the realist 416), lifted
+      // kbuttLift (model units) over it; the blade up and away from the camera. The butt and the handle's axis: measured on the model
+      this.ktrowel.visible = true; this.ktLump.visible = false; this.ktBlade.rotation.set(0, 0, 0);
+      const M = (v) => v / 1000 / MODEL_SCALE, butt = new THREE.Vector3(M(185), M(100), M(45)), ax = new THREE.Vector3(0.95, 0.31, 0).normalize();
+      const c = new THREE.Vector3(camPos.x - this.goal.x, 0, camPos.z - this.goal.z).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(ax, new THREE.Vector3(0, -1, 0));
+      const side = new THREE.Vector3(0, 0, 1).applyQuaternion(q); side.y = 0;   // (the blade's width: turned to face the camera)
+      const yaw = side.lengthSq() > 1e-6 ? Math.atan2(c.x, c.z) - Math.atan2(side.x, side.z) : 0;
+      q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw));
+      this.ktrowel.quaternion.copy(q);
+      this.ktrowel.position.copy(this.goal).sub(butt.applyQuaternion(q)); this.ktrowel.position.y += this.kbuttLift || 0;
     } else if (w === 'ktrowel') {
       // goal: the bottom of the joint on the face; yaw: the face's outward normal (+z)
       this.ktrowel.position.copy(this.pos);

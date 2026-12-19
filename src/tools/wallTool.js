@@ -1765,10 +1765,12 @@ export class LayJob {
     const bedH = brick ? bedT * FAT : bedT;
     this.ep.staticBox(new THREE.Vector3(p.x, bedBot + bedH / 2, p.z), target.q, s.x / 2, bedH / 2, s.z / 2);
     const way = onBed && onBed.dir ? onBed.dir : null;
-    this.sq = brick ? new Squeeze(app, null, target, bedT, bedBot, way && onBed.more ? [way.x, way.z] : null, !!fast) : null;
+    // (a single cinder block on its 10 mm of mortar too: sunk 2–4 mm by the taps, the mortar pressed out of the joint and cut off — the realist 416)
+    const wet = brick || (!fast && !unit.lintel && bedT > 0 && (w ? w.kind : unit.kind) === 'cinder');
+    this.sq = wet ? new Squeeze(app, null, target, bedT, bedBot, way && onBed.more ? [way.x, way.z] : null, !!fast) : null;
     // (a block, a cinder block: its bed of mortar seen under it while it is set down — the owner saw blocks laid «in the air»: the
     // mortar shows only once laid, a gap of 12–20 mm under the block meanwhile; a brick has its own pressed bed — Squeeze)
-    if (!brick && bedT > 0 && !unit.lintel && unit.kind !== 'prop') {
+    if (!wet && bedT > 0 && !unit.lintel && unit.kind !== 'prop') {
       const wv = app.wallView, m = new THREE.Mesh(new THREE.BoxGeometry(s.x * 1.012, bedT, s.z * 1.012), wv.spreadMat);
       m.position.set(p.x, bedBot + bedT / 2, p.z); m.quaternion.copy(target.q); m.receiveShadow = true; wv.group.add(m); this.bedMesh = m;
     }
@@ -1792,14 +1794,27 @@ export class LayJob {
         this.slide = { from, T: fast ? 0.3 : 0.6 }; p0.copy(from); q0.copy(target.q);
       }
     }
-    this.body = this.ep.box(s.x / 2, s.y / 2, s.z / 2, p0, q0, { density: unit.lintel ? 2400 : unit.kind === 'block' || unit.kind === 'ublock' || unit.kind === 'prop' ? 500 : unit.kind === 'cinder' ? 1300 : 1800, friction: 0.9, kinematic: !!this.slide });
+    // a single block, cinder block or brick (not in a course, not a lintel): set down by the hand, scripted — not dropped (the realist 416):
+    // let down 20 mm with a list of 0,5–1° along it, its low end's edge touches the bed first, it rolls over onto it and rocks back once
+    // (20–30 %), still in 0,4 s; it does not bounce off fresh mortar. What is left after it: off by a few mm, sunk less than it will be
+    // (glue 0,5–1,2 mm; a cinder block's 10 mm of mortar 2–4 mm; a brick's bed as spread), tilted 1–1,7 mrad along it — what the taps put right
+    this.hand = !fast && !unit.lintel && !this.slide && unit.kind !== 'prop';
+    if (this.hand) {
+      const r = Math.random, sg = () => (r() < 0.5 ? -1 : 1), cinder = unit.kind === 'cinder';
+      const sink = brick ? bedT * (FAT - 1) : cinder ? MM(2 + 2 * r()) : MM(0.5 + 0.7 * r()), off = brick ? MM(3) : MM(6);
+      this.err = { x: j(off), z: j(off), y: sink, tilt: sg() * (0.001 + 0.0007 * r()), roll: 0 };
+      this.set = { T: 0.22, lean: sg() * (0.009 + 0.008 * r()), drop: MM(20), touched: false };
+      this.pivot = true;
+    }
+    this.body = this.ep.box(s.x / 2, s.y / 2, s.z / 2, p0, q0, { density: unit.lintel ? 2400 : unit.kind === 'block' || unit.kind === 'ublock' || unit.kind === 'prop' ? 500 : unit.kind === 'cinder' ? 1300 : 1800, friction: 0.9, kinematic: !!this.slide || this.hand });
     // (the owner 2026-12-19: the spirit level on single blocks only — not in a course, not on bricks, not on a lintel or a block slid in)
-    this.lvl = !fast && !unit.lintel && !this.slide && (unit.kind === 'block' || unit.kind === 'cinder');
+    this.lvl = this.hand && (unit.kind === 'block' || unit.kind === 'cinder');
     this.t = 0;
-    this.phase = 'drop';
+    this.phase = this.hand ? 'set' : 'drop';
     this.done = false;
     this.from = new THREE.Vector3(); this.fromQ = new THREE.Quaternion();
-    app.sfx?.play?.(unit.lintel ? 'stone' : unit.kind === 'brick' ? 'brick' : unit.kind === 'prop' ? 'plank' : 'block', { at: p0 });
+    if (this.hand) this._apply(this.set.lean, this.set.drop);
+    else app.sfx?.play?.(unit.lintel ? 'stone' : unit.kind === 'brick' ? 'brick' : unit.kind === 'prop' ? 'plank' : 'block', { at: p0 });
     this._show();
   }
 
@@ -1819,50 +1834,45 @@ export class LayJob {
       this._show();
       return;
     }
-    if (this.phase === 'drop' && (this.fast ? this.t > 0.18 && ep.still() || this.t > 0.35 : this.t > 0.35 && ep.still() || this.t > 0.9)) {
-      this.phase = 'tap'; this.tapT = 0; this.taps = 0; this.plan = this._tapPlan();
-      ep.pose(this.body, this.from, this.fromQ);
-      ep.kinematic(this.body);
-    }
-    if (this.phase === 'tap') {
-      // the mallet (the owner 2026-12-19: «не плоско и топорно»): 2–4 taps, each its own pace and force, the last brings it home;
-      // lifted slowly, brought down fast, the rubber head bounces off; the block shivers on its bed after each tap
-      const P = this.plan[this.taps], g = this.app.concreteGear;
-      this.tapT += dt;
-      const f = Math.min(1, this.tapT / P.T);
-      const swing = f < 0.62 ? Math.sin(f / 0.62 * Math.PI / 2) : f < 0.8 ? Math.cos((f - 0.62) / 0.18 * Math.PI / 2) : 0.16 * Math.sin((f - 0.8) / 0.2 * Math.PI);
-      g.malletSwing = swing * P.amp;
-      g.set('mallet', this._strike(), 0);
-      if (!P.hit && f >= 0.8) {
-        P.hit = true;
-        this.app.sfx?.play?.('mallet', { vol: 0.55 + 0.5 * P.amp });
-        this.from.lerp(this.target.p, P.k); this.fromQ.slerp(this.target.q, P.k);
-        const a = Math.random() * Math.PI * 2;
-        this.wob = { t: 0, a: (this.fast ? 0.0015 : 0.0025 + 0.003 * Math.random()) * P.amp, ax: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)) };
+    if (this.phase === 'set') {
+      const S0 = this.set, t = this.t;
+      if (t < S0.T) { const u = t / S0.T; this._apply(S0.lean, S0.drop * (1 - u * u * (3 - 2 * u))); }
+      else {
+        if (!S0.touched) { S0.touched = true; this.app.sfx?.play?.(this.unit.kind === 'brick' ? 'brick' : 'block', { at: this.target.p, vol: 0.7 }); }
+        const v = t - S0.T, f = v < 0.18 ? Math.cos(v / 0.18 * Math.PI / 2) : v < 0.4 ? -0.25 * Math.sin((v - 0.18) / 0.22 * Math.PI) : 0;
+        this._apply(S0.lean * f, 0);
+        if (v >= 0.4) this._start();
       }
-      this._wobble(dt);
-      if (this.lvOn) this._level(dt, P.hit);
-      if (f >= 1) {
-        this.taps++; this.tapT = 0;
-        if (P.lvl) { this.phase = 'level'; this.lvT = 0; }
-        else if (this.taps >= this.plan.length) {
-          if (this.lvOn) { this.phase = 'levelOff'; this.lvT = 0; }
-          // a brick: the pressed-out mortar is cut off with the trowel, side by side
-          else if (this.sq && this.sq.order.length) { this.phase = 'trim'; this.trimT = 0; this.trimK = 0; g.ktrowelLump = 0; }
+    }
+    if (this.phase === 'drop' && (this.fast ? this.t > 0.18 && ep.still() || this.t > 0.35 : this.t > 0.35 && ep.still() || this.t > 0.9)) {
+      // (dropped — a course, a lintel: what it lies like now is what the taps put right)
+      const { p, q } = this._pose(), T = this.target, l = p.clone().sub(T.p).applyQuaternion(T.q.clone().invert());
+      const d = T.q.clone().invert().multiply(q); if (d.w < 0) { d.x = -d.x; d.y = -d.y; d.z = -d.z; d.w = -d.w; }
+      this.err = { x: l.x, y: l.y, z: l.z, tilt: 2 * d.z, roll: 2 * d.x };
+      ep.kinematic(this.body);
+      this._start();
+    }
+    if (this.phase === 'work') {
+      const st = this.steps[this.si];
+      this.st += dt;
+      if (st.k === 'tap') this._tap(st, dt);
+      else {
+        // the level put down (0,28 s), read, lifted (0,22 s); the mallet held a little up over where it will hit next
+        const u = st.k === 'lvDown' ? Math.max(0, 1 - this.st / st.T) : st.k === 'lvUp' ? Math.min(1, this.st / st.T) : 0;
+        if (st.k === 'lvDown' && u === 0 && !this.lvTouch) { this.lvTouch = true; this.app.sfx?.play?.('tap', { vol: 0.2, at: this.target.p }); }
+        this._wobble(dt); this._level(dt, u);
+        const nx = this.steps.slice(this.si).find((x) => x.k === 'tap') || this.steps.slice(0, this.si).reverse().find((x) => x.k === 'tap');
+        if (nx) this._hold(nx, nx.tool === 'kbutt' ? MM(20) : 0.12);
+      }
+      if (this.st >= st.T) {
+        this.si++; this.st = 0;
+        if (st.k === 'lvUp') { this.lvOn = false; this.app.concreteGear.setLevel(null); }
+        if (this.si >= this.steps.length) {
+          // a brick, a cinder block: the pressed-out mortar is cut off with the trowel, side by side
+          if (this.sq && this.sq.order.length) { this.phase = 'trim'; this.trimT = 0; this.trimK = 0; this.app.concreteGear.ktrowelLump = 0; }
           else { this._commit(); return; }
         }
       }
-    }
-    if (this.phase === 'level' || this.phase === 'levelOff') {
-      // the spirit level (single blocks): put down along the top (0,28 s), read (0,34 s) — its bubble off to the high end — then the last
-      // tap with it on; after it the bubble on its mark, held 0,3 s, lifted off (0,22 s)
-      const g = this.app.concreteGear; this.lvT += dt; this.lvOn = true;
-      this._wobble(dt);
-      const off = this.phase === 'levelOff';
-      this._level(dt, off, off ? Math.max(0, (this.lvT - 0.3) / 0.22) : Math.max(0, 1 - this.lvT / 0.28));
-      g.malletSwing = 0.35; g.set('mallet', this._strike(), 0);   // (held a little up meanwhile)
-      if (!off && this.lvT >= 0.62) this.phase = 'tap';
-      if (off && this.lvT >= 0.52) { this._commit(); return; }
     }
     if (this.phase === 'trim') {
       // the trowel: set against the face at the joint, slanted, drawn along it in 0,18 s
@@ -1894,46 +1904,151 @@ export class LayJob {
 
   _pose() { const p = new THREE.Vector3(), q = new THREE.Quaternion(); this.ep.pose(this.body, p, q); return { p, q }; }
 
-  // the taps to come: [{ T (s), k (how much of what is left it takes), amp (the swing, rad), lvl (the level read after it) }]
-  _tapPlan() {
-    if (this.fast) return [{ T: 0.18, k: 1, amp: 0.75 }];
-    const r = Math.random, n = Math.max(this.lvl ? 3 : 2, 2 + (r() < 0.6 ? 1 : 0) + (r() < 0.25 ? 1 : 0));
-    const plan = Array.from({ length: n }, () => ({ T: 0.22 * (0.85 + 0.4 * r()), k: 0.45 + 0.25 * r(), amp: 0.6 + 0.25 * r() }));
-    plan[n - 1].k = 1; plan[n - 1].amp *= 0.8;   // (the last one light: it only sets it)
-    if (this.lvl) plan[n - 2].lvl = true;
-    return plan;
-  }
-
-  // the strike point: the middle of the top; with the level on it — the near half (the level lies along the far edge)
-  _strike() {
-    const { p, q } = this._pose(), s = this.target.s, top = p.clone().add(new THREE.Vector3(0, s.y / 2, 0).applyQuaternion(q));
-    if (this.lvOn) top.add(new THREE.Vector3(0, 0, -this.lvSide * s.z / 4).applyQuaternion(q));
-    return top;
-  }
-
-  // the shiver after a tap: a few degrees' hundredths, ~14 Hz, gone in 0,35 s
-  _wobble(dt) {
-    const q = this.fromQ.clone();
+  // where it is: the target's frame off by err (mm-sized: x along, z across, y up; tilt — about its z, along its length; roll — about its x),
+  // plus `lean` (the list it is set down with) and `lift`; with pivot it stands on the bed by its low end's edge (lifted by its tilt);
+  // the shiver after a tap on top of it
+  _apply(lean = 0, lift = 0) {
+    const e = this.err, T = this.target, s = T.s, th = e.tilt + lean; this._leanNow = lean;
+    const y = e.y + lift + (this.pivot ? (s.y / 2) * (Math.cos(th) - 1) + (s.x / 2) * Math.abs(Math.sin(th)) : 0);
+    const q = T.q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(e.roll, 0, th, 'ZYX')));
     if (this.wob) {
-      this.wob.t += dt;
-      const e = Math.exp(-this.wob.t / 0.07) * Math.sin(this.wob.t * Math.PI * 2 * 14) * this.wob.a;
-      if (this.wob.t > 0.35) this.wob = null; else q.multiply(new THREE.Quaternion().setFromAxisAngle(this.wob.ax, e));
+      // (a blow on fresh glue / mortar: pressed in and still — no ringing; tilted to the side hit in 10–20 ms, back in ~0,1 s, no overshoot)
+      const x = this.wob.t / 0.015, a = this.wob.a * x * Math.exp(1 - x); this._wobNow = a;
+      q.multiply(new THREE.Quaternion().setFromAxisAngle(this.wob.ax, a));
     }
+    this.from.set(e.x, y, e.z).applyQuaternion(T.q).add(T.p); this.fromQ.copy(q);
     this.ep.moveTo(this.body, this.from, q);
   }
 
-  // the level on the block's top along its far edge: up — 0 on it … 1 lifted 90 mm; home — the bubble goes on its mark
-  _level(dt, home, up = 0) {
-    const { p, q } = this._pose(), s = this.target.s;
-    if (this.lvSide === undefined) {   // (the far edge from the camera)
-      const nz = new THREE.Vector3(0, 0, 1).applyQuaternion(q), cam = this.app.camera?.position;
-      this.lvSide = cam && (cam.x - p.x) * nz.x + (cam.z - p.z) * nz.z > 0 ? -1 : 1;
+  _wobble(dt) {
+    if (this.wob && (this.wob.t += dt) > 0.25) this.wob = null;
+    this._apply();
+  }
+
+  // the taps to come and the level between them, as steps: tap { at: top | high | end | side, fix: { what: k }, amp, up, down, back, rest, T,
+  // tool: mallet | kbutt } · lvDown / read / lvUp { T }
+  _start() {
+    this.phase = 'work'; this.si = 0; this.st = 0;
+    this.steps = this._plan();
+  }
+
+  _plan() {
+    const r = Math.random, R = (a, b) => a + (b - a) * r(), u = this.unit, e = this.err;
+    const tool = u.kind === 'brick' ? 'kbutt' : 'mallet', soft = u.kind === 'block' || u.kind === 'ublock' || u.kind === 'prop';
+    // a tap: lifted (mallet: 0,2–0,35 s, the higher the longer; up to `amp` rad over its rest of 0,12; the trowel — `amp` mm), brought down in 0,06–0,09 s (faster
+    // and faster: the head meets it at 2–4 m/s), one bounce off the rubber (aerated block 8–12 %, mortar 5–8 %, the trowel's butt none),
+    // then a pause (`rest`: the bricklayer looks)
+    let first = null;
+    const tap = (at, fix, amp, rest, o = {}) => {
+      if (first === null) first = amp; else amp = Math.min(amp, first * 0.95);   // (none harder than the first)
+      const up = this.fast ? 0.1 : tool === 'kbutt' ? R(0.2, 0.3) : Math.min(0.35, 0.17 + 0.3 * amp + R(-0.02, 0.02)), down = this.fast ? 0.05 : tool === 'kbutt' ? R(0.05, 0.07) : Math.min(0.09, Math.max(0.05, 0.045 + amp * 0.08));
+      const back = tool === 'kbutt' ? 0 : soft ? R(0.08, 0.12) : R(0.05, 0.08), bt = back ? 0.06 : 0.02;
+      return { k: 'tap', at, fix, amp, up, down, back, bt, rest, tool, T: up + down + bt + rest, ...o };
+    };
+    const A = tool === 'kbutt' ? (a, b) => MM(R(a, b) * 60 / 0.5) : R;   // (the trowel: the swing's rad → its lift, 0,5 ↔ 60 mm)
+    if (this.fast) return [tap('top', { x: 1, y: 1, z: 1, tilt: 1, roll: 1 }, tool === 'kbutt' ? MM(35) : 0.3, 0)];
+    if (!this.hand) return [tap('top', { y: 0.6 }, A(0.3, 0.5), R(0.08, 0.2)), tap('high', { x: 1, y: 1, z: 1, tilt: 1, roll: 1 }, A(0.15, 0.3), 0.05)];
+    if (tool === 'kbutt') {
+      const n = 1 + (r() < 0.6) + (r() < 0.3), L = [];
+      for (let i = 0; i < n - 1; i++) L.push(tap('top', { y: R(0.5, 0.65) }, A(0.35, 0.5), R(0.08, 0.2)));
+      L.push(tap('high', { y: 1, tilt: 1, roll: 1 }, A(0.2, 0.3), 0.05));
+      return L;
     }
-    const e = up * up * (3 - 2 * up), at = p.clone().add(new THREE.Vector3(0, s.y / 2 + MM(90) * e, this.lvSide * (s.z / 2 - MM(16))).applyQuaternion(q));
-    // the bubble: to the high end, 4 mm a milliradian of tilt off the target's (the vial's window ±7 mm)
+    // a block (glue) or a cinder block (mortar): seated with 1–2 taps from above, an end or a side tapped if it is off along or across the
+    // course, the level put down along its far edge and read; 1–2 taps on its high end beside the level (not on the level), then read again
+    const cinder = u.kind === 'cinder', hz = Math.max(Math.abs(e.x), Math.abs(e.z)) > MM(1.5) ? 1 : 0;
+    let seats = 1 + (r() < 0.5), highs = r() < 0.6 ? 2 : 1;
+    while (seats + hz + highs > 4) { if (seats > 1) seats--; else highs--; }
+    while (seats + hz + highs < 3) { if (seats < 2) seats++; else highs++; }
+    const L = [];
+    // (an uneven beat — «тук-тук … тук»: a short pause after a tap or a long one (the bricklayer looks))
+    // (short and long pauses take turns — within a block and from one block to the next)
+    const beat = LayJob.beat = (LayJob.beat | 0) + 1;
+    for (let i = 0; i < seats; i++) {
+      const last = i === seats - 1, k = cinder ? (last ? 0.7 : R(0.4, 0.6)) : last ? 0.9 : 0.6, long = (beat + i) % 2;
+      L.push(tap('top', { y: k }, i ? R(0.3, 0.45) : R(0.35, 0.5), last && !hz ? 0.05 : long ? R(0.28, 0.38) : R(0.06, 0.14)));
+    }
+    if (hz) L.push(Math.abs(e.x) >= Math.abs(e.z) ? tap('end', { x: 1 }, R(0.25, 0.4), 0.05) : tap('side', { z: 1 }, R(0.25, 0.4), 0.05));
+    if (this.lvl) L.push({ k: 'lvDown', T: 0.28 }, { k: 'read', T: 1.05 });
+    if (highs === 2) L.push(tap('high', { y: 0.6, tilt: R(0.5, 0.7), roll: 0.6 }, R(0.2, 0.35), 0.05), { k: 'read', T: 0.65 });
+    L.push(tap('high', { y: 1, tilt: 1, roll: 1 }, R(0.14, 0.2), 0.05));
+    if (this.lvl) L.push({ k: 'read', T: 0.85 }, { k: 'lvUp', T: 0.22 });
+    return L;
+  }
+
+  // where a tap hits (world point, the face's outward normal): top — the middle of its top; high — over its high end, ¼ of its length in,
+  // on the near half when the level lies on it; end / side — the middle of the end / the side it is off to (pushed back from there)
+  _aim(st) {
+    const { p, q } = this._pose(), s = this.target.s, e = this.err;
+    if (!st.pt) {
+      const j = (m) => (Math.random() - 0.5) * m;
+      st.pt = st.at === 'top' ? [j(MM(40)), s.y / 2, j(MM(30))]
+        : st.at === 'high' ? [(e.tilt >= 0 ? 1 : -1) * s.x / 4, s.y / 2, this.lvl ? -this.lvSide0() * s.z / 4 : 0]
+        : st.at === 'end' ? [(e.x >= 0 ? 1 : -1) * s.x / 2, 0, 0] : [0, 0, (e.z >= 0 ? 1 : -1) * s.z / 2];
+      st.n = st.at === 'end' ? [Math.sign(st.pt[0]), 0, 0] : st.at === 'side' ? [0, 0, Math.sign(st.pt[2])] : [0, 1, 0];
+    }
+    return { at: new THREE.Vector3(...st.pt).applyQuaternion(q).add(p), n: new THREE.Vector3(...st.n).applyQuaternion(q) };
+  }
+
+  // the side the level lies on: the far edge from the camera (fixed once)
+  lvSide0() {
+    if (this.lvSide === undefined) {
+      const T = this.target, nz = new THREE.Vector3(0, 0, 1).applyQuaternion(T.q), cam = this.app.camera?.position;
+      this.lvSide = cam && (cam.x - T.p.x) * nz.x + (cam.z - T.p.z) * nz.z > 0 ? -1 : 1;
+    }
+    return this.lvSide;
+  }
+
+  // the tool held over where it hits next: the mallet up by its rest (0,12 rad), the trowel 20 mm
+  _hold(st, swing) {
+    const g = this.app.concreteGear, { at, n } = this._aim(st);
+    if (st.tool === 'kbutt') { g.kbuttLift = swing; g.set('kbutt', at, 0); }
+    else { g.malletSwing = swing; g.malletN = n.y > 0.7 ? null : n; g.set('mallet', at, 0); }
+  }
+
+  _tap(st, dt) {
+    const t = this.st, rest = st.tool === 'kbutt' ? MM(20) : 0.12;
+    let sw;
+    if (t < st.up) sw = rest + (st.amp - rest) * Math.sin(t / st.up * Math.PI / 2);
+    else if (t < st.up + st.down) { const v = (t - st.up) / st.down; sw = st.amp * (1 - v * v); }
+    else {
+      if (!st.hit) {
+        st.hit = true;
+        const e = this.err, f = st.fix;
+        for (const c of Object.keys(f)) e[c] *= 1 - f[c];
+        // (the sound by the force: 0,35 … 0,8; the trowel's butt — a dry knock)
+        if (st.tool === 'kbutt') this.app.sfx?.play?.('trowel_tap', { vol: 0.3 + 0.5 * Math.min(1, st.amp / MM(60)), at: this.target.p });
+        else this.app.sfx?.play?.('mallet', { vol: Math.min(0.8, Math.max(0.35, 0.35 + 0.45 * (st.amp - 0.1) / 0.4)) });
+        // the blow: tilted to the side hit (1–2 mrad at a full swing; 0,5–1 in a course), none for a push on an end or a side
+        if (st.at === 'top' || st.at === 'high') {
+          const k = st.tool === 'kbutt' ? st.amp / MM(60) : st.amp / 0.5, r = new THREE.Vector3(st.pt[0], 0, st.pt[2]);
+          if (r.lengthSq() < MM(5) ** 2) { const a = Math.random() * Math.PI * 2; r.set(Math.cos(a), 0, Math.sin(a)); }
+          this.wob = { t: 0, a: (this.fast ? 0.0005 + 0.0005 * Math.random() : 0.001 + 0.001 * Math.random()) * Math.min(1.2, k) * (st.at === 'top' && r.length() < MM(30) ? 0.6 : 1), ax: new THREE.Vector3(0, 1, 0).cross(r).normalize() };
+        }
+      }
+      const w = t - st.up - st.down;
+      if (w < st.bt) sw = st.amp * st.back * Math.sin(Math.min(1, w / st.bt) * Math.PI);
+      else { const v = Math.min(1, (w - st.bt) / Math.max(0.05, Math.min(0.12, st.rest))); sw = st.rest > 0.02 ? rest * v * v * (3 - 2 * v) : 0; }
+    }
+    this._wobble(dt);
+    if (this.lvOn) this._level(dt, 0);
+    this._hold(st, sw);
+  }
+
+  // the level on the block's top along its far edge, up — 0 on it … 1 lifted 90 mm. Its bubble: 4 mm a milliradian of tilt off the
+  // target's, to the high end (the vial's window ±7 mm); viscous — second order, τ 0,13 s, ζ 0,8 (90 % of the way in ~0,4 s); in the
+  // middle while it is not on the block
+  _level(dt, up = 0) {
+    const { p, q } = this._pose(), s = this.target.s, side = this.lvSide0();
+    this.lvOn = true;
+    const e = up * up * (3 - 2 * up), at = p.clone().add(new THREE.Vector3(0, s.y / 2 + MM(90) * e, side * (s.z / 2 - MM(16))).applyQuaternion(q));
     const ax = new THREE.Vector3(1, 0, 0), tilt = Math.asin(ax.clone().applyQuaternion(q).y) - Math.asin(ax.applyQuaternion(this.target.q).y);
-    const want = home ? 0 : tilt * 4000;
-    this.lvBubble = this.lvBubble === undefined ? want : this.lvBubble + (want - this.lvBubble) * (1 - Math.exp(-dt / 0.06));
+    const want = up > 1e-3 ? 0 : tilt * 4000, w = 1 / 0.13, z = 0.8;
+    if (up > 1e-3 && !this.lvTouch) { this.lvBubble = 0; this.lvV = 0; }
+    this.lvBubble ??= 0; this.lvV ??= 0;
+    for (let i = 0, n = Math.ceil(dt / (1 / 120)), h = dt / n; i < n; i++) {
+      this.lvV += (w * w * (want - this.lvBubble) - 2 * z * w * this.lvV) * h; this.lvBubble += this.lvV * h;
+    }
     this.app.concreteGear.setLevel(at, q, this.lvBubble);
   }
 
