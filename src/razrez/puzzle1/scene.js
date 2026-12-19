@@ -10,7 +10,7 @@ import { waterSurface, waterJet } from '../water.js';
 // drawn here (a model gives nothing over a cylinder): printed marking, sockets at the joints, elbows. Captions — our font, English.
 export const series = { id: 'puzzle1', DUR, stateAt, sound: PUZZLE1_SOUND, file: 'tiny-craftsman-puzzle1.mp4' };
 const { XA, XL, XR } = P, RW = P.WALL, PR = 0.025;
-const OUTY = P.TB + P.OUT + 0.025, ENDX = 0.84, ENDY = OUTY - (ENDX - (XA + RW)) * Math.tan(Math.PI / 6);
+const OUTY = P.TB + P.OUT + 0.025, ENDX = P.ENDX, ENDY = OUTY - (ENDX - (XA + RW)) * Math.tan(Math.PI / 6);
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 const PIPE_L = [V(XA - RW + 0.01, P.TB + P.LOW), V(P.STUB, P.TB + P.LOW), V(XL + RW - 0.01, PEND)];       // (A → elbow → L, 30°)
 const PIPE_R = [V(XA + RW - 0.01, OUTY), V(ENDX, ENDY), V(ENDX, ENDY - 0.07)];                             // (A → 30° → down into R)
@@ -43,11 +43,11 @@ export async function buildScene(ctx) {
       m.position.set(x, 0, z); m.rotation.y = ry; m.updateMatrixWorld(true); m.position.y -= new THREE.Box3().setFromObject(m).min.y; shadows(m); root.add(m); } catch (e) { console.warn(f, e); }
   }
 
-  // ---- the pallets (the scan: 1,2 × 0,8 × 0,129 m; 0,8 across the screen), stacked: 9 under A, 5 under L
+  // ---- the pallets (the scan: 1,2 × 0,8 × 0,129 m; 0,8 across the screen), stacked: 11 under A, 7 under L, 2 under R
   const solids = [];
   { const pal = await load('assets/models/puzzles/pallet.glb'), s = 1.2 / new THREE.Box3().setFromObject(pal).getSize(new THREE.Vector3()).x;
     pal.scale.setScalar(s); pal.rotation.y = Math.PI / 2; pal.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(pal), c = b.getCenter(new THREE.Vector3());
-    for (const [x, n] of [[XA, P.nA], [XL, P.nL]]) for (let i = 0; i < n; i++) { const p = pal.clone(); p.rotation.y = Math.PI / 2 + (rnd() < 0.5 ? Math.PI : 0) + (rnd() - 0.5) * 0.04;
+    for (const [x, n] of [[XA, P.nA], [XL, P.nL], [XR, P.nR]]) for (let i = 0; i < n; i++) { const p = pal.clone(); p.rotation.y = Math.PI / 2 + (rnd() < 0.5 ? Math.PI : 0) + (rnd() - 0.5) * 0.04;
       p.position.set(x - c.x + (rnd() - 0.5) * 0.02, i * P.PAL - b.min.y, -c.z + (rnd() - 0.5) * 0.02); shadows(p); root.add(p);
       solids.push(new THREE.Box3(V(x - 0.41, i * P.PAL, -0.6), V(x + 0.41, (i + 1) * P.PAL, 0.6))); } }
 

@@ -10,7 +10,8 @@ const ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 
 // ---- the layout (m; x across the screen): the models' sizes (assets/models/puzzles: the pallet 0,129 high, the barrel Ø 0,58 × 0,93)
 const PAL = 0.129, FL = 0.012;
-export const P = { PAL, nA: 9, nL: 5, TB: 9 * PAL + FL, LB: 5 * PAL + FL, RB: FL, H: 0.91, ri: 0.27, OUT: 0.15, LOW: 0.07, Q: 0.8e-3, tapOn: 0.62,
+// (the owner 2026-12-19: R on 2 pallets — the drop to it less plain; so A on 11 for the 30° pipe over R's rim, L on 7 to stay over the level)
+export const P = { PAL, nA: 11, nL: 7, nR: 2, TB: 11 * PAL + FL, LB: 7 * PAL + FL, RB: 2 * PAL + FL, ENDX: 0.78, H: 0.91, ri: 0.27, OUT: 0.15, LOW: 0.07, Q: 0.8e-3, tapOn: 0.62,
   XA: 0, XL: -1.25, XR: 1.0, STUB: -0.52, WALL: 0.275 };
 // (the A→L pipe: out of A, level to x STUB (clear of A's pallets), an elbow, 30° down to L's wall: its end)
 export const PEND = P.TB + P.LOW - ((P.STUB) - (P.XL + P.WALL)) * Math.tan(Math.PI / 6);
@@ -56,8 +57,8 @@ export const speedAt = (t) => (realAt(t + 0.02) - realAt(t - 0.02)) / 0.04;
 
 // ---- the camera: the whole scene for the question; in on L, A and the side pipe's start while L races and stops (and the water
 // turns into the side pipe — slowed down); across to A and R while R fills; out for the answer. Keys [t, [pos, at]], eased.
-const WIDE = [[-0.05, 2.0, 8.9], [-0.2, 1.15, 0]], WIDE2 = [[-0.12, 1.95, 8.4], [-0.2, 1.12, 0]];
-const AL = [[-0.1, 1.85, 6.3], [-0.3, 1.2, 0]], AR = [[0.75, 1.55, 5.0], [0.45, 1.0, 0]];
+const WIDE = [[-0.05, 2.25, 9.2], [-0.2, 1.38, 0]], WIDE2 = [[-0.12, 2.2, 8.7], [-0.2, 1.35, 0]];
+const AL = [[-0.1, 2.1, 6.3], [-0.3, 1.48, 0]], AR = [[0.75, 1.85, 5.2], [0.45, 1.3, 0]];
 const KEYS = [[0, WIDE], [6.0, WIDE2], [7.0, AL], [11.7, AL], [12.5, AR], [13.6, AR], [14.3, WIDE2], [DUR, WIDE2]];
 function camAt(t) {
   let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
