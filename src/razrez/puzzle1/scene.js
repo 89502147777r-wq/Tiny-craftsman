@@ -92,12 +92,12 @@ export async function buildScene(ctx) {
       b.water.geometry.dispose(); b.water.geometry = new THREE.LatheGeometry(pts, 40); }
     b.water.position.set(b.x, b.y0, 0); const r = rAt(d + 0.012); b.s.mesh.scale.set(r, r, 1); b.s.mesh.position.set(b.x, b.y0 + d, 0); };
 
-  // ---- the pipes: grey PVC 75 mm (the owner 2026-12-19: thicker) — a printed line along them, faint lengthwise streaks; a socket at each joint, elbows rounded
+  // ---- the pipes: grey PVC 90 mm, all as the supply (the owner 2026-12-20) — a printed line along them, faint lengthwise streaks; a socket at each joint, elbows rounded
   const pipeTex = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d');
     x.fillStyle = '#9ea4a8'; x.fillRect(0, 0, 1024, 128);
     for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '60,65,70'},${0.03 + 0.05 * rnd()})`; x.fillRect(0, 128 * rnd(), 1024, 1 + 2 * rnd()); }
     x.font = 'bold 30px Arial, sans-serif'; x.fillStyle = 'rgba(25,30,40,.8)'; x.textBaseline = 'middle';
-    x.fillText('PVC-U  Ø75×1,8  SN4  EN 1329  ▸▸  12/2026  ▸▸', 20, 64); return c; })();
+    x.fillText('PVC-U  Ø90×2,2  SN4  EN 1329  ▸▸  12/2026  ▸▸', 20, 64); return c; })();
   const pvcMats = [];
   const pvcMat = (len) => { const t = new THREE.CanvasTexture(pipeTex); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.rotation = Math.PI / 2;
     t.repeat.set(1, Math.max(0.3, len / 0.9)); t.anisotropy = 8;
@@ -140,7 +140,7 @@ export async function buildScene(ctx) {
   { const g = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.4), new THREE.MeshStandardMaterial({ color: 0x8d9298, metalness: 0.7, roughness: 0.4 })); g.position.set(-1.95, thread.y - 0.06, -0.17); root.add(g); }
 
   // ---- the jets: from the tap into A, from the side pipe into R
-  const jetA = waterJet(sunDir, NOZ), jetR = waterJet(sunDir, { x: OUTLET.x, z: 0, r0: 0.03, v0: 2.5 }); root.add(jetA.mesh, jetR.mesh);
+  const jetA = waterJet(sunDir, NOZ), jetR = waterJet(sunDir, { x: OUTLET.x, z: 0, r0: 0.036, v0: 2.5 }); root.add(jetA.mesh, jetR.mesh);
   barrels.A.s.U.uImp.value.set(NOZ.x, 0); barrels.R.s.U.uImp.value.set(OUTLET.x, 0); barrels.L.s.U.uImp.value.set(XL - 1, 0);
 
   // ---- over the picture (our font, English): «?», the question, the water's way in arrows, the speed, the level line, ✓ and ✗

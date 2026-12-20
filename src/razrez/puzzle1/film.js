@@ -11,9 +11,9 @@ const ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 // ---- the layout (m; x across the screen): the models' sizes (assets/models/puzzles: the pallet 0,129 high, the barrel Ø 0,58 × 0,93)
 const PAL = 0.129, FL = 0.012;
 // (the owner 2026-12-19: R on 2 pallets — the drop to it less plain; so A on 11 for the 30° pipe over R's rim, L on 7 to stay over the level)
-export const P = { PAL, nA: 11, nL: 8, nR: 2, TB: 11 * PAL + FL, LB: 8 * PAL + FL, RB: 2 * PAL + FL, ENDX: 0.9, H: 0.91, ri: 0.27, OUT: 0.15, LOW: 0.085, Q: 9e-3, tapOn: 2.05, PR: 0.0375,
+export const P = { PAL, nA: 11, nL: 8, nR: 2, TB: 11 * PAL + FL, LB: 8 * PAL + FL, RB: 2 * PAL + FL, ENDX: 0.9, H: 0.91, ri: 0.27, OUT: 0.15, LOW: 0.09, Q: 12e-3, tapOn: 2.05, PR: 0.045,
   XA: 0, XL: -1.25, XR: 1.0, STUB: -0.52, WALL: 0.275 };
-// (the owner 2026-12-19: thicker pipes, a stronger flow — 75 mm pipes, a 90 mm supply, 9 l/s from the tap (its rating does not matter, the
+// (the owner 2026-12-19: thicker pipes, a stronger flow — all pipes 90 mm (2026-12-20: the same capacity everywhere), 12 l/s from the tap (its rating does not matter, the
 // owner: it is there to be seen): more than the A→L pipe takes, so A rises to the side pipe while L is at ~1/5 — the freeze is there, the
 // water already going into R and L «ahead»; L on 8 pallets so it still stops at ~3/4)
 // (the A→L pipe: out of A, level to x STUB (clear of A's pallets), an elbow, 30° down to L's wall: its end)
@@ -21,8 +21,8 @@ export const PEND = P.TB + P.LOW - ((P.STUB) - (P.XL + P.WALL)) * Math.tan(Math.
 
 // ---- the levels: a step-by-step simulation (real seconds), once, at load
 const AB = Math.PI * P.ri * P.ri;
-const KL = 0.00374 * Math.sqrt(2 * 9.81 / 3.6);            // (75 mm pipe A→L, area 0,0037 m²: entry 0,5 + 2 elbows… + exit 1 + friction)
-const WEIR = 0.124;                                         // (into the side pipe: Q = 0,6·⅔·√2g·b·h^1,5, b ≈ 70 mm)
+const KL = 0.00539 * Math.sqrt(2 * 9.81 / 3.6);            // (90 mm pipe A→L — the owner 2026-12-20: all pipes as the supply: entry 0,5 + 2 elbows… + exit 1 + friction)
+const WEIR = 0.149;                                         // (into the side pipe: Q = 0,6·⅔·√2g·b·h^1,5, b ≈ 84 mm)
 const DT = 0.01, STORE = 0.05, TMAX = 900, tab = [];
 export let T_FULL = TMAX, T_STALL = TMAX, T_IN = TMAX;
 { let dA = 0, dL = 0, dR = 0, qR = 0, qL = 0;
@@ -50,7 +50,7 @@ export function levelsAt(tr) {
 // both ends; monotone cubics (no jumps in the speed; no badge — the owner: speeding up is plain without it)
 // (the owner 2026-12-19: open with the tap already running, the whole scene and the question — motion from the first frame; no close-up)
 export const F = { T0: P.tapOn + 0.6, T1: 0.8, F0: 2.6, F1: 5.1, F2: 6.1, F6: 13.6 };
-const RF = T_IN + 3;
+const RF = T_IN + 1.5;
 const herm = (t, K) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const [t0, r0, m0] = K[i], [t1, r1, m1] = K[i + 1], h = t1 - t0, s = (t - t0) / h, s2 = s * s, s3 = s2 * s;
   return (2 * s3 - 3 * s2 + 1) * r0 + (s3 - 2 * s2 + s) * h * m0 + (-2 * s3 + 3 * s2) * r1 + (s3 - s2) * h * m1; };
