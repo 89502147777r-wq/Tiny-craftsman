@@ -194,6 +194,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/razrez/pot.glb` — кастрюля (серия 2) | Kitchen Cooking Pot | Replexx | CC BY 4.0 | https://sketchfab.com/3d-models/kitchen-cooking-pot-c2acd4b4956c4a04a7bd7402bf918743 |
 | `assets/models/razrez/door.glb` — межкомнатная дверь (серия 2; повёрнута, к высоте 2,0 м) | Interior door 001 | eriks.indesign | CC BY 4.0 | https://sketchfab.com/3d-models/interior-door-001-25c899e4a6494bf483c081c1f6b2caf9 |
 | `assets/models/razrez/radiator.glb` — стальная панельная батарея «Разреза» (повёрнута, к размеру 600 × 1200, текстуры webp 512, meshopt) | Radiator | yryabchenko | CC BY 4.0 | https://sketchfab.com/3d-models/radiator-cec6a4d3ac3a426e85cedf2ff80aee20 |
+| `assets/models/razrez/sink.glb` — раковина на пьедестале «Разреза» (запах из раковины; к высоте края 0,85 м, белая керамика в сцене, meshopt) | Sink | juang3d | CC BY 4.0 | https://sketchfab.com/3d-models/sink-901084912a1b41758dc8b892b25ac46d |
 
 ## Окна, двери, гаражные ворота (Sketchfab, CC BY 4.0)
 
