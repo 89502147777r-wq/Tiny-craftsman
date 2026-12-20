@@ -100,7 +100,7 @@ export async function buildScene(ctx) {
   // ---- the corrugated hose (the wrong way): white PP Ø40, ribs every 8 mm (3 mm deep), its nut 1¼″ on the tail, its last 70 mm smooth
   // into the cuff; falling all the way from the tail to the socket — no loop, no seal; inside the pedestal, out through its slot
   const TR = L.trap;
-  const hosePath = new THREE.CatmullRomCurve3([V(0, L.tail, 0), V(0, 0.52, 0), V(0.012, 0.495, -0.012), V(0.035, 0.476, -0.04), V(S0.x, 0.462, -0.075), V(S0.x, 0.456, -0.105), V(S0.x, S0.y + 0.002, S0.end)], false, 'centripetal', 0.4);
+  const hosePath = new THREE.CatmullRomCurve3([V(0, L.tail, 0), V(0, 0.52, 0), V(0.012, 0.495, -0.012), V(0.035, 0.476, -0.04), V(S0.x, 0.46, -0.07), V(S0.x, 0.452, -0.095), V(S0.x, S0.y + 0.0012, -0.13), V(S0.x, S0.y, S0.end)], false, 'centripetal', 0.4);
   const hose = new THREE.Group(); root.add(hose);
   { const g = new THREE.TubeGeometry(hosePath, 220, 0.02, 20, false), p = g.attributes.position, uv = g.attributes.uv, c = new THREE.Vector3(), q = new THREE.Vector3(), len = hosePath.getLength();
     for (let i = 0; i < p.count; i++) { const u = uv.getX(i), sm = (1 - u) * len > 0.07 ? 1 : 0; hosePath.getPointAt(u, c); q.fromBufferAttribute(p, i).sub(c); q.multiplyScalar(1 + 0.075 * sm * Math.sin(u * len * 2 * Math.PI / 0.008)); q.add(c); p.setXYZ(i, q.x, q.y, q.z); }
@@ -244,5 +244,5 @@ export async function buildScene(ctx) {
       const h2 = L.tail - Math.max(S.level, TR.yu); fall.scale.set(1, Math.max(0.01, h2), 1); fall.position.set(0, L.tail - h2 / 2, 0); fall.visible = t > T0.fill0 - 0.1; }
     setGas(S, t);
   }
-  return { apply, labels, envMats: [], expose: { L, levelNow: () => curLevel } };
+  return { apply, labels, envMats: [], expose: { L, levelNow: () => curLevel, gas } };
 }

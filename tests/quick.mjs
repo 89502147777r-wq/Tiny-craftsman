@@ -4849,6 +4849,20 @@ if (want("2rz")) {
     check('razrez vent: the chain — no air past the door before its gap is ≥ 15 mm; going down the air is never warm-coloured; every stream starts at a face, not in the wall; the low valve\'s head ≥ 20 mm off the radiator and the niche (the realist)',
       v.early === 0 && !v.warmDown.length && !v.inWall.length && v.clear >= 20, JSON.stringify({ early: v.early, warmDown: v.warmDown, inWall: v.inWall, clear: v.clear }));
     await P.close(); }
+  // «Воняет из раковины» (?film=sink, src/razrez/sink/; the realist's round 2026-12-20): the seal 70 ± 3 mm (the caption), the mixer's
+  // 0,1 l/s (the fill ≥ 0,9 of the U's volume at it, ≥ 0,4 s after the tap), the gas out of the drain while there is no seal (the hose;
+  // the trap dry), none 1 s after the water closes the dip; no clash of the hose / trap (pedestal, wall, the socket's axis); the camera
+  { const P = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 })).newPage(), er = [];
+    P.on('pageerror', (e) => er.push(e.message)); P.on('console', (m) => { if (m.type() === 'error') er.push(m.text()); });
+    await P.goto(`${base}razrez.html?film=sink&offline=1&dpr=1`); await P.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
+    const v = await P.evaluate(async () => { const z = window.__rz, F = await import('/src/razrez/sink/film.js'), { stateAt, DUR, T, L, SEAL, VOL } = F;
+      let prev = null, maxStep = 0; for (let i = 0; i <= DUR * 30; i++) { const S = stateAt(i / 30), p = S.cam.pos; if (prev) maxStep = Math.max(maxStep, Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2])); prev = p; }
+      const out = (t) => { z.film(t); const g = z.gas.geometry.attributes, p = g.position.array, a = g.alpha.array; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] > 0.05 && p[3 * i + 1] > L.drain.y + 0.02) n++; return n; };
+      return { id: z.series, seal: +(SEAL * 1000).toFixed(1), fill: +((T.fill1 - T.fill0) * 0.1 / (VOL * 1000)).toFixed(2), lag: +(T.fill0 - T.tapOn).toFixed(2), after: +(T.tapOff - T.fill1).toFixed(2),
+        hose: out(4), dry: out((T.seatUp[1] + T.seal) / 2), sealed: out(T.seal + 1.0), maxStep: +maxStep.toFixed(3) }; });
+    check('razrez sink: the seal 70 ± 3 mm; the U filled at 0,1 l/s (≥ 0,9 of its volume), ≥ 0,4 s after the tap, the tap shut ≥ 0,8 s after; the gas out of the drain with the hose and through the dry trap, none 1 s after the seal; no clash, no errors; the camera ≤ 6 cm a frame',
+      v.id === 'sink' && v.seal >= 67 && v.seal <= 73 && v.fill >= 0.9 && v.lag >= 0.4 && v.after >= 0.8 && v.hose > 10 && v.dry > 3 && v.sealed === 0 && v.maxStep < 0.06 && !er.length, JSON.stringify(v) + ' ' + er.slice(0, 3).join(' | '));
+    await P.close(); }
   const snd = ['wind-0', 'snap-0', 'drip-0', 'drip-1', 'radtick-0', 'radtick-1', 'radtick-2'].filter((n) => !fs.existsSync(path.join(root, 'assets/sounds', n + '.mp3')));
   check('razrez: its sounds are in assets/sounds (recordings, credited)', snd.length === 0 && ['drip-0', 'radtick-0', 'snap-0'].every((n) => fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8').includes(n)), snd.join(','));
   await browser.close();
