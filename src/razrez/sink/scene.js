@@ -34,15 +34,15 @@ export async function buildScene(ctx) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const WALL = { x0: -1.0, x1: 1.0, h: 1.95 };
   { const w = WALL.x1 - WALL.x0, m = new THREE.Mesh(new THREE.BoxGeometry(w, WALL.h, 0.12), [0, 0, 0, 0, 0, 0].map((_, i) => i === 4
-      ? new THREE.MeshStandardMaterial({ map: tiles(w, WALL.h, 0.3, 0.6, [40, 12, 94], '#b9b4ab', 3), roughness: 0.22, envMapIntensity: 0.8 })
+      ? new THREE.MeshStandardMaterial({ map: tiles(w, WALL.h, 0.3, 0.6, [34, 28, 78], '#a39887', 3), roughness: 0.22, envMapIntensity: 0.8 })
       : new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 0.9 })));
     m.position.set((WALL.x0 + WALL.x1) / 2, WALL.h / 2, L.wallZ - 0.06); m.receiveShadow = true; root.add(m);
     const side = new THREE.Mesh(new THREE.BoxGeometry(0.12, WALL.h, 1.3), [0, 0, 0, 0, 0, 0].map((_, i) => i === 1
-      ? new THREE.MeshStandardMaterial({ map: tiles(1.3, WALL.h, 0.3, 0.6, [40, 12, 92], '#b9b4ab', 3), roughness: 0.22 })
+      ? new THREE.MeshStandardMaterial({ map: tiles(1.3, WALL.h, 0.3, 0.6, [34, 28, 75], '#a39887', 3), roughness: 0.22 })
       : new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 0.9 })));
     side.position.set(WALL.x1 + 0.06, WALL.h / 2, L.wallZ - 0.12 + 0.65); side.receiveShadow = true; root.add(side);
     const fl = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.2, 1.3), [0, 0, 0, 0, 0, 0].map((_, i) => i === 2
-      ? new THREE.MeshStandardMaterial({ map: tiles(w + 0.12, 1.3, 0.6, 0.6, [30, 6, 62], '#8c867d', 5), roughness: 0.35 })
+      ? new THREE.MeshStandardMaterial({ map: tiles(w + 0.12, 1.3, 0.6, 0.6, [25, 10, 42], '#6f675d', 5), roughness: 0.35 })
       : new THREE.MeshStandardMaterial({ color: 0x4a4540, roughness: 0.95 })));
     fl.geometry.attributes.uv.needsUpdate = true; fl.position.set((WALL.x0 + WALL.x1) / 2 + 0.06, -0.1, L.wallZ - 0.12 + 0.65); fl.receiveShadow = true; root.add(fl); }
 
@@ -74,16 +74,30 @@ export async function buildScene(ctx) {
   // branch Ø50 along the wall falling 3 % into the tee's side socket Ø58, at its far end an 87° elbow with its socket Ø58 to the room and
   // a black rubber cuff 50×40 in it; steel clamps (band 25 mm, rubber, an M8 stud into the wall). Clear in the x-ray.
   const pipeMats = [];
-  const pvc = (col = 0x868e95) => { const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.42, transparent: true }); pipeMats.push(m); return m; };
+  // (the owner 2026-12-20: the pipes were see-through and ran into the wall — now solid; in the x-ray each is cut open: the half toward
+  // the camera gone (its front faces), the inside of the far half seen, darker — the gas inside it)
+  const xr = { value: 0 };
+  const mark = (txt) => { const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1024, 64);
+    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '80,85,90'},${0.04 + 0.05 * rnd()})`; x.fillRect(0, 64 * rnd(), 1024, 1 + 2 * rnd()); }
+    if (txt) { x.font = 'bold 26px Arial, sans-serif'; x.fillStyle = 'rgba(25,30,40,.85)'; x.textBaseline = 'middle'; x.fillText(txt, 20, 32); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  const pvc = (col = 0x7d858c, txt = null, len = 1) => { const map = txt ? mark(txt) : null; if (map) { map.rotation = Math.PI / 2; map.repeat.set(1, Math.max(0.3, len / 0.9)); }
+    const m = new THREE.MeshStandardMaterial({ color: col, map, roughness: 0.38, transparent: true, side: THREE.DoubleSide }); m.forceSinglePass = true;   // (transparent + double-sided draws in two passes, the back pass with its faces flipped — gl_FrontFacing would cut the far half too)
+    m.onBeforeCompile = (sh) => { sh.uniforms.uX = xr; sh.fragmentShader = 'uniform float uX;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (uX > 0.5 && gl_FrontFacing) discard;')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n if (!gl_FrontFacing) gl_FragColor.rgb *= 0.62;'); };
+    pipeMats.push(m); return m; };
   const tube = (a, b, r, mat, open = true, parent = root) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 28, 1, open), mat);
     m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(V(0, 1), d.normalize()); m.castShadow = true; m.renderOrder = 4; parent.add(m); return m; };
   const R = L.riser, S0 = L.sock, ty = L.tee.y, bz = L.br.z, ex = S0.x + 0.05;
   const sockY = (x) => S0.y - 0.03 * (x - ex);                                 // (the branch's axis: 3 % down toward the riser)
-  tube(V(R.x, -0.2, R.z), V(R.x, WALL.h, R.z), R.r, pvc());
+  tube(V(R.x, -0.2, R.z), V(R.x, WALL.h, R.z), R.r, pvc(0x7d858c, 'PVC-U  Ø110×3,2  EN 1329  ▸▸  12/2026  ▸▸', WALL.h + 0.2));
   tube(V(R.x, ty - 0.1, R.z), V(R.x, ty + 0.1, R.z), R.r + 0.002, pvc(0x7f878e), false);
   tube(V(R.x, ty + 0.1, R.z), V(R.x, ty + 0.18, R.z), 0.0625, pvc(0x7f878e));
   tube(V(R.x - 0.115, ty, bz), V(R.x - R.r + 0.004, ty, bz), 0.029, pvc(0x7f878e));                    // (the tee's side socket)
-  tube(V(ex, S0.y, bz), V(R.x - 0.11, ty, bz), L.br.r, pvc());                                           // (the branch)
+  { const rub = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.75 });
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.0262, 0.0028, 10, 32), rub); r1.rotation.y = Math.PI / 2; r1.position.set(R.x - 0.115, ty, bz); root.add(r1);
+    const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.0575, 0.004, 10, 40), rub); r2.rotation.x = Math.PI / 2; r2.position.set(R.x, ty + 0.18, R.z); root.add(r2); }
+  tube(V(ex, S0.y, bz), V(R.x - 0.11, ty, bz), L.br.r, pvc(0x7d858c, 'PP  Ø50×1,8  EN 1451  ▸▸', R.x - 0.11 - ex));                                           // (the branch)
   const elbowPts = []; for (let k = 0; k <= 12; k++) { const a = Math.PI / 2 * k / 12; elbowPts.push(V(ex - 0.05 * Math.sin(a), S0.y, bz + 0.05 - 0.05 * Math.cos(a))); }
   const elbow = new THREE.CatmullRomCurve3(elbowPts);
   { const m = new THREE.Mesh(new THREE.TubeGeometry(elbow, 24, L.br.r, 24, false), pvc(0x7f878e)); m.renderOrder = 4; m.castShadow = true; root.add(m); }
@@ -234,8 +248,8 @@ export async function buildScene(ctx) {
   let curLevel = 0;
   function apply(S, t) {
     cut.value = 0.33 - 0.36 * S.xray; curLevel = S.level;
-    for (const m of pipeMats) { m.opacity = 1 - 0.5 * S.xray; m.depthWrite = S.xray < 0.05; }
-    hose.visible = S.hose > 0.001; hose.position.set(0, S.hoseOff[1], S.hoseOff[0] + S.hoseOff[2]); hose.children.forEach((m) => { m.material.opacity = Math.min(1 - 0.5 * S.xray, S.hose); });
+    xr.value = S.xray; for (const m of pipeMats) m.opacity = 1;
+    hose.visible = S.hose > 0.001; hose.position.set(0, S.hoseOff[1], S.hoseOff[0] + S.hoseOff[2]); hose.children.forEach((m) => { m.material.opacity = S.hose; m.material.depthWrite = S.hose > 0.99; });
     trapG.visible = S.trap > 0; trapG.position.set(...S.trapOff);
     ghost.material.opacity = 0.45 * S.ghost * (0.75 + 0.25 * Math.sin(t * 12));
     level.value = S.trapOn ? S.level : -1; for (const d of tops) { d.position.y = S.level; d.visible = S.trapOn && S.level > TR.yu + 0.005; }
