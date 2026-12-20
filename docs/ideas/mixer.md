@@ -12,3 +12,8 @@
 Кадр 0 (правило): барабан в разрезе, спираль крутится, бетон перекатывается — «?».
 Модели-кандидаты (CC BY, Sketchfab; превью `docs/ideas/mixer-models.jpg`): 1 Magirus D (Randonavt), 2 Blue Cement Mixer (мультяшный),
 3 Classic Mixer Truck (niev), 4 Concrete Mixer Truck (doty_aecom), 5 Truck Mixer (polylabs1), 6 Magirus (zarrarabbas73). КрАЗ — исключён (правило).
+Хозяин: «все какие-то не реалистичные» → второй поиск (`docs/ideas/mixer-models2.jpg`, номера 7–14): 7 Volvo FH Cement Truck
+(zairiqzairiqpixarcarsbfdi, 15 тыс. гр.), 8 Japan cement Truck (CoolGuywhodosevehicles, 500 тыс., похоже на скан), 9 Cement Truck
+(CoolGuywhodosevehicles, 479 тыс., скан), 12 cement truck (CoolGuywhodosevehicles, 20 тыс.); 10 без превью, 11 — стройплощадочная
+бетономешалка (скан), 13–14 — не годятся. Риск: у 7–9 авторы похожи на перезаливщиков (игровые модели / чужие сканы) — лицензию проверить
+до скачивания (арт-директор).
