@@ -3,7 +3,7 @@
 // the branch), along the branch, up the hose and out of the drain into the room; the hose taken off, a U-trap put on — dry, the gas still
 // goes through it — the tap run: once the water closes the U's dip the gas stops at the water ✓. The realist's round 2026-12-20 (all
 // numbers below). Real sizes (m).
-export const DUR = 16.5;
+export const DUR = 17.7;
 const cl = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 const seg = (t, a, b) => ease((t - a) / (b - a));
@@ -38,20 +38,20 @@ const SHOTS = {
   mid: { pos: [0.1, 1.42, 1.5], at: [0.03, 0.66, -0.02], fov: 32 },
 };
 export const T = { xray: [2.0, 3.4], noseal: [3.4, 5.4], hoseOut: [5.4, 5.6], hoseDown: [5.6, 5.8], hoseAway: [5.8, 6.3], ghost: [6.3, 7.2],
-  seatIn: [7.2, 7.4], seatUp: [7.4, 7.6], tapOn: 8.8, fill0: 9.2, win: 12.7 };
+  seatIn: [7.2, 7.4], seatUp: [7.4, 7.6], tapOn: 10.0, fill0: 10.4, win: 13.9 };
 T.fill1 = T.fill0 + VOL * 1000 / 0.1;                      // (0,1 l/s)
 T.tapOff = T.fill1 + 0.8;
 // (the level passes the dip + 3 mm: the seal is made — the level rises evenly in time, levelAt below)
 T.seal = T.fill0 + (L.trap.dip + 0.003 - L.trap.bottom) / (L.trap.weir - L.trap.bottom) * (T.fill1 - T.fill0);
-const CAM = [[0, 'drain'], [2.0, 'drain'], [3.5, 'cut'], [7.6, 'cut'], [8.6, 'tap'], [9.4, 'tap'], [10.1, 'trap'], [13.5, 'trap'], [14.4, 'mid'], [15.2, 'drain'], [DUR, 'drain']];
+// (moves ≤ 6 cm a frame — test 2rz: the long ones get their time)
+const CAM = [[0, 'drain'], [1.9, 'drain'], [4.2, 'cut'], [7.6, 'cut'], [9.9, 'tap'], [10.6, 'tap'], [11.3, 'trap'], [14.7, 'trap'], [15.9, 'mid'], [16.8, 'drain'], [DUR, 'drain']];
 function camAt(t) {
   for (let i = 1; i < CAM.length; i++) if (t <= CAM[i][0] || i === CAM.length - 1) {
     const [ta, a] = CAM[i - 1], [tb, b] = CAM[i], k = ease((t - ta) / (tb - ta)), A = SHOTS[a], B = SHOTS[b];
-    const drift = a === b ? 0.025 * (t - ta) / (tb - ta) : 0;   // (a hold creeps in a little — never dead still)
     const pos = A.pos.map((v, j) => v + (B.pos[j] - v) * k), at = A.at.map((v, j) => v + (B.at[j] - v) * k);
     // (out of the bowl the camera first rises and backs off — it never passes close to the mixer)
     if (a === 'drain' && b === 'cut') { pos[1] += 0.25 * Math.sin(Math.PI * k); pos[2] += 0.2 * Math.sin(Math.PI * k); }
-    return { pos: pos.map((v, j) => v + (at[j] - v) * drift), at, fov: A.fov * Math.pow(B.fov / A.fov, k) };
+    return { pos, at, fov: A.fov * Math.pow(B.fov / A.fov, k) };
   }
 }
 
@@ -62,7 +62,7 @@ export function stateAt(t) {
   const win = (a, b, d = 0.3) => cl((t - a) / d) * (1 - cl((t - b) / d));
   const level = levelAt(t), sealed = t >= T.seal;
   return { day: 1, t, cam: camAt(t),
-    xray: seg(t, ...T.xray) * (1 - seg(t, 14.4, 15.1)),              // (the pedestal cut open, the pipes clear — closed again for the last shot)
+    xray: seg(t, ...T.xray) * (1 - seg(t, 15.6, 16.3)),              // (the pedestal cut open, the pipes clear — closed again for the last shot)
     // the hose off (the realist): its lower end out of the cuff along +z, down, then forward and away
     hose: t < T.hoseAway[1] ? 1 - seg(t, T.hoseAway[0] + 0.2, T.hoseAway[1]) : 0,
     hoseOff: [seg(t, ...T.hoseOut) * 0.05, -seg(t, ...T.hoseDown) * 0.06, seg(t, ...T.hoseAway) * 0.4],
@@ -71,5 +71,5 @@ export function stateAt(t) {
     trapOff: [0, -0.02 * (1 - seg(t, ...T.seatUp)), 0.04 * (1 - seg(t, ...T.seatIn))],
     tap: t > T.tapOn && t < T.tapOff ? 1 : 0, level, full: t >= T.fill1 && t < T.tapOff ? 1 : 0, sealed, sealT: T.seal,
     hoseOn: t < T.hoseOut[0], trapOn: t >= T.seatUp[1],
-    labels: { cap: 1 - cl((t - 1.7) / 0.4), q: 1 - cl((t - 1.7) / 0.4), noseal: win(...T.noseal), seal: win(T.seal, 13.6), win: cl((t - T.win) / 0.4) * (1 - cl((t - 15.6) / 0.5)), blink: t } };
+    labels: { cap: 1 - cl((t - 1.7) / 0.4), q: 1 - cl((t - 1.7) / 0.4), noseal: win(...T.noseal), seal: win(T.seal, 14.8), win: cl((t - T.win) / 0.4) * (1 - cl((t - 16.8) / 0.5)), blink: t } };
 }

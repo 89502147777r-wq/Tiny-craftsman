@@ -4857,7 +4857,7 @@ if (want("2rz")) {
     await P.goto(`${base}razrez.html?film=sink&offline=1&dpr=1`); await P.waitForFunction(() => window.__rz?.ready, null, { timeout: 240000 });
     const v = await P.evaluate(async () => { const z = window.__rz, F = await import('/src/razrez/sink/film.js'), { stateAt, DUR, T, L, SEAL, VOL } = F;
       let prev = null, maxStep = 0; for (let i = 0; i <= DUR * 30; i++) { const S = stateAt(i / 30), p = S.cam.pos; if (prev) maxStep = Math.max(maxStep, Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2])); prev = p; }
-      const out = (t) => { z.film(t); const g = z.gas.geometry.attributes, p = g.position.array, a = g.alpha.array; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] > 0.05 && p[3 * i + 1] > L.drain.y + 0.02) n++; return n; };
+      const out = (t) => { z.film(t); const g = z.gas.geometry.attributes, p = g.position.array, a = g.alpha.array; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] > 0.05 && p[3 * i + 1] > L.drain.y + 0.02 && Math.abs(p[3 * i]) < 0.4 && p[3 * i + 2] > -0.15) n++; /* (over the bowl — not the riser's gas going up to the roof) */ return n; };
       return { id: z.series, seal: +(SEAL * 1000).toFixed(1), fill: +((T.fill1 - T.fill0) * 0.1 / (VOL * 1000)).toFixed(2), lag: +(T.fill0 - T.tapOn).toFixed(2), after: +(T.tapOff - T.fill1).toFixed(2),
         hose: out(4), dry: out((T.seatUp[1] + T.seal) / 2), sealed: out(T.seal + 1.0), maxStep: +maxStep.toFixed(3) }; });
     check('razrez sink: the seal 70 ± 3 mm; the U filled at 0,1 l/s (≥ 0,9 of its volume), ≥ 0,4 s after the tap, the tap shut ≥ 0,8 s after; the gas out of the drain with the hose and through the dry trap, none 1 s after the seal; no clash, no errors; the camera ≤ 6 cm a frame',
