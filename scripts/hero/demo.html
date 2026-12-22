@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset=utf-8></head><body style="margin:0"><canvas id=c width=540 height=960></canvas><canvas id=o width=540 height=960></canvas>
+<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.min.js","three/addons/":"../../vendor/three/addons/"}}</script>
+<script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';import {Tiny} from '../../src/hero/tiny.js';
+try{
+const r=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.toneMapping=T.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+const s=new T.Scene();const hdr=await new HDRLoader().loadAsync('../../assets/hdri/construction_yard_1k.hdr');hdr.mapping=T.EquirectangularReflectionMapping;s.environment=hdr;s.background=hdr;s.backgroundBlurriness=0.35;s.environmentIntensity=0.8;
+const sun=new T.DirectionalLight(0xffe2b8,2.0);sun.position.set(1.5,3,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-2,right:2,top:2,bottom:-2});s.add(sun);
+const g=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshStandardMaterial({color:0x8a8070,roughness:1}));g.rotation.x=-Math.PI/2;g.receiveShadow=true;s.add(g);
+const src=new URLSearchParams(location.search).get('m')||'../../assets/models/hero/tiny.glb';
+const gl=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(src);const hero=gl.scene;s.add(hero);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+const tiny=new Tiny(hero);const cam=new T.PerspectiveCamera(30,540/960,0.02,60);const ox=o.getContext('2d');
+// [start s, what, caption]
+const P=[[0,null,'Тини'],[2,'wave','машет'],[4.4,'walk','идёт'],[7.4,'point','показывает'],[9.8,'think','думает'],[13,'shrug','не знает'],[15,'scared','испуг'],
+ [17.4,'no','нет'],[18.8,'nod','да'],[19.9,'joy','радость'],[21.8,'armsOut','та-дам'],[24.4,'F','']];
+const FACES=['neutral','happy','surprised','scared','angry','sad','suspicious','thinking','proud'];
+const FN={neutral:'спокоен',happy:'рад',surprised:'удивлён',scared:'испуган',angry:'злится',sad:'грустит',suspicious:'подозревает',thinking:'думает',proud:'доволен'};
+let cur=-1,z=0;const dt=1/24;
+window.N=Math.round((24.4+FACES.length*1.3+0.6)*24);
+window.frame=i=>{const t=i*dt;let k=0;while(k<P.length-1&&P[k+1][0]<=t)k++;
+ if(k!==cur){cur=k;const w=P[k][1];if(w&&w!=='walk'&&w!=='F')tiny.act(w);tiny.walk(w==='walk'?1:0);}
+ let cap=P[k][2];
+ if(P[k][1]==='walk'){z+=dt*0.33;hero.rotation.y=Math.sin((t-4.4)/3*Math.PI)*0.0;}
+ hero.position.z=z-0.35;
+ if(P[k][1]==='F'){const j=Math.min(FACES.length-1,Math.floor((t-24.4)/1.3));tiny.face(FACES[j]);cap=FN[FACES[j]];
+  cam.fov=24;cam.position.set(0.15,0.80+0.0,hero.position.z+1.5);cam.lookAt(0,0.78,hero.position.z);}
+ else{cam.fov=30;cam.position.set(0.5,0.62,2.9);cam.lookAt(0,0.52,0);}
+ cam.updateProjectionMatrix();tiny.update(dt);r.render(s,cam);
+ ox.drawImage(c,0,0);if(cap){ox.font='bold 46px sans-serif';ox.textAlign='center';ox.lineWidth=8;ox.strokeStyle='rgba(0,0,0,0.75)';ox.fillStyle='#fff';ox.strokeText(cap,270,140);ox.fillText(cap,270,140);}
+ return o.toDataURL('image/jpeg',0.88);};
+window.ready=true;}catch(e){console.log('ERR',e.stack);window.ready='err';}
+</script></body></html>

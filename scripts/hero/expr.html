@@ -7,7 +7,7 @@ const r=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true}
 const s=new T.Scene();const hdr=await new HDRLoader().loadAsync('../../assets/hdri/construction_yard_1k.hdr');hdr.mapping=T.EquirectangularReflectionMapping;s.environment=hdr;s.background=hdr;s.backgroundBlurriness=0.3;s.environmentIntensity=0.8;
 const sun=new T.DirectionalLight(0xffe2b8,2.0);sun.position.set(1.5,3,3);sun.castShadow=true;s.add(sun);
 const g=new T.Mesh(new T.PlaneGeometry(20,20),new T.MeshStandardMaterial({color:0x8a8070,roughness:1}));g.rotation.x=-Math.PI/2;g.receiveShadow=true;s.add(g);
-const gl=await new GLTFLoader().loadAsync('tiny_rig.glb');const hero=gl.scene;s.add(hero);
+const gl=await new GLTFLoader().loadAsync('tiny_rig.glb');const hero=gl.scene;s.add(hero);if(location.search.includes('flat'))hero.traverse(o=>{if(o.isSkinnedMesh){o.material.map=null;o.material.needsUpdate=true;}});
 const B={},lids=[];hero.traverse(o=>{if(o.isBone)B[o.name]=o;if(o.name.startsWith('lid'))lids.push(o);if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
 const cam=new T.PerspectiveCamera(30,540/960,0.02,50);const out=[];const D=Math.PI/180;
 const rest={};for(const k in B)rest[k]={p:B[k].position.clone(),q:B[k].quaternion.clone()};
