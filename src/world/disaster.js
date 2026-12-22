@@ -66,7 +66,7 @@ export class Disaster {
         this.pieces.push({ cl: im, i, p: P.clone(), q: Q.clone(), s: Sv.clone(), dens, str, lintel: key === 'lintels' });
       }
     }
-    this.hidden = [wv.mortar].filter((m) => m?.visible); for (const m of this.hidden) m.visible = false;
+    this.hidden = [wv.mortar, wv.glue].filter((m) => m?.visible); for (const m of this.hidden) m.visible = false;
     // the chunks: a grid along the walls (0,9 m across, 0,75 m up — smaller the stronger it is)
     const big = this.pieces.length > 1200 ? Math.min(2.2, Math.sqrt(this.pieces.length / 1200)) : 1;   // (a big house: bigger chunks — no more than ~500 bodies on a phone)
     const ca = M((this.power > 6 ? 0.6 : 0.9) * big), cy = M((this.power > 6 ? 0.5 : 0.75) * Math.sqrt(big)), grid = new Map();

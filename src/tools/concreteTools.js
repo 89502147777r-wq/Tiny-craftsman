@@ -746,7 +746,7 @@ export class BitumenTool extends ConcreteTool {
     const app = this.app, v = app.wallView;
     _ray.setFromCamera(app.gestures.ndc(e.clientX, e.clientY), app.camera);
     const list = [v.blocks, v.bricks, v.cinders, v.lintels, v.ublocks, v.fill, ...v.slabForm.decks.children, v.columns?.group].filter(Boolean);
-    const h = _ray.intersectObjects(list, true).find((q) => q.object !== v.mortar && !(q.object.material?.transparent));
+    const h = _ray.intersectObjects(list, true).find((q) => q.object !== v.mortar && q.object !== v.glue && !(q.object.material?.transparent));
     if (!h || (p && h.distance > p.distanceTo(_ray.ray.origin) - 1e-4)) return null;
     // (the slab's deck is the formwork, not the concrete: only the concrete takes it)
     if (v.slabForm.decks.children.includes(h.object)) return null;

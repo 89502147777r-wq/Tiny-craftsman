@@ -8,6 +8,7 @@ import { plan, boardsOf, toWorld, toFrame, snapS, roundAt, BELT } from '../tools
 import { SlabFormView, floorUnder } from './slabForm.js';
 import { ColumnView } from './columns.js';
 import { withBitumen } from './bitumen.js';
+import { aacGlue, aacLook, aacTint, glueOf, NO_GLUE } from './aacLook.js';
 import { PALLETS } from '../core/budget.js';
 import { buildWindow, buildCorner } from './windows.js';
 import { buildRail } from './railing.js';
@@ -395,12 +396,13 @@ export class WallView {
     this.group = new THREE.Group();
     this.group.name = 'walls';
     const box = new THREE.BoxGeometry(1, 1, 1);
-    const at = aeratedTexture();
-    const block = new THREE.MeshStandardMaterial({ map: at, bumpMap: at, bumpScale: 1.5, roughness: 0.92, color: 0xffffff });   // (the pores in relief)
+    const at = aeratedTexture(false);
+    const block = aacLook(new THREE.MeshStandardMaterial({ map: at, bumpMap: at, bumpScale: 0.35, roughness: 0.95, color: 0xffffff }));   // (the pores in relief: a sawn face, nearly smooth)
     const brick = new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.85, color: 0xffffff });
     scanBrick(brick);
     this.max = { block: 4000, brick: 20000, cinder: 6000, mortar: 24000, lintel: 200, frame: 800 };
     this.blocks = new THREE.InstancedMesh(box, block, this.max.block);
+    this.blocks.geometry = box.clone(); this.blocks.geometry.setAttribute('aGlue', new THREE.InstancedBufferAttribute(new Float32Array(this.max.block * 4), 4));   // (its joints: aacLook.js)
     this.bricks = new THREE.InstancedMesh(atlasBox(), brick, this.max.brick);
     this.bricks.geometry.setAttribute('aSkin', new THREE.InstancedBufferAttribute(new Float32Array(this.max.brick), 1));
     this.bricks.geometry.setAttribute('aLayer', new THREE.InstancedBufferAttribute(new Float32Array(this.max.brick), 1));
@@ -408,6 +410,8 @@ export class WallView {
     this.cinders = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x8d8a84, roughness: 0.95 }), this.max.cinder);
     loadCinder(this.cinders);
     this.mortar = new THREE.InstancedMesh(box, mortarPhoto(new THREE.MeshStandardMaterial({ color: 0x8a857b, roughness: 0.95 }), { k: 1.1 }), this.max.mortar);   // cement-sand mortar: light grey
+    // (the thin glue in the joints of the aerated blocks, flush with them: aacLook.js)
+    this.glue = new THREE.InstancedMesh(box, aacGlue(), this.max.block * 2);
     // precast concrete lintels; the marked frame of a planned opening (orange, like the cord)
     // (the precast lintels: the concrete of the foundation, set, smooth from the steel mould)
     const lg = new THREE.BoxGeometry(1, 1, 1), nv = lg.attributes.position.count;
@@ -417,12 +421,13 @@ export class WallView {
     this.lintels = new THREE.InstancedMesh(lg, makeCastConcreteMaterial({ uClock: { value: 0 }, uCure: { value: 1 } }, { steel: true }), this.max.lintel);
     this.frames = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0xff6a1c, roughness: 0.6, emissive: 0x401000 }), this.max.frame);
     this.cord = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 6), new THREE.MeshStandardMaterial({ color: 0xff4a1c, roughness: 0.6 }));
-    for (const m of [this.blocks, this.bricks, this.cinders, this.mortar]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; this.group.add(m); }
+    for (const m of [this.blocks, this.bricks, this.cinders, this.mortar, this.glue]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; this.group.add(m); }
     // pallets beside the walls: the wooden pallet (boards) — the blocks on it are drawn as blocks
     this.max.wood = 4000;   // (pallets, props, the formwork of a ring beam)
     this.wood = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0xb9925e, roughness: 0.85 }), this.max.wood);
     // U-blocks (a channel open upwards: the shell of a monolithic lintel) and the concrete in them
     this.ublocks = new THREE.InstancedMesh(uShape(), block, this.max.block);
+    this.ublocks.geometry.setAttribute('aGlue', new THREE.InstancedBufferAttribute(new Float32Array(this.max.block * 4), 4));
     // the concrete in the channels: one surface along each run (its levels: uPour.js)
     this.concU = { uClock: { value: 0 }, uCure: { value: CONCRETE.cure } };   // (the clock: main.js)
     this.fill = new THREE.Mesh(new THREE.BufferGeometry(), makeCastConcreteMaterial(this.concU));
@@ -604,7 +609,7 @@ export class WallView {
     this._buildWindows();
     if (!late) { this._buildRoofs(); this._buildFacades(); }
     if (this.proofDirty) this._buildProofs();
-    let nb = 0, nk = 0, nm = 0, nl = 0, nf = 0, nw = 0, nu = 0, ncb = 0, nbb = 0;
+    let nb = 0, ng = 0, nk = 0, nm = 0, nl = 0, nf = 0, nw = 0, nu = 0, ncb = 0, nbb = 0;
     const c3 = new THREE.Color();
     // (the fill's owners stay with its mesh: built again later — till then the concrete lay on the picture with no owner, a finger on it found
     // no U-block, no formwork)
@@ -612,7 +617,8 @@ export class WallView {
     this._buildN = (this._buildN || 0) + 1;   // (the units' instances laid again: what moveUnits kept is stale)
     const P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sv = new THREE.Vector3();
     // the corner U-blocks (their cuts) — drawn on their own
-    const cuts = uLinks(O.all('unit')).cuts;
+    const cuts = uLinks(O.all('unit')).cuts, glue = glueOf(O.all('unit')), gB = this.blocks.geometry.attributes.aGlue, gU = this.ublocks.geometry.attributes.aGlue;
+    gB.needsUpdate = gU.needsUpdate = true;
     for (const c of [...this.ucut.children]) this.ucut.remove(c);
     const put = (u, id) => {
       P.fromArray(u.p); Q.fromArray(u.q); Sv.fromArray(u.s);
@@ -629,7 +635,7 @@ export class WallView {
           mesh.position.copy(P); mesh.quaternion.copy(Q); mesh.scale.copy(Sv);
           mesh.castShadow = mesh.receiveShadow = true; mesh.userData.uOwner = id;
           this.ucut.add(mesh);
-        } else if (nu < this.max.block) { this.ublocks.setMatrixAt(nu, m.compose(P, Q, Sv)); this.owner.ublocks[nu++] = id; }
+        } else if (nu < this.max.block) { this.ublocks.setMatrixAt(nu, m.compose(P, Q, Sv)); gU.array.set(glue.get(u) || NO_GLUE, nu * 4); this.owner.ublocks[nu++] = id; }
       } else if (u.kind === 'prop') {
         // a temporary prop: the board and two posts down to the floor
         if (nw < this.max.wood - 3) {
@@ -650,7 +656,7 @@ export class WallView {
       } else if (u.kind === 'block' && nb < this.max.block) {
         const cut = u.cut ? 0.035 : 0;   // a sawn face is a shade whiter
         this.blocks.setMatrixAt(nb, m.compose(P, Q, Sv));
-        this.blocks.setColorAt(nb, c.setRGB(0.84 + h * 0.06 + cut, 0.835 + h * 0.05 + cut, 0.81 + h * 0.05 + cut));
+        this.blocks.setColorAt(nb, aacTint(c, h, cut)); gB.array.set(glue.get(u) || NO_GLUE, nb * 4);
         this.owner.blocks[nb++] = id;
       } else if (u.kind === 'brick' || u.kind === 'brick2' || u.kind === 'brick3' || u.kind === 'brick4' || u.kind === 'brick5' || !u.kind) {
         if (nk >= this.max.brick) return;
@@ -674,8 +680,9 @@ export class WallView {
         if (nm >= this.max.mortar) break;
         const t = b.row === 0 ? k.bed0 : k.bed, sc = (b.s0 + b.s1) / 2 * S;
         P.set(w.a[0] + ux * sc, rowY(w, b.row) - t * S / 2, w.a[1] + uz * sc);
-        Sv.set((b.s1 - b.s0) * S, t * S, (k.T - (w.kind === 'block' ? 10 : 20)) * S);
-        this.mortar.setMatrixAt(nm++, m.compose(P, q, Sv));
+        Sv.set((b.s1 - b.s0) * S, t * S, (k.T - (w.kind === 'block' ? (b.row === 0 ? -4 : 0.4) : 20)) * S);   // (the first course's mortar bed 2 mm proud; the glue flush)
+        if (w.kind === 'block' && b.row > 0) { if (ng < this.max.block * 2) this.glue.setMatrixAt(ng++, m.compose(P, q, Sv)); }
+        else this.mortar.setMatrixAt(nm++, m.compose(P, q, Sv));
       }
       // head joints between laid neighbours (brick: mortar shows; blocks: thin glue)
       const byRow = new Map();
@@ -687,6 +694,7 @@ export class WallView {
           if (B.s0 - A.s1 > (A.lintel || B.lintel ? 60 : k.head * 1.5) || B.s0 < A.s1) continue;   // (at the end of a lintel: filled up to 60 mm)
           const sc = (A.s1 + B.s0) / 2 * S, y = rowY(w, A.row) + k.H * S / 2;
           P.set(w.a[0] + ux * sc + nx * (A.off || 0) * S, y, w.a[1] + uz * sc + nz * (A.off || 0) * S);
+          if (w.kind === 'block' && !A.lintel && !B.lintel) { Sv.set((B.s0 - A.s1) * S, k.H * S, A.s[2] - 0.4 * S); if (ng < this.max.block * 2) this.glue.setMatrixAt(ng++, m.compose(P, q, Sv)); continue; }
           Sv.set((B.s0 - A.s1) * S, k.H * S * 0.96, A.s[2] * 0.92);
           this.mortar.setMatrixAt(nm++, m.compose(P, q, Sv));
         }
@@ -705,7 +713,7 @@ export class WallView {
           const lay = Math.floor(i / (na * nc)), j = i % (na * nc), ia = j % na, ic = Math.floor(j / na);
           const a = (ia - (na - 1) / 2) * (L + 4), c = (ic - (nc - 1) / 2) * (Tt + 4), y = 122 + lay * (Hh + 2) + Hh / 2;
           at(a, y, c, L, Hh, Tt);
-          if (bl && nb < this.max.block) { this.blocks.setMatrixAt(nb, m.compose(P, pq, Sv)); this.blocks.setColorAt(nb, c3.setRGB(0.86, 0.855, 0.83)); this.owner.blocks[nb++] = null; }
+          if (bl && nb < this.max.block) { this.blocks.setMatrixAt(nb, m.compose(P, pq, Sv)); this.blocks.setColorAt(nb, aacTint(c3, hash(i * 13 + w.id))); gB.array.set(NO_GLUE, nb * 4); this.owner.blocks[nb++] = null; }
           else if (!bl && nk < this.max.brick) { const h = hash(i * 7 + w.id); this.bricks.geometry.attributes.aLayer.array[nk] = FACING[w.face]?.layer || 0; this.bricks.setMatrixAt(nk, m.compose(P, pq, Sv)); this.bricks.setColorAt(nk, brickTint(c3, h)); this.owner.bricks[nk++] = null; }
         }
       }
@@ -746,6 +754,8 @@ export class WallView {
     for (const j of this._mort.list) {
       if (nm >= this.max.mortar) break;
       P.set(j.x, j.y, j.z); Q.setFromAxisAngle(_Y, j.yaw); Sv.set(j.l, j.h, j.w);
+      // (thin glue — the aerated blocks'; a head joint's box turned: its x across the joint, along the wall)
+      if (Math.min(j.l, j.h, j.w) < 6 * S && ng < this.max.block * 2) { if (j.w < 6 * S) { Q.setFromAxisAngle(_Y, j.yaw + Math.PI / 2); Sv.set(j.w, j.h, j.l); } Sv.z += 1.6 * S; this.glue.setMatrixAt(ng++, m.compose(P, Q, Sv)); continue; }
       this.mortar.setMatrixAt(nm++, m.compose(P, Q, Sv));
     }
     // the formwork of the ring beams (and the one being set up): boards on edge along the
@@ -974,8 +984,8 @@ export class WallView {
       this.hlMesh.scale.fromArray(this.hl.s).multiplyScalar(1.03);
       this.hlMesh.material.color.setHex(this.hl.ok ? 0x35d06a : 0xe8402a);
     }
-    this.blocks.count = nb; this.bricks.count = nk; this.cinders.count = ncb; this.mortar.count = nm; this.lintels.count = nl; this.frames.count = nf; this.wood.count = nw; this.ublocks.count = nu; this.beltBoards.count = nbb; this.beltBoards.geometry.attributes.aBoard.needsUpdate = true;
-    for (const im of [this.blocks, this.bricks, this.cinders, this.mortar, this.lintels, this.frames, this.wood, this.ublocks, this.beltBoards]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
+    this.blocks.count = nb; this.bricks.count = nk; this.cinders.count = ncb; this.mortar.count = nm; this.glue.count = ng; this.lintels.count = nl; this.frames.count = nf; this.wood.count = nw; this.ublocks.count = nu; this.beltBoards.count = nbb; this.beltBoards.geometry.attributes.aBoard.needsUpdate = true;
+    for (const im of [this.blocks, this.bricks, this.cinders, this.mortar, this.glue, this.lintels, this.frames, this.wood, this.ublocks, this.beltBoards]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
     if (!late || pouring) this._buildFill(); else this.fillDirty = true;
     for (const im of [this.blocks, this.bricks, this.cinders]) if (im.instanceColor) im.instanceColor.needsUpdate = true;
     this.bricks.geometry.attributes.aSkin.needsUpdate = true; this.bricks.geometry.attributes.aLayer.needsUpdate = true;
@@ -1437,35 +1447,36 @@ function hash(i) { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return
 // aerated concrete: the photo of a white mineral surface (Poly Haven «White Stucco», CC0 — no CC0 photo of an autoclaved aerated block
 // exists; the owner: «make it believable») toned to the block's cool white-grey, its pores over it — many fine round ones, a few
 // bigger, each with a lit lip — and the wire-saw's faint parallel lines; the glue's dark line and the chamfer's shadow at the edges
-let _aac = null;
-export function aeratedTexture() {
-  if (_aac) return _aac;
+let _aac = null, _aacIn = null;
+export function aeratedTexture(frame = true) {   // (frame: a block's edges on it; without — the plain surface, repeated: aacLook.js)
+  if (frame ? _aac : _aacIn) return frame ? _aac : _aacIn;
   const N = 512, c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d', { willReadFrequently: true });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (!frame) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const rnd = (() => { let q = 11; return () => ((q = (q * 16807) % 2147483647) / 2147483647); })();
   const over = () => {
     for (let i = 0; i < 9000; i++) {
-      const x = rnd() * N, y = rnd() * N, big = rnd() > 0.93, r = big ? 1.6 + rnd() * 2.4 : 0.5 + rnd() * 1.1;
-      g.fillStyle = `rgba(${big ? '96,92,86' : '128,124,116'},${0.28 + rnd() * 0.32})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      const x = rnd() * N, y = rnd() * N, big = rnd() > (frame ? 0.93 : 0.985), r = (big ? 1.6 + rnd() * 2.4 : 0.5 + rnd() * 1.1) * (frame ? 1 : big ? 0.55 : 0.72), fa = frame ? 1 : 0.5;   // (without the frame: a sawn face, nearly smooth)
+      g.fillStyle = `rgba(${big ? '96,92,86' : '128,124,116'},${(0.28 + rnd() * 0.32) * fa})`; for (const [ox, oy] of frame ? [[0, 0]] : [[0, 0], [x < 5 ? N : -N, 0], [0, y < 5 ? N : -N]]) { g.beginPath(); g.arc(x + ox, y + oy, r, 0, Math.PI * 2); g.fill(); }
       if (big) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 0.8; g.beginPath(); g.arc(x - 0.4, y - 0.4, r + 0.6, Math.PI * 0.9, Math.PI * 1.6); g.stroke(); }
     }
     for (let y = 0; y < N; y += 2 + rnd() * 3) { g.fillStyle = `rgba(${rnd() > 0.5 ? '255,255,255' : '90,88,84'},${rnd() * 0.05})`; g.fillRect(0, y, N, 1); }
-    g.strokeStyle = 'rgba(70,66,60,0.8)'; g.lineWidth = 8; g.strokeRect(0, 0, N, N);
-    g.strokeStyle = 'rgba(90,86,80,0.3)'; g.lineWidth = 22; g.strokeRect(0, 0, N, N);
+    if (frame) { g.strokeStyle = 'rgba(70,66,60,0.8)'; g.lineWidth = 8; g.strokeRect(0, 0, N, N);
+    g.strokeStyle = 'rgba(90,86,80,0.3)'; g.lineWidth = 22; g.strokeRect(0, 0, N, N); }
     t.needsUpdate = true;
   };
-  g.fillStyle = '#e9e7e1'; g.fillRect(0, 0, N, N); over();
+  g.fillStyle = frame ? '#e9e7e1' : '#e6e6e7'; g.fillRect(0, 0, N, N); over();
   const img = new Image();
   img.onload = () => {
-    g.drawImage(img, img.width * 0.2, img.height * 0.2, img.width * 0.5, img.height * 0.5, 0, 0, N, N);
+    if (frame) g.drawImage(img, img.width * 0.2, img.height * 0.2, img.width * 0.5, img.height * 0.5, 0, 0, N, N);
+    else for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.save(); g.translate(N / 2, N / 2); g.scale(sx, sy); g.drawImage(img, img.width * 0.2, img.height * 0.2, img.width * 0.25, img.height * 0.25, 0, 0, N / 2, N / 2); g.restore(); }
     // (toned: lighter, a little cool — the photo is a warmer plaster; its relief kept)
     g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(70,72,74,0.55)'; g.fillRect(0, 0, N, N);
-    g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,0.75)'; g.fillRect(0, 0, N, N);
+    g.globalCompositeOperation = 'saturation'; g.fillStyle = `rgba(128,128,128,${frame ? 0.75 : 1})`; g.fillRect(0, 0, N, N);
     g.globalCompositeOperation = 'source-over'; over();
   };
   img.src = 'assets/textures/aerated/diff.jpg';
-  return (_aac = t);
+  return frame ? (_aac = t) : (_aacIn = t);
 }
 
 // the brick: a photo-scanned one (CC BY, CREDITS.md) baked onto a box — six faces in a 3 × 2

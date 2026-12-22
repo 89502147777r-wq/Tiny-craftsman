@@ -4265,6 +4265,40 @@ if (want("2tr")) {
   check('terrace: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
+// ---- 2aac. The aerated-block masonry's look (the owner, 2026-12-22, a reference film: «каждый блок совсем немного отличается, и эти реалистичные
+// мазки клея»): the blocks' shades spread, no two groups; the glue only where there is a joint — not on a free top, a free end, the
+// blocks on a pallet; drawn: glue on the wall's face, none on a lone block ----
+if (want("2aac")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, THREE = await import('three'), A = await import('/src/world/aacLook.js'), out = {}, K = 1 / 10.4651 / 1000, raw = window._render0 || tc.renderer.render; tc.renderer.render = () => {};   // (the scene itself not drawn: only the block looked at)
+    const b = await (await fetch('tests/fixtures/owner-slab.json.gz')).blob(); await tc.importProject(new File([b], 'owner-slab.json.gz')); for (let k = 0; k < 4; k++) tc.simulate(0.05);
+    const V = tc.wallView, us = tc.objects.all('unit').filter((u) => u.kind === 'block'), n = V.blocks.count, c = new THREE.Color(), L = [];
+    for (let i = 0; i < n; i++) { V.blocks.getColorAt(i, c); L.push(c.g); } L.sort((x, y) => x - y); out.tone = { lo: +L[0].toFixed(3), hi: +L[n - 1].toFixed(3), sd: +Math.sqrt(L.reduce((q, v) => q + (v / (L.reduce((x, y) => x + y) / n) - 1) ** 2, 0) / n).toFixed(3), hole: +Math.max(...L.slice(Math.floor(n * 0.05) + 1, Math.floor(n * 0.95)).map((v, i, m) => (i ? v - m[i - 1] : 0))).toFixed(3), kinds: new Set(L.map((v) => v.toFixed(3))).size };
+    const G = V.blocks.geometry.attributes.aGlue.array, own = V.owner.blocks, bad = []; const t0 = performance.now(); A.glueOf(us); out.ms = +(performance.now() - t0).toFixed(1); out.n = n;
+    // (a wall's courses: two under, one across them; what is worked out is what the picture has)
+    { const w = [[0, 0, 600], [0, 603, 1203], [1, 300, 900]].map(([row, s0, s1]) => ({ type: 'unit', kind: 'block', wall: 7, row, s0, s1 })), g = A.glueOf(w); out.wall = w.map((u) => g.get(u).map((v) => +v.toFixed(2))); }
+    { const g = A.glueOf(tc.objects.all('unit')); own.forEach((id, i) => { const u = id && tc.objects.get(id), q = u && g.get(u); if (q && q.some((v, k) => Math.abs(v - G[i * 4 + k]) > 1e-4)) bad.push(id); }); out.bad = bad.length; out.jointed = [...g.values()].filter((q) => q[0] || q[1] || q[3] > 1).length; }
+    // three blocks laid by hand: two side by side, one across them; and a lone one
+    for (const u of tc.objects.all().filter((q) => ['unit', 'wall', 'bed', 'belt', 'opening'].includes(q.type))) tc.objects.remove(u.id);
+    const s = [600 * K, 250 * K, 300 * K], y = tc.terrain.heightAt(0, 0) + 125 * K, put = (x, yy, q = [0, 0, 0, 1]) => tc.objects.add({ type: 'unit', free: true, kind: 'block', p: [x * K, y + yy * K, 0], s, q, row: 0, i: 0 });
+    const a = put(0, 0), d = put(603, 0, [0, 1, 0, 0]), e = put(300, 253), f = put(3000, 0), g = A.glueOf(tc.objects.all('unit')), at = (r) => (g.get(tc.objects.get(r.id ?? r)) || []).map((v) => +v.toFixed(2));
+    out.free = [a, d, e, f].map(at);
+    // drawn: the share of dark grey on the wall's face, on a block alone
+    { const R = tc.renderer, sc = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(600, 250), px = new Uint8Array(600 * 250 * 4); sc.add(new THREE.AmbientLight(0xffffff, 3));
+      const geo = V.blocks.geometry.clone(), one = (gl, bk = 0) => { const m = new THREE.InstancedMesh(geo, V.blocks.material, 1); geo.attributes.aGlue.array.set(gl, 0); geo.attributes.aGlue.needsUpdate = true; m.setMatrixAt(0, new THREE.Matrix4().makeScale(...s).setPosition(0.3 + bk * 603 * K, 0.2 + (bk % 4) * 253 * K, 0)); m.setColorAt(0, new THREE.Color(0.85, 0.85, 0.85)); m.frustumCulled = false; sc.add(m);
+        const cam = new THREE.OrthographicCamera(-s[0] / 2, s[0] / 2, s[1] / 2, -s[1] / 2, 0.001, 2); cam.position.set(0.3 + bk * 603 * K, 0.2 + (bk % 4) * 253 * K, 1); const tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping; R.setRenderTarget(rt); raw.call(R, sc, cam); R.readRenderTargetPixels(rt, 0, 0, 600, 250, px); R.setRenderTarget(null); R.toneMapping = tm; sc.remove(m); let k = 0, sum = 0; for (let i = 0; i < 150000; i++) sum += px[i * 4]; const mean = sum / 150000; for (let i = 0; i < 150000; i++) if (px[i * 4] < mean * 0.62) k++; return +(k / 1500).toFixed(1); };
+      const many = (gl) => { let q = 0; for (let k = 0; k < 16; k++) q += one(gl, k) / 16; return +q.toFixed(1); }; out.glue = many([3, 1, 1.5, 2.5]); out.none = many([0, 0, 0, 0]); }
+    return out;
+  });
+  console.log('   aac', JSON.stringify(o));
+  check('aerated blocks: every one its own shade, all the way from the darkest to the palest (no two groups)', o.tone.kinds > 30 && o.tone.sd > 0.04 && o.tone.sd < 0.11 && o.tone.hole < 0.02, JSON.stringify(o.tone));
+  check('aerated blocks: the glue only at the joints there are (a free top, a free end — none); found in ≤ 15 ms', o.n > 300 && o.bad === 0 && o.jointed >= o.n * 0.98 && o.ms <= 15 && JSON.stringify(o.wall) === '[[2,0,2,2.5],[1,0,1.5,2],[0,1,0,0]]', JSON.stringify([o.n, o.bad, o.jointed, o.ms, o.wall]));
+  check('aerated blocks laid by hand: the joints between them, whichever way each is turned; none on a lone one', JSON.stringify(o.free) === JSON.stringify([[2, 0, 2, 2.5], [2, 0, 2, 2.5], [0, 1, 0, 0], [0, 0, 0, 0]]), JSON.stringify(o.free));
+  if (o.glue !== undefined) check('aerated blocks: glue drawn on a block in a wall (2–12 % of its face on the average), none on a lone one', o.glue >= 2 && o.glue <= 12 && o.none < 0.6, JSON.stringify([o.glue, o.none]));
+  check('aerated blocks: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
 // ---- 2str. The street round the plot (the owner, 2026-12-22: «чтобы фон сзади, через дорогу и везде не обрывался и имел визуально
 // законченный вид»): the wood hides the joint of the ground and the photo from everywhere the camera goes; the road's ends are in the
 // wood; nothing stands in anything else; what is between the camera and what it looks at melts away; the truck comes in off the road only ----
