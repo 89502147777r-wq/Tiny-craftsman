@@ -1,0 +1,32 @@
+<!doctype html><html><body style="margin:0"><canvas id=c width=540 height=960></canvas>
+<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.min.js","three/addons/":"../../vendor/three/addons/"}}</script>
+<script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
+try{
+const r=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.toneMapping=T.ACESFilmicToneMapping;r.shadowMap.enabled=true;
+const s=new T.Scene();const hdr=await new HDRLoader().loadAsync('../../assets/hdri/construction_yard_1k.hdr');hdr.mapping=T.EquirectangularReflectionMapping;s.environment=hdr;s.background=hdr;s.backgroundBlurriness=0.3;s.environmentIntensity=0.8;
+const sun=new T.DirectionalLight(0xffe2b8,2.0);sun.position.set(1.5,3,3);sun.castShadow=true;s.add(sun);
+const g=new T.Mesh(new T.PlaneGeometry(20,20),new T.MeshStandardMaterial({color:0x8a8070,roughness:1}));g.rotation.x=-Math.PI/2;g.receiveShadow=true;s.add(g);
+const gl=await new GLTFLoader().loadAsync('tiny_rig.glb');const hero=gl.scene;s.add(hero);
+const B={},lids=[];hero.traverse(o=>{if(o.isBone)B[o.name]=o;if(o.name.startsWith('lid'))lids.push(o);if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+const cam=new T.PerspectiveCamera(30,540/960,0.02,50);const out=[];const D=Math.PI/180;
+const rest={};for(const k in B)rest[k]={p:B[k].position.clone(),q:B[k].quaternion.clone()};
+const reset=()=>{for(const k in B){B[k].position.copy(rest[k].p);B[k].quaternion.copy(rest[k].q);}lids.forEach(l=>l.morphTargetInfluences[0]=0);};
+const brow=(up,tilt)=>{for(const [n,k] of [['browL',1],['browR',-1]]){B[n].position.y=rest[n].p.y+up;B[n].rotation.z=tilt*k;}};
+const blink=v=>lids.forEach(l=>l.morphTargetInfluences[0]=v);
+const shot=(eye,at,fov=30)=>{cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(...eye);cam.lookAt(...at);r.render(s,cam);out.push(c.toDataURL('image/jpeg',0.9));};
+const FACE=[[0,0.80,1.45],[0,0.80,0]];const BODY=[[0,0.56,2.6],[0,0.55,0]];
+const S=[
+ [BODY,30,()=>{}],
+ [BODY,30,()=>{B.upperArmL.rotation.z=70*D;B.foreArmL.rotation.z=50*D;B.upperArmR.rotation.z=40*D;B.head.rotation.z=-8*D;brow(0.01,0);}],
+ [[[1.6,0.7,1.9],[0,0.5,0]],30,()=>{B.thighL.rotation.x=-30*D;B.shinL.rotation.x=35*D;B.thighR.rotation.x=22*D;B.upperArmL.rotation.z=-40*D;B.upperArmR.rotation.z=40*D;B.upperArmL.rotation.x=28*D;B.upperArmR.rotation.x=-28*D;B.head.rotation.y=15*D;}],
+ [FACE,24,()=>{}],
+ [FACE,24,()=>{brow(0.015,0);}],
+ [FACE,24,()=>{blink(1);}],
+ [FACE,24,()=>{brow(-0.006,16*D);blink(0.35);}],
+ [FACE,24,()=>{brow(0.004,-14*D);B.head.rotation.z=8*D;}],
+ [FACE,24,()=>{brow(-0.003,6*D);blink(0.55);B.head.rotation.y=-20*D;}],
+];
+for(const [cv,f,fn] of S){reset();fn();hero.updateMatrixWorld(true);shot(...cv,f);}
+window.shots=out;}catch(e){window.shots=[];console.log('ERR',e.stack)}
+</script></body></html>
