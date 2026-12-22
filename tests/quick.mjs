@@ -4274,7 +4274,7 @@ if (want("2lv")) {
   const ready = async () => { await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 90000 }).catch(async (e) => { console.log('   not ready:', JSON.stringify(await page.evaluate(() => [document.querySelector('#loading .sub')?.textContent, localStorage.getItem('tc-boot') || Object.entries(localStorage).filter(([k]) => k.length < 20).map(([k, v]) => k + '=' + v.slice(0, 120)).join(' ')])), errors.slice(0, 3)); throw e; }); await page.evaluate(() => { window.__tc.renderer.render = () => {}; }); };
   await page.evaluate(async () => { const tc = window.__tc; tc.renderer.render = () => {}; tc.objects.add({ type: 'siteprop', kind: 'cones', x: 0.5, z: 0.5, yaw: 0, mine: 1 }); await tc.saveNow(true); tc.levels.choose(); });
   const cards = await page.evaluate(() => [document.querySelectorAll('.lv-card').length, document.querySelectorAll('.lv-card.soon').length, document.querySelectorAll('.lv-screen [data-go]').length]);
-  await Promise.all([page.waitForNavigation({ timeout: 90000 }), page.click('.lv-screen [data-go=l1]')]); await ready();
+  await Promise.all([page.waitForNavigation({ timeout: 90000 }), page.click('.lv-screen [data-go=career]')]); await ready();
   const sale = await page.evaluate(() => { const tc = window.__tc; return { mine: tc.objects.all().some((o) => o.mine), sign: !!tc.scene.getObjectByName('for-sale'), sheet: !!document.querySelector('.lv-buy'), place: tc.backdrop.mode, outline: tc.objects.all('outline').length }; });
   await page.click('.lv-buy .lv-main');
   const o = await page.evaluate(async () => {
@@ -4313,20 +4313,30 @@ if (want("2lv")) {
     const without = (f) => { const snap = O.toJSON(); f(); const r = C.check(tc, need); O.load(snap); return r; };
     out.wrong = { dpc: without(() => O.all('dpc').forEach((r) => O.remove(r.id))).q.dpc, lintel: without(() => { O.all('unit').filter((u) => u.lintel).forEach((r) => O.remove(r.id)); }).q.lintel, belt: without(() => O.all('cage').filter((c) => c.beltId === bid).forEach((c) => O.remove(c.id))).q.belt, rebar: without(() => O.all('cage').filter((c) => c.outlineId === oid).forEach((c) => O.remove(c.id))).q.rebar,
       bond: without(() => { const T = 600 * MM; for (const u of O.all('unit')) if (!u.lintel && Math.abs(u.q[1]) < 0.1) O.update(u.id, { p: [Math.round((u.p[0]) / T) * T, u.p[1], u.p[2]] }); }).q.bond };
-    await tc.saveNow(true); tc.levels.finish(); out.over = document.querySelector('.lv-screen h2')?.textContent; out.best = JSON.parse(localStorage.getItem('tc-levels')); return out;
+    await tc.saveNow(true); return out;
   });
   if (process.env.LV_LOG) console.log('   built', JSON.stringify({ ...o, last: undefined }));
   // opened again: the level as it was (the compaction too); then back to the free building — as it was left
   await Promise.all([page.waitForNavigation({ timeout: 90000 }), page.evaluate(() => { setTimeout(() => location.reload(), 50); })]); await ready();
   const again = await page.evaluate(() => { const tc = window.__tc; tc.levels.refresh(true); return { ready: document.getElementById('task').classList.contains('ready'), q: tc.levels.st?.q, money: Math.round(tc.budget.money), name: document.getElementById('task').textContent }; });
-  await page.evaluate(() => window.__tc.levels.choose()); await Promise.all([page.waitForNavigation({ timeout: 90000 }), page.click('.lv-free')]); await ready();
-  const free = await page.evaluate(() => { const tc = window.__tc; return { mine: tc.objects.all().some((q) => q.mine), units: tc.objects.all('unit').length, level: tc.objects.all('level').length, card: document.getElementById('task').hidden, money: tc.budget.on }; });
-  console.log('   level', JSON.stringify({ cards, sale, ...o, last: undefined, again, free }));
-  check('levels: the choice — three places, one open; the plot for sale: bare, on the street, a board; the free building not in it', cards.join() === '3,2,2' && !sale.mine && sale.sign && sale.sheet && sale.place === 'street' && sale.outline === 0 && o.start === 18000, JSON.stringify([cards, sale, o.start]));
+  // sold: a mistake takes its share off the price; the money in the account; the next plot — a bigger house, on its own site
+  const sold = await page.evaluate(async () => {
+    const tc = window.__tc, l = tc.levels, LV = await import('/src/core/levels.js'), q = {}, P = LV.priceOf(l.def, l.st), bad = LV.priceOf(l.def, { ...l.st, q: { ...l.st.q, dpc: false, belt: false } });
+    q.price = P.total; q.less = P.total - bad.total; q.money = Math.round(tc.budget.money); l.finish(); q.sheet = document.querySelector('.lv-screen h2')?.textContent; document.querySelector('.lv-screen [data-a=sell]').click(); q.c = LV.career(); q.card = document.getElementById('task').textContent; q.sign = !!tc.scene.getObjectByName('for-sale');
+    l.sell(P, [true, true, true]); q.twice = LV.career().cash; await tc.saveNow(true); return q; });
+  await Promise.all([page.waitForNavigation({ timeout: 90000 }), page.click('.lv-buy [data-a=next]')]); await ready();
+  const next = await page.evaluate(() => { const tc = window.__tc, l = tc.levels, d = l.def, q = { slot: localStorage.getItem('tc-slot'), size: d.size.join('x'), units: tc.objects.all('unit').length, sheet: document.querySelector('.lv-buy .lv-left')?.textContent }; document.querySelector('.lv-buy .lv-main').click(); q.budget = tc.budget.money; q.cash = JSON.parse(localStorage.getItem('tc-career')).cash; return q; });
+  await page.evaluate(() => window.__tc.levels.choose()); await Promise.all([page.waitForNavigation({ timeout: 90000 }), page.click('.lv-screen [data-go=free]')]); await ready();
+  const free = await page.evaluate(() => { const tc = window.__tc; const r = { mine: tc.objects.all().some((q) => q.mine), units: tc.objects.all('unit').length, level: tc.objects.all('level').length, card: document.getElementById('task').hidden, money: tc.budget.on }; tc.levels.choose(); r.menu = document.querySelector('.lv-screen .lv-left')?.textContent; return r; });
+  console.log('   level', JSON.stringify({ cards, sale, ...o, last: undefined, again, sold, next, free }));
+  check('two modes: the career and the free building; the plot for sale: bare, on the street, a board; the free building not in it', cards.join() === '4,2,2' && !sale.mine && sale.sign && sale.sheet && sale.place === 'street' && sale.outline === 0 && o.start === 18000, JSON.stringify([cards, sale, o.start]));
   const at = Object.fromEntries(o.steps); check('level 1: each stage done when it is done, not before; the rafters are no roof, half the walls no walls', at.bare === '000000' && at.mark === '100000' && at.dig === '100000' && at.bed === '110000' && at.cage === '110000' && at.slab === '111000' && at['half the walls'] === '111000' && at.walls === '111100' && at.rafters === '111100' && at.roof === '111110' && at.windows === '111111', JSON.stringify(o.steps));
   check('level 1: a house built right — three stars; the foreman\'s estimate holds: $11 000–16 500 of the 18 000', o.stars.every(Boolean) && o.ready && Object.values(o.q).every((v) => v === true) && 18000 - o.money > 11000 && 18000 - o.money < 16500, JSON.stringify([o.stars, o.q, o.money, o.cost]));
   check('level 1: a mistake is found: no damp course, no lintels, no rebar in the ring beam, none in the slab, joint over joint', Object.values(o.wrong).every((v) => v === false), JSON.stringify(o.wrong));
-  check('level 1: handed over, kept; opened again as it was; back in the free building — as it was left', !!o.over && o.best?.l1?.stars === 3 && again.ready && Object.values(again.q).every((v) => v === true) && again.money === o.money && free.mine && free.units === 0 && !free.level && free.card && !free.money, JSON.stringify([o.over, o.best, again, free]));
+  check('level 1: opened again as it was (the compaction too)', again.ready && Object.values(again.q).every((v) => v === true) && again.money === o.money, JSON.stringify(again));
+  check('career: the house sold — at a profit, two mistakes take a quarter off it, once only; the money in the account', sold.price > 30000 && sold.less > 4500 && sold.c.cash === sold.money + sold.price && sold.twice === sold.c.cash && sold.c.sold[0].profit === sold.c.cash - 30000 && sold.c.sold[0].profit > 4000 && sold.sign && sold.c.n === 2 && !sold.c.site, JSON.stringify(sold));
+  check('career: the next plot — a bigger house, bare, bought from the account', next.slot === 'c2' && next.size === '7x10' && next.units === 0 && next.budget === sold.c.cash - 15000 && next.cash === 0, JSON.stringify(next));
+  check('the free building — as it was left; its menu tells the money of the site', free.mine && free.units === 0 && !free.level && free.card && !free.money && free.menu === `$${next.budget.toLocaleString('en-US')}`, JSON.stringify(free));
   check('level 1: the plot looked over in ≤ 60 ms', o.ms <= 60, String(o.ms));
   check('levels: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
@@ -4337,11 +4347,16 @@ if (want("2lv")) {
     const tc = window.__tc, l = tc.levels, left = [], seen = [], ok = { ok: true, k: 1 }, no = { ok: false, k: 0.4 }, keys = ['mark', 'earth', 'found', 'walls', 'roof', 'open'], rules = ['compact', 'rebar', 'dpc', 'bond', 'lintel', 'belt'];
     tc.renderer.render = () => {}; const scan = (n, el) => { const t = el ? el.outerHTML : ''; seen.push([n, (el?.textContent || '').length]); const m = t.match(/[А-Яа-яЁё][^<"]*/); if (m) left.push([n, m[0].slice(0, 60)]); };
     scan('sale', document.querySelector('.lv-buy')); document.querySelector('.lv-buy .lv-main').click(); clearTimeout(l._t); l.refresh = () => {};
-    for (let i = 0; i <= 6; i++) { l.st = { q: Object.fromEntries(rules.map((r, k) => [r, k % 2 ? false : true])) }; keys.forEach((k, n) => { l.st[k] = n < i ? ok : no; }); l.show(true); scan('panel ' + i, document.getElementById('task-panel')); scan('card ' + i, document.getElementById('task')); }
-    l.st.q = Object.fromEntries(rules.map((r) => [r, false])); l.show(false); l.finish(); scan('over', document.querySelector('.lv-screen')); l.choose(); document.querySelector('.lv-screen [data-again]')?.click(); scan('choice', document.querySelector('.lv-screen')); scan('menu', document.getElementById('open-levels'));
+    for (let i = 0; i <= 6; i++) { l.st = { plan: 48, q: Object.fromEntries(rules.map((r, k) => [r, k % 2 ? false : true])) }; keys.forEach((k, n) => { l.st[k] = n < i ? ok : no; }); l.show(true); scan('panel ' + i, document.getElementById('task-panel')); scan('card ' + i, document.getElementById('task')); }
+    l.st.q = Object.fromEntries(rules.map((r) => [r, false])); l.show(false); l.finish(); scan('over', document.querySelector('.lv-screen')); l.choose(); for (const b of document.querySelectorAll('.lv-screen [data-again]')) b.click(); scan('choice', document.querySelector('.lv-screen')); document.querySelector('.lv-screen .icon').click(); l.finish(); document.querySelector('.lv-screen [data-a=sell]').click(); scan('sold', document.querySelector('.lv-buy')); l._draw(); scan('sold card', document.getElementById('task')); scan('menu', document.getElementById('open-levels'));
     l.refuse('budget'); scan('toast', document.getElementById('toast')); l.refuse('import'); scan('toast 2', document.getElementById('toast')); return { left, empty: seen.filter((q) => !q[1]).map((q) => q[0]), n: seen.length };
   });
-  check('levels in English: the plot for sale, the task at every stage, the hand-over, the choice, the notes — no Russian left', en.left.length === 0 && en.empty.length === 0 && en.n >= 19, JSON.stringify(en));
+  check('levels in English: the plot for sale, the task at every stage, the sale, the choice, the notes — no Russian left', en.left.length === 0 && en.empty.length === 0 && en.n >= 21, JSON.stringify(en));
+  // (a site begun in 421, before there was an account: taken in; then this plot over again — bare, for sale, the money back)
+  const old = await E.page.evaluate(() => { localStorage.removeItem('tc-career'); document.querySelector('.lv-screen, .lv-buy')?.remove(); window.__tc.levels.mount(); return JSON.parse(localStorage.getItem('tc-career')); });
+  await Promise.all([E.page.waitForNavigation({ timeout: 90000 }), E.page.evaluate(() => { setTimeout(() => window.__tc.levels.siteOver(), 50); })]); await E.page.waitForFunction(() => window.__tc?.ready, null, { timeout: 90000 });
+  const over = await E.page.evaluate(() => ({ c: JSON.parse(localStorage.getItem('tc-career')), slot: localStorage.getItem('tc-slot'), sale: !!document.querySelector('.lv-buy .lv-main'), level: window.__tc.objects.all('level').length }));
+  check('career: a site begun in 421 taken in; the plot over again — for sale, the money back', old.site?.before === 30000 && old.n === 1 && over.c.cash === 30000 && !over.c.site && over.slot === 'l1' && over.sale && over.level === 0, JSON.stringify([old, over]));
   await E.browser.close();
 }
 // ---- 2aac. The aerated-block masonry's look (the owner, 2026-12-22, a reference film: «каждый блок совсем немного отличается, и эти реалистичные
