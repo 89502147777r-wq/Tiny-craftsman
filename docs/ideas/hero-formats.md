@@ -118,3 +118,6 @@ generated with image-to-3d.ai (Hi3DGen), CC BY 4.0». Минус CC BY: моде
 | 34.1 | Nine floors were standing on a foundation made for one. | Разрез: маленький фундамент под девятью этажами |
 | 37.9 | So he starts over. Big foundation. Strong columns. Block by block. | Клавиатуру откладывает, строит руками: фундамент, колонны, блоки |
 | 44.1 | Nine perfect floors. Well... almost perfect. | Готовый дом; на каждом этаже скопирована входная дверь с крыльцом (голос молчит) |
+Готовы (2026-12-22, `scripts/hero/props.py`, вид — `pilot-props-ready.jpg`): `glasses.glb`, `keyboard.glb` (клавиши `key_COPY/PASTE/UNDO` — отдельные узлы,
+можно нажимать и отломать), `office.glb` (одно рабочее место) — в `assets/models/hero/`. Ждём от хозяина: второй Тини (толстовку лучше яркую: жёлтую/оранжевую;
+серую перекрасить самим) и записи экрана 2 роликов-образцов — для движения камеры, склеек и звука.
