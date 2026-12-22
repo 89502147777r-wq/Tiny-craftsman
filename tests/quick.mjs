@@ -55,6 +55,8 @@ async function open(browserType, query, opts = {}, locale = 'ru-RU') {
   page.on('pageerror', (e) => errors.push('[pageerror] ' + e.message));
   await page.goto(`${base}?dpr=1&quality=low${query}`);
   await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 120000 });
+  // (TEST_NODRAW=1: the frames not drawn — many times faster for the sections that check numbers, not pixels; a FAIL there is run again drawn)
+  if (process.env.TEST_NODRAW) await page.evaluate(() => { window.__tc.renderer.render = () => {}; });
   return { browser, page, errors };
 }
 
