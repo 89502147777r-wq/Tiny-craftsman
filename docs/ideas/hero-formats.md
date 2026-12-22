@@ -93,3 +93,16 @@ generated with image-to-3d.ai (Hi3DGen), CC BY 4.0». Минус CC BY: моде
 Теперь: фразу читает голос носителя (Qwen Ryan / Aiden), затем накладывается только тембр хозяина (Chatterbox VC, MIT) — `scripts/voice/narrate.py`.
 Похожесть на хозяина 0,91 (было 0,88; его же запись — 0,97). ВЫБРАНО хозяином: чтец Ryan (вариант 1), темп ~2,3 слова/с
 (60 с ≈ 135 слов). Запись голоса в репозиторий не класть — просить прислать в новый сеанс.
+
+### Пилот, текст рассказчика (2026-12-22, начало — идея хозяина «что, если доверить…», годится зачином всей серии; озвучен, ждём оценки)
+```
+What if you let a programmer build a nine-story building?
+The first floor, he does by the book. Foundation. Walls. Slab. It takes him weeks.
+Then he thinks: why do it all again? Copy. Paste. Second floor. Copy. Paste. Third. By sunrise, there are nine.
+It stands. It works. Don't touch it!
+Then he hears it... cracking. The walls are perfect. So why is the house cracking?
+He adds a prop. Then ten more. Silence. He smiles... Crack!
+The problem was never the walls. Every floor pushes down on the one below, and all nine push on the foundation. He copied the floors. He never copied the strength underneath. It was built for two.
+So he rebuilds it, with a foundation for nine. Now it's perfect. Well... almost.
+```
+Кадр в конце: на каждом этаже входная дверь с крыльцом, голос об этом молчит.
