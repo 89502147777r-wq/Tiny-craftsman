@@ -141,6 +141,7 @@ export class MachineTool {
     if (this.state === 'drive') return false;   // (the finger turns the camera round the machine)
     if (!this.loader?.loaded) { this.ensure(); app.ui?.toast('Погрузчик заезжает на участок…'); return true; }
     if (!app.terrain.inside(p.x, p.z)) return false;
+    if (this.state === 'idle' && app.crews?.rent(this.mode === 'area' || this.mode === 'haul' ? 'haul' : 'loader', () => {})) return true;
     if (this.mode === 'area') {
       if (this.state !== 'idle' || this.area) { app.ui?.toast(LANGX() ? 'The loader is at work in its area — wait till it is done' : 'Погрузчик работает в своей области — дождитесь, пока закончит'); return true; }
       this.rect = { a: [p.x, p.z], b: [p.x, p.z] }; this._rectDraw(); return true;
@@ -757,6 +758,7 @@ export class MachineTool {
   enter(kind) {
     const app = this.app;
     if (this.state !== 'idle') return;
+    if (app.crews?.rent(kind, () => this.enter(kind))) return;
     Promise.all([this.ensure(), kind === 'truck' ? this.ensureTruck() : null, kind === 'excavator' ? this.ensureExc() : null, this.recOf('truck') ? this.ensureTruck() : null]).then(() => {
       if (this.state !== 'idle') return;
       this.out = houseOutside(app);

@@ -90,6 +90,8 @@ export function check(app, need) {
     const ops = wins.filter((w) => !w.corner && w.w && w.h); q.lintel = !ops.length ? null : ops.every(over) ? (out.open.ok ? true : null) : false;
     // a ring beam, with its cage, under a pitched roof (a slab ties the walls itself)
     const tied = slabs.some((b) => b.fill > 0.9 && caged(b)) || rings.some((b) => b.fill > 0.9 && caged(b)); q.belt = tied ? true : pr.length || flat.length ? false : null;
+    // the membrane under the sheets of a pitched roof
+    q.memb = pr.some((r) => r.done?.cover === true) ? pr.every((r) => r.done?.cover !== true || !!r.done?.memb) : null;
   }
   out.q = q; return out;
 }

@@ -49,7 +49,7 @@ export function digPit(app, o, done = null) {
 
 // The bed of a dug pit by itself (the pool's way, poolTool._bed, for any marked rectangle): the material tipped in heaps,
 // spread level to `thick` mm, rammed with the plate lane after lane. mat: 'g20' | 'sand'. → true if the job began
-export function bedPit(app, o, thick = 200, mat = 'g20', done = null) {
+export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0, ram = true } = {}) {   // (from: mm already lying there — a layer over a layer; ram: the plate)
   const t = app.terrain;
   if (!o || o.kind !== 'rect' || app.physJob) return false;
   const x0 = Math.min(o.x0, o.x1), x1 = Math.max(o.x0, o.x1), z0 = Math.min(o.z0, o.z1), z1 = Math.max(o.z0, o.z1), M = mat === 'sand' ? M_SAND : M_G20;
@@ -60,7 +60,7 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null) {
   { const m = MM(400); app.particles?.clearIn?.(x0 - m, z0 - m, x1 + m, z1 + m); }   // (the bottom and its edge cleaned before the bed)
   const base = cells.map((c) => t.nat[c[0]]).sort((a, b) => a - b)[cells.length >> 1], want = MM(thick), yTop = base + want;
   const long = x1 - x0 >= z1 - z0, A0 = long ? x0 : z0, A1 = long ? x1 : z1, C0 = long ? z0 : x0, C1 = long ? z1 : x1, W = (p, c) => (long ? [p, c] : [c, p]);
-  const area = (x1 - x0) * (z1 - z0), vol = area * want, heaps = [], steps = [];
+  const area = (x1 - x0) * (z1 - z0), vol = area * (want - MM(from)), heaps = [], steps = [];
   // (the heaps: barrowfuls — none wider than the pit, so nothing runs over its edge into a neighbour's; the realist)
   const tanA = Math.tan((mat === 'sand' ? 33 : 39) * Math.PI / 180), rH = Math.min(MM(900), 0.4 * (C1 - C0)), vH = Math.PI * rH ** 3 * tanA / 3, nH = Math.max(2, Math.min(80, Math.ceil(vol / vH)));
   const nC = Math.max(1, Math.min(Math.floor((C1 - C0) / (2.2 * rH)), Math.ceil(Math.sqrt(nH * (C1 - C0) / (A1 - A0))))), nA = Math.ceil(nH / nC), tH = Math.max(0.05, Math.min(0.4, 3.2 / nH));
@@ -81,7 +81,7 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null) {
     if (Math.random() < 0.2) app.sfx?.play?.('rake', { vol: 0.4 });
   }]);
   // (the plate: lane after lane on a serpentine; rammed where it has passed)
-  { const lanes = Math.max(1, Math.round((C1 - C0) / MM(700))), pts = [], m = MM(250);
+  if (ram) { const lanes = Math.max(1, Math.round((C1 - C0) / MM(700))), pts = [], m = MM(250);
     for (let k = 0; k < lanes; k++) { const c = C0 + (C1 - C0) * (k + 0.5) / lanes; if (k % 2) pts.push(W(A1 - m, c), W(A0 + m, c)); else pts.push(W(A0 + m, c), W(A1 - m, c)); }
     const seg = []; let total = 0; for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); seg.push([total, l]); total += l; }
     const wide = MM(450), G = app.concreteGear;
@@ -97,7 +97,7 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null) {
   }
   new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); app.concreteGear.set(null); app.sfx?.engine?.('compactor', 0); }, commit: () => {
     app.journal.commit(app.clock);
-    app.ui?.toast(`${mat === 'sand' ? 'Песок' : 'Щебень 20–40'} слоем ${thick} мм утрамбован виброплитой — ${(vol * MODEL_SCALE ** 3).toFixed(1)} м³`);
+    app.ui?.toast(`${mat === 'sand' ? 'Песок' : 'Щебень 20–40'} слоем ${thick - from} мм ${ram ? 'утрамбован виброплитой' : 'насыпан'} — ${(vol * MODEL_SCALE ** 3).toFixed(1)} м³`);
     done?.();
   } });
   return true;
