@@ -8,7 +8,7 @@ import { plan, boardsOf, toWorld, toFrame, snapS, roundAt, BELT } from '../tools
 import { SlabFormView, floorUnder } from './slabForm.js';
 import { ColumnView } from './columns.js';
 import { withBitumen } from './bitumen.js';
-import { aacGlue, aacLook, aacTint, glueOf, NO_GLUE } from './aacLook.js';
+import { aacGlue, homeOf, aacLook, aacTint, glueOf, NO_GLUE } from './aacLook.js';
 import { PALLETS } from '../core/budget.js';
 import { buildWindow, buildCorner } from './windows.js';
 import { buildRail } from './railing.js';
@@ -402,7 +402,7 @@ export class WallView {
     scanBrick(brick);
     this.max = { block: 4000, brick: 20000, cinder: 6000, mortar: 24000, lintel: 200, frame: 800 };
     this.blocks = new THREE.InstancedMesh(box, block, this.max.block);
-    this.blocks.geometry = box.clone(); this.blocks.geometry.setAttribute('aGlue', new THREE.InstancedBufferAttribute(new Float32Array(this.max.block * 4), 4));   // (its joints: aacLook.js)
+    this.blocks.geometry = box.clone(); this.blocks.geometry.setAttribute('aGlue', new THREE.InstancedBufferAttribute(new Float32Array(this.max.block * 4), 4)); this.blocks.geometry.setAttribute('aHome', new THREE.InstancedBufferAttribute(new Float32Array(this.max.block * 4), 4));   // (its joints: aacLook.js)
     this.bricks = new THREE.InstancedMesh(atlasBox(), brick, this.max.brick);
     this.bricks.geometry.setAttribute('aSkin', new THREE.InstancedBufferAttribute(new Float32Array(this.max.brick), 1));
     this.bricks.geometry.setAttribute('aLayer', new THREE.InstancedBufferAttribute(new Float32Array(this.max.brick), 1));
@@ -427,7 +427,7 @@ export class WallView {
     this.wood = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0xb9925e, roughness: 0.85 }), this.max.wood);
     // U-blocks (a channel open upwards: the shell of a monolithic lintel) and the concrete in them
     this.ublocks = new THREE.InstancedMesh(uShape(), block, this.max.block);
-    this.ublocks.geometry.setAttribute('aGlue', new THREE.InstancedBufferAttribute(new Float32Array(this.max.block * 4), 4));
+    this.ublocks.geometry.setAttribute('aGlue', new THREE.InstancedBufferAttribute(new Float32Array(this.max.block * 4), 4)); this.ublocks.geometry.setAttribute('aHome', new THREE.InstancedBufferAttribute(new Float32Array(this.max.block * 4), 4));
     // the concrete in the channels: one surface along each run (its levels: uPour.js)
     this.concU = { uClock: { value: 0 }, uCure: { value: CONCRETE.cure } };   // (the clock: main.js)
     this.fill = new THREE.Mesh(new THREE.BufferGeometry(), makeCastConcreteMaterial(this.concU));
@@ -505,6 +505,7 @@ export class WallView {
     for (const m of [this.blocks, this.bricks, this.cinders]) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3);
     this.owner = { blocks: [], bricks: [], cinders: [], lintels: [], frames: [], ublocks: [], fill: [], wood: [], beltBoards: [] };
     this.dirty = true;
+    this.nextSd = 0.42;    // (the next block's own number: walls' put, LayJob)
     this.live = null;      // a unit in the hand / being set (wallTool)
     this.focus = null;     // wall id whose next course gets the cord
     this.marks = false;    // planned openings shown (while working on walls)
@@ -617,9 +618,11 @@ export class WallView {
     this._buildN = (this._buildN || 0) + 1;   // (the units' instances laid again: what moveUnits kept is stale)
     const P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sv = new THREE.Vector3();
     // the corner U-blocks (their cuts) — drawn on their own
-    const cuts = uLinks(O.all('unit')).cuts, glue = glueOf(O.all('unit')), gB = this.blocks.geometry.attributes.aGlue, gU = this.ublocks.geometry.attributes.aGlue;
-    gB.needsUpdate = gU.needsUpdate = true;
+    const cuts = uLinks(O.all('unit')).cuts, glue = glueOf(O.all('unit')), gB = this.blocks.geometry.attributes.aGlue, gU = this.ublocks.geometry.attributes.aGlue, hB = this.blocks.geometry.attributes.aHome, hU = this.ublocks.geometry.attributes.aHome;
+    gB.needsUpdate = gU.needsUpdate = hB.needsUpdate = hU.needsUpdate = true;
     for (const c of [...this.ucut.children]) this.ucut.remove(c);
+    // (a block's own number — its shade, its surface: `sd` given it in the hand (LayJob), so it does not change as it is laid; an old one's — its id)
+    const own = (u, id) => u.sd ?? (id != null || u.id != null ? hash((id ?? u.id) * 7.31 + (u.row || 0)) : this.nextSd);
     const put = (u, id) => {
       P.fromArray(u.p); Q.fromArray(u.q); Sv.fromArray(u.s);
       const h = hash((u.row || 0) * 131 + (u.i || 0) * 17 + (id || 0) * 7 + Math.round(u.off || 0));   // (a free unit has no row / place: 0 — a NaN tint drew it black)
@@ -635,7 +638,7 @@ export class WallView {
           mesh.position.copy(P); mesh.quaternion.copy(Q); mesh.scale.copy(Sv);
           mesh.castShadow = mesh.receiveShadow = true; mesh.userData.uOwner = id;
           this.ucut.add(mesh);
-        } else if (nu < this.max.block) { this.ublocks.setMatrixAt(nu, m.compose(P, Q, Sv)); gU.array.set(glue.get(u) || NO_GLUE, nu * 4); this.owner.ublocks[nu++] = id; }
+        } else if (nu < this.max.block) { this.ublocks.setMatrixAt(nu, m.compose(P, Q, Sv)); gU.array.set(glue.get(u) || NO_GLUE, nu * 4); homeOf(P, Q, own(u, id), hU.array, nu * 4); this.owner.ublocks[nu++] = id; }
       } else if (u.kind === 'prop') {
         // a temporary prop: the board and two posts down to the floor
         if (nw < this.max.wood - 3) {
@@ -656,7 +659,7 @@ export class WallView {
       } else if (u.kind === 'block' && nb < this.max.block) {
         const cut = u.cut ? 0.035 : 0;   // a sawn face is a shade whiter
         this.blocks.setMatrixAt(nb, m.compose(P, Q, Sv));
-        this.blocks.setColorAt(nb, aacTint(c, h, cut)); gB.array.set(glue.get(u) || NO_GLUE, nb * 4);
+        this.blocks.setColorAt(nb, aacTint(c, own(u, id), cut)); gB.array.set(glue.get(u) || NO_GLUE, nb * 4); homeOf(P, Q, own(u, id), hB.array, nb * 4);
         this.owner.blocks[nb++] = id;
       } else if (u.kind === 'brick' || u.kind === 'brick2' || u.kind === 'brick3' || u.kind === 'brick4' || u.kind === 'brick5' || !u.kind) {
         if (nk >= this.max.brick) return;
@@ -680,7 +683,7 @@ export class WallView {
         if (nm >= this.max.mortar) break;
         const t = b.row === 0 ? k.bed0 : k.bed, sc = (b.s0 + b.s1) / 2 * S;
         P.set(w.a[0] + ux * sc, rowY(w, b.row) - t * S / 2, w.a[1] + uz * sc);
-        Sv.set((b.s1 - b.s0) * S, t * S, (k.T - (w.kind === 'block' ? (b.row === 0 ? -4 : 0.4) : 20)) * S);   // (the first course's mortar bed 2 mm proud; the glue flush)
+        Sv.set((b.s1 - b.s0) * S, t * S, (k.T - (w.kind === 'block' ? 0.4 : 20)) * S);   // (flush: the facade's adhesive lies on the face)
         if (w.kind === 'block' && b.row > 0) { if (ng < this.max.block * 2) this.glue.setMatrixAt(ng++, m.compose(P, q, Sv)); }
         else this.mortar.setMatrixAt(nm++, m.compose(P, q, Sv));
       }
@@ -713,7 +716,7 @@ export class WallView {
           const lay = Math.floor(i / (na * nc)), j = i % (na * nc), ia = j % na, ic = Math.floor(j / na);
           const a = (ia - (na - 1) / 2) * (L + 4), c = (ic - (nc - 1) / 2) * (Tt + 4), y = 122 + lay * (Hh + 2) + Hh / 2;
           at(a, y, c, L, Hh, Tt);
-          if (bl && nb < this.max.block) { this.blocks.setMatrixAt(nb, m.compose(P, pq, Sv)); this.blocks.setColorAt(nb, aacTint(c3, hash(i * 13 + w.id))); gB.array.set(NO_GLUE, nb * 4); this.owner.blocks[nb++] = null; }
+          if (bl && nb < this.max.block) { this.blocks.setMatrixAt(nb, m.compose(P, pq, Sv)); this.blocks.setColorAt(nb, aacTint(c3, hash(i * 13 + w.id))); gB.array.set(NO_GLUE, nb * 4); homeOf(P, pq, hash(i * 13 + w.id), hB.array, nb * 4); this.owner.blocks[nb++] = null; }
           else if (!bl && nk < this.max.brick) { const h = hash(i * 7 + w.id); this.bricks.geometry.attributes.aLayer.array[nk] = FACING[w.face]?.layer || 0; this.bricks.setMatrixAt(nk, m.compose(P, pq, Sv)); this.bricks.setColorAt(nk, brickTint(c3, h)); this.owner.bricks[nk++] = null; }
         }
       }

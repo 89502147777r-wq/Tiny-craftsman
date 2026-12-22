@@ -3,6 +3,7 @@ import { MODEL_SCALE } from '../config.js';
 import { canvas, asTex, normalOf, gravelTex } from './roof.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aeratedTexture } from './walls.js';
+import { aacLook } from './aacLook.js';
 import { buildRoofWindow, rwinSpan } from './roofWindows.js';
 import { printLogo } from './brandPrint.js';
 
@@ -652,10 +653,8 @@ function walls(G, roof, w, f) {
   // (the blocks in running bond: two courses to the texture, the upper one shifted half a block — the
   // vertical joints of a course over the middle of the blocks under it, as laid)
   const gm = mat('gable', () => {
-    const src = aeratedTexture().image, n = src.width, c = document.createElement('canvas'); c.width = n; c.height = n * 2;
-    const g = c.getContext('2d'); g.drawImage(src, 0, n); g.drawImage(src, -n / 2, 0); g.drawImage(src, n / 2, 0);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, side: THREE.DoubleSide });
+    // (the same look as the walls under it, blocks, joints and glue: aacLook.js)
+    const m = aacLook(new THREE.MeshStandardMaterial({ map: aeratedTexture(false), roughness: 0.95, side: THREE.DoubleSide, defines: { STANDARD: '', AAC_SHEET: 1 } })); return m;
   });
   const T = roof.T, y0 = roof.y0, ub = (a, d) => Math.max(y0, f.top(a, d) - MM(PITCHED.rafterH) / f.cs - MM(5));
   const faces = [];
