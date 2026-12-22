@@ -533,3 +533,11 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/` — cord | Rope Tightening.wav | EugeneEverett | CC0 | https://freesound.org/people/EugeneEverett/sounds/596513/ |
 | `assets/sounds/` — water_pour | pouring water on grass - 1 | FOSSarts | CC0 | https://freesound.org/people/FOSSarts/sounds/763461/ |
 | `assets/fonts/TinyCraftsmanCaption-Heavy.ttf`, `-Bold.ttf` — шрифт подписей роликов | Tiny Craftsman Caption (наш рисунок, `scripts/font-build-caption.py`) | Tiny Craftsman | собственный | — |
+| `assets/models/shorts/mouse.glb` — мышь ролика «Дом без мышей» (ужата; движение — в шейдере) | House Mouse | Jean-Christophe Sekinger | CC BY 4.0 | https://sketchfab.com/3d-models/house-mouse-b2737ba987794081bfb9cebc6aa6b55e |
+| `assets/models/shorts/cat.glb` — кот (ужат, подставка убрана) | Somali Cat Animated ver 1.2 | DreamNoms | CC BY 4.0 | https://sketchfab.com/3d-models/somali-cat-animated-ver-12-e185c3fd92b64c32b4515a32b29252fc |
+| `assets/models/shorts/gun.glb` — пистолет для герметика (ужат, туба закрыта жёлтой) | Caulking Gun - Tool Assignment | Ines Bouwen | CC BY 4.0 | https://sketchfab.com/3d-models/caulking-gun-tool-assignment-7f1cd2a0ffa14d0391e5a3ae9e27d8eb |
+| `assets/models/shorts/cheese.glb` — сыр | Cheese Wedge | N03LL3_1S_T13RD | CC BY 4.0 | https://sketchfab.com/3d-models/cheese-wedge-12d81703065a435c8a43a145e02bfc05 |
+| `assets/sounds/shorts/march.mp3` — музыка ролика (первые 45 с) | Children's March Theme | Cleyton Kauffman | CC0 | https://opengameart.org/content/childrens-march-theme |
+| `assets/sounds/shorts/meow.mp3` — мяуканье | Meow | IgnasD | CC0 | https://opengameart.org/content/meow |
+| `assets/sounds/shorts/kitten.mp3` — мяуканье котёнка | Kitten Mew | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/kitten-mew |
+| `assets/sounds/shorts/mouse.mp3` — писк мыши | Mouse Imitation | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/mouse-imitation |
