@@ -1740,6 +1740,8 @@ export class LayJob {
   constructor(app, w, unit, target, st, beds = [], newWall = null, cap = null, fast = false, onBed = false) {
     this.app = app;
     this.fast = fast;
+    // (its shade and its surface: the ones it had in the hand)
+    if ((unit.kind === 'block' || unit.kind === 'ublock') && unit.sd == null) { const v = app.wallView; unit = { ...unit, sd: v.nextSd }; v.nextSd = +((v.nextSd + 0.6180339) % 1).toFixed(4); }
     this.unit = unit;
     this.target = target;
     this.pending = app.journal.begin('lay', w ? { wall: w.id, row: unit.row, i: unit.i } : { free: unit.kind }, app.clock);

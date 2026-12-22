@@ -66,41 +66,66 @@ const PRESS = `
         return on * mix(3.0 + 5.0 * k, 21.0 + 17.0 * k, own) * smoothstep(0.0, 42.0, L - abs(y - at)) * (0.86 + 0.28 * aN(vec2(y / 95.0, J / 97.0 + c / 71.0))); }
 `;
 
+// where a block was laid: along its length, along its thickness (mm, each the way that grows), its middle's height, its own number (0…1) + which
+// way it is turned (1: its length runs back, 2: its thickness)
+const _x = new THREE.Vector3(), _z = new THREE.Vector3(), K = 1000 * MODEL_SCALE, back = (v) => v.x + v.z * 0.7 < 0;
+export function homeOf(P, Q, seed, out, at) {
+  _x.set(1, 0, 0).applyQuaternion(Q); _z.set(0, 0, 1).applyQuaternion(Q); const bx = back(_x), bz = back(_z);
+  if (bx) _x.negate(); if (bz) _z.negate();
+  out[at] = P.dot(_x) * K; out[at + 1] = P.dot(_z) * K; out[at + 2] = P.y * K; out[at + 3] = Math.min(0.999, seed) + (bx ? 1 : 0) + (bz ? 2 : 0);
+}
+
 export function aacLook(m) {
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aGlue; varying vec4 vGl; varying vec2 vF; varying vec2 vHf; varying vec3 vAl; varying float vSd; varying float vDir;`)
+      attribute vec4 aGlue; attribute vec4 aHome; varying vec4 vGl; varying vec2 vF; varying vec2 vHf; varying vec3 vAl; varying float vSd; varying float vDir; varying float vOut;`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
+      { vec3 an = abs(normal); float side = an.y > 0.5 ? (normal.y > 0.0 ? 0.0 : -1.0) : an.x > 0.5 ? (normal.x < 0.0 ? 2.0 : 3.0) : 1.0; vGl = aGlue; vDir = 1.0; vOut = 0.0;
       #ifdef USE_INSTANCING
-        mat4 aM = modelMatrix * instanceMatrix;
-      #else
-        mat4 aM = modelMatrix;
-      #endif
-      { vec3 sz = vec3(length(aM[0].xyz), length(aM[1].xyz), length(aM[2].xyz)) * ${MM}, l = position * sz, w = (aM * vec4(position, 1.0)).xyz * ${MM}, an = abs(normal);
-        // (along the face, up it, mm from its middle; along the wall — the same for the blocks beside and above, whichever way each is turned)
-        vec3 T = an.x > 0.5 ? aM[2].xyz : aM[0].xyz; float sg = 1.0; T = normalize(T); if (T.x + T.z * 0.7 < 0.0) sg = -1.0; vDir = sg;
+        // (along the face, up it, mm from its middle; along the wall, up — where the block was laid (aHome: along its length, along its thickness,
+        // its middle's height; its own number and which way it is turned): it falls, it is carried — its smears and pores go with it)
+        vec3 sz = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) * ${MM}, l = position * sz;
+        float k = floor(aHome.w), sx = mod(k, 2.0) > 0.5 ? -1.0 : 1.0, sz1 = k > 1.5 ? -1.0 : 1.0; vSd = fract(aHome.w); vDir = an.x > 0.5 ? sz1 : sx;
         vF = an.y > 0.5 ? l.xz : an.x > 0.5 ? l.zy : l.xy; vHf = (an.y > 0.5 ? sz.xz : an.x > 0.5 ? sz.zy : sz.xy) * 0.5;
-        vAl = vec3(dot(w, T * sg), w.y, an.y > 0.5 ? (normal.y > 0.0 ? 0.0 : -1.0) : an.x > 0.5 ? (normal.x < 0.0 ? 2.0 : 3.0) : 1.0); vGl = aGlue;
-        vSd = fract(sin(dot(aM[3].xyz * ${MM}, vec3(0.0129, 0.0782, 0.0377))) * 437.58);
+        vAl = vec3(an.x > 0.5 ? aHome.y + sz1 * l.z : aHome.x + sx * l.x, aHome.z + l.y, side);
+        // (torn off where it was laid — moved over 3 mm: the faces of its joints are out in the open)
+        mat4 aM = modelMatrix * instanceMatrix; vec3 c = aM[3].xyz * ${MM}; vOut = smoothstep(3.0, 6.0, max(abs(c.y - aHome.z), abs(dot(c, normalize(aM[0].xyz) * sx) - aHome.x)));
+      #else
+        // (a piece of a broken wall, a U-block cut at a corner: by its own uv — a block's face 0…1; the joint's line at its edges, no smears)
+        vSd = 0.37; vDir = 0.0; vHf = vec2(300.0, 125.0); vF = (uv - 0.5) * 2.0 * vHf; vAl = vec3(vF, side); vGl = vec4(0.0, 0.0, 0.0, 1.0);
+      #endif
+      #ifdef AAC_SHEET
+        // (a gable in one piece: uv — two blocks' courses, 603 × 506 mm; the blocks of it in the fragment)
+        vAl = vec3(uv * vec2(603.0, 506.0), 1.0);
+      #endif
         vec2 o = vec2(fract(vSd * 7.7), fract(vSd * 13.3)); vMapUv = vF / 300.0 + o;
-        #ifdef USE_BUMPMAP
-          vBumpMapUv = vMapUv;
-        #endif
+      #ifdef AAC_SHEET
+        vMapUv = vAl.xy / 300.0;
+      #endif
+      #ifdef USE_BUMPMAP
+        vBumpMapUv = vMapUv;
+      #endif
       }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vGl; varying vec2 vF; varying vec2 vHf; varying vec3 vAl; varying float vSd; varying float vDir; float aacRelief = 0.0;
+      varying vec4 vGl; varying vec2 vF; varying vec2 vHf; varying vec3 vAl; varying float vSd; varying float vDir; varying float vOut; float aacRelief = 0.0;
 ${PRESS}      // covered by glue: d — mm from the joint, w — how far it stands out there (its edge at least a pixel wide)
       float dab(float d, float w, float f) { return w < 0.8 ? 0.0 : 1.0 - smoothstep(w - f * 0.5, w + f * 0.5, d); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
+      #ifdef AAC_SHEET
+        float row = floor(vAl.y / 253.0), off = mod(row, 2.0) * 301.5, col = floor((vAl.x + off) / 603.0); vec2 vF = vec2(vAl.x + off - (col + 0.5) * 603.0, vAl.y - (row + 0.5) * 253.0), vHf = vec2(301.5, 126.5);
+        float vSd = aH(vec2(col + 41.0, row + 7.0)), vDir = 1.0; vec4 vGl = vec4(3.0, row > 0.0 ? 1.0 : 0.0, 1.5, 2.5); float t0 = (aH(vec2(col + 3.0, row)) + aH(vec2(col, row + 71.0))) * 0.5; diffuseColor.rgb *= 0.8 * (0.86 + 0.33 * t0);
+      #endif
         // the surface: faint clouds, no two blocks alike
         diffuseColor.rgb *= 0.965 + 0.07 * aN(vF / 95.0 + vSd * 91.0) - 0.03 * aN(vF / vec2(210.0, 16.0) + vSd * 37.0);
         // the arris: 2 mm, a shade darker
-        vec2 e = vHf - abs(vF); float ed = min(e.x, e.y), fw = max(fwidth(vF.x), fwidth(vF.y)), px = max(fw * 1.5, 1.2), fine = 1.0 - smoothstep(1.0, 3.0, fw);
+        vec2 e = vHf - abs(vF); float ed = min(e.x, e.y), fw = max(fwidth(vAl.x), fwidth(vAl.y)), px = max(fw * 1.5, 1.2), fine = 1.0 - smoothstep(1.0, 3.0, fw);
         // (an end with a block against it: inside the joint, no light there)
         float ends = floor(vGl.x + 0.5);   // (whole again: a varying of 2 comes as 1,9999)
         float qx = vF.x / (2.0 * vHf.x), over = step(vGl.z - 2.0, qx) * step(qx, vGl.w - 2.0);
-        if (vAl.z > 2.5 ? ends > 1.5 : vAl.z > 1.5 ? mod(ends, 2.0) > 0.5 : vAl.z < -0.5 ? vGl.y > 0.5 : vAl.z < 0.5 && over > 0.5) diffuseColor.rgb *= 0.05;
+        if (vAl.z > 2.5 ? ends > 1.5 : vAl.z > 1.5 ? mod(ends, 2.0) > 0.5 : vAl.z < -0.5 ? vGl.y > 0.5 : vAl.z < 0.5 && over > 0.5) {
+          // (in the joint: no light there; torn open: the thin glue left on it, in patches, the block's own face where it came off)
+          float left = smoothstep(0.38, 0.52, aN(vF / 70.0 + vSd * 19.0) * 0.7 + aN(vF / 13.0) * 0.3); diffuseColor.rgb *= mix(0.05, 1.0, vOut); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.34, 0.345) * (0.9 + 0.2 * aN(vF / vec2(90.0, 5.0))), left * vOut * 0.85); }
         // the float's marks on some three in ten: soft paler strokes, steep; on one in five a dark chip or a drop
         if (vAl.z > 0.5) { float t1 = fract(vSd * 17.3), an = 0.17 + 0.25 * fract(vSd * 5.1); vec2 r1 = vec2(vF.x * cos(an) + vF.y * sin(an), vF.y * cos(an) - vF.x * sin(an));
           if (t1 < 0.3) diffuseColor.rgb *= 1.0 + 0.055 * smoothstep(0.55, 0.75, aN(vec2(r1.x / 38.0, r1.y / 190.0) + vSd * 53.0));
@@ -125,6 +150,13 @@ ${PRESS}      // covered by glue: d — mm from the joint, w — how far it stan
           diffuseColor.rgb = mix(diffuseColor.rgb, ${GLUE} * gr, G * (0.97 - 0.5 * thin));
           aacRelief = G * (min(2.0, max(th, 0.0) * 0.2) + 0.5 * st);
         }
+      // (no strip of glue there — a broken piece, a gable: the joint itself. USE_INSTANCING is the vertex shader's only: told by vDir 0)
+      #ifdef AAC_SHEET
+        bool line = true;
+      #else
+        bool line = abs(vDir) < 0.5;
+      #endif
+        if (line) diffuseColor.rgb *= 1.0 - 0.32 * (1.0 - G) * (1.0 - smoothstep(1.5, 2.0 + fw, ed)) * min(1.0, 4.0 / max(fw, 0.01));
         diffuseColor.rgb *= 1.0 - 0.15 * (1.0 - G) * (0.7 + 0.6 * aN(vAl.xy / 290.0)) * (1.0 - smoothstep(1.0, 1.6 + fw, ed)) * min(1.0, 4.0 / max(fw, 0.01) );
       }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -133,7 +165,7 @@ ${PRESS}      // covered by glue: d — mm from the joint, w — how far it stan
         { vec2 gh = vec2(dFdx(aacRelief), dFdy(aacRelief)) / ${MM}; if (max(abs(gh.x), abs(gh.y)) > 0.0) normal = perturbNormalArb(-vViewPosition, normal, gh * 0.8, faceDirection); }
       #endif`);
   };
-  m.customProgramCacheKey = () => 'aac-look-6';
+  m.customProgramCacheKey = () => 'aac-look-9' + (m.defines?.AAC_SHEET ? 's' : '');
   return m;
 }
 

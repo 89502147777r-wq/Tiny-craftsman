@@ -6,6 +6,7 @@
 // The record: { type: 'rubble', kind, face?, p, s, q (the unit's box as it lay), seed, n (pieces), crumb (share), by ('track' | 'wheel'),
 // dir: [x, z] (the way the machine went), w (its strip's width, world), y (the pressed ground under it, world) }. Drawn from it alone:
 // the same pieces every time (the seeds and the breaks' roughness from `seed`).
+import { aacLook } from './aacLook.js';
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { fracture } from './fracture.js';
@@ -158,7 +159,8 @@ export class RubbleView {
       if (this.meshes.has(r.id)) continue;
       const L = rubbleLay(app, r), g = new THREE.Group();
       // (the unit's own faces: its material without the relief — on a plain mesh the instanced block's bump read as a rainbow ripple — in its tint)
-      const cl = clOf(app, r.kind), own = (this._own ||= new Map()).get(cl) || (() => { const m = cl.material.clone(); m.bumpMap = null; m.color.setRGB(...(/^brick/.test(r.kind || '') ? [0.95, 0.9, 0.88] : r.kind === 'cinder' ? [0.92, 0.91, 0.9] : [0.85, 0.845, 0.82])); this._own.set(cl, m); return m; })();
+      const cl = clOf(app, r.kind), own = (this._own ||= new Map()).get(cl) || (() => { const m = cl.material.clone(); m.bumpMap = null; if (cl === app.wallView.blocks) aacLook(m);   // (the aerated block's own look: a clone does not take its shader along)
+        m.color.setRGB(...(/^brick/.test(r.kind || '') ? [0.95, 0.9, 0.88] : r.kind === 'cinder' ? [0.92, 0.91, 0.9] : [0.85, 0.845, 0.82])); this._own.set(cl, m); return m; })();
       for (const pc of L.pieces) { const o = pc.g; o.traverse((q) => { if (q.isMesh && q.material === cl.material) q.material = own; }); o.matrix.copy(pc.m); o.matrixAutoUpdate = false; g.add(o); }
       const geo = new THREE.DodecahedronGeometry(0.5, 0), mat = new THREE.MeshStandardMaterial({ color: colOf(r.kind), roughness: 1 });
       const im = new THREE.InstancedMesh(geo, mat, L.grains.length), M = new THREE.Matrix4(), rq = mulberry(r.seed + 1);
