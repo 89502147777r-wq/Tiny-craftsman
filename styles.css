@@ -549,3 +549,9 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .lv-free span { color: var(--ink-dim); font-size: 13px; }
 .lv-bad { margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: rgba(255, 110, 80, .12); }
 .lv-bad p { margin: 6px 0 0; font-size: 14px; }
+.lv-in h3 { margin: 22px 0 0; font-size: 14px; font-weight: 600; color: var(--ink-dim); }
+.lv-card .lv-sum { margin: 10px 0 2px; }
+.lv-in > .lv-sum { margin: 6px 0 12px; font-size: 15px; }
+.lv-sum .lv-minus { color: #ff9b86; }
+#task-panel .lv-foot span { white-space: nowrap; }
+.lv-card .lv-sum b { font-size: 14px; }
