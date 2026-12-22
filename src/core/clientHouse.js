@@ -9,33 +9,49 @@ import { findHouse } from '../tools/pitchedTool.js';
 const M = 1 / MODEL_SCALE, MM = M / 1000, OLD = -5000;   // (OLD: cast long ago — set, dry)
 const q90 = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
 
-export const ROW = 253, lintelRow = (p) => Math.floor(((p.sill || 0) + p.h) / ROW + 0.02);
-// the blocks of the walls, mm along each side from its middle: [{ side, r, a, b }] — each stretch between the openings (and the lintels'
-// ends) laid whole: no piece under 150, a course's joints ≥ 100 from those under it, the corners bonded
+export const ROW = 253, SLAB_T = 200, lintelRow = (p) => Math.floor(((p.sill || 0) + p.h) / ROW + 0.02);
+// a house's storeys: [{ courses, ops, inner }] — one, given flat (a client's), or several (projects.js: floors)
+export const floorsOf = (o) => o.floors || [{ courses: o.courses, ops: o.ops, inner: o.inner }];
+// the lines of its walls (m, from the house's middle): the outer four — or six, a corner cut out of it (notch: { sx, sz: the corner, w, d }) —
+// and the bearing walls inside. { id, X (runs along x), face (its outer face), inn (the way in), lo, hi, e: each end — 'cx' a corner standing
+// out, 'cv' one going in, null butted }
+export function wallLines(o, inner = o.inner) {
+  const A = o.a / 2, B = o.b / 2, q = o.notch, out = [], cx = ['cx', 'cx'], add = (id, X, face, inn, lo, hi, e = cx) => out.push({ id, X, face, inn, lo, hi, e });
+  const cut = (sx, sz) => !!q && q.sx === sx && q.sz === sz, w = q?.w || 0, d = q?.d || 0;
+  add('s', true, B, -1, -A + (cut(-1, 1) ? w : 0), A - (cut(1, 1) ? w : 0)); add('n', true, -B, 1, -A + (cut(-1, -1) ? w : 0), A - (cut(1, -1) ? w : 0));
+  add('e', false, A, -1, -B + (cut(1, -1) ? d : 0), B - (cut(1, 1) ? d : 0)); add('w', false, -A, 1, -B + (cut(-1, -1) ? d : 0), B - (cut(-1, 1) ? d : 0));
+  if (q) { const zf = q.sz * (B - d), xf = q.sx * (A - w); add(q.sz > 0 ? 's2' : 'n2', true, zf, -q.sz, q.sx > 0 ? A - w : -A, q.sx > 0 ? A : -A + w, q.sx > 0 ? ['cv', 'cx'] : ['cx', 'cv']); add(q.sx > 0 ? 'e2' : 'w2', false, xf, -q.sx, q.sz > 0 ? B - d : -B, q.sz > 0 ? B : -B + d, q.sz > 0 ? ['cv', 'cx'] : ['cx', 'cv']); }
+  (inner || []).forEach((v, k) => { const X = v.z != null; add(v.id || `i${k + 1}`, X, (X ? v.z : v.x) - 0.15, 1, v.from, v.to, [null, null]); });
+  return out;
+}
+export const facing = (id) => ({ s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[id[0]] ?? null);
+// the blocks of the walls, mm along each wall: [{ side, r, a, b, k: the storey, L: its line }] — each stretch between the openings (and the
+// lintels' ends) laid whole: no piece under 150, a course's joints ≥ 100 from those under it, the corners bonded
 export function courses(o) {
   const out = [];
-  for (const side of ['s', 'n', 'e', 'w']) {
-    const X = side === 's' || side === 'n', len = (X ? o.a : o.b) * 500, ops = o.ops.filter((p) => p.side === side); let under = [];
+  floorsOf(o).forEach((fl, k) => { for (const W of wallLines(o, fl.inner)) {
+    const side = W.id, ops = fl.ops.filter((p) => p.side === side); let under = [];
     const runs = (r) => {
-      let R = [[-len + (X === !(r % 2) ? 0 : 300), len - (X === !(r % 2) ? 0 : 300)]];
+      const full = W.X === !(r % 2), end = (e, s) => (e === 'cx' ? (full ? 0 : 300) : e === 'cv' ? (full ? -300 : 0) : 0) * s;
+      let R = [[W.lo * 1000 + end(W.e[0], 1), W.hi * 1000 + end(W.e[1], -1)]];
       for (const p of ops) { const c = p.at * 1000, w = p.w / 2 + (lintelRow(p) === r ? 250 : 0), y = r * ROW + 125; if (lintelRow(p) === r ? p.noLintel : !(y > (p.sill || 0) && y < (p.sill || 0) + p.h)) continue; R = R.flatMap(([a, b]) => (b <= c - w || a >= c + w ? [[a, b]] : [[a, c - w], [c + w, b]].filter(([u, v]) => v > u))); }
       return R;
     };
-    for (let r = 0; r < o.courses; r++) {
-      const near = [...under, ...(r + 1 < o.courses ? runs(r + 1).flat() : [])], joints = [];
+    for (let r = 0; r < fl.courses; r++) {
+      const near = [...under, ...(r + 1 < fl.courses ? runs(r + 1).flat() : [])], joints = [];
       for (const [a, b] of runs(r)) {
         // (a careless crew: every course begun alike, a joint over a joint)
-        if (o.stack) { const g = -len, c = [a]; for (let x = g + Math.ceil((a - g + 150) / 600) * 600; x < b - 150; x += 600) c.push(x); c.push(b); for (let k = 1; k < c.length; k++) out.push({ side, r, a: c[k - 1], b: c[k] }); continue; }
+        if (o.stack) { const g = W.lo * 1000, c = [a]; for (let x = g + Math.ceil((a - g + 150) / 600) * 600; x < b - 150; x += 600) c.push(x); c.push(b); for (let q = 1; q < c.length; q++) out.push({ side, r, k, L: W, a: c[q - 1], b: c[q] }); continue; }
         // (the fewest pieces 150…600 long, a joint every 25 mm tried, none within 100 of one under it)
         const L = b - a, n = Math.floor(L / 25), cost = new Float64Array(n + 1).fill(1e9), from = new Int32Array(n + 1), piece = (l) => (l < 149.9 || l > 600.1 ? 1e9 : 1 + (l < 300 ? 0.4 : 0)); cost[0] = 0;
-        for (let k = 6; k <= n; k++) { const x = a + k * 25, d = Math.min(1e9, ...near.map((q) => Math.abs(q - x))), hit = d < 100 ? 50 : d < 150 ? 0.2 : 0; for (let m = Math.max(0, k - 24); m <= k - 6; m++) { const v = cost[m] + piece((k - m) * 25) + hit; if (v < cost[k]) { cost[k] = v; from[k] = m; } } }
-        let end = 0, v = 1e9; for (let m = 0; m <= n; m++) { const q = cost[m] + piece(L - m * 25); if (q < v) { v = q; end = m; } }
-        const J = []; for (let k = end; k > 0; k = from[k]) J.unshift(a + k * 25); const c = [a, ...J, b]; for (let k = 1; k < c.length; k++) out.push({ side, r, a: c[k - 1], b: c[k] });
+        for (let q = 6; q <= n; q++) { const x = a + q * 25, d = Math.min(1e9, ...near.map((v) => Math.abs(v - x))), hit = d < 100 ? 50 : d < 150 ? 0.2 : 0; for (let m = Math.max(0, q - 24); m <= q - 6; m++) { const v = cost[m] + piece((q - m) * 25) + hit; if (v < cost[q]) { cost[q] = v; from[q] = m; } } }
+        let last = 0, v = 1e9; for (let m = 0; m <= n; m++) { const q = cost[m] + piece(L - m * 25); if (q < v) { v = q; last = m; } }
+        const J = []; for (let q = last; q > 0; q = from[q]) J.unshift(a + q * 25); const c = [a, ...J, b]; for (let q = 1; q < c.length; q++) out.push({ side, r, k, L: W, a: c[q - 1], b: c[q] });
         joints.push(...c);
       }
       under = joints;
     }
-  }
+  } });
   return out;
 }
 // o: { cx, cz (m), a, b (m: along x, z), courses, ops: [{ side 'n'|'s'|'e'|'w', at (m along it), w, h, sill (mm), key (none: the opening left empty) }], lip (m), up (the slab's top over the ground, mm: 250), belt, roof }
@@ -64,22 +80,23 @@ export function clientHouse(app, o) {
   return { top, wt };
 }
 
-// the records of a house by its project, on a slab whose top is at `top`: the damp course's rolls, the blocks (row by row), the lintels
-// (r: the course each is in), the windows and doors — what clientHouse puts up at once and a crew (crews.js) piece by piece
+// the records of a house by its project, on a slab whose top is at `top`: the damp course's rolls, the blocks (row by row: 100 a storey), the
+// lintels, the windows and doors — what clientHouse puts up at once and a crew (crews.js) piece by piece; floors: [{ y0, wt }] of each storey
 export function housePieces(o, top) {
-  const cx = o.cx * M, cz = o.cz * M, ha = o.a / 2 * M, hb = o.b / 2 * M, hx = ha - 150 * MM, hz = hb - 150 * MM, y0 = top + 20 * MM, H = ROW * MM, dpc = [];
-  // (the damp course under the walls, not across a doorway)
-  for (const [side, sg] of [['s', 1], ['n', -1], ['e', 1], ['w', -1]]) {
-    const X = side === 's' || side === 'n', h = X ? ha : hb; let runs = [[-h, h]];
-    for (const p of o.ops) if (p.side === side && !p.sill) { const c0 = p.at * M - p.w / 2 * MM, c1 = p.at * M + p.w / 2 * MM; runs = runs.flatMap(([a, b]) => [[a, Math.min(b, c0)], [Math.max(a, c1), b]].filter(([u, v]) => v > u)); }
-    for (const [a, b] of runs) dpc.push({ type: 'dpc', a: X ? [cx + a, cz + sg * hz] : [cx + sg * hx, cz + a], b: X ? [cx + b, cz + sg * hz] : [cx + sg * hx, cz + b], y: top, w: 330 });
-  }
-  const at = (p) => { const X = p.side === 's' || p.side === 'n', sg = p.side === 's' || p.side === 'e' ? 1 : -1; return { x: X ? cx + p.at * M : cx + sg * hx, z: X ? cz + sg * hz : cz + p.at * M, yaw: { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[p.side] }; };
-  const units = courses(o).map((q, n) => {
-    const X = q.side === 's' || q.side === 'n', sg = q.side === 's' || q.side === 'e' ? 1 : -1, y = y0 + q.r * H + 125 * MM, k = (q.a + q.b) / 2 * MM;
-    return { type: 'unit', kind: 'block', free: true, row: q.r, i: 0, p: X ? [cx + k, y, cz + sg * hz] : [cx + sg * hx, y, cz + k], s: [(q.b - q.a - 3) * MM, 250 * MM, 300 * MM], q: X ? [0, 0, 0, 1] : q90, bedT: (q.r ? 3 : 20) * MM, sd: +((n * 0.6180339 + 0.31) % 1).toFixed(4) };
+  const cx = o.cx * M, cz = o.cz * M, H = ROW * MM, dpc = [], units = [], lintels = [], wins = [], F = floorsOf(o), floors = []; let base = top;
+  for (const f of F) { const y0 = base + 20 * MM, wt = y0 + f.courses * H; floors.push({ y0, wt }); base = wt + SLAB_T * MM; }
+  const on = (W, s) => { const c = (W.face + W.inn * 0.15) * M; return W.X ? [cx + s * M, cz + c] : [cx + c, cz + s * M]; };
+  F.forEach((fl, k) => {
+    const { y0 } = floors[k], lines = wallLines(o, fl.inner);
+    // (the damp course under the walls, not across a doorway)
+    if (!k) for (const W of lines) { let runs = [[W.lo, W.hi]]; for (const p of fl.ops) if (p.side === W.id && !p.sill) runs = runs.flatMap(([a, b]) => [[a, Math.min(b, p.at - p.w / 2000)], [Math.max(a, p.at + p.w / 2000), b]].filter(([u, v]) => v > u)); for (const [a, b] of runs) dpc.push({ type: 'dpc', a: on(W, a), b: on(W, b), y: top, w: 330 }); }
+    for (const p of fl.ops) {
+      const W = lines.find((q) => q.id === p.side); if (!W) continue; const [x, z] = on(W, p.at), yaw = facing(p.side) ?? (W.X ? 0 : Math.PI / 2);
+      if (!p.noLintel) lintels.push({ type: 'unit', kind: 'lintel', lintel: true, free: true, row: k * 100 + lintelRow(p), p: [x, y0 + lintelRow(p) * H + 125 * MM, z], s: [(p.w + 494) * MM, 250 * MM, 300 * MM], q: W.X ? [0, 0, 0, 1] : q90 });
+      if (p.key) wins.push({ type: 'window', key: p.key, col: p.col || o.col || 'white', w: p.w, h: p.h, t: 300, x, z, yaw, y: y0 + (p.sill || 0) * MM });
+    }
   });
-  const lintels = o.ops.filter((p) => !p.noLintel).map((p) => { const w = at(p); return { type: 'unit', kind: 'lintel', lintel: true, free: true, row: lintelRow(p), p: [w.x, y0 + lintelRow(p) * H + 125 * MM, w.z], s: [(p.w + 494) * MM, 250 * MM, 300 * MM], q: p.side === 'e' || p.side === 'w' ? q90 : [0, 0, 0, 1] }; });
-  const wins = o.ops.filter((p) => p.key).map((p) => ({ type: 'window', key: p.key, col: 'white', w: p.w, h: p.h, t: 300, ...at(p), y: y0 + (p.sill || 0) * MM }));
-  return { dpc, units, lintels, wins, y0, hz, wt: y0 + o.courses * H };
+  courses(o).forEach((q, n) => { const [x, z] = on(q.L, (q.a + q.b) / 2000); units.push({ type: 'unit', kind: 'block', free: true, row: q.k * 100 + q.r, i: 0, p: [x, floors[q.k].y0 + q.r * H + 125 * MM, z], s: [(q.b - q.a - 3) * MM, 250 * MM, 300 * MM], q: q.L.X ? [0, 0, 0, 1] : q90, bedT: (q.r ? 3 : 20) * MM, sd: +((n * 0.6180339 + 0.31) % 1).toFixed(4) }); WALL.set(units.at(-1), `${q.k}${q.side}`); });
+  return { dpc, units, lintels, wins, floors, y0: floors[0].y0, hz: o.b / 2 * M - 150 * MM, wt: floors.at(-1).wt };
 }
+export const WALL = new WeakMap();   // (a block's wall: a pair of hands to each — crews.js)

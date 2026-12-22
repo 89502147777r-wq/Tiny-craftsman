@@ -53,6 +53,8 @@ export function check(app, need) {
   out.walls = { ok: closed && high >= need.high && vol >= want * 0.75, k: closed && high >= need.high ? clampk(vol / want) : Math.min(0.95, vol / want) };
   out.plan = +plan.toFixed(1);
   const belts = O.all('belt'), slabs = belts.filter((b) => b.kind === 'slab'), rings = belts.filter((b) => !b.kind && !b.lform), caged = (b) => O.all('cage').some((c) => c.beltId === b.id);
+  // (a house of storeys: its floors cast, the stairs in — a part of the walls' stage)
+  if (need.slabs) { const n = slabs.filter((b) => b.fill >= 0.9).length, st = O.all('stair').filter((r) => r.kind === 'ready' || r.fill >= 0.9).length, k = (Math.min(n, need.slabs) + Math.min(st, need.stairs)) / (need.slabs + need.stairs); out.walls = { ok: out.walls.ok && k >= 1, k: k >= 1 ? out.walls.k : Math.min(0.97, out.walls.k * 0.7 + k * 0.3) }; }
   // 5 — the roof: a pitched one covered, or a flat one with its membrane
   const pr = O.all('proof'), flat = O.all('roof'), STG = ['plate', 'joists', 'ridge', 'frame', 'memb', 'battens', 'cover', 'trim'];
   let rk = 0, rok = false;
@@ -64,6 +66,7 @@ export function check(app, need) {
   const wins = O.all('window'), door = wins.filter((w) => String(w.key).startsWith('door') || w.key === 'portal').length + O.all('door').length, win = wins.filter((w) => !/^(door|gar)/.test(String(w.key))).length;
   out.open = { ok: win >= need.windows && door >= 1, k: clampk((Math.min(win, need.windows) + Math.min(door, 1)) / (need.windows + 1)), win, door };
 
+  q.foam = wins.some((w) => w.nofoam) ? false : out.open.ok ? true : null;
   // ---- the rules ----
   if (B.length) {
     // the damp-proof course under the first course
@@ -89,7 +92,7 @@ export function check(app, need) {
       return !B.some((b) => b.bot > y - 60 * MM && Math.abs((x - b.x) * b.ux + (z - b.z) * b.uz) < b.hl && Math.abs(-(x - b.x) * b.uz + (z - b.z) * b.ux) < b.hw + 60 * MM); };
     const ops = wins.filter((w) => !w.corner && w.w && w.h); q.lintel = !ops.length ? null : ops.every(over) ? (out.open.ok ? true : null) : false;
     // a ring beam, with its cage, under a pitched roof (a slab ties the walls itself)
-    const tied = slabs.some((b) => b.fill > 0.9 && caged(b)) || rings.some((b) => b.fill > 0.9 && caged(b)); q.belt = tied ? true : pr.length || flat.length ? false : null;
+    const cast = [...slabs, ...rings].filter((b) => b.fill > 0.9), tied = cast.length > 0 && cast.every(caged); q.belt = tied ? true : pr.length || flat.length ? false : null;
     // the membrane under the sheets of a pitched roof
     q.memb = pr.some((r) => r.done?.cover === true) ? pr.every((r) => r.done?.cover !== true || !!r.done?.memb) : null;
   }

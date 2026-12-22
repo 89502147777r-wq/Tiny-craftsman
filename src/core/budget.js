@@ -43,6 +43,7 @@ export const PRICE = {
   panel: { stone: 34, clinker: 30, wood: 38, porc: 46, fc: 36, hpl: 62, cas: 42 },
   roof: { joists: 10, frame: 18, memb: 2.5, battens: 5, cover: { metal: 14, seam: 26, shingle: 17 }, ridge: 150, trim: 380, gutter: 460, plate: 12 },
   flat: { vap: 3, xps: 26, wedge: 24, memS: 21, grav: 9, green: 48 },   // m² of each layer of a flat roof
+  stair: 1900,       // a ready stair, delivered and fixed
   dpc: 4.5,          // m² of the damp-proof roll
   blindM2: 9,        // m² per layer of the blind area (geotextile, mesh, tiles)
   bitumen: 3,        // m² coat
@@ -218,6 +219,7 @@ export class Budget {
     else if (type === 'rail' && isNew) { const m = a.len ? a.len / 1000 : Math.hypot(a.b[0] - a.a[0], a.b[1] - a.a[1]) * M1; add((a.fascia ? P.fascia ?? P.rail * 0.6 : P.rail) * m, a.fascia ? 'Кант' : 'Ограждение'); }   // (by its own length — every railing was priced as 2 m)
     else if (type === 'facade') this._priceFacade(b || {}, a || {}, add);
     else if (type === 'proof') this._priceRoof(b, a, add);
+    else if (type === 'stair' && isNew && a.kind === 'ready') add(P.stair, 'Лестница · 1 шт');
     else if (type === 'dpc' && isNew) add(P.dpc * len([...a.a, 0], [...a.b, 0]) * (a.w || 400) / 1000, 'Гидроизоляция: рулон');
     else if (type === 'roof') {
       // (each layer by the area newly covered)
