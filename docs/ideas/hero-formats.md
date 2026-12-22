@@ -121,3 +121,9 @@ generated with image-to-3d.ai (Hi3DGen), CC BY 4.0». Минус CC BY: моде
 Готовы (2026-12-22, `scripts/hero/props.py`, вид — `pilot-props-ready.jpg`): `glasses.glb`, `keyboard.glb` (клавиши `key_COPY/PASTE/UNDO` — отдельные узлы,
 можно нажимать и отломать), `office.glb` (одно рабочее место) — в `assets/models/hero/`. Ждём от хозяина: второй Тини (толстовку лучше яркую: жёлтую/оранжевую;
 серую перекрасить самим) и записи экрана 2 роликов-образцов — для движения камеры, склеек и звука.
+
+### Офисный Тини (2026-12-22) — `tiny-office.glb`, исходник в черновике релиза `hero-model-3`
+Сборка: в папке с `t.glb` (вторая модель) и `ual/`: `python3 helmet.py <t.glb первого Тини>` → `HERO=office` + `rig.py`. Одеть: `src/hero/outfit.js` — `wear(tiny, очки, GLASSES)`,
+`wear(tiny, каска, HELMET)` + `pressHair(tiny, 0…1)` (каска приминает волосы), `dye(tiny, '#e8a51c')` (толстовка и кроссовки; цвет — предложение, ждёт хозяина).
+Проверка: `node scripts/hero/outfit.mjs`. В этом коммите — только движение покоя, полный набор движений досчитывается.
+

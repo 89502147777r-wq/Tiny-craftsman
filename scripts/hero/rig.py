@@ -3,8 +3,10 @@
 #   ual/a/ - git clone https://github.com/J-Ponzo/gltf-universal-animation-library (Quaternius UAL, CC0)
 # python3 -c "import sys,runpy;sys.argv=['rig.py','--','Idle_Loop,Walk_Loop,...,gestures'];runpy.run_path('rig.py')"
 # then: gltf-transform meshopt tiny_anim.glb assets/models/hero/tiny.glb
-# Joints, eyes and brows are measured for this model (front.py casts a front colour/depth map of the head).
-import bpy, sys
+# Joints, eyes and brows are measured on each model: HERO=work (helmet, the default) or HERO=office (no helmet, hoodie; its
+# hair has the shape key 'cap' = pressed down under the helmet, assets/models/hero/helmet.glb from helmet.py).
+import bpy, sys, os
+HERO=os.environ.get('HERO','work');OFF=HERO=='office'
 from mathutils import Vector, Matrix, Quaternion
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
@@ -38,6 +40,14 @@ for s,k in (('L',1),('R',-1)):
    f'DEF-shin.{s}':(P(0.09,0.0,0.15),P(0.10,0.005,0.075),f'DEF-thigh.{s}'),
    f'DEF-foot.{s}':(P(0.10,0.005,0.075),P(0.10,-0.10,0.03),f'DEF-shin.{s}'),
    f'DEF-toe.{s}':(P(0.10,-0.10,0.03),P(0.10,-0.155,0.03),f'DEF-foot.{s}')})
+if OFF:
+  for n,h,t in (('DEF-hips',(0,.01,.25),(0,.01,.325)),('DEF-spine.001',(0,.01,.325),(0,.01,.41)),('DEF-spine.002',(0,.01,.41),(0,.01,.495)),
+    ('DEF-spine.003',(0,.01,.495),(0,.01,.59)),('DEF-neck',(0,0,.59),(0,0,.635)),('DEF-head',(0,0,.635),(0,0,1.08))): J[n]=(h,t,J[n][2])
+  for s,k in (('L',1),('R',-1)):
+    for n,h,t in (('shoulder',(.03,.01,.545),(.162,.018,.515)),('upper_arm',(.162,.018,.515),(.222,.0,.46)),('forearm',(.222,.0,.46),(.278,-.019,.408)),
+      ('hand',(.278,-.019,.408),(.37,-.08,.33)),('thigh',(.085,.01,.25),(.088,.012,.16)),('shin',(.088,.012,.16),(.095,.02,.08)),
+      ('foot',(.095,.02,.08),(.12,-.105,.03)),('toe',(.12,-.105,.03),(.13,-.165,.03))):
+      n=f'DEF-{n}.{s}';J[n]=((h[0]*k,)+h[1:],(t[0]*k,)+t[1:],J[n][2])
 # ---- fingers. Tips are measured on the model (arms down-out, palm forward, thumb up-forward) and snapped to the mesh; then
 # everything goes by the distance along the skin from each tip, so fingers that touch are not taken for one.
 import numpy as np
@@ -50,6 +60,7 @@ _l=np.linalg.norm(_U[_e[:,0]]-_U[_e[:,1]],axis=1)
 SKING=coo_matrix((np.r_[_l,_l],(np.r_[_e[:,0],_e[:,1]],np.r_[_e[:,1],_e[:,0]])),shape=(len(_U),)*2).tocsr()
 DIGS=['thumb','f_index','f_middle','f_ring','f_pinky']
 TIPS={'thumb':(.360,-.09,.425),'f_index':(.390,-.072,.330),'f_middle':(.373,-.077,.294),'f_ring':(.348,-.071,.277),'f_pinky':(.305,-.058,.264)}
+if OFF: TIPS={'thumb':(.380,-.094,.450),'f_index':(.406,-.087,.346),'f_middle':(.386,-.094,.310),'f_ring':(.356,-.093,.290),'f_pinky':(.320,-.092,.286)}
 FLEN={'thumb':.052,'f_index':.058,'f_middle':.058,'f_ring':.055,'f_pinky':.048}   # tip to knuckle
 HANDF={};TIPD={}
 for s,k in (('L',1),('R',-1)):
@@ -86,11 +97,18 @@ px=mesh.copy();px.data=mesh.data.copy();sc.collection.objects.link(px);px.name='
 for o in bpy.data.objects: o.select_set(o==px)
 bpy.context.view_layer.objects.active=px
 r=px.modifiers.new('r','REMESH');r.mode='VOXEL';r.voxel_size=0.005;bpy.ops.object.modifier_apply(modifier='r')
-print('PROXY verts',len(px.data.vertices))
+# only the main piece: a stray bubble (8 vertices) makes bone heat fail for the whole body
+import bmesh
+from scipy.sparse.csgraph import connected_components
+_E=np.array([tuple(e.vertices) for e in px.data.edges]);_nc,_lb=connected_components(coo_matrix((np.ones(len(_E)),(_E[:,0],_E[:,1])),shape=(len(px.data.vertices),)*2))
+if _nc>1:
+  bm=bmesh.new();bm.from_mesh(px.data);bm.verts.ensure_lookup_table();big=np.bincount(_lb).argmax()
+  bmesh.ops.delete(bm,geom=[bm.verts[i] for i in np.where(_lb!=big)[0]],context='VERTS');bm.to_mesh(px.data);bm.free()
+print('PROXY verts',len(px.data.vertices),'pieces',_nc)
 for o in bpy.data.objects: o.select_set(o in (px,tgt))
 bpy.context.view_layer.objects.active=tgt
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
-pz=sum(1 for v in px.data.vertices if sum(g.weight for g in v.groups)<1e-4);print('PROXY unweighted',pz)
+pz=sum(1 for v in px.data.vertices if sum(g.weight for g in v.groups)<1e-4);print('PROXY unweighted',pz);assert pz<100
 for g in px.vertex_groups: mesh.vertex_groups.new(name=g.name)
 dt=mesh.modifiers.new('dt','DATA_TRANSFER');dt.object=px;dt.use_vert_data=True;dt.data_types_verts={'VGROUP_WEIGHTS'};dt.vert_mapping='POLYINTERP_NEAREST'
 dt.layers_vgroup_select_src='ALL';dt.layers_vgroup_select_dst='NAME'
@@ -145,9 +163,27 @@ for s in 'LR':
 zero=sum(1 for v in mesh.data.vertices if sum(g.weight for g in v.groups)<1e-4)
 print('BIND groups',len(mesh.vertex_groups),'unweighted',zero,'of',len(mesh.data.vertices))
 
+# ---- the hood stays on the shoulders when the head turns (bone heat ties its rim to the head)
+def texcolor():   # base colour at every vertex
+  im=[n.image for n in mesh.data.materials[0].node_tree.nodes if n.type=='TEX_IMAGE' and any(l.to_socket.name=='Base Color' for o in n.outputs for l in o.links)][0]
+  w,h=im.size;px=np.array(im.pixels[:]).reshape(h,w,4);C=np.zeros((len(mesh.data.vertices),3));uv=np.array([tuple(l.uv) for l in mesh.data.uv_layers[0].data]);vi=np.array([l.vertex_index for l in mesh.data.loops])
+  C[vi]=px[(np.clip(uv[:,1]%1,0,.9999)*h).astype(int),(np.clip(uv[:,0]%1,0,.9999)*w).astype(int),:3];return C
+if OFF:
+  VC=texcolor();hd=[mesh.vertex_groups['DEF-head'],mesh.vertex_groups['DEF-neck']];sp=mesh.vertex_groups['DEF-spine.003'];nh=0
+  for v in mesh.data.vertices:
+    c=VC[v.index]
+    if .5<v.co.z<.69 and c[2]>c[0]*1.15:
+      w=sum(g.weight for g in v.groups if g.group in (hd[0].index,hd[1].index))
+      if w>0:
+        for g in hd: g.remove([v.index])
+        sp.add([v.index],w,'ADD');nh+=1
+  print('HOOD verts freed from the head',nh)
 # ---- face: brow bones, lid bones (lids turn about the eye centre like real lids), logo on the helmet
 EYES={'L':((0.079,-0.102,0.745),0.053,(0.091,0.745)),'R':((-0.081,-0.102,0.745),0.053,(-0.091,0.745))}
 BROW={'L':(0.093,-0.168,0.815),'R':(-0.093,-0.168,0.815)}
+if OFF:
+  EYES={'L':((.0832,-.0986,.7841),.05,(.096,.786)),'R':((-.0801,-.0981,.784),.05,(-.093,.786))}
+  BROW={'L':(.1006,-.158,.856),'R':(-.1006,-.153,.856)}
 bpy.context.view_layer.objects.active=tgt;bpy.ops.object.mode_set(mode='EDIT')
 for s in 'LR':
   b=ad.edit_bones.new('brow'+s);c=Vector(BROW[s]);b.head=c;b.tail=c+Vector((0,0,0.03));b.parent=ad.edit_bones['DEF-head']
@@ -167,8 +203,8 @@ for s in 'LR':
   print('BROW',s,n)
 SKIN=(0.93,0.74,0.60)
 for s in 'LR':
-  C,R,(ox,oz)=EYES[s];C=Vector(C);a,bb=0.050,0.047
-  R=max((v.co-C).length for v in mesh.data.vertices if v.co.y<C.y and ((v.co.x-ox)/a)**2+((v.co.z-oz)/bb)**2<1.0)+0.0022
+  C,R,(ox,oz)=EYES[s];C=Vector(C);a,bb=(0.045,0.0435) if OFF else (0.050,0.047)
+  R=max((v.co-C).length for v in mesh.data.vertices if v.co.y<C.y and ((v.co.x-ox)/a)**2+((v.co.z-oz)/bb)**2<(0.6 if OFF else 1.0))+0.0022
   print('LID R',s,round(R,4))
   verts=[];faces=[];NR,NA=14,64;lashF=[]
   verts.append((ox,oz))
@@ -197,22 +233,23 @@ for s in 'LR':
 
   ob=bpy.data.objects.new('lidMesh'+s,me);sc.collection.objects.link(ob);ob.parent=tgt
   vg=ob.vertex_groups.new(name='lid'+s);vg.add(list(range(len(me.vertices))),1.0,'REPLACE');am=ob.modifiers.new('arm','ARMATURE');am.object=tgt
-# logo: a fine grid projected onto the helmet front
-LW=0.30;LH=LW*213/560;LZ=0.945
-bpy.ops.mesh.primitive_grid_add(x_subdivisions=90,y_subdivisions=36,size=1);lg=bpy.context.object;lg.name='logo';lg.data.name='logo'
-lg.scale=(LW,LH,1);lg.rotation_euler=(math.radians(90),0,0);lg.location=(0,-0.5,LZ)
-bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
-sw=lg.modifiers.new('sw','SHRINKWRAP');sw.target=mesh;sw.wrap_method='PROJECT';sw.use_project_y=True;sw.use_negative_direction=True;sw.use_positive_direction=True;sw.offset=0.0012
-bpy.ops.object.modifier_apply(modifier='sw')
-img=bpy.data.images.load('/home/user/Tiny-craftsman/assets/brand/logo-stack-dark.png')
-mat=bpy.data.materials.new('logo');mat.use_nodes=True;nt=mat.node_tree;bs=nt.nodes['Principled BSDF'];tx=nt.nodes.new('ShaderNodeTexImage');tx.image=img
-nt.links.new(tx.outputs['Color'],bs.inputs['Base Color']);nt.links.new(tx.outputs['Alpha'],bs.inputs['Alpha']);bs.inputs['Roughness'].default_value=0.45
-try: mat.surface_render_method='BLENDED'
-except Exception: pass
-try: mat.blend_method='BLEND'
-except Exception: pass
-lg.data.materials.append(mat);lg.parent=tgt
-vg=lg.vertex_groups.new(name='DEF-head');vg.add(list(range(len(lg.data.vertices))),1.0,'REPLACE');am=lg.modifiers.new('arm','ARMATURE');am.object=tgt
+if not OFF:
+  # logo: a fine grid projected onto the helmet front
+  LW=0.30;LH=LW*213/560;LZ=0.945
+  bpy.ops.mesh.primitive_grid_add(x_subdivisions=90,y_subdivisions=36,size=1);lg=bpy.context.object;lg.name='logo';lg.data.name='logo'
+  lg.scale=(LW,LH,1);lg.rotation_euler=(math.radians(90),0,0);lg.location=(0,-0.5,LZ)
+  bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+  sw=lg.modifiers.new('sw','SHRINKWRAP');sw.target=mesh;sw.wrap_method='PROJECT';sw.use_project_y=True;sw.use_negative_direction=True;sw.use_positive_direction=True;sw.offset=0.0012
+  bpy.ops.object.modifier_apply(modifier='sw')
+  img=bpy.data.images.load('/home/user/Tiny-craftsman/assets/brand/logo-stack-dark.png')
+  mat=bpy.data.materials.new('logo');mat.use_nodes=True;nt=mat.node_tree;bs=nt.nodes['Principled BSDF'];tx=nt.nodes.new('ShaderNodeTexImage');tx.image=img
+  nt.links.new(tx.outputs['Color'],bs.inputs['Base Color']);nt.links.new(tx.outputs['Alpha'],bs.inputs['Alpha']);bs.inputs['Roughness'].default_value=0.45
+  try: mat.surface_render_method='BLENDED'
+  except Exception: pass
+  try: mat.blend_method='BLEND'
+  except Exception: pass
+  lg.data.materials.append(mat);lg.parent=tgt
+  vg=lg.vertex_groups.new(name='DEF-head');vg.add(list(range(len(lg.data.vertices))),1.0,'REPLACE');am=lg.modifiers.new('arm','ARMATURE');am.object=tgt
 print('FACE ok')
 # ---- retarget: each bone's turn in the world from the recording's rest, laid on our bone. Hand and fingers keep the palm:
 # our hand frame (along the hand, palm normal: forward) is mapped onto the recording's (along +x, palm down) whole, not only the
@@ -233,7 +270,7 @@ for n in ORDER:
     A[n]=(Mh@dt).rotation_difference(ds)@Mh
     if 'forearm' in n: A[n]=dt.rotation_difference(ds).slerp(A[n],0.5)
   else: A[n]=dt.rotation_difference(ds)
-hs0=(src.matrix_world@src.data.bones['DEF-hips'].head_local);SCALE=0.235/hs0.z
+hs0=(src.matrix_world@src.data.bones['DEF-hips'].head_local);SCALE=J['DEF-hips'][0][2]/hs0.z
 KEEP=sys.argv[sys.argv.index('--')+1].split(',') if '--' in sys.argv else None
 tgt.animation_data_create();IDLE={}
 
@@ -427,6 +464,7 @@ P['noL']={'DEF-head':('rot',V(0,0,1),24)};P['noR']={'DEF-head':('rot',V(0,0,1),-
 P['hips']=both({'DEF-upper_arm.L':V(0.75,0.35,-0.56),'DEF-forearm.L':V(0.0,-0.35,-0.94),'DEF-hand.L':V(-0.6,-0.4,-0.7),**fingers('L',rest=(60,75,45),thumb=(10,20,20))});P['hips'].update({'DEF-spine.003':V(0,0.08,1),'DEF-head':V(0,0.08,1)})
 # poses that touch the body: knuckles brought to a point (at rest, carried by a bone) without going in; short arms, so solved
 REACH={'think':[('R','DEF-head',(-0.05,-0.17,0.60))],'hips':[('L','DEF-hips',(0.17,-0.05,0.33)),('R','DEF-hips',(-0.17,-0.05,0.33))]}
+if OFF: REACH={'think':[('R','DEF-head',(-0.05,-0.17,0.635))],'hips':[('L','DEF-hips',(0.175,-0.05,0.355)),('R','DEF-hips',(-0.175,-0.05,0.355))]}
 G={'Wave':[(0,None),(0.35,'waveA'),(0.6,'waveB'),(0.85,'waveA'),(1.1,'waveB'),(1.35,'waveA'),(1.9,None)],
  'Point':[(0,None),(0.4,'point'),(1.8,'point'),(2.2,None)],
  'Think':[(0,None),(0.6,'think'),(2.6,'think'),(3.1,None)],
@@ -486,6 +524,16 @@ if IDLE and (not KEEP or 'gestures' in KEEP):
     todo.append((gname,frames,False))
   for name,frames in fix_all(todo): write(name,frames)
 tgt.animation_data.use_nla=True
+# ---- shape key 'cap': hair above the helmet's rim pressed inside its shell (helmet.json: the shell's inner radii by direction)
+if OFF and os.path.exists('helmet.npz'):
+  h=np.load('helmet.npz');c=h['c'];R=h['R'];na,ne=R.shape;mesh.shape_key_add(name='Basis');k=mesh.shape_key_add(name='cap');k.value=0;nc=0
+  for v in mesh.data.vertices:
+    d=np.array(v.co)-c;r0=np.linalg.norm(d)
+    if v.co.z<.74 or r0<.05: continue
+    az=(math.atan2(d[1],d[0])/(2*math.pi)%1)*na;el=(math.asin(d[2]/r0)/math.pi+.5)*(ne-1)
+    i,j=int(az)%na,min(int(el),ne-2);u,w=az-int(az),el-j;q=(R[i,j]*(1-u)+R[(i+1)%na,j]*u)*(1-w)+(R[i,j+1]*(1-u)+R[(i+1)%na,j+1]*u)*w
+    if q>0 and r0>q*.965: k.data[v.index].co=Vector(c+d*(q*.965/r0));nc+=1
+  print('CAP hair verts pressed',nc)
 for pb in tgt.pose.bones: pb.rotation_quaternion=(1,0,0,0);pb.location=(0,0,0)
 bpy.data.objects.remove(src)
 for o in bpy.data.objects: o.select_set(o.type in ('MESH','ARMATURE'))

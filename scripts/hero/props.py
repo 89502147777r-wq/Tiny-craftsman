@@ -19,7 +19,7 @@ def fit(s,c): # scale about c, then c to the origin
   T=Matrix.Scale(s,4)@Matrix.Translation(-c)
   for o in M: o.matrix_world=T@o.matrix_world
 if W=='glasses':
-  fr=mat('frame',(.012,.012,.014),.25);le=mat('lens',(.85,.93,1),.03,.12)
+  fr=mat('frame',(.012,.012,.014),.25);le=mat('lens',(.85,.93,1),.03,.03)
   for o in M: o.data.materials.clear();o.data.materials.append(le if o.name.endswith('.002') else fr)
   a,b=bb(M);fit(.31/(b.x-a.x),Vector(((a.x+b.x)/2,a.y,(a.z+b.z)/2)))
 elif W=='keyboard':
