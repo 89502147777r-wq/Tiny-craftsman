@@ -129,7 +129,8 @@ export class Backdrop {
     return g;
   }
 
-  async set(mode) {
+  set(mode) { return (this.setting = this._set(mode)); }
+  async _set(mode) {
     if (mode === 'photo1' || mode === 'photo2') mode = 'posters'; // older projects
     if (!isPano(mode) && mode !== 'posters') mode = 'workshop';
     const app = this.app, ws = app.workshop, pano = isPano(mode);

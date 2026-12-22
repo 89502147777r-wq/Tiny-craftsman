@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MODEL_SCALE, M_SAND, M_G5, M_G20, M_BLACK } from '../config.js';
 import { pitBox, DECKS, deckRing } from '../world/pool.js';
 import { lengthOf, PAVERS } from '../world/garden.js';
+import { coverage } from '../world/roof.js';
 import { areaOf } from '../world/lawn.js';
 import { GATES, kindOf } from '../world/fence.js';
 import { PLANTS, spotsOf } from '../world/plants.js';
@@ -41,7 +42,8 @@ export const PRICE = {
   eps: 6, wool: 5, glue: 3, mesh: 1.5, plaster: 7, membrane: 1.5, bracket: 2.5, railM: 4,
   panel: { stone: 34, clinker: 30, wood: 38, porc: 46, fc: 36, hpl: 62, cas: 42 },
   roof: { joists: 10, frame: 18, memb: 2.5, battens: 5, cover: { metal: 14, seam: 26, shingle: 17 }, ridge: 150, trim: 380, gutter: 460, plate: 12 },
-  flat: 22,          // m² per layer of a flat roof
+  flat: { vap: 3, xps: 26, wedge: 24, memS: 21, grav: 9, green: 48 },   // m² of each layer of a flat roof
+  dpc: 4.5,          // m² of the damp-proof roll
   blindM2: 9,        // m² per layer of the blind area (geotextile, mesh, tiles)
   bitumen: 3,        // m² coat
   column: { cage: 45, form: 35 },
@@ -81,12 +83,14 @@ export class Budget {
     this.el.classList.toggle('neg', r.money < 0);
   }
   start(amount) {
+    if (this.app.levels?.refuse('budget')) return;
     const app = this.app, r = this.rec;
     app.journal.act('budget', {}, app.clock, () => { if (r) app.objects.update(r.id, { money: amount, start: amount }); else app.objects.add({ type: 'budget', money: amount, start: amount }); });
     app.ui.toast(`Бюджет $${fmt(amount)}: купите поддоны блоков или кирпича (Кладка → 🛒), остальное — бетон, арматура, доски, панели… — списывается по ходу работы`);
     this.refresh();
   }
   stop() {
+    if (this.app.levels?.refuse('budget')) return;
     const app = this.app, r = this.rec;
     if (!r) return;
     app.journal.act('budget-off', {}, app.clock, () => app.objects.remove(r.id));
@@ -213,9 +217,11 @@ export class Budget {
     else if (type === 'rail' && isNew) { const m = a.len ? a.len / 1000 : Math.hypot(a.b[0] - a.a[0], a.b[1] - a.a[1]) * M1; add((a.fascia ? P.fascia ?? P.rail * 0.6 : P.rail) * m, a.fascia ? 'Кант' : 'Ограждение'); }   // (by its own length — every railing was priced as 2 m)
     else if (type === 'facade') this._priceFacade(b || {}, a || {}, add);
     else if (type === 'proof') this._priceRoof(b, a, add);
+    else if (type === 'dpc' && isNew) add(P.dpc * len([...a.a, 0], [...a.b, 0]) * (a.w || 400) / 1000, 'Гидроизоляция: рулон');
     else if (type === 'roof') {
-      const nb = Object.keys(b?.done || b?.layers || {}).length, na = Object.keys(a?.done || a?.layers || {}).length;
-      if (na > nb) add(P.flat * (na - nb) * roofArea(a), 'Слой кровли');
+      // (each layer by the area newly covered)
+      const s = a && this.app.objects.get(a.slab), c2 = s ? (s.c * M1) ** 2 : 0, cov = (r, k) => (r?.[k]?.length && s ? (typeof r[k][0] === 'number' ? r[k].length : coverage(s, r[k]).reduce((n, v) => n + v, 0)) : 0);
+      for (const [k, usd] of Object.entries(P.flat)) add(usd * Math.max(0, cov(a, k) - cov(b, k)) * c2, 'Слой кровли');
     } else if (type === 'blind') {
       const cnt = (r) => ['geo', 'mesh', 'fin'].reduce((s, k) => s + runLen(r?.[k]), 0), c = (MM(100) * M1) ** 2;
       add(P.blindM2 * Math.max(0, cnt(a) - cnt(b)) * c, 'Отмостка');
