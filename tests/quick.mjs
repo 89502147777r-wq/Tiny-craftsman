@@ -4110,6 +4110,7 @@ if (want("2gp")) {
 if (want("2sw")) {
   const { execSync } = await import('node:child_process'); execSync('node scripts/files-manifest.mjs .', { cwd: root });
   const { browser, page, errors } = await open(pw.chromium, '&sw=1', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  page.on('console', (m) => { if (/^LV /.test(m.text())) console.log('     ' + m.text()); });
   const ready = async () => { await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 300000 }); await page.waitForTimeout(4000); };
   await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 60000 }).catch(() => {});
   const ctl = await page.evaluate(() => !!navigator.serviceWorker?.controller);
@@ -4264,6 +4265,84 @@ if (want("2tr")) {
   check('slab over a propped slab: its props over the lower ones, line over line (≤ 5 mm)', o.props > 20 && o.off <= 5, JSON.stringify(o));
   check('terrace: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
+}
+// ---- 2lv. The first level (the owner, 2026-12-22: «открыта сначала только 1 локация, строить там нужно небольшой дом, на определённый
+// бюджет»): a plot of its own (the free building untouched), bought; a whole house built by the game's records, stage by stage — each stage
+// turns «done» only when it is, the money goes down as the foreman reckoned, a mistake costs the star; saved, opened again; handed over ----
+if (want("2lv")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const ready = async () => { await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 90000 }).catch(async (e) => { console.log('   not ready:', JSON.stringify(await page.evaluate(() => [document.querySelector('#loading .sub')?.textContent, localStorage.getItem('tc-boot') || Object.entries(localStorage).filter(([k]) => k.length < 20).map(([k, v]) => k + '=' + v.slice(0, 120)).join(' ')])), errors.slice(0, 3)); throw e; }); await page.evaluate(() => { window.__tc.renderer.render = () => {}; }); };
+  await page.evaluate(async () => { const tc = window.__tc; tc.renderer.render = () => {}; tc.objects.add({ type: 'siteprop', kind: 'cones', x: 0.5, z: 0.5, yaw: 0, mine: 1 }); await tc.saveNow(true); tc.levels.choose(); });
+  const cards = await page.evaluate(() => [document.querySelectorAll('.lv-card').length, document.querySelectorAll('.lv-card.soon').length, document.querySelectorAll('.lv-screen [data-go]').length]);
+  await Promise.all([page.waitForNavigation({ timeout: 90000 }), page.click('.lv-screen [data-go=l1]')]); await ready();
+  const sale = await page.evaluate(() => { const tc = window.__tc; return { mine: tc.objects.all().some((o) => o.mine), sign: !!tc.scene.getObjectByName('for-sale'), sheet: !!document.querySelector('.lv-buy'), place: tc.backdrop.mode, outline: tc.objects.all('outline').length }; });
+  await page.click('.lv-buy .lv-main');
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, THREE = await import('three'), C = await import('/src/core/levelChecks.js'), CF = await import('/src/config.js'), BT = await import('/src/tools/belt.js'), V = THREE.Vector3, M = 1 / CF.MODEL_SCALE, MM = M / 1000, t = tc.terrain, O = tc.objects, need = tc.levels.def.need, out = { start: tc.budget.money, steps: [], cost: [] };
+    const act = (n, f) => tc.journal.act(n, {}, tc.clock, f), money = () => Math.round(tc.budget.money); let m0 = money();
+    const step = (n) => { const r = C.check(tc, need), m = money(); out.steps.push([n, ['mark', 'earth', 'found', 'walls', 'roof', 'open'].map((k) => (r[k].ok ? 1 : 0)).join('')]); out.cost.push([n, m0 - m]); m0 = m; out.last = r; console.log('LV ' + n + ' ' + Math.round(performance.now() / 1000)); return r; };
+    step('bare');
+    const x0 = -4.1 * M, x1 = 4.1 * M, z0 = -3.1 * M, z1 = 3.1 * M; let oid; act('mark', () => { oid = O.add({ type: 'outline', kind: 'rect', x0, z0, x1, z1, depth: 350 / CF.MODEL_SCALE }).id; }); step('mark');
+    const each = (f) => { for (let iz = 0; iz <= t.rz; iz++) for (let ix = 0; ix <= t.rx; ix++) { const x = t.toWorldX(ix), z = t.toWorldZ(iz); if (x >= x0 && x <= x1 && z >= z0 && z <= z1) f(iz * t.nx + ix); } t.markAll(); };
+    const L = t.lH.length / t.nat.length;
+    act('dig', () => each((i) => { t.nat[i] = t.orig[i] - 350 * MM; t.loose[i] = 0; t.lN[i] = 0; })); step('dig');
+    act('bed', () => each((i) => { t.lN[i] = 2; t.lM[i * L] = CF.M_SAND; t.lH[i * L] = 150 * MM; t.lM[i * L + 1] = CF.M_G5; t.lH[i * L + 1] = 100 * MM; t.loose[i] = 250 * MM; })); act('plate', () => { each((i) => { t.comp[i] = 1; }); }); step('bed');
+    tc.formTool.setMode('outline'); tc.formTool.formAround(O.get(oid)); for (let i = 0; i < 900 && (tc.physJob || tc.formTool.busy || i < 60); i++) tc.simulate(1 / 30); step('boards');
+    const e = { clientX: 0, clientY: 0 }; tc.setTool('rebar'); tc.rebarTool.setMode('cage'); await (await import('/src/world/physics.js')).loadPhysics(); tc.rebarTool.down(new V(0, t.heightAt(0, 0), 0), e); for (let i = 0; i < 900 && (tc.physJob || i < 30); i++) tc.simulate(1 / 30); out.cages = O.all('cage').map((c) => c.outlineId === oid); step('cage');
+    act('pour', () => each((i) => { t.conc[i] = 250 * MM; t.cTime[i] = tc.clock; })); step('slab');
+    const top = t.heightAt(0, 0), hx = 4 * M - 150 * MM, hz = 3 * M - 150 * MM, y0 = top + 20 * MM;
+    act('dpc', () => { for (const [a, b] of [[[-4 * M, hz], [4 * M, hz]], [[-4 * M, -hz], [4 * M, -hz]], [[hx, -3 * M], [hx, 3 * M]], [[-hx, -3 * M], [-hx, 3 * M]]]) O.add({ type: 'dpc', a, b, y: top, w: 400 }); });
+    // the walls: 11 courses of blocks bonded at the corners, the openings left (a door, three windows), the lintels over them
+    const ops = [['door1', 0, 1, 1000, 2100, 0], ['pvc2', -2.2, -1, 1500, 1400, 900], ['pvc2', 2.2, -1, 1500, 1400, 900], ['pvc2', 0, 0, 1500, 1400, 900]], q90 = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
+    const place = (kind, w, hh, sill) => (kind[1] === 0 && kind[2] === 0 ? { x: hx, z: 0, yaw: Math.PI / 2, side: 'e' } : { x: kind[1] * M, z: kind[2] * hz, yaw: 0, side: kind[2] > 0 ? 's' : 'n' });
+    const holes = ops.map((o1) => ({ ...place(o1), key: o1[0], w: o1[3], h: o1[4], sill: o1[5] })); let blocks = 0; const units = [];
+    for (let r = 0; r < 11; r++) { const y = y0 + (r * 253 + 125) * MM, odd = r % 2;
+      for (const [side, sg] of [['s', 1], ['n', -1], ['e', 1], ['w', -1]]) { const alongX = side === 's' || side === 'n', full = alongX ? !odd : odd, half = ((alongX ? 4000 : 3000) - (full ? 0 : 300)) * MM; let s = -half, len = 600 * MM;
+        while (s < half - 40 * MM) { let l = Math.min(len, half - s); len = 600 * MM; const c = s + l / 2; let a = s, b = s + l; for (const h of holes) if (h.side === side) { const at = alongX ? h.x : h.z, h0 = at - h.w / 2 * MM, h1 = at + h.w / 2 * MM, yb = y0 + h.sill * MM, yt = yb + h.h * MM; if (y + 100 * MM > yb && y - 100 * MM < yt) { if (a >= h0 - 1e-6 && b <= h1 + 1e-6) { a = b = 0; break; } if (a < h0 && b > h0) b = h0; else if (a < h1 && b > h1) a = h1; } }
+          if (b - a > 60 * MM) { const k = (a + b) / 2; units.push({ type: 'unit', kind: 'block', free: true, row: r, i: 0, p: alongX ? [k, y, sg * hz] : [sg * hx, y, k], s: [b - a - 3 * MM, 250 * MM, 300 * MM], q: alongX ? [0, 0, 0, 1] : q90, bedT: 3 * MM }); blocks++; } s += l; void c; } } }
+    for (let i = 0; i < Math.ceil(blocks / 36); i++) tc.budget.buy('block'); out.pallets = O.all('stock').length; out.blocks = blocks;
+    const half = units.slice(0, units.length / 2); act('lay', () => { for (const u of half) O.add(u); }); step('half the walls'); act('lay', () => { for (const u of units.slice(units.length / 2)) O.add(u); });
+    act('lintels', () => { for (const h of holes) O.add({ type: 'unit', kind: 'lintel', lintel: true, free: true, p: [h.x, y0 + (h.sill + h.h + 60) * MM, h.z], s: [(h.w + 500) * MM, 120 * MM, 300 * MM], q: h.yaw ? q90 : [0, 0, 0, 1] }); }); step('walls');
+    const wt = y0 + 11 * 253 * MM, ring = BT.findBelt(tc, new V(-2 * M, wt, hz), null, null), br = ring?.rec || ring?.belt || ring; out.belt = br && Object.keys(br).join().slice(0, 120);
+    let bid; if (br?.mask) { act('belt', () => { bid = O.add({ ...br, id: undefined }).id; }); act('beltcage', () => { const c = BT.beltCage(O.get(bid)); O.add({ type: 'cage', beltId: bid, ...c }); }); act('beltpour', () => { const b = O.get(bid); O.update(bid, { lv: b.lv.map(() => b.H / MM), fill: 1, pourT: tc.clock, stripped: true }); }); } step('ring beam');
+    const PT = await import('/src/tools/pitchedTool.js'), H = PT.findHouse(tc, new V(0, wt, hz)); out.house = !!H; let rid; if (H) { act('plate', () => { rid = O.add({ type: 'proof', ...H, ...tc.wallTool.proof.opts(null), po: 0, done: { plate: true } }).id; }); let d = { plate: true }; for (const k of ['joists', 'ridge', 'frame', 'memb', 'battens', 'cover', 'trim']) { d = { ...d, [k]: true }; act('proof-' + k, () => O.update(rid, { done: d })); if (k === 'frame') step('rafters'); } } step('roof');
+    act('win', () => { for (const h of holes) O.add({ type: 'window', key: h.key, col: 'white', w: h.w, h: h.h, t: 300, x: h.x, y: y0 + h.sill * MM, z: h.z, yaw: h.yaw }); }); step('windows');
+    tc.levels.refresh(true); out.stars = tc.levels.stars(); out.q = out.last.q; out.money = money(); out.ready = document.getElementById('task').classList.contains('ready');
+    const t0 = performance.now(); C.check(tc, need); out.ms = Math.round(performance.now() - t0);
+    // (the mistakes: the damp course taken out, the lintels, the ring beam's cage, the slab's, the joints one over another)
+    const without = (f) => { const snap = O.toJSON(); f(); const r = C.check(tc, need); O.load(snap); return r; };
+    out.wrong = { dpc: without(() => O.all('dpc').forEach((r) => O.remove(r.id))).q.dpc, lintel: without(() => { O.all('unit').filter((u) => u.lintel).forEach((r) => O.remove(r.id)); }).q.lintel, belt: without(() => O.all('cage').filter((c) => c.beltId === bid).forEach((c) => O.remove(c.id))).q.belt, rebar: without(() => O.all('cage').filter((c) => c.outlineId === oid).forEach((c) => O.remove(c.id))).q.rebar,
+      bond: without(() => { const T = 600 * MM; for (const u of O.all('unit')) if (!u.lintel && Math.abs(u.q[1]) < 0.1) O.update(u.id, { p: [Math.round((u.p[0]) / T) * T, u.p[1], u.p[2]] }); }).q.bond };
+    await tc.saveNow(true); tc.levels.finish(); out.over = document.querySelector('.lv-screen h2')?.textContent; out.best = JSON.parse(localStorage.getItem('tc-levels')); return out;
+  });
+  if (process.env.LV_LOG) console.log('   built', JSON.stringify({ ...o, last: undefined }));
+  // opened again: the level as it was (the compaction too); then back to the free building — as it was left
+  await Promise.all([page.waitForNavigation({ timeout: 90000 }), page.evaluate(() => { setTimeout(() => location.reload(), 50); })]); await ready();
+  const again = await page.evaluate(() => { const tc = window.__tc; tc.levels.refresh(true); return { ready: document.getElementById('task').classList.contains('ready'), q: tc.levels.st?.q, money: Math.round(tc.budget.money), name: document.getElementById('task').textContent }; });
+  await page.evaluate(() => window.__tc.levels.choose()); await Promise.all([page.waitForNavigation({ timeout: 90000 }), page.click('.lv-free')]); await ready();
+  const free = await page.evaluate(() => { const tc = window.__tc; return { mine: tc.objects.all().some((q) => q.mine), units: tc.objects.all('unit').length, level: tc.objects.all('level').length, card: document.getElementById('task').hidden, money: tc.budget.on }; });
+  console.log('   level', JSON.stringify({ cards, sale, ...o, last: undefined, again, free }));
+  check('levels: the choice — three places, one open; the plot for sale: bare, on the street, a board; the free building not in it', cards.join() === '3,2,2' && !sale.mine && sale.sign && sale.sheet && sale.place === 'street' && sale.outline === 0 && o.start === 18000, JSON.stringify([cards, sale, o.start]));
+  const at = Object.fromEntries(o.steps); check('level 1: each stage done when it is done, not before; the rafters are no roof, half the walls no walls', at.bare === '000000' && at.mark === '100000' && at.dig === '100000' && at.bed === '110000' && at.cage === '110000' && at.slab === '111000' && at['half the walls'] === '111000' && at.walls === '111100' && at.rafters === '111100' && at.roof === '111110' && at.windows === '111111', JSON.stringify(o.steps));
+  check('level 1: a house built right — three stars; the foreman\'s estimate holds: $11 000–16 500 of the 18 000', o.stars.every(Boolean) && o.ready && Object.values(o.q).every((v) => v === true) && 18000 - o.money > 11000 && 18000 - o.money < 16500, JSON.stringify([o.stars, o.q, o.money, o.cost]));
+  check('level 1: a mistake is found: no damp course, no lintels, no rebar in the ring beam, none in the slab, joint over joint', Object.values(o.wrong).every((v) => v === false), JSON.stringify(o.wrong));
+  check('level 1: handed over, kept; opened again as it was; back in the free building — as it was left', !!o.over && o.best?.l1?.stars === 3 && again.ready && Object.values(again.q).every((v) => v === true) && again.money === o.money && free.mine && free.units === 0 && !free.level && free.card && !free.money, JSON.stringify([o.over, o.best, again, free]));
+  check('level 1: the plot looked over in ≤ 60 ms', o.ms <= 60, String(o.ms));
+  check('levels: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+  // in English (the owner, 2026-12-22: «сразу делай на 2 языках»): every screen of it — no Russian letter left (its own texts are not in the dictionary)
+  const E = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }, 'en-US');
+  await E.page.evaluate(() => { localStorage.setItem('tc-slot', 'l1'); setTimeout(() => location.reload(), 50); }); await E.page.waitForNavigation({ timeout: 90000 }); await E.page.waitForFunction(() => window.__tc?.ready, null, { timeout: 90000 });
+  const en = await E.page.evaluate(async () => {
+    const tc = window.__tc, l = tc.levels, left = [], seen = [], ok = { ok: true, k: 1 }, no = { ok: false, k: 0.4 }, keys = ['mark', 'earth', 'found', 'walls', 'roof', 'open'], rules = ['compact', 'rebar', 'dpc', 'bond', 'lintel', 'belt'];
+    tc.renderer.render = () => {}; const scan = (n, el) => { const t = el ? el.outerHTML : ''; seen.push([n, (el?.textContent || '').length]); const m = t.match(/[А-Яа-яЁё][^<"]*/); if (m) left.push([n, m[0].slice(0, 60)]); };
+    scan('sale', document.querySelector('.lv-buy')); document.querySelector('.lv-buy .lv-main').click(); clearTimeout(l._t); l.refresh = () => {};
+    for (let i = 0; i <= 6; i++) { l.st = { q: Object.fromEntries(rules.map((r, k) => [r, k % 2 ? false : true])) }; keys.forEach((k, n) => { l.st[k] = n < i ? ok : no; }); l.show(true); scan('panel ' + i, document.getElementById('task-panel')); scan('card ' + i, document.getElementById('task')); }
+    l.st.q = Object.fromEntries(rules.map((r) => [r, false])); l.show(false); l.finish(); scan('over', document.querySelector('.lv-screen')); l.choose(); document.querySelector('.lv-screen [data-again]')?.click(); scan('choice', document.querySelector('.lv-screen')); scan('menu', document.getElementById('open-levels'));
+    l.refuse('budget'); scan('toast', document.getElementById('toast')); l.refuse('import'); scan('toast 2', document.getElementById('toast')); return { left, empty: seen.filter((q) => !q[1]).map((q) => q[0]), n: seen.length };
+  });
+  check('levels in English: the plot for sale, the task at every stage, the hand-over, the choice, the notes — no Russian left', en.left.length === 0 && en.empty.length === 0 && en.n >= 19, JSON.stringify(en));
+  await E.browser.close();
 }
 // ---- 2aac. The aerated-block masonry's look (the owner, 2026-12-22, a reference film: «каждый блок совсем немного отличается, и эти реалистичные
 // мазки клея»): the blocks' shades spread, no two groups; the glue only where there is a joint — not on a free top, a free end, the

@@ -1282,6 +1282,7 @@ export default {
 "Слишком круто — машина туда не заедет": "Too steep — the machine cannot drive up there",
 "Слишком крутой склон поперёк — машина может опрокинуться": "The side slope is too steep — the machine could tip over",
 "Слой кровли": "Roof layer",
+"Гидроизоляция: рулон": "Damp-proof roll",
 "Слой мастики: первый проход тонкий — фактура видна; ещё 2–3 прохода по тому же месту — сплошной чёрный слой": "A coat of mastic: the first pass is thin — the texture shows; 2–3 more passes over the same place — a solid black coat",
 "Слоновая кость": "Ivory",
 "Сначала «1 · Разметка». ": "First “1 · Set out”. ",

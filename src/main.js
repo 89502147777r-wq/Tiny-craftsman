@@ -54,6 +54,7 @@ import { PoolView } from './world/poolView.js';
 import { GardenView } from './world/gardenView.js';
 import { buildBitumen } from './world/bitumen.js';
 import { Budget } from './core/budget.js';
+import { Levels } from './core/levels.js';
 import { HandTools } from './world/handTools.js';
 import { initLang, LANG } from './i18n/i18n.js';
 import { tameGlass } from './world/machines/models.js';
@@ -181,6 +182,7 @@ async function main() {
   app.backdrop = new Backdrop(app);
   app.sky = new Sky(app);   // the time of day and the weather (sky.js)
   app.budget = new Budget(app);
+  app.levels = new Levels(app);
   app.journal.onBeforeCommit = (p) => { app.machineTool.sync(); app.budget.price(p); };   // (what an action used is paid in its own entry)
   app.clock = 0;
   app.tool = 'shovel';
@@ -199,6 +201,7 @@ async function main() {
   // (what was just read is what is stored: nothing to write until something changes)
   if (restored && byParts && !app.migrated) { app.terrain.sDirty.fill(0); for (const r of [...app.journal.done, ...app.journal.undone]) SAVE.j.add(r.id); SAVE.trackT = performance.now(); }
   if (!restored) freshPlot();
+  if (!app.filmMode) app.levels.prepare(!restored);   // (a level's own plot: its place, bare)
   // (the columns moved from «Стены → Монолит» to «Фундамент»: a saved wall kind of them is masonry again)
   if (app.settings.wallKind === 'column') { app.settings.wallKind = 'block'; if (app.tool === 'wall') app.tool = 'column'; }
   if (!['form', 'cage', 'strip', 'del'].includes(app.settings.colStage)) app.settings.colStage = 'form';
@@ -206,7 +209,7 @@ async function main() {
 
   app.ui = new UI(app);
   app.gestures = new Gestures(app, canvas);
-  app.journal.onChange = () => { app.ui.refresh(); app.budget.refresh(); scheduleSave(); };
+  app.journal.onChange = () => { app.ui.refresh(); app.budget.refresh(); app.levels.changed(); scheduleSave(); };
   app.budget.mount();
   app.onShovelState = () => app.ui.refresh();
   applySettings();
@@ -309,9 +312,12 @@ async function main() {
   // (each shader built later — the rooms, a ghost, a tool — not checked: the check waits for the
   // GPU to finish compiling it, a stall each time; the soil's, the one that may fail, is in by now)
   setTimeout(() => { if (!params.has('debug') && !navigator.webdriver) renderer.debug.checkShaderErrors = false; }, 8000);
+  // (a level: its place is what is seen first — waited for behind the loading screen, not for ever)
+  if (app.levels.def && !app.filmMode) await Promise.race([app.backdrop.setting, new Promise((r) => setTimeout(r, 12000))]);
   document.getElementById('loading').classList.add('done');
   document.getElementById('ui').hidden = !!app.filmMode;
   app.ready = true;
+  if (!app.filmMode) app.levels.mount();
   app.trace('игра открыта');
   // (the last start died before it stood 30 s: say on which step — the owner tells us)
   { const L = app.lastBoot; if (L && L.stage !== 'стабильно' && !app.filmMode && !navigator.webdriver) setTimeout(() => app.ui?.toast(LANG === 'en' ? `The last start stopped at: ${L.stage} (${L.t} s)` : `Прошлый запуск оборвался на шаге: «${L.stage}» (${L.t} с${L.mem ? ', ' + L.mem + ' МБ' : ''})`), 2500); }
@@ -693,7 +699,7 @@ function buildProject(parts = false) {
     format: 'tiny-craftsman-project', version: 3, build: BUILD, stage: STAGE, savedAt: new Date().toISOString(),
     clock: app.clock, scale: MODEL_SCALE, units: 'metres (real size of the diorama)',
     tray: TRAY,
-    terrain: parts ? { rx: t.rx, rz: t.rz, cell: t.cell, sizeX: t.sizeX, sizeZ: t.sizeZ, floorY: t.floorY, soilY: TRAY.soil, seed: t.seed } : { rx: t.rx, rz: t.rz, cell: t.cell, sizeX: t.sizeX, sizeZ: t.sizeZ, floorY: t.floorY, soilY: TRAY.soil, seed: t.seed, nat: base.nat, loose: base.loose, ldep: base.ldep || t.ldep, orig: t.orig,
+    terrain: parts ? { rx: t.rx, rz: t.rz, cell: t.cell, sizeX: t.sizeX, sizeZ: t.sizeZ, floorY: t.floorY, soilY: TRAY.soil, seed: t.seed } : { rx: t.rx, rz: t.rz, cell: t.cell, sizeX: t.sizeX, sizeZ: t.sizeZ, floorY: t.floorY, soilY: TRAY.soil, seed: t.seed, nat: base.nat, loose: base.loose, ldep: base.ldep || t.ldep, orig: t.orig, comp: base.comp || t.comp,
       layers: { count: 3, n: base.lN || t.lN, h: base.lH || t.lH, m: base.lM || t.lM, materials: ['soil', 'sand', 'gravel 5-20', 'gravel 20-40'] },
       concrete: { h: base.conc || t.conc, poured: base.cTime || t.cTime, smooth: base.cSm || t.cSm, spill: base.cSpill || t.cSpill, cureSeconds: CONCRETE.cure },
       onConcrete: { h: base.top || t.top, m: base.topM || t.topM } },
@@ -732,6 +738,7 @@ function applyProject(p) {
   t.seed = p.terrain.seed;
   t.orig.set(p.terrain.orig); t.nat.set(p.terrain.nat); t.loose.set(p.terrain.loose);
   if (p.terrain.ldep && p.terrain.ldep.length === t.ldep.length) t.ldep.set(p.terrain.ldep); else t.ldep.fill(0.02);
+  if (p.terrain.comp?.length === t.comp.length) t.comp.set(p.terrain.comp); else t.comp.fill(0);   // (since 421: how well the fill is compacted)
   const L = p.terrain.layers;
   if (L && L.h.length === t.lH.length) { t.lH.set(L.h); t.lM.set(L.m); t.lN.set(L.n); } else t.layersFromLoose();   // before BUILD 17: all soil
   const C = p.terrain.concrete;
@@ -857,7 +864,7 @@ function lazySave() {
 app.scheduleSave = scheduleSave;
 let saveChain = Promise.resolve();
 // the fields of the ground saved per tile (and their values per cell)
-const TFIELDS = [['nat', 1], ['loose', 1], ['ldep', 1], ['orig', 1], ['lN', 1], ['lH', 3], ['lM', 3], ['conc', 1], ['cTime', 1], ['cSm', 1], ['cSpill', 1], ['top', 1], ['topM', 1]];   // (cSpill: concrete poured off the formwork — a spill, world/lumps.js)
+const TFIELDS = [['nat', 1], ['loose', 1], ['ldep', 1], ['orig', 1], ['lN', 1], ['lH', 3], ['lM', 3], ['conc', 1], ['cTime', 1], ['cSm', 1], ['cSpill', 1], ['top', 1], ['topM', 1], ['comp', 1]];   // (cSpill: concrete poured off the formwork — a spill, world/lumps.js)
 const STILE = 64;
 function tileOf(src, t, k) {
   const tx = k % t.stnx, tz = (k / t.stnx) | 0, x0 = tx * STILE, z0 = tz * STILE, w = Math.min(t.nx, x0 + STILE) - x0, h = Math.min(t.nz, z0 + STILE) - z0, out = { x0, z0, w, h };
@@ -895,7 +902,7 @@ function assembleParts(parts) {
     for (const [f, m] of TFIELDS) { if (!q[f]) continue; for (let z = 0; z < q.h; z++) { const i = ((q.z0 + z) * nx + q.x0) * m; arr[f].set(q[f].subarray(z * q.w * m, (z + 1) * q.w * m), i); } }   // (a field saved by an older build: none — zeros)
   }
   const p = { ...meta };
-  p.terrain = { ...T, nat: arr.nat, loose: arr.loose, ldep: arr.ldep, orig: arr.orig, layers: { count: 3, n: arr.lN, h: arr.lH, m: arr.lM, materials: ['soil', 'sand', 'gravel 5-20', 'gravel 20-40'] },
+  p.terrain = { ...T, nat: arr.nat, loose: arr.loose, ldep: arr.ldep, orig: arr.orig, comp: arr.comp, layers: { count: 3, n: arr.lN, h: arr.lH, m: arr.lM, materials: ['soil', 'sand', 'gravel 5-20', 'gravel 20-40'] },
     concrete: { h: arr.conc, poured: arr.cTime, smooth: arr.cSm, spill: arr.cSpill, cureSeconds: CONCRETE.cure }, onConcrete: { h: arr.top, m: arr.topM } };
   const ent = (id) => parts.get('p:j:' + id);
   p.journal = { nextId: meta.journal.nextId, done: meta.journal.done.map(ent).filter(Boolean), undone: meta.journal.undone.map(ent).filter(Boolean) };
@@ -954,6 +961,7 @@ app.exportObjects = async () => {
 };
 
 app.importProject = async (file) => {
+  if (app.levels.refuse('import')) return;
   // (a packed one — the bug-report export: .gz)
   let text;
   const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
@@ -968,6 +976,7 @@ app.importProject = async (file) => {
 };
 
 app.newProject = async () => {
+  if (app.levels.def) { await app.levels.goTo(app.levels.def.id, true); return; }   // (the level from its start)
   app.shovelTool.abort();
   app.shovelTool.finish();
   app.rakeTool.abort();

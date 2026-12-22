@@ -2,6 +2,21 @@
 // and a portable JSON file (typed arrays as base64) for Blender / backups.
 const DB = 'tiny-craftsman', STORE = 'projects', KEY = 'current';
 
+// The slots (the owner, 2026-12-22: levels): the free building — '' , the keys as they always were («p:…», the old single record) —
+// and a plot of its own for each level («s:<slot>:…»). One slot is open at a time (chosen before the game starts); a slot is
+// never written or cleared from another one.
+let _slot = '';
+try { _slot = localStorage.getItem('tc-slot') || ''; } catch { /* no storage: the free one */ }
+export const slot = () => _slot;
+export function chooseSlot(name) { try { if (name) localStorage.setItem('tc-slot', name); else localStorage.removeItem('tc-slot'); } catch { /* private mode */ } }
+const keyOf = (k) => (_slot ? `s:${_slot}:${k.slice(2)}` : k);   // ('p:…' → the slot's own)
+export async function clearSlot(name) {
+  if (!name) throw new Error('the free building is not cleared this way');
+  const db = await openDB();
+  await new Promise((res) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(IDBKeyRange.bound(`s:${name}:`, `s:${name}:\uffff`)); tx.oncomplete = res; tx.onerror = res; });
+  db.close();
+}
+
 function openDB() {
   return new Promise((res, rej) => {
     const r = indexedDB.open(DB, 1);
@@ -22,6 +37,7 @@ export async function saveLocal(project) {
 }
 
 export async function loadLocal() {
+  if (_slot) return null;   // (the old single record: the free building's)
   try {
     const db = await openDB();
     const v = await new Promise((res, rej) => {
@@ -38,7 +54,7 @@ export async function loadLocal() {
 
 export async function clearLocal() {
   const db = await openDB();
-  await new Promise((res) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = res; tx.onerror = res; });
+  await new Promise((res) => { const tx = db.transaction(STORE, 'readwrite'); const st = tx.objectStore(STORE); st.delete(IDBKeyRange.bound(keyOf('p:'), keyOf('p:') + '\uffff')); if (!_slot) st.delete(KEY); tx.oncomplete = res; tx.onerror = res; });
   db.close();
 }
 
@@ -51,9 +67,9 @@ export async function saveParts(puts, dels = [], dropLegacy = false) {
   const db = await db1();
   await new Promise((res, rej) => {
     const tx = db.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
-    for (const [k, v] of puts) st.put(v, k);
-    for (const k of dels) st.delete(k);
-    if (dropLegacy) st.delete(KEY);
+    for (const [k, v] of puts) st.put(v, keyOf(k));
+    for (const k of dels) st.delete(keyOf(k));
+    if (dropLegacy && !_slot) st.delete(KEY);
     tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
   });
 }
@@ -61,8 +77,8 @@ export async function loadParts() {
   try {
     const db = await db1();
     return await new Promise((res, rej) => {
-      const out = new Map(), r = db.transaction(STORE).objectStore(STORE).openCursor(IDBKeyRange.bound('p:', 'p:\uffff'));
-      r.onsuccess = () => { const c = r.result; if (c) { out.set(c.key, c.value); c.continue(); } else res(out); };
+      const out = new Map(), r = db.transaction(STORE).objectStore(STORE).openCursor(IDBKeyRange.bound(keyOf('p:'), keyOf('p:') + '\uffff')), cut = keyOf('p:').length;
+      r.onsuccess = () => { const c = r.result; if (c) { out.set('p:' + c.key.slice(cut), c.value); c.continue(); } else res(out); };
       r.onerror = () => rej(r.error);
     });
   } catch (e) {
