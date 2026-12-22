@@ -5,7 +5,7 @@ import { STOCHASTIC_GLSL, stochasticChunks } from '../render/stochastic.js';
 import { innerCorner } from './plotShape.js';
 import { seedProps } from '../tools/sitePropTool.js';
 import { LANG } from '../i18n/i18n.js';
-import { Street } from './street.js';
+import { Street, GATE } from './street.js';
 
 // Background / lighting modes:
 //   workshop – the diorama on the bench in the carpentry shop (HDRI + lamp)
@@ -168,14 +168,14 @@ export class Backdrop {
       // (the place's ground is the photo's own, laid on the ground — panoSphere; no disc of other ground over it)
       this.ground.visible = false;
       const g = this.gU; g.uTheme.value = 0; g.uOut.value.set(1e5, 1e5 + 1);
-      const U = P.sky?.material.uniforms; if (U) { U.uLow.value = 0; U.tSoil.value = app.tex.top.diff; U.uSite.value = mode === 'site' ? 1 : 0; }
+      const U = P.sky?.material.uniforms; if (U) { U.uLow.value = 0; U.tSoil.value = app.tex.top.diff; U.uSite.value = mode === 'site' ? 1 : 0; U.uGreen.value = isStreet ? 1 : 0; }
       // (the grain over the photo's far ground seen from up high: the place's own ground texture — the site's, its soil)
       if (U) {
         const cfg = PANOS[mode];
         if (cfg.ground) this._groundTex(cfg.ground).then((t) => { if (this.mode === mode) { U.tDet.value = t.diff; U.uDetTile.value = MODEL_SCALE / cfg.tile; U.uDetK.value = 1; } });
         else { U.tDet.value = app.tex.top.diff; U.uDetTile.value = 1 / SOIL_TILE; U.uDetK.value = 1; }
       }
-      { const tu = app.terrainMat?.userData?.uniforms; if (tu?.uSite) { tu.uSite.value = mode === 'site' ? 1 : 0; tu.uHalf.value.set(TRAY.innerX / 2, TRAY.innerZ / 2); } }   // (the plot's ground trodden like a site's)
+      { const tu = app.terrainMat?.userData?.uniforms; if (tu?.uSite) { tu.uSite.value = mode === 'site' ? 1 : isStreet ? 2 : 0; tu.uGate.value = GATE / MODEL_SCALE; tu.uHalf.value.set(TRAY.innerX / 2, TRAY.innerZ / 2); } }   // (the plot's ground trodden like a site's)
       seedProps(app);   // (the site furnished, once: the office, the mixer, the pallets … — the finger moves them)
     } else { const g = this.gU; g.uTheme.value = 0; g.uOut.value.set(1e5, 1e5 + 1); const tu = app.terrainMat?.userData?.uniforms; if (tu?.uSite) tu.uSite.value = 0; }   // (the berm of the photo sheet shares this material)
     // the photo sheet glued round the box
@@ -604,7 +604,7 @@ function panoSphere(map, haze, cfg, exposure) {
   const R = cfg.R / MODEL_SCALE;
   const m = new THREE.ShaderMaterial({
     // the time of day and the weather (sky.js): the light on the place, dusk, night, rain
-    uniforms: { tMap: { value: map }, uHaze: { value: haze }, uLow: { value: 0 }, uHalf: { value: new THREE.Vector2(TRAY.innerX / 2, TRAY.innerZ / 2) },
+    uniforms: { tMap: { value: map }, uHaze: { value: haze }, uLow: { value: 0 }, uGreen: { value: 0 }, uHalf: { value: new THREE.Vector2(TRAY.innerX / 2, TRAY.innerZ / 2) },
       tSoil: { value: null }, uSoilTile: { value: 1 / SOIL_TILE }, uSoilK: { value: 1.75 }, uSite: { value: 0 }, uEdge: { value: 7 / MODEL_SCALE }, uDim: { value: new THREE.Color(1, 1, 1) }, uNight: { value: 0 }, uDusk: { value: 0 }, uOver: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       tDet: { value: null }, uDetTile: { value: 1 }, uDetK: { value: 0 } },
     vertexShader: `attribute vec3 aDir; attribute float aGr; attribute float aRoom; varying vec3 vDir; varying vec3 vPos; varying float vGr; varying float vRoom;
@@ -620,7 +620,7 @@ function panoSphere(map, haze, cfg, exposure) {
       uniform vec2 uHalf; uniform sampler2D tSoil; uniform float uSoilTile; uniform float uSoilK; uniform float uSite; uniform float uEdge;
       float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y); }
-      uniform vec3 uDim; uniform float uLow; uniform float uNight; uniform float uDusk; uniform float uOver; uniform vec3 uSunDir;
+      uniform vec3 uDim; uniform float uLow; uniform float uGreen; uniform float uNight; uniform float uDusk; uniform float uOver; uniform vec3 uSunDir;
       // the inverse of three's ACES filmic (the final pass tone-maps everything)
       vec3 unACES(vec3 y) {
         const mat3 IN = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
@@ -680,6 +680,9 @@ function panoSphere(map, haze, cfg, exposure) {
         }
         // (the place round the plot in 3D: the photo's own ground under the horizon never shown — haze behind the trees)
         c = mix(c, uHaze, smoothstep(0.01, -0.03, d.y) * uLow);
+        // (the street: its trees are in leaf — the bare brown thickets low on the photo's slopes, taken in early spring, in leaf too)
+        { float gl = dot(c, vec3(0.3, 0.59, 0.11)); float br = smoothstep(-0.04, 0.12, (c.r - c.g) / (gl + 0.02)) * smoothstep(0.0, 0.1, (c.r - c.b) / (gl + 0.02)) * (1.0 - smoothstep(0.32, 0.42, d.y));
+          c = mix(c, gl * vec3(0.86, 1.1, 0.56), br * uGreen * 0.85); }
         // the sky in the photo: bright, up, bluish or white (not the trees, the buildings)
         float lum = dot(c, vec3(0.3, 0.59, 0.11));
         float sky = smoothstep(0.0, 0.1, d.y) * smoothstep(0.18, 0.45, lum / max(0.25, ${(0.6).toFixed(2)})) * smoothstep(-0.12, 0.04, c.b - c.r);

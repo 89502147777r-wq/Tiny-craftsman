@@ -118,7 +118,7 @@ function baseUniforms(tex) {
     uFloorY: { value: TRAY.floor },
     tMask: { value: null },      // R chalk, G inside outline, B design depth
     uPlot: { value: new THREE.Vector4(-0.3, -0.225, 0.6, 0.45) }, // x0, z0, sizeX, sizeZ
-    uSite: { value: 0 }, uHalf: { value: new THREE.Vector2(1, 1) },   // (a real site round it — backdrop.js: the ground trodden; the plot's half sizes)
+    uSite: { value: 0 }, uGate: { value: 0 }, uHalf: { value: new THREE.Vector2(1, 1) },   // (a real site round it — backdrop.js: the ground trodden; the plot's half sizes)
     uSoilY: { value: TRAY.soil },
     uChalk: { value: 1 },
     uLevel: { value: 0 },
@@ -182,7 +182,7 @@ const FRAG_DECL = `
         uniform float uTime;
         uniform float uLayer;
         uniform vec4 uPlot;
-        uniform float uSite; uniform vec2 uHalf;
+        uniform float uSite; uniform float uGate; uniform vec2 uHalf;
         uniform vec4 uCorner;
         uniform vec2 uCornerSign;
         varying vec4 vSoil;
@@ -373,16 +373,16 @@ export function makeTerrainMaterial(tex) {
             float damp = smoothstep(0.52, 0.78, tcFbm(q * 0.55 + 41.0));
             trod *= mix(1.0, 0.72, damp) * mix(0.92, 1.06, tcFbm(q * 6.0 + 3.0));
             // the ruts: two wheels 1,9 m apart, from the gate (the street side, +z) in, swinging a little, fading
-            float zz = uHalf.y - q.y, wob = 0.035 * sin(q.y * 2.3) + 0.02 * sin(q.y * 5.1 + 1.0);
+            float zz = uSite > 1.5 ? uHalf.y + q.y : uHalf.y - q.y, wob = 0.035 * sin(q.y * 2.3) + 0.02 * sin(q.y * 5.1 + 1.0);
             float alongR = smoothstep(uHalf.y * 1.3, 0.0, zz) * step(0.0, zz);
             float rut = 0.0;
-            for (int k = 0; k < 2; k++) { float cx = (k == 0 ? -0.091 : 0.091) + wob; rut = max(rut, 1.0 - smoothstep(0.012, 0.024, abs(q.x - cx))); }
+            for (int k = 0; k < 2; k++) { float cx = (k == 0 ? -0.091 : 0.091) + wob + (uSite > 1.5 ? uGate : 0.0); rut = max(rut, 1.0 - smoothstep(0.012, 0.024, abs(q.x - cx))); }
             trod *= 1.0 - 0.32 * rut * alongR * (0.75 + 0.5 * tcFbm(q * 14.0));
             // grass along the fence: tufts, thicker at the edge
             float edge = min(uHalf.x - abs(q.x), uHalf.y - abs(q.y));
             float gr = smoothstep(0.09, 0.0, edge + (tcFbm(q * 9.0) - 0.5) * 0.08) * smoothstep(0.35, 0.6, tcFbm(q * 22.0 + 7.0));
             trod = mix(trod, vec3(0.085, 0.12, 0.035) * (0.7 + 0.6 * tcFbm(q * 40.0)), gr * 0.85);
-            topC.rgb = mix(topC.rgb, trod, uSite);
+            topC.rgb = mix(topC.rgb, trod, min(uSite, 1.0));
           }
         }
         vec3 bw = pow(abs(wn), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);

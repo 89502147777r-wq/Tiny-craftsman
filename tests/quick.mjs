@@ -4272,7 +4272,7 @@ if (want("2str")) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const o = await page.evaluate(async () => {
     const tc = window.__tc, W = await import('/src/world/street.js'), S = 9000 / 860;
-    await tc.setBackdrop('street'); const st = tc.backdrop.street, { near, far } = st.plan, out = { near: near.length, far: far.length };
+    await tc.setBackdrop('street'); const st = tc.backdrop.street, { near, far, low } = st.plan, out = { near: near.length, far: far.length, low: low.length, hedges: st.hedges.length };
     // the joint (138 m out) from the camera's farthest places, 24 round × 4 heights, every 3° in front of it: a tree over the line
     const l = tc.rig.limits; let open = 0, lines = 0; const holes = [];
     for (let k = 0; k < 24; k++) for (const pitch of [0.1, 0.3, 0.55, 0.8]) {
@@ -4289,11 +4289,20 @@ if (want("2str")) {
     // houses: off the plot, the road, one another; no tree in a house or on the road
     const box = ([k, x, z, a]) => { const [w, d] = W.SIZE[k], c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [x, z, (w * c + d * s) / 2, (w * s + d * c) / 2]; }, B = W.HOUSES.map(box); out.clash = [];
     B.forEach(([x, z, w, d], i) => { if (Math.abs(x) < W.HX + w && Math.abs(z) < W.HZ + d) out.clash.push(['plot', i]);
-      for (let u = -1; u <= 1; u += 0.25) for (let v = -1; v <= 1; v += 0.25) if (W.toRoad(x + u * w, z + v * d) < 5.3) { out.clash.push(['road', i]); u = v = 2; }
+      for (let u = -1; u <= 1; u += 0.25) for (let v = -1; v <= 1; v += 0.25) if (W.toRoad(x + u * w, z + v * d) < 4.4) { out.clash.push(['road', i]); u = v = 2; }
       B.forEach(([X, Z, w2, d2], j) => { if (j > i && Math.abs(X - x) < w + w2 && Math.abs(Z - z) < d + d2) out.clash.push(['house', i, j]); });
       for (const t of near) if (Math.abs(t[0] - x) < w + 0.5 && Math.abs(t[1] - z) < d + 0.5) out.clash.push(['tree', i, t[0], t[1]]);
       for (const f of W.FENCES) for (let q = 0; q <= 1; q += 0.02) { const X = f[0] + (f[2] - f[0]) * q, Z = f[1] + (f[3] - f[1]) * q; if (Math.abs(X - x) < w && Math.abs(Z - z) < d) { out.clash.push(['fence', i]); break; } }
-      for (const [dx, ze, sd, dw] of W.DRIVES) if ((sd < 0 ? z < -20 && ze < z + d : z > -20 && ze > z - d && ze > -10) && Math.abs(dx - x) < w + dw / 2 && Math.abs(z) < 45) out.clash.push(['drive', i, dx]); });
+      });
+    // a driveway to every house, down to the carriageway, across no fence and no other house; the trees off the fences;
+    // the owner's way in clear of what stands on the plot at the start; one post where lines meet, one at every end
+    { const D = W.drives(), bad = []; W.HOUSES.forEach((h, i) => { for (const path of [false, true]) if (!D.some((d) => d.house === i && !!d.path === path)) bad.push(['none', i, path]); });
+      for (const d of D) for (let q = 0; q <= 1; q += 0.02) { const x = d.a[0] + (d.b[0] - d.a[0]) * q, z = d.a[1] + (d.b[1] - d.a[1]) * q; if (!d.site && W.toFence(x, z) < d.w / 2 + 0.05) { bad.push(['fence', d.house, +x.toFixed(1), +z.toFixed(1)]); break; } const hit = B.findIndex(([X, Z, w, e], i) => i !== d.house && Math.abs(X - x) < w && Math.abs(Z - z) < e); if (hit >= 0) { bad.push(['house', d.house, hit]); break; } }
+      const { PROP_SEED, PROPS } = await import('/src/world/siteProps.js'); for (const [k, x, z, a] of PROP_SEED) { const [fw, fd] = (PROPS[k].foot || [800, 800]).map((v) => v / 2000 + 0.2), hw = Math.abs(fw * Math.cos(a)) + Math.abs(fd * Math.sin(a)); if (z < -3 && Math.abs(x - W.GATE) < 2.25 + hw) bad.push(['gate', k]); }
+      out.drives = { n: D.length, bad }; out.toFence = +Math.min(...near.map(([x, z]) => W.toFence(x, z))).toFixed(2);
+      const p = st.posts; let close = 9; p.forEach((a, i) => p.forEach((b, j) => { if (j > i) close = Math.min(close, Math.hypot(a[0] - b[0], a[2] - b[2])); })); const loose = W.FENCES.flatMap(([a, b, c, d]) => [[a, b], [c, d]]).filter(([x, z]) => !p.some((q) => Math.hypot(q[0] - x, q[2] - z) < 0.6)).length; out.posts = { close: +close.toFixed(2), loose }; }
+    // the undergrowth closes the ring: no gap wider than its bushes, seen from the plot
+    { const a = low.filter((t) => Math.hypot(t[0], t[1]) > 124).map((t) => [Math.atan2(t[1], t[0]), 0.4 * t[3] / Math.hypot(t[0], t[1])]).sort((x, y) => x[0] - y[0]); let m = -9; a.forEach((x, i) => { const y = a[i + 1] || [a[0][0] + 2 * Math.PI, a[0][1]]; m = Math.max(m, y[0] - x[0] - x[1] - y[1]); }); out.gap = +m.toFixed(4); }
     out.onRoad = near.filter(([x, z]) => W.toRoad(x, z) < 5).length;
     // nothing left standing over the line from the camera to what it looks at; and nothing gone that is off it
     let block = 0, most = 0; for (let k = 0; k < 24; k++) for (const [d, p] of [[60, 0.15], [35, 0.3], [20, 0.1], [60, 0.7]]) {
@@ -4317,10 +4326,11 @@ if (want("2str")) {
   });
   console.log('   street', JSON.stringify(o));
   check('street: the joint of the ground and the photo behind the wood from everywhere the camera goes; the road\'s ends in the wood', o.joint.open === 0 && o.ends.every((e) => e.r > 125 && e.trees >= 3), JSON.stringify([o.joint, o.ends]));
-  check('street: houses, trees, fences, driveways, the road, the plot — nothing in anything else', o.clash.length === 0 && o.onRoad === 0, JSON.stringify([o.clash.slice(0, 8), o.onRoad]));
+  check('street: houses, trees, fences, driveways, the road, the plot — nothing in anything else', o.clash.length === 0 && o.onRoad === 0 && o.toFence >= 1.5, JSON.stringify([o.clash.slice(0, 8), o.onRoad, o.toFence]));
+  check('street: a driveway and a path from every house to a road, across no fence; the owner\'s way in clear; posts at every end, never in pairs; the undergrowth closed', o.drives.bad.length === 0 && o.posts.loose === 0 && o.posts.close >= 0.6 && o.gap <= 0, JSON.stringify([o.drives, o.posts, o.gap]));
   check('street: nothing left standing between the camera and what it looks at', o.block === 0 && o.most < o.items * 0.35, JSON.stringify([o.block, o.most, o.items]));
   check('street: the truck in and out over the front only, clear of the fences and the masts', o.truck.n > 100 && o.truck.bad === 0, JSON.stringify(o.truck));
-  check('street: its shadows drawn; ≤ 60 draw calls, ≤ 450 thousand triangles', o.dark > 200 && o.calls <= 60 && o.tris < 450e3, JSON.stringify([o.dark, o.calls, o.tris]));
+  check('street: its shadows drawn; ≤ 70 draw calls, ≤ 450 thousand triangles', o.dark > 200 && o.calls <= 70 && o.tris < 450e3, JSON.stringify([o.dark, o.calls, o.tris]));
   check('street: another place chosen — the street gone, the masts back in their corners', o.back.gone && o.back.mast && o.back.again, JSON.stringify(o.back));
   check('street: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

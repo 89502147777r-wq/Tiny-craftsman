@@ -10,8 +10,7 @@
 | `assets/textures/excavated_soil_wall/` (1k) | Excavated Soil Wall | Amal Kumar | CC0 | https://polyhaven.com/a/excavated_soil_wall |
 | `assets/textures/wood_table_worn/` (1k) | Wood Table Worn | Dimitrios Savva (фото), Rico Cilliers (обработка) | CC0 | https://polyhaven.com/a/wood_table_worn |
 | `assets/textures/plywood/` (1k) — фанера (дно, отвалы) | Plywood | Rob Tuytel | CC0 | https://polyhaven.com/a/plywood |
-| `assets/textures/asphalt_04/` (цвет 512) — дорога на улице | Asphalt 04 | Sergej Majboroda (фото), Jenelle van Heerden (обработка) | CC0 | https://polyhaven.com/a/asphalt_04 |
-| `assets/textures/concrete_pavement/` (цвет 512) — тротуар, бортовой камень, съезды | Concrete Pavement | Charlotte Baglioni | CC0 | https://polyhaven.com/a/concrete_pavement |
+| `assets/textures/asphalt_04/` (цвет 512) — дорога, тротуар, съезды на улице | Asphalt 04 | Sergej Majboroda (фото), Jenelle van Heerden (обработка) | CC0 | https://polyhaven.com/a/asphalt_04 |
 | `assets/textures/leaf_cluster/` (256) — ветка листвы: снимок листьев дерева Island Tree 02 | Island Tree 02 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/island_tree_02 |
 | `assets/textures/raw_plank_wall/` (1k) — доски опалубки | Raw Plank Wall | Dimitrios Savva | CC0 | https://polyhaven.com/a/raw_plank_wall |
 | `assets/textures/hinoki_planks/` (1k) — доски опалубки плиты и ленты | Hinoki Planks | Charlotte Baglioni | CC0 | https://polyhaven.com/a/hinoki_planks |
