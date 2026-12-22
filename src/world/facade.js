@@ -129,29 +129,15 @@ export function glueBack(F, s) {
   }
   return out;
 }
-// ---- the base coat (a 500 mm tile): grey glue in the trowel's sweeps; with the mesh pressed in --
-function glueCanvas(col) {
-  const n = 512, c = canvas(n), g = c.getContext('2d'), hc = canvas(n), h = hc.getContext('2d');
-  g.fillStyle = col; g.fillRect(0, 0, n, n); h.fillStyle = '#808080'; h.fillRect(0, 0, n, n);
-  for (let i = 0; i < 60; i++) { const x = rnd() * n, y = rnd() * n, r = 30 + rnd() * 70; blob(h, n, x, y, r, rnd() < 0.5 ? 150 : 100, 0.35); blob(g, n, x, y, r, rnd() < 0.5 ? 200 : 120, 0.08); }
-  // the edges of the trowel's strokes
-  for (let i = 0; i < 40; i++) { const x = rnd() * n, y = rnd() * n, l = 60 + rnd() * 160; h.fillStyle = 'rgba(190,190,190,0.5)'; h.fillRect(x, y, 1.5, l); h.fillRect(x - n, y, 1.5, l); h.fillRect(x, y - n, 1.5, l); }
-  return { n, c, g, hc, h };
-}
-// the fresh glue: darker, wet
-export function glueTex() {
-  if (TEX.glue) return TEX.glue;
-  const { c, hc } = glueCanvas('#8f908b');
-  return (TEX.glue = { map: asTex(c), normalMap: normalOf(hc, 1.5), roughness: 0.55 });
-}
-// the base coat on a bare wall (the realist, 2026-12-13): smoothed with a trowel 270–300 wide — the marks are the pairs of its blade's edges
-// 280 apart, in arcs (R 0,6–1,5 m) slanting ±20–60°, 300–700 long, fading at their ends; none upright, none alike; a 1,5 m tile (no
-// 0,5 m repeat across a wall); fresh grey cement, darker (on the sun 135–160 sRGB, not the 200 of a white coat)
-export function glueBareTex() {
-  if (TEX.glueB) return TEX.glueB;
+// ---- the coats of glue, of wet plaster (the realist, 2026-12-13): smoothed with a trowel 270–300 wide — the marks are the pairs of its blade's
+// edges 280 apart, in arcs (R 0,6–1,5 m) slanting ±20–60°, 300–700 long, fading at their ends; none upright, none alike; a 1,5 m tile (a
+// 500 mm one repeated across a wall as rows of dark spots — 426)
+const COAT = [1500, 1500];
+function trowelCanvas(col, soft = 0.07) {
   const n = 1024, k = n / 1500, c = canvas(n), g = c.getContext('2d'), hc = canvas(n), h = hc.getContext('2d');
-  g.fillStyle = '#585955'; g.fillRect(0, 0, n, n); h.fillStyle = '#808080'; h.fillRect(0, 0, n, n);
-  for (let i = 0; i < 90; i++) { const x = rnd() * n, y = rnd() * n, r = (40 + rnd() * 120) * k * 1.5; blob(h, n, x, y, r, rnd() < 0.5 ? 150 : 105, 0.3); blob(g, n, x, y, r, rnd() < 0.5 ? 150 : 95, 0.07); }
+  g.fillStyle = col; g.fillRect(0, 0, n, n); h.fillStyle = '#808080'; h.fillRect(0, 0, n, n);
+  const lum = new THREE.Color(col), v0 = 255 * (lum.r + lum.g + lum.b) / 3;
+  for (let i = 0; i < 90; i++) { const x = rnd() * n, y = rnd() * n, r = (40 + rnd() * 120) * k * 1.5; blob(h, n, x, y, r, rnd() < 0.5 ? 150 : 105, 0.3); blob(g, n, x, y, r, rnd() < 0.5 ? Math.min(255, v0 + 62) : v0 + 7, soft); }
   for (let i = 0; i < 16; i++) {
     const R = (600 + rnd() * 900) * k, L = (300 + rnd() * 400) * k, tilt = (rnd() < 0.5 ? -1 : 1) * (20 + rnd() * 40) * Math.PI / 180, x0 = rnd() * n, y0 = rnd() * n;
     // (the arc's centre off to one side of its middle; both edges of the blade, 280 apart along its normal)
@@ -162,17 +148,29 @@ export function glueBareTex() {
       h.lineCap = 'round';
       for (let s2 = 0; s2 < 16; s2++) {
         const u0 = s2 / 16, u1 = (s2 + 1) / 16, w = Math.sin(Math.PI * (u0 + u1) / 2);
-        for (const [dr, col, lw] of [[0, `rgba(150,150,150,${0.16 * w})`, 2.6], [2.4, `rgba(112,112,112,${0.1 * w})`, 2]]) {
-          h.strokeStyle = col; h.lineWidth = lw * (0.6 + 0.4 * w); h.beginPath(); h.arc(cx, cy, R + off + dr, a0 + sweep * u0, a0 + sweep * u1); h.stroke();
+        for (const [dr, col2, lw] of [[0, `rgba(150,150,150,${0.16 * w})`, 2.6], [2.4, `rgba(112,112,112,${0.1 * w})`, 2]]) {
+          h.strokeStyle = col2; h.lineWidth = lw * (0.6 + 0.4 * w); h.beginPath(); h.arc(cx, cy, R + off + dr, a0 + sweep * u0, a0 + sweep * u1); h.stroke();
         }
       }
     }
   }
+  return { n, c, g, hc, h };
+}
+// the fresh glue: darker, wet
+export function glueTex() {
+  if (TEX.glue) return TEX.glue;
+  const { c, hc } = trowelCanvas('#8f908b');
+  return (TEX.glue = { map: asTex(c), normalMap: normalOf(hc, 1.5), roughness: 0.55 });
+}
+// the base coat on a bare wall: fresh grey cement, darker (on the sun 135–160 sRGB, not the 200 of a white coat)
+export function glueBareTex() {
+  if (TEX.glueB) return TEX.glueB;
+  const { c, hc } = trowelCanvas('#585955');
   return (TEX.glueB = { map: asTex(c), normalMap: normalOf(hc, 1.2), roughness: 0.5 });
 }
-function strands(ctx, n, col, w, jitter) {
-  const st = n / 100;
-  for (let k = 0; k < 100; k++) for (const dir of [0, 1]) {
+function strands(ctx, n, col, w, jitter, N = 100) {
+  const st = n / N;
+  for (let k = 0; k < N; k++) for (const dir of [0, 1]) {
     const p = k * st + (rnd() - 0.5) * jitter;
     ctx.strokeStyle = col(); ctx.lineWidth = w; ctx.beginPath();
     if (dir) { ctx.moveTo(p, 0); ctx.lineTo(p + (rnd() - 0.5) * jitter, n); } else { ctx.moveTo(0, p); ctx.lineTo(n, p + (rnd() - 0.5) * jitter); }
@@ -182,9 +180,9 @@ function strands(ctx, n, col, w, jitter) {
 // the mesh pressed into the glue and smoothed over: it shows through faintly
 export function meshTex() {
   if (TEX.mesh) return TEX.mesh;
-  const { n, c, g, hc, h } = glueCanvas('#a9aaa4');
-  strands(g, n, () => `rgba(200,130,80,${0.07 + rnd() * 0.05})`, 1.1, 1);
-  strands(h, n, () => 'rgba(150,150,150,0.5)', 1, 1);
+  const { n, c, g, hc, h } = trowelCanvas('#a9aaa4');
+  strands(g, n, () => `rgba(200,130,80,${0.07 + rnd() * 0.05})`, 0.8, 0.6, 300);
+  strands(h, n, () => 'rgba(150,150,150,0.4)', 0.8, 0.6, 300);
   return (TEX.mesh = { map: asTex(c), normalMap: normalOf(hc, 1.5), roughness: 0.95 });
 }
 // the loose mesh (rolled out, not pressed in yet): orange strands, see-through
@@ -205,7 +203,7 @@ export function looseMeshTex() {
 // a smooth wet coat of the plaster (before the float): the colour, the trowel's sweeps
 export function wetTex(colour) {
   const key = 'wet' + colour; if (TEX[key]) return TEX[key];
-  const { c, g, hc } = glueCanvas(PLASTER_COLOURS[colour][1]);
+  const { c, hc } = trowelCanvas(PLASTER_COLOURS[colour][1], 0.05);
   return (TEX[key] = { map: asTex(c), normalMap: normalOf(hc, 1.2), roughness: 0.5 });
 }
 
@@ -240,10 +238,11 @@ export function plasterTex(kind, colour) {
   const hc = plasterHeight(kind), n = hc.width, c = canvas(n), g = c.getContext('2d'), col = PLASTER_COLOURS[colour][1];
   g.fillStyle = col; g.fillRect(0, 0, n, n);
   // the colour follows the relief a little (the hollows hold the dust, the tops catch the light)
-  g.globalAlpha = kind === 'bark' ? 0.28 : 0.2; g.globalCompositeOperation = 'multiply'; g.drawImage(hc, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  g.globalAlpha = kind === 'bark' ? 0.11 : 0.2;   // (a groove is the same mortar in its own shade: 25–50 darker on the sun, 10–20 in the shade — black, it read as fur: the realist, 426)
+  g.globalCompositeOperation = 'multiply'; g.drawImage(hc, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   for (let i = 0; i < 4000; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)'; g.fillRect(rnd() * n, rnd() * n, 1.2, 1.2); }
-  bake(c, hc, kind === 'bark' ? 0.9 : 1.1, 0.35);
-  return (TEX[key] = { map: asTex(c), normalMap: normalOf(hc, kind === 'bark' ? 10 : 8), roughness: 0.97 });
+  bake(c, hc, kind === 'bark' ? 0.35 : 1.1, kind === 'bark' ? 0.14 : 0.35);
+  return (TEX[key] = { map: asTex(c), normalMap: normalOf(hc, kind === 'bark' ? 4.5 : 8), roughness: 0.97 });
 }
 
 // ---- the panels (a 1 m tile) ----------------------------------------------------------------
@@ -441,7 +440,7 @@ export function facadeMat(f) {
   const t = f.kind === 'eps' ? epsTex() : f.kind === 'mesh' ? meshTex() : f.kind === 'plaster' ? plasterTex(f.tex, f.col) : panelTex(f.key);
   return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughness: t.roughness, metalness: 0 });
 }
-export const tileOf = (f) => (f.kind === 'eps' ? [1000, 500] : f.kind === 'panel' ? [1000, 1000] : [500, 500]);
+export const tileOf = (f) => (f.kind === 'eps' ? [1000, 500] : f.kind === 'panel' ? [1000, 1000] : f.kind === 'mesh' ? COAT : [500, 500]);
 
 // ---- the faces: the outside of each line of wall ----------------------------------------------
 // A face: the outer plane of a line of masonry (its units' far side, away from the middle of
@@ -652,8 +651,10 @@ export function facadeFaces(objects) {
         const near = sg > 0 ? c - h > P - MM(30) && c - h < P + MM(150) : c + h < P + MM(30) && c + h > P - MM(150);
         return near && a + ha > b0 + MM(50) && a - ha < b1 - MM(50) && Math.min(b.top, y1) - Math.max(b.bot, y0) > Math.min(MM(100), (b.top - b.bot) * 0.6);
       });
-      const cover = front.reduce((sum, b) => sum + Math.min(b.top, y1) - Math.max(b.bot, y0), 0);
-      if (front.length >= 3 && cover > (y1 - y0) * 0.5) continue;
+      // (by the area it hides — a wall going across one end of it, 300 of its 4300 wide, hid nothing but took the face away: the wall in the
+      // corner of an L-shaped house had no windows for the facade, no reveals, no sills — 426)
+      const cover = front.reduce((sum, b) => { const a = b.x * L.ux + b.z * L.uz, ha = across(b, L.ux, L.uz); return sum + (Math.min(b.top, y1) - Math.max(b.bot, y0)) * (Math.min(a + ha, b1) - Math.max(a - ha, b0)); }, 0);
+      if (front.length >= 3 && cover > (y1 - y0) * (b1 - b0) * 0.5) continue;
       // a tier standing out under it: the wall's facade starts on a starter track over it
       const ledge = big.some((o) => o !== T && o.f > T.f + MM(10) && Math.max(...o.us.map((u) => u.top)) <= y0 + MM(30));
       // (the openings in this face: masonry each side of them in it — a gap between the end of the
@@ -778,7 +779,7 @@ export function facadeFaces(objects) {
   }
   const orig = faces.map((F) => [F.a0, F.a1]);
   faces.forEach((F, fi) => {
-    const best = [null, null];
+    const best = [null, null], all = [[], []];
     if (F.ceil) return;
     faces.forEach((G, gi) => {
       if (F === G || G.ceil) return;
@@ -790,18 +791,24 @@ export function facadeFaces(objects) {
       // a wall's end pulled 280 mm out to a pier or a reveal near it)
       const own = F.coatOnly || G.coatOnly, tol = (h) => (own ? MM(70) : 2 * h + MM(80));
       if (Math.min(Math.abs(bF - g0), Math.abs(bF - g1)) > tol(F.hw)) return;   // (F's plane at an end of G)
-      if (Math.min(G.y1, F.y1) - Math.max(G.y0, F.y0) < (F.overOpen != null ? MM(50) : (F.y1 - F.y0) * 0.5)) return;   // (the face over a recess: the walls go up over the slab's edge only later — the belt)
+      const both = Math.min(G.y1, F.y1) - Math.max(G.y0, F.y0), part = both < (F.overOpen != null ? MM(50) : (F.y1 - F.y0) * 0.5);   // (the face over a recess: the walls go up over the slab's edge only later — the belt)
+      if (both < MM(50)) return;
       const out = G.sg * k;   // (G faces along +u of F: F's far end)
       const e = out > 0 ? 1 : 0, d = Math.abs(aG - (e ? f1 : f0));
-      if (d < tol(G.hw) && (!best[e] || d < best[e].d)) best[e] = { d, aG, G, bF };
+      // (a wall's neighbour is a wall, a slab's edge's — a slab's edge, when both end at the corner: the edges of two floors are one face, its box
+      // over the storey between them — taken for the neighbour, it left the ends of the wall's boards bare of plaster on every other row — 426)
+      const rank = d + (!!G.coatOnly !== !!F.coatOnly ? MM(5) : 0);
+      if (d < tol(G.hw)) { all[e].push({ aG, G, bF }); if (!part && (!best[e] || rank < best[e].rank)) best[e] = { d, rank, aG, G, bF }; }
     });
+    // (the others at the same corner — a wall two storeys high in one plane has a face of each floor round it: the ends of all their boards)
+    const more = (e) => all[e].filter((q) => q.G !== best[e].G && Math.abs(q.aG - best[e].aG) < MM(5)).map((q) => ({ G: q.G, aF: q.bF }));
     const wrap = Math.abs(F.ux) >= Math.abs(F.uz);
     // (cn: the face round the corner, and where this one's plane is along it)
     // (a wall's end round to a recess's cheek whose plane is behind the end's own edge — a column at the front standing proud of the wall
     // into the recess: the end keeps its edge (the column's corner), its boards run on past it only to the cheek's insulation's face)
     const keep = (e) => F.cheek === 'end' && best[e].G.cheek === true && (e ? best[e].aG < orig[fi][1] - MM(5) : best[e].aG > orig[fi][0] + MM(5));
-    if (best[1]) { const k = keep(1), d = k ? orig[fi][1] - best[1].aG : 0; F.a1 = k ? orig[fi][1] : best[1].aG; F.wrap1 = wrap; F.cn1 = { G: best[1].G, aF: best[1].bF, run: Math.max(0, OFF.eps - d) }; }
-    if (best[0]) { const k = keep(0), d = k ? best[0].aG - orig[fi][0] : 0; F.a0 = k ? orig[fi][0] : best[0].aG; F.wrap0 = wrap; F.cn0 = { G: best[0].G, aF: best[0].bF, run: Math.max(0, OFF.eps - d) }; }
+    if (best[1]) { const k = keep(1), d = k ? orig[fi][1] - best[1].aG : 0; F.a1 = k ? orig[fi][1] : best[1].aG; F.wrap1 = wrap; F.cn1 = { G: best[1].G, aF: best[1].bF, run: Math.max(0, OFF.eps - d), more: more(1) }; }
+    if (best[0]) { const k = keep(0), d = k ? best[0].aG - orig[fi][0] : 0; F.a0 = k ? orig[fi][0] : best[0].aG; F.wrap0 = wrap; F.cn0 = { G: best[0].G, aF: best[0].bF, run: Math.max(0, OFF.eps - d), more: more(0) }; }
   });
   // the rows of the boards from one line for the faces that meet round corners (the lowest foot of them — the starter track): their
   // joints meet at the corners, the boards round them in turn by the row (the realist: 14 mm steps between a wall's rows and its end's)
@@ -842,7 +849,7 @@ export function facadeFaces(objects) {
         const q = pts.map(([x, y, z]) => [x * F.ux + z * F.uz, y, x * F.nx + z * F.nz]);
         if (q.some(([, , c]) => Math.abs(c - F.P) > MM(80))) continue;
         q.sort((p, o) => p[0] - o[0]);
-        const topAt = (a) => { for (let i = 1; i < q.length; i++) if (a <= q[i][0]) { const t = (a - q[i - 1][0]) / Math.max(1e-9, q[i][0] - q[i - 1][0]); return q[i - 1][1] + (q[i][1] - q[i - 1][1]) * Math.max(0, Math.min(1, t)); } return q.at(-1)[1]; };
+        const topAt = (a) => { for (let i = 1; i < q.length; i++) if (a <= q[i][0]) { const t = (a - q[i - 1][0]) / Math.max(1e-9, q[i][0] - q[i - 1][0]); return q[i - 1][1] + (q[i][1] - q[i - 1][1]) * Math.max(i === 1 ? -Infinity : 0, Math.min(1, t)); } const u = q.at(-1), v = q.at(-2); return u[1] + (v ? (u[1] - v[1]) * (a - u[0]) / Math.max(1e-9, u[0] - v[0]) : 0); };   // (past its ends: the slope goes on — the insulation's run-on round the corner is cut under the eaves too)
         const Y = Math.max(...q.map((p) => p[1]));
         if (Y <= F.y1) continue;
         F.y1 = Y;
@@ -871,16 +878,19 @@ export function facadeFaces(objects) {
 // the recess's floor, the ground, a blind area) + 300 — a recess's cheeks + 325 (the tray's grating); a slab's edge on piles — all of it.
 // The free top of a slab's edge (nothing of the walls over its insulation): a drip flashing over it — F.flash [[a0, a1, corner0, corner1]]
 function splashAndCaps(objects, faces) {
+  const isOut = houseOutside({ objects });
   const slabs = objects.all('belt').filter((b) => b.fill > 0.3 && !b.lform && b.kind !== 'upstand');
   const level = (x, z, below) => { let h = GROUND.at ? GROUND.at(x, z) ?? -Infinity : -Infinity; for (const b of slabs) { const t = b.top + b.H; if (t <= below && t > h && beltContains(b, x, z)) h = t; } return h; };
   for (const F of faces) {
     if (F.ceil || F.overOpen) continue;
     if (F.ledge) { F.xps = F.y1; continue; }
-    let fl = -Infinity;
+    // (a wall that goes on into the house: what splashes it is out of doors — not the floor of the room on its other half, 426)
+    let fl = -Infinity, fo = -Infinity, any = false;
     for (const f of [0.15, 0.5, 0.85]) for (const d of [MM(300), MM(600), MM(1000)]) {
-      const a = F.a0 + (F.a1 - F.a0) * f, c = F.P + F.sg * d, x = F.ux * a + F.nx * c, z = F.uz * a + F.nz * c;
-      fl = Math.max(fl, level(x, z, F.y0 + MM(150)));
+      const a = F.a0 + (F.a1 - F.a0) * f, c = F.P + F.sg * d, x = F.ux * a + F.nx * c, z = F.uz * a + F.nz * c, h = level(x, z, F.y0 + MM(150));
+      fl = Math.max(fl, h); if (isOut && isOut(x, z) === true) { any = true; fo = Math.max(fo, h); }
     }
+    if (any) fl = fo;
     const top = fl + (F.cheek ? MM(325) : MM(300));
     if (Number.isFinite(top) && top > F.y0 + MM(50)) F.xps = Math.min(F.y1, top);
   }
@@ -890,8 +900,10 @@ function splashAndCaps(objects, faces) {
   // the rows above it one line and the boards round it in turn (379); a slab's edge on piles keeps its own)
   { const par = faces.map((_, i) => i), root = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, ix = new Map(faces.map((F, i) => [F, i]));
     faces.forEach((F, i) => { for (const c of [F.cn0, F.cn1, F.nb && { G: F.nb }]) if (c && ix.has(c.G) && !F.ledge && !c.G.ledge) par[root(i)] = root(ix.get(c.G)); });
-    const top = new Map(); faces.forEach((F, i) => { if (F.xps != null && !F.ledge) top.set(root(i), Math.max(top.get(root(i)) ?? -Infinity, F.xps)); });
-    faces.forEach((F, i) => { const t = top.get(root(i)); if (t != null && !F.ledge && !F.ceil && F.overOpen == null && t > F.y0 + MM(50)) F.xps = Math.min(F.y1, t); }); }
+    // (of those that start at one level: a balcony's zone on the first floor is not the ground floor's — through the corners it went down the
+    // whole of it, a house green to the slab, 426)
+    const top = new Map(); faces.forEach((F, i) => { if (F.xps != null && !F.ledge) (top.get(root(i)) || top.set(root(i), []).get(root(i))).push([F.y0, F.xps]); });
+    faces.forEach((F, i) => { const t = (top.get(root(i)) || []).reduce((m, [y, v]) => (Math.abs(y - F.y0) < MM(600) ? Math.max(m, v) : m), -Infinity); if (!F.ledge && !F.ceil && F.overOpen == null && t > F.y0 + MM(50)) F.xps = Math.min(F.y1, t); }); }
   for (const F of faces) {
     if (!F.ledge) continue;
     let free = [[F.a0 - (F.cn0 ? OFF.fin : 0), F.a1 + (F.cn1 ? OFF.fin : 0)]];
@@ -905,7 +917,7 @@ function splashAndCaps(objects, faces) {
   // (the realist, 2026-12-15) the free top of a face of its own outside — a pier's, a wall end's, a slab's edge with nothing over it: no
   // masonry, slab or beam on it (just behind its face, 40 over), no face of the walls going on up in its plane — a drip flashing over it too;
   // its boards stop flush with the masonry's top (the rows to F.y1). Mitred where the face round the corner has one as well
-  const isOut = houseOutside({ objects }), boxes = unitBoxes({ objects }).filter((b) => b.u.kind !== 'prop'), belts = objects.all('belt').filter((b) => b.fill > 0.3);
+  const boxes = unitBoxes({ objects }).filter((b) => b.u.kind !== 'prop'), belts = objects.all('belt').filter((b) => b.fill > 0.3);
   const solid = (x, y, z) => boxes.some((q) => y > q.bot - (q.u.bedT ?? 0) && y < q.top && Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) < q.hl && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) < q.hw) || belts.some((b) => y >= b.top && y <= b.top + b.H && beltContains(b, x, z));
   const at = (F, a, c) => [F.ux * a + F.nx * c, F.uz * a + F.nz * c];
   for (const F of faces) {
@@ -993,12 +1005,13 @@ export function cutPiece(F, r, off) {
   // masonry (a corner) run on by their own thickness: over the edges of the next walls' boards)
   // (a wall's face too — its rectangle is the box round its masonry: a wall stepping down at its end (the house's wall over the annex, 3529
   // there, 4541 by it) had its boards up in the air over the low part, the run-on round the corner in turn into nothing — 2026-12-16; the
-  // gable over the masonry (no units) kept: a band from the masonry's top up)
+  // gable over the masonry (no units) kept: a band from the masonry's top up; over a ring beam it is the beam's band that goes up it — 426:
+  // cut to the band, the gable of a house with a ring beam took no boards at all)
   const plain = !F.coatOnly && !F.frame && !F.cheek && F.overOpen == null && !F.ceil && !F.M && F.region?.length;
   if ((F.coatOnly || plain) && F.region?.length) {
     // (a wall's masonry ending within 300 of its face's end: on to the end — the corner's plane — and its run-on)
     const R = F.region.map((g) => plain ? [g[0] - F.a0 < MM(300) ? F.a0 - off : g[0] - (g.e0 ? off : 0), g[1] - MM(1), F.a1 - g[2] < MM(300) ? F.a1 + off : g[2] + (g.e1 ? off : 0), g[3] + MM(1)] : [g[0] - (g.e0 ? off : 0), g[1], g[2] + (g.e1 ? off : 0), g[3]]);
-    if (plain && F.topAt) { const top = Math.max(...F.region.map((g) => g[3])); R.push([F.a0 - off, top - MM(1), F.a1 + off, Infinity]); }
+    if (F.topAt) { const top = Math.max(...F.region.map((g) => g[3])); R.push([F.a0 - off, top - MM(1), F.a1 + off, Infinity]); }
     out = out.flatMap((p) => R.map((g) => clip(p, g)).filter(Boolean));
   }
   // (the corner's foot under the other face's start: a cheek starts 25 over the floor, its end at the masonry's foot — in the row where the
@@ -1121,7 +1134,10 @@ export function epsRows(F) {
 // it as laid and the joints of the one over it as they would be laid (that one's end is then laid off these): bottom up, kept per face
 const _bands = new WeakMap();
 // (round to a reveal's 30 mm board (F.cnX.G.isRev): on over its end in every row by its 30 — the realist, 2026-12-15)
-function bandEnds(F, k) { const end = (e) => { const cn = e ? F.cn1 : F.cn0; return cn?.G.isRev ? MM(30) : cn?.G.revCut ? 0 : runOn(F, e, k) ? cn.run ?? OFF.eps : 0; }; return [F.a0 - end(0), F.a1 + end(1)]; }
+// (a gable's rows over the top of the wall round the corner: no board of that wall to meet — every row runs on by its thickness; every other
+// one stopped flush, a stepped gap under the eaves, 426)
+const overNb = (F, cn, k) => !!F.topAt && !!cn && (F.base ?? F.y0) + k * MM(FACADE.epsW) + MM(1) > Math.max(cn.G.y1, ...(cn.more || []).map((q) => q.G.y1));
+function bandEnds(F, k) { const end = (e) => { const cn = e ? F.cn1 : F.cn0; return cn?.G.isRev ? MM(30) : cn?.G.revCut ? 0 : overNb(F, cn, k) || runOn(F, e, k) ? cn.run ?? OFF.eps : 0; }; return [F.a0 - end(0), F.a1 + end(1)]; }
 // a row of XPS (1200 × 600): its joints as far as can be off those of the row over it (the realist: ≥ 200) — the first board's length
 // tried every 50 mm; its ends round the corners by the row's band as the EPS's
 function xpsRow(F, row) {
@@ -1301,10 +1317,13 @@ export function cornerEnds(F, recFor) {
   if (!recFor) return out;
   for (const e of [0, 1]) {
     const cn = e ? F.cn1 : F.cn0; if (!cn) continue;
-    const end = e ? F.a1 : F.a0, G = cn.G, gEnd = Math.abs(G.a0 - cn.aF) < Math.abs(G.a1 - cn.aF) ? G.a0 : G.a1, hiG = gEnd === G.a1;
-    for (const r of recFor(G)?.eps || []) for (const q of cutPiece(G, r, OFF.eps)) {
-      if ((hiG ? q[2] - gEnd : gEnd - q[0]) < OFF.eps * 0.5) continue;
-      out.push(e ? [end, q[1], end + OFF.eps, q[3]] : [end - OFF.eps, q[1], end, q[3]]);
+    const end = e ? F.a1 : F.a0;
+    for (const { G, aF } of [cn, ...(cn.more || [])]) {
+      const gEnd = Math.abs(G.a0 - aF) < Math.abs(G.a1 - aF) ? G.a0 : G.a1, hiG = gEnd === G.a1;
+      for (const r of recFor(G)?.eps || []) for (const q of cutPiece(G, r, OFF.eps)) {
+        if ((hiG ? q[2] - gEnd : gEnd - q[0]) < OFF.eps * 0.5) continue;
+        out.push(e ? [end, q[1], end + OFF.eps, q[3]] : [end - OFF.eps, q[1], end, q[3]]);
+      }
     }
   }
   return out;
@@ -1366,9 +1385,17 @@ function board(geo, F, rects, off0, off1, tile, o = [0, 0]) {
 }
 // XPS: a plate 600 high four (¼ and ¾ each way: ~5,5 a m²), a strip under 400 two (¼, ¾ along), ≥ 50 off its edges, ≥ 100 off the
 // masonry's ends (the realist 380)
+// (a board's pieces that lie on each other — cut by the masonry's bands — are one board: each band's strip got a middle and joints of its own,
+// three times the dowels — the realist, 426)
+function wholePieces(P) {
+  const out = P.map((q) => q.slice(0, 4)), e = MM(3), eq = (a, b) => Math.abs(a - b) < e;
+  for (let go = true; go;) { go = false; for (let i = 0; i < out.length && !go; i++) for (let j = 0; j < out.length; j++) { if (i === j) continue; const p = out[i], q = out[j];
+    if ((eq(p[0], q[0]) && eq(p[2], q[2]) && q[1] >= p[1] - e && q[1] <= p[3] + e) || (eq(p[1], q[1]) && eq(p[3], q[3]) && q[0] >= p[0] - e && q[0] <= p[2] + e)) { out[i] = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]; out.splice(j, 1); go = true; break; } } }
+  return out;
+}
 function xpsDowels(F, s) {
   const out = [], lo = F.a0 + MM(100), hi = F.a1 - MM(100);
-  for (const q of cutPiece(F, s, OFF.eps)) {
+  for (const q of wholePieces(cutPiece(F, s, OFF.eps))) {
     const w = q[2] - q[0], h = q[3] - q[1], xs = w >= MM(450) ? [q[0] + w / 4, q[0] + 3 * w / 4] : [(q[0] + q[2]) / 2], ys = h >= MM(400) ? [q[1] + h / 4, q[1] + 3 * h / 4] : [(q[1] + q[3]) / 2], mine = [];   // (≥ 200 between the plates of a board — the realist)
     for (let a of xs) for (const y of ys) {
       a = Math.min(hi, Math.max(lo, a));
@@ -1501,14 +1528,14 @@ function ownDowels(F, s) {
   return out;
 }
 export function epsDowels(F, s) {
-  if (F.coatOnly) return ownDowels(F, s);
+  if (F.coatOnly && !F.topAt) return ownDowels(F, s);
   if (isXps(F, s)) return xpsDowels(F, s);
   // (a «T» as on a site (the realist, 379): a plate on each joint where a board's end meets the row line — it holds two or three boards —
   // and one in the board's middle: ~6 a m²; within a metre of a corner three across its middle: ~9; all ≥ 100 off the masonry's edges and the
   // openings, ≥ 50 off a piece's cut edge)
-  const out = [], P = cutPiece(F, s, OFF.eps), m = MM(100), lo = F.a0 + m, hi = F.a1 - m, M1 = MM(1000);
+  const out = [], P = wholePieces(cutPiece(F, s, OFF.eps)), m = MM(100), lo = F.a0 + m, hi = F.a1 - m, M1 = MM(1000);
   const nearHole = (a, y, r) => F.holes.some((hh) => a > hh[0] - r && a < hh[2] + r && y > hh[1] - r && y < hh[3] + r);
-  const ok = (a, y) => a >= lo - 1e-9 && a <= hi + 1e-9 && y >= F.y0 + m - 1e-9 && y <= F.y1 - m + 1e-9 && !(F.topAt && y > F.topAt(a) - MM(40));
+  const ok = (a, y) => a >= lo - 1e-9 && a <= hi + 1e-9 && y >= F.y0 + m - 1e-9 && (F.topAt ? y <= F.topAt(a) - m : y <= F.y1 - m + 1e-9);   // (a gable: up to its slopes, not to the beam under it — no dowel was seen over that, 426)
   for (const q of P) {
     const w = q[2] - q[0], h = q[3] - q[1], my = (q[1] + q[3]) / 2, corner = F.ceil || (F.cn0 && q[0] < F.a0 + M1) || (F.cn1 && q[2] > F.a1 - M1);   // (a ceiling: as by a corner, ≥ 6 a m² — the realist)
     const mid = corner && w >= MM(600) ? [[q[0] + w / 6, my], [q[0] + w / 2, my], [q[0] + 5 * w / 6, my]] : [[(q[0] + q[2]) / 2, my]];
@@ -1543,6 +1570,7 @@ export function buildFacade(F, rec, live, recG = null) {
     inner.matrixAutoUpdate = false; inner.matrix.copy(M); outer.add(inner); return outer; }
   const group = new THREE.Group();
   // (an area being laid: its pieces so far / to go, as if they were on)
+  if (live?.with) rec = { ...rec, ...live.with };
   if (live?.extra?.length) rec = { ...rec, [live.layer]: [...(rec[live.layer] || []), ...live.extra] };
   if (live?.area) {
     const ga = new Geo(), r = live.area, o = (live.layer === 'eps' || live.layer === 'mw' ? OFF.eps : live.layer === 'vp' ? OFF.vent : OFF.pan) + MM(4);
@@ -1559,6 +1587,7 @@ export function buildFacade(F, rec, live, recG = null) {
     if (live.layer === 'pan' && live.slot) ghost = { kind: 'pan', slot: live.slot, ok: live.ok, key: live.key };
     if ((live.layer === 'mw' || live.layer === 'vp') && live.slot) ghost = { kind: live.layer, slot: live.slot, ok: live.ok, key: live.key };
     if (live.layer === 'mesh' && live.rect) mesh.push(live.rect);
+    if (live.layer === 'mesh') for (const q of live.rolls || []) mesh.push(q.rect);
     const add = (set) => { for (const k of live.cells || []) set.add(k); };
     if (live.layer === 'glue') add(glue);
     if (live.layer === 'emb') add(emb);
@@ -1567,11 +1596,14 @@ export function buildFacade(F, rec, live, recG = null) {
   }
   // the insulation: the boards, the dowels (until the glue covers them)
   const ge = new Geo(), gx = new Geo(), gd = [];
-  for (const s of eps) {
+  const come = live?.come || [], bare = rec.nd ?? Infinity, near = (a, y) => gdA.some(([p, r]) => Math.hypot(p - a, r - y) < MM(150)), gdA = [];   // (nd: the crew's boards from this one on — glued, their dowels not in yet; come: [slot, how far it is off the wall yet])
+  for (const [s, d] of come) board(isXps(F, s) ? gx : ge, F, cutPiece(F, s, OFF.eps), d, OFF.eps + d, isXps(F, s) ? [FACADE.xpsL, FACADE.xpsW] : [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0], s[1]] : [s[2], s[1]]);
+  for (const [n, s] of eps.entries()) {
     const X = isXps(F, s);
     board(X ? gx : ge, F, cutPiece(F, s, OFF.eps), 0, OFF.eps, X ? [FACADE.xpsL, FACADE.xpsW] : [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0], s[1]] : [s[2], s[1]]);
     for (const [q, d] of deepOf(F, cutPiece(F, s, OFF.eps))) board(ge, F, [q], -d, 0, [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0] + MM(250), s[1] + MM(250)] : [s[2] - MM(250), s[1] + MM(250)]);   // (the first layer, its joints off the second's)
-    for (const [a, y] of epsDowels(F, s)) {
+    if (n < bare || (live?.layer === 'dow' && n - bare < live.dow * (eps.length - bare))) for (const [a, y] of epsDowels(F, s)) {
+      if (near(a, y)) continue; gdA.push([a, y]);   // (≥ 150 between the plates all over the face)
       if (glue.has(ck(Math.floor(a / CELL), Math.floor(y / CELL)))) continue;
       if (!rec._piece) gd.push(W(F, a, y, OFF.eps + MM(0.5)));   // (the plate flush with the board: 1 mm proud, the realist)
     }
@@ -1583,10 +1615,12 @@ export function buildFacade(F, rec, live, recG = null) {
   if (F.flash?.length && eps.length && !rec._piece) flashing(group, F);
   // over a plinth standing out: the starter track (цокольный профиль) the first row of
   // boards stands in — its base under them, a lip up their face, a drip over the plinth
-  if (F.ledge && eps.length && !rec._piece) {
-    const alu = mat('track', () => new THREE.MeshStandardMaterial({ color: 0xc4c8cc, metalness: 0.8, roughness: 0.35 })), yaw = Math.atan2(-F.uz, F.ux), am = (F.a0 + F.a1) / 2, L = F.a1 - F.a0;
-    for (const [y, h, o, d] of [[F.y0 + MM(1), MM(2), OFF.eps / 2, OFF.eps + MM(4)], [F.y0 + MM(15), MM(30), OFF.eps + MM(2), MM(2)], [F.y0 - MM(4), MM(8), OFF.eps + MM(5), MM(3)]]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(L, h, d), alu); m.position.set(...W(F, am, y, o)); m.rotation.y = yaw; m.castShadow = true; group.add(m);
+  // (the crew's: along the foot of a wall that stands over its foundation, put up before the first row — a gap at the doors; rec.sp)
+  if (((F.ledge && eps.length) || rec.sp) && !rec._piece) {
+    const alu = mat('track', () => new THREE.MeshStandardMaterial({ color: 0xc4c8cc, metalness: 0.8, roughness: 0.35 })), yaw = Math.atan2(-F.uz, F.ux), e2 = rec.sp ? ext(F, OFF.eps) : null;
+    const runs = rec.sp ? F.holes.filter((h) => h[1] < F.y0 + MM(30)).reduce((q, h) => minus(q, [h[0], -1e9, h[2], 1e9]), [[Math.max(e2[0], rec.sp[0]), F.y0, Math.min(e2[2], rec.sp[1]), F.y0 + MM(30)]]) : [[F.a0, 0, F.a1, 0]];
+    for (const run of runs) for (const [y, h, o, d] of [[F.y0 + MM(1), MM(2), OFF.eps / 2, OFF.eps + MM(4)], [F.y0 + MM(15), MM(30), OFF.eps + MM(2), MM(2)], [F.y0 - MM(4), MM(8), OFF.eps + MM(5), MM(3)]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(run[2] - run[0], h, d), alu); m.position.set(...W(F, (run[0] + run[2]) / 2, y, o)); m.rotation.y = yaw; m.castShadow = true; group.add(m);
     }
   }
   // a recess's ceiling, plastered: the drip bead along its outer edge, 25 in from the front's finish, its nose 9 down (PVC with mesh)
@@ -1601,7 +1635,7 @@ export function buildFacade(F, rec, live, recG = null) {
     dm.castShadow = true; group.add(dm);
   }
   // the glue; the mesh rolled out on it (loose: off the wall, sagging); pressed in
-  const gg = new Geo(); sheetD(gg, F, cellsCut(F, glue, OFF.glue), OFF.glue, F.bareOf ? [1500, 1500] : [500, 500]); add(gg.mesh(F.bareOf ? mat('glueB', () => stdMat(glueBareTex(), {}, 1)) : mat('glue', () => stdMat(glueTex(), {}, 1))));
+  const gg = new Geo(); sheetD(gg, F, cellsCut(F, glue, OFF.glue), OFF.glue, COAT); add(gg.mesh(F.bareOf ? mat('glueB', () => stdMat(glueBareTex(), {}, 1)) : mat('glue', () => stdMat(glueTex(), {}, 1))));
   const embIn = new Set([...emb].filter((k) => glue.has(k)));
   const gl = new Geo(), under = epsOn(F, rec, recG);
   // (a bare wall — the masonry, a pier, a wall's end, a slab's edge, a room's side: the mesh lies wherever the glue is, each piece in its own
@@ -1642,14 +1676,14 @@ export function buildFacade(F, rec, live, recG = null) {
   // (cut out, not blended: a blended sheet is sorted with the coats round it and drops out at some angles)
   add(gl.mesh(mat('loose', () => { const m = new THREE.MeshStandardMaterial({ map: looseMeshTex().map, alphaHash: true, roughness: 0.55, side: THREE.DoubleSide });   /* (hashed: far off the mesh is ~40 % strands over the glue, not a solid orange cloth — the realist 405) */ m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; })));
   const meshCells = new Set([...embIn].filter((k) => { const [i, j] = cij(k), a = (i + 0.5) * CELL, y = (j + 0.5) * CELL; return mesh.some((r) => inR(r, a, y)); }));
-  const gm = new Geo(); sheetD(gm, F, cellsCut(F, meshCells, OFF.emb), OFF.emb, [500, 500]); add(gm.mesh(mat('emb', () => stdMat(meshTex(), {}, 2))));
+  const gm = new Geo(); sheetD(gm, F, cellsCut(F, meshCells, OFF.emb), OFF.emb, COAT); add(gm.mesh(mat('emb', () => stdMat(meshTex(), {}, 2))));
   // the plaster: wet (smooth, the colour) → floated (its texture, the way the float went)
   // (a recess's ceiling: lit by the ground's warm bounce only — its white a shade cooler, read white not khaki, the realist 380)
   const cK = F.ceil ? 'C' : '', cX = F.ceil ? { color: new THREE.Color(1.12, 1.24, 1.62) } : {};
   for (const [variant, set] of Object.entries(pl)) {
     const [tex, col] = variant.split(':');
     const wet = new Set([...set].filter((k) => !fl.v.has(k) && !fl.h.has(k)));
-    const gw = new Geo(); sheetD(gw, F, cellsCut(F, wet, OFF.wet), OFF.wet, [500, 500]); add(gw.mesh(mat('wet' + col + cK, () => stdMat(wetTex(col), cX, 3))));
+    const gw = new Geo(); sheetD(gw, F, cellsCut(F, wet, OFF.wet), OFF.wet, COAT); add(gw.mesh(mat('wet' + col + cK, () => stdMat(wetTex(col), cX, 3))));
     for (const dir of ['v', 'h']) {
       const done = new Set([...set].filter((k) => fl[dir].has(k)));
       const gf = new Geo(); sheetD(gf, F, cellsCut(F, done, OFF.fin), OFF.fin, [500, 500], [0, 0], dir === 'h'); add(gf.mesh(mat('fin' + variant + cK, () => stdMat(plasterTex(tex, col), cX, 3))));
@@ -1761,16 +1795,41 @@ export function buildFacade(F, rec, live, recG = null) {
     let m = null, o1 = OFF.fin;
     for (const [variant, set] of Object.entries(pl)) { const [tex, col] = variant.split(':'); if ([...set].some((k) => (fl.v.has(k) || fl.h.has(k)) && ring(k))) { m = mat('fin' + variant, () => stdMat(plasterTex(tex, col), {}, 3)); break; } }
     if (!m) { const p = pan.find((q) => q[0] < h[2] + MM(150) && q[2] > h[0] - MM(150) && q[1] < h[3] + MM(150) && q[3] > h[1] - MM(150)); if (p) { m = mat('pan' + p[4], () => stdMat(panelTex(p[4]))); o1 = OFF.pan; } }
+    // (the crew's walls — rec.hd: the head has its 30 mm board as the jambs have, glued with them, coated with the wall; the sill flashing goes
+    // on after the boards, before the base coat — not last of all, over the finished plaster: the realist, 426)
+    const over = (set) => [...Array(5)].filter((_, q) => set.has(ck(Math.floor((h[0] + (h[2] - h[0]) * (q + 0.5) / 5) / CELL), Math.floor((h[3] + MM(40)) / CELL)))).length > 2, hd = rec.hd && !F.frame && eps.some((q) => q[1] < h[3] + MM(60) && q[3] > h[3] + MM(20) && q[0] < h[2] && q[2] > h[0]), H30 = MM(30), rvH = (F.rev ?? REVEAL) - MM(4);
+    if (hd && !m) {
+      const gh = new Geo(), q = [h[0], h[3] - H30, h[2], h[3]];
+      board(gh, F, [q], -rvH, OFF.eps, [FACADE.epsL, FACADE.epsW], [h[0], h[3]]); add(gh.mesh(mat('eps', () => stdMat(epsTex()))));
+      const ct = Object.entries(pl).find(([, set]) => over(set)), lay = ct ? mat('wet' + ct[0].split(':')[1] + cK, () => stdMat(wetTex(ct[0].split(':')[1]), cX, 3)) : over(meshCells) ? mat('emb', () => stdMat(meshTex(), {}, 2)) : over(glue) ? mat('glue', () => stdMat(glueTex(), {}, 1)) : null;
+      if (lay) { const gc = new Geo(); revBox(gc, F, h[0], h[2], -rvH, OFF.glue, h[3] - H30 - MM(3), h[3], 'head', MM(COAT[0]));
+        // (and the jambs with the wall: the ends of its boards by the frame were left bare under a coated wall)
+        const sd = h[5] || { lo: true, hi: true }, y1 = h[3] - H30, jt = MM(33);
+        if (sd.lo && h.rv0) revBox(gc, F, h[0], h[0] + jt, -rvH, OFF.glue, h[1], y1, 'lo', MM(COAT[0]));
+        if (sd.hi && h.rv1) revBox(gc, F, h[2] - jt, h[2], -rvH, OFF.glue, h[1], y1, 'hi', MM(COAT[0]));
+        add(gc.mesh(lay)); }
+    }
+    if (h[1] > F.y0 + MM(50) && (m || (rec.hd && !F.frame && eps.some((q) => q[1] < h[1] && q[3] > h[1] - MM(60) && q[0] < h[2] && q[2] > h[0])))) {
+      // (falling 5° out from the frame to 40 past the finish, a drip 25 down its edge, its ends turned up the jambs under the plaster)
+      const gs = new Geo(), oE = o1 + MM(40), yo = h[1] + MM(2), yi = yo + (REVEAL + oE) * Math.tan(5 * Math.PI / 180), sl = MM(25), R1 = [0.5, 0.5, 0.5, 0.5];
+      slopeUV(gs, F, h[0] - sl, h[2] + sl, -REVEAL, oE, h[1], yi, yo, MM(1000));
+      boxUV(gs, F, h[0] - sl, h[2] + sl, oE - MM(2), oE, h[1] - MM(25), h[1], R1);
+      for (const a of [h[0] - sl, h[2] + sl - MM(2)]) boxUV(gs, F, a, a + MM(2), -REVEAL, oE, h[1], yi + MM(6), R1);   // (the end caps up the jambs)
+      group.add(gs.mesh(mat('sillFlash', () => new THREE.MeshStandardMaterial({ color: 0x3b3e42, metalness: 0.45, roughness: 0.45 }))));
+    }
     if (!m) continue;
     const gr = new Geo(), t = F.revT ?? MM(15), rv = F.rev ?? REVEAL, sd = h[5] || { lo: true, hi: true }, tile = MM(500);
-    // (the texture's scale as on the face: uv in the plaster's tile, 500 mm — the realist: fractions stretched the bark into streaks)
-    const RS = [0, 0, (rv + o1) / tile, (h[3] - h[1]) / tile];
     // (at an open corner the opening runs out past the face's end: its head and sill stop at the face's end — on past it by the coats
     // only on the face that wraps the corner; the other's stop at its end — no strips in the air, no double thickness)
-    const ca0 = h[0] < F.a0 ? F.a0 - (F.wrap0 ? o1 : 0) : h[0], ca1 = h[2] > F.a1 ? F.a1 + (F.wrap1 ? o1 : 0) : h[2], tH = F.revH ?? t;
-    if (sd.lo) boxUV(gr, F, h[0], h[0] + t, -rv, o1, h[1], h[3], RS);
-    if (sd.hi) boxUV(gr, F, h[2] - t, h[2], -rv, o1, h[1], h[3], RS);
-    if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) boxUV(gr, F, ca0, ca1, -rv, o1, h[3] - tH, h[3], [0, 0, (ca1 - ca0) / tile, (rv + o1) / tile]);
+    const ca0 = h[0] < F.a0 ? F.a0 - (F.wrap0 ? o1 : 0) : h[0], ca1 = h[2] > F.a1 ? F.a1 + (F.wrap1 ? o1 : 0) : h[2], tH = Math.max(F.revH ?? t, hd ? H30 + OFF.fin - OFF.eps + MM(1) : 0);
+    // (the wall's boards run on 30 into the opening over the reveal's board (rv0 / rv1): the jamb's coat over both — under them it was not seen,
+    // the boards' edges stayed bare round every window — 426)
+    const tj = (rv2) => (rv2 && m && o1 === OFF.fin ? Math.max(t, MM(30) + OFF.fin - OFF.eps + MM(1)) : t);
+    // (only the sides that are seen, each by its own mm (the realist: a box's one range pressed 220 mm of the bark into 30; and the head's hidden
+    // upper side showed through the plaster's edge as a white line over every window — 426))
+    if (sd.lo) revBox(gr, F, h[0], h[0] + tj(h.rv0), -rv, o1, h[1], h[3], 'lo', tile);
+    if (sd.hi) revBox(gr, F, h[2] - tj(h.rv1), h[2], -rv, o1, h[1], h[3], 'hi', tile);
+    if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) revBox(gr, F, ca0, ca1, -rv, o1, h[3] - tH, h[3], 'head', tile);
     // (a frame's opening from the floor: the sill reveal — the facade on under the frame's support, its top 10 under the frame (+50), falling
     // 7° out to the face, a PVC drip profile on its edge; the realist: no bare shelf, no black support showing)
     if (F.frame && h[1] <= F.y0 + MM(5)) {
@@ -1779,13 +1838,6 @@ export function buildFacade(F, rec, live, recG = null) {
       boxUV(gr, F, ca0, ca1, o1, o1 + MM(3), yOut - MM(12), yOut, [0, 0, (ca1 - ca0) / tile, 0.02]);
     }
     group.add(gr.mesh(m));
-    if (h[1] > F.y0 + MM(50)) {
-      const gs = new Geo(), R1 = [0.5, 0.5, 0.5, 0.5];
-      boxUV(gs, F, h[0] - MM(25), h[2] + MM(25), -REVEAL, o1 + MM(40), h[1], h[1] + MM(2), R1);
-      boxUV(gs, F, h[0] - MM(25), h[2] + MM(25), o1 + MM(38), o1 + MM(40), h[1] - MM(25), h[1], R1);
-      for (const a of [h[0] - MM(25), h[2] + MM(23)]) boxUV(gs, F, a, a + MM(2), -REVEAL, o1 + MM(40), h[1], h[1] + MM(30), R1);   // (the end caps up the jambs)
-      group.add(gs.mesh(mat('sillFlash', () => new THREE.MeshStandardMaterial({ color: 0x3b3e42, metalness: 0.45, roughness: 0.45 }))));
-    }
   }
   // (a frame's top face with nothing on its slab yet: the coat turned over the insulation's top and 50 onto the slab — the realist)
   if (F.capTop) {
@@ -1824,6 +1876,7 @@ export function buildFacade(F, rec, live, recG = null) {
   }
   // the tool in the hand: the spatula, the float, the roll
   if (live?.tool) group.add(toolMesh(F, live));
+  for (const q of live?.rolls || []) group.add(toolMesh(F, { ...live, ...q, tool: { kind: 'roll' } }));
   return group;
 }
 
@@ -1855,6 +1908,14 @@ function capBox(geo, F, a0, a1, o0, o1, y0, y1, tile) {
   geo.quad([P(a0, y0, o1), P(a1, y0, o1), P(a1, y1, o1), P(a0, y1, o1)], [[A(a0), Y(y0)], [A(a1), Y(y0)], [A(a1), Y(y1)], [A(a0), Y(y1)]], n);
   geo.quad([P(a1, y0, o1), P(a1, y0, o0), P(a1, y1, o0), P(a1, y1, o1)], [[O(o1), Y(y0)], [O(o0), Y(y0)], [O(o0), Y(y1)], [O(o1), Y(y1)]], u);
   geo.quad([P(a0, y0, o0), P(a0, y0, o1), P(a0, y1, o1), P(a0, y1, o0)], [[O(o0), Y(y0)], [O(o1), Y(y0)], [O(o1), Y(y1)], [O(o0), Y(y1)]], neg(u));
+}
+// a reveal's coat: its front in the wall's plane and its face into the opening ('lo' / 'hi' — the jambs, 'head'), uv in mm / the tile, going on
+// from the wall's own (a, y)
+function revBox(geo, F, a0, a1, o0, o1, y0, y1, side, tile) {
+  const n = [F.sg * F.nx, 0, F.sg * F.nz], u = [F.ux, 0, F.uz], P = (a, y, o) => W(F, a, y, o), A = (a) => F.ru * a / tile, Y = (y) => y / tile, O = (o) => o / tile;
+  geo.quad([P(a0, y0, o1), P(a1, y0, o1), P(a1, y1, o1), P(a0, y1, o1)], [[A(a0), Y(y0)], [A(a1), Y(y0)], [A(a1), Y(y1)], [A(a0), Y(y1)]], n);
+  if (side === 'head') geo.quad([P(a0, y0, o0), P(a1, y0, o0), P(a1, y0, o1), P(a0, y0, o1)], [[A(a0), O(o0)], [A(a1), O(o0)], [A(a1), O(o1)], [A(a0), O(o1)]], [0, -1, 0]);
+  else { const a = side === 'lo' ? a1 : a0; geo.quad([P(a, y0, o0), P(a, y0, o1), P(a, y1, o1), P(a, y1, o0)], [[O(o0), Y(y0)], [O(o1), Y(y0)], [O(o1), Y(y1)], [O(o0), Y(y1)]], side === 'lo' ? u : u.map((x) => -x)); }
 }
 function boxUV(geo, F, a0, a1, o0, o1, y0, y1, R, rot = false) {
   const [A0, A1] = [Math.min(a0, a1), Math.max(a0, a1)], [O0, O1] = [Math.min(o0, o1), Math.max(o0, o1)];
@@ -2009,5 +2070,6 @@ function toolMesh(F, live) {
   const ta = kind === 'roll' && live.rect ? (live.vert ? (live.rect[0] + live.rect[2]) / 2 : live.end) : a, ty = kind === 'roll' && live.rect ? (live.vert ? live.end : (live.rect[1] + live.rect[3]) / 2) : y;
   g.matrix.makeBasis(u, up, n).setPosition(...W(F, ta, ty, off));
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.userData.noPick = true; } });
+  if (kind !== 'roll') { g.userData.hand = true; g.userData.to = (a2, y2) => { g.matrix.setPosition(...W(F, a2, y2, off)); g.matrixWorldNeedsUpdate = true; }; }   // (the crew: moved every frame, the coat drawn anew more seldom)
   return g;
 }

@@ -3,8 +3,9 @@ import { MODEL_SCALE, M_SAND, M_G5, M_G20 } from '../config.js';
 import { LANG } from '../i18n/i18n.js';
 import { FitJob, ease } from '../tools/fitJob.js';
 import { crewDig } from './crewDig.js';
+import { facadeWork } from './crewFacade.js';
 import { digPit, bedPit } from '../tools/pitJob.js';
-import { findBelt, beltCage, boardsOf, BeltChannel, toWorld } from '../tools/belt.js';
+import { findBelt, beltCage, boardsOf, BeltChannel, toFrame, toWorld } from '../tools/belt.js';
 import { findHouse } from '../tools/pitchedTool.js';
 import { wingShape, planes, frameOf, MEMB } from '../world/pitched.js';
 import { pegsFor, bays2, pegXZ, railRows } from '../world/fence2.js';
@@ -16,7 +17,7 @@ import { beltContains } from '../tools/belt.js';
 import { uStrength } from '../tools/lintels.js';
 import { roofArea, parapetLines, ROOF } from '../world/roof.js';
 import { PALLETS } from './budget.js';
-import { projectOf, footOf } from './projects.js';
+import { projectOf, footOf, facadeOf } from './projects.js';
 import { siteOf, endsOf } from './jobs.js';
 import { GATE } from '../world/street.js';
 
@@ -32,6 +33,7 @@ export const CREWS = {
   mason: { name: ['Каменщики', 'Masons'], job: ['Стены по проекту: гидроизоляция, кладка, перемычки, армопояс', 'The walls by the project: the damp course, the blocks, the lintels, the ring beam'], rate: [45, 72], bad: ['dpc', 'bond', 'lintel', 'belt'], pic: 'mason' },
   roof: { name: ['Кровельщики', 'Roofers'], job: ['Крыша целиком: от мауэрлата до конька', 'The whole roof: from the wall plate to the ridge'], rate: [17, 27], bad: ['memb'], pic: 'roof' },
   window: { name: ['Оконщики', 'Window fitters'], job: ['Окна и дверь по проекту', 'The windows and the door by the project'], rate: [56, 90], bad: ['foam'], pic: 'window' },
+  facade: { name: ['Фасадчики', 'Facade crew'], job: ['Фасад под ключ: утеплитель, сетка в клею, штукатурка', 'The whole facade: the insulation, the mesh in its base coat, the plaster'], rate: [17, 27], bad: ['fmesh'], pic: 'facade' },
   fence: { name: ['Заборщики', 'Fencers'], job: ['Забор под ключ: столбы, бетон, заполнение, калитка', 'The whole fence: the posts, the concrete, the infill, the wicket'], rate: [24, 38], bad: ['thin', 'hinge'], pic: 'fence' },
 };
 const RISK = 0.5;   // (a cheap crew: how often it makes a mistake)
@@ -39,6 +41,7 @@ const RISK = 0.5;   // (a cheap crew: how often it makes a mistake)
 // how much of each crew's work there is in a project: m² of slab, m³ of masonry (a floor over: its deck, bars, concrete — as 0,34 m³ a m²), m² of roof, windows
 export const sizeOf = (kind, p) => ({ concrete: p.a * p.b, mason: courses(p).reduce((s, q) => s + (q.b - q.a) / 1000 * 0.075, 0) + footOf(p) * (floorsOf(p).length - 1) * 0.34, roof: p.roof.style === 'flat' ? footOf(p) * 0.8 : (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0), window: p.ops.filter((o) => o.key).length }[kind]);
 export const wagesOf = (p, tier = 1) => ['concrete', 'mason', 'roof', 'window'].reduce((s, k) => s + CREWS[k].rate[tier] * sizeOf(k, p), 0);
+export const facadeWage = (p, tier = 1) => CREWS.facade.rate[tier] * facadeOf(p).area;
 export const RENTS = { loader: { name: ['Погрузчик', 'Loader'], usd: 140 }, truck: { name: ['Самосвал', 'Dump truck'], usd: 90 }, excavator: { name: ['Экскаватор', 'Excavator'], usd: 190 }, haul: { name: ['Погрузчик с самосвалом', 'Loader with a dump truck'], usd: 210 } };
 const SHIFT = 600;   // s of the game: a shift of a hired machine
 
@@ -61,6 +64,8 @@ export class Crews {
     const app = this.app, d = app.levels?.def, p = this.spec();
     if (kind === 'fence') { if (d?.job !== 'fence') return null; const st = app.levels.st, k = st ? ['posts', 'conc', 'fill', 'wicket'].reduce((s, q) => s + (st[q]?.k || 0), 0) / 4 : 0; return { left: k > 0.99 ? 0 : 1 - k, size: d.q.len, unit: ['м', 'm'] }; }
     if (kind === 'concrete' && d?.job === 'blind') { const st = app.levels.st, k = st ? ['form', 'bed', 'top', 'strip'].reduce((s, q) => s + (st[q]?.k || 0), 0) / 4 : 0; return { left: 1 - k, size: (d.q.size[0] + d.q.size[1]) * 2 * 0.62, unit: ['м²', 'm²'] }; }
+    // (the facade is measured off the walls themselves: a house built by hand with no project has one too)
+    if (kind === 'facade') { const st = app.levels.st, f = st?.facade; return !d || d.job || !st ? null : { left: f?.ok ? 0 : 1 - (f?.k || 0), size: f?.area || (p ? facadeOf(p).area : 0), unit: ['м²', 'm²'], ...(['walls', 'roof', 'open'].every((k) => st[k]?.ok) && f?.area ? {} : { why: 'open' }) }; }
     if (!p) return d && !d.job && kind !== 'fence' ? { left: 1, size: d.size[0] * d.size[1], unit: ['м²', 'm²'], why: 'project' } : null;
     if (kind === 'concrete') { if (d.job) return null; const G = this.soil(p); return { left: G.conc > 0.93 && !this.forms(p).length ? 0 : 1 - 0.35 * G.dug - 0.25 * G.bed - 0.35 * G.conc, size: p.a * p.b, unit: ['м²', 'm²'] }; }
     if (kind === 'mason') {
@@ -207,6 +212,8 @@ export class Crews {
     const app = this.app, O = app.objects, wt = P.floors[k].wt, b = this.slabAt(wt), name = p.storeys > 1 && k + 1 < p.storeys ? L(`Перекрытие ${k + 1} этажа`, `Slab over floor ${k + 1}`) : L('Плита крыши', 'The roof slab'), sx = p.notch?.sz > 0 ? -p.notch.sx : -1, at = new V((p.cx + sx * p.a / 4) * M, wt, (p.cz + p.b / 2 - 0.15) * M);
     if (!b) {
       const F = findSlab(app, at, null, null, 0); if (!F?.rec) { this.err = 'no slab ' + k + ' ' + (F?.why || ''); return null; } let rec = F.rec; if (p.well && k + 1 < p.storeys) { const [x0, z0, x1, z1] = p.well, H = slabHole(rec, (p.cx + x0) * M, (p.cz + z0) * M, (p.cx + x1) * M, (p.cz + z1) * M); if (H.patch) rec = { ...rec, ...H.patch }; else this.err = H.why; }
+      // (an L-shaped house: the slab's step on the walls' faces too, not on its 100 mm cells — it stood 50 out of the walls there, a ledge with a flashing across the facade — 426)
+      if (p.notch && !rec.lines) { const q = p.notch, [s1, t1] = toFrame(rec, (p.cx + q.sx * (p.a / 2 - q.w)) * M, (p.cz + q.sz * (p.b / 2 - q.d)) * M); rec = { ...rec, lines: [[+s1.toFixed(6)], [+t1.toFixed(6)]] }; }
       return [`${name}: ${L('стойки и палуба', 'props and deck')}`, () => this.slabForm(rec)];
     }
     if (!(b.fill >= 0.95)) {
@@ -416,6 +423,9 @@ export class Crews {
       cleanup: () => { W.liveWin = null; W.dirty = true; }, commit: () => app.journal.act('window', {}, app.clock, () => app.objects.add({ ...w, ...(r.bad.includes('foam') ? { nofoam: 1 } : {}) })) });
     }];
   }
+
+  // ---- the facade (crewFacade.js) ----
+  _facade(r) { return facadeWork(this, r); }
 
   // ---- a fence ---------------------------------------------------------------------------------------------------
   _fence(r) {

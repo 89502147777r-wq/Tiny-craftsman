@@ -297,8 +297,9 @@ export class Budget {
   }
   _priceFacade(b, a, add) {
     const P = PRICE, d = (k) => Math.max(0, (a[k]?.length || 0) - (b[k]?.length || 0)), cell = (MM(50) * M1) ** 2;
-    const cells = (r) => runLen(r), plc = (r) => Object.values(r?.pl || {}).reduce((s, x) => s + runLen(x), 0);
-    add(P.eps * d('eps'), 'Утеплитель');
+    // (the coats' runs are [row, from, to] — not [cell, how many] as the blind area's: read as those the glue and the plaster cost nothing, 426)
+    const cells = (r) => (r || []).reduce((s, q) => s + Math.max(0, q[2] - q[1]), 0), plc = (r) => Object.values(r?.pl || {}).reduce((s, x) => s + cells(x), 0);
+    add(P.eps * (a.rev ? 0.15 : 1) * d('eps'), 'Утеплитель');   // (a reveal's strips 170 wide, 30 thick: cut out of a board, six of them)
     add(P.wool * d('mw'), 'Минвата');
     add(P.bracket * d('br'), 'Кронштейны');
     add(P.railM * Math.max(0, len3(a.rl) - len3(b.rl)), 'Направляющие');
