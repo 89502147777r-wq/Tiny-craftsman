@@ -9,6 +9,7 @@ import { PROPS } from '../world/siteProps.js';
 import { lumpSize, breakLump, LUMP, lumpExtent, lumpThick, pressNeed, chipR } from '../world/lumps.js';
 const UP3 = new THREE.Vector3(0, 1, 0);
 import { MODEL_SCALE } from '../config.js';
+import { ROAD_LANE } from '../world/street.js';
 import { Loader } from '../world/loader.js';
 import { Truck, TRUCK_LOAD } from '../world/truck.js';
 import { Excavator } from '../world/excavator.js';
@@ -521,7 +522,7 @@ export class MachineTool {
   }
   // where the truck stands for a heap: along the edge of the plot nearest to it, clear of houses
   _parkFor(p) {
-    const t = this.app.terrain, hx = t.toWorldX(t.rx), hz = t.toWorldZ(t.rz), m = R(1.5), e = R(3);
+    const t = this.app.terrain, hx = t.toWorldX(t.rx), hz = t.toWorldZ(t.rz), m = R(1.5), e = R(this.app.backdrop.onStreet ? 3.8 : 3);
     const cl = (v, h) => Math.max(-h + e, Math.min(h - e, v));
     const edges = [
       { at: (s) => ({ x: s, z: -hz + m }), s0: cl(p.x, hx), h: hx, yaw: 0 },
@@ -529,6 +530,8 @@ export class MachineTool {
       { at: (s) => ({ x: -hx + m, z: s }), s0: cl(p.z, hz), h: hz, yaw: -Math.PI / 2 },
       { at: (s) => ({ x: hx - m, z: s }), s0: cl(p.z, hz), h: hz, yaw: Math.PI / 2 },
     ];
+    // (on a street: in only from the road — along the front, or straight in along a side fence; never at the back)
+    if (this.app.backdrop.onStreet) { edges.splice(1, 1); edges[2].yaw = -Math.PI / 2; }
     // (each edge: the place nearest the heap, else along the edge either way, half a metre a step,
     // till the truck's whole outline is clear of the houses and the walls)
     const cands = [];
@@ -577,10 +580,16 @@ export class MachineTool {
     const fx = Math.cos(pk.yaw), fz = -Math.sin(pk.yaw), sx = Math.sin(pk.yaw), sz = Math.cos(pk.yaw);
     const o = Math.sign(pk.x * sx + pk.z * sz) || 1, nx = sx * o, nz = sz * o;   // (out of the plot)
     const P = (a, b) => [pk.x + fx * R(a) + nx * R(b), pk.z + fz * R(a) + nz * R(b)];
+    if (this.app.backdrop.onStreet) {   // (from its lane in along the front and on; along a side fence: it turns in off the road, and backs out)
+      const lane = ROAD_LANE / MODEL_SCALE, l = (pk.z - lane) * MODEL_SCALE, s = Math.sign(pk.x) || 1;
+      if (Math.abs(fx) > 0.5) return { pts: come ? [P(-26, l), P(-12, l), P(-7, 0), P(0, 0)] : [P(0, 0), P(7, 0), P(12, l), P(26, l)], t: 0, dur: 7, in: come };
+      return { pts: [[pk.x - s * R(12), lane], [pk.x, lane], [pk.x, lane - R(1)], [pk.x, pk.z]], t: 0, dur: 7, in: come, back: !come };
+    }
     const pts = come ? [P(-16, 14), P(-9, 6), P(-5, 0), P(0, 0)] : [P(0, 0), P(5, 0), P(9, 6), P(18, 16)];
     return { pts, t: 0, dur: 6, in: come };
   }
   _along(D, e) {
+    if (D.back) e = 1 - e;   // (backing out the way it came)
     const [a, b, c, d] = D.pts, u = 1 - e;
     const B = (i) => u * u * u * a[i] + 3 * u * u * e * b[i] + 3 * u * e * e * c[i] + e * e * e * d[i];
     const dB = (i) => 3 * u * u * (b[i] - a[i]) + 6 * u * e * (c[i] - b[i]) + 3 * e * e * (d[i] - c[i]);
@@ -954,7 +963,7 @@ export class MachineTool {
     const arm = !noOther && kind !== 'excavator' ? this._armSegs() : [], underArm = (px, pz) => this._armOver(kind, px, pz, arm);
     for (const [a, b] of pts) {
       const px = x + fx * R(a) - fz * R(b), pz = z + fz * R(a) + fx * R(b), bucket = bucketY != null && a > bA;
-      if (kind === 'truck' ? Math.abs(px) > t.halfX + R(6) || Math.abs(pz) > t.halfZ + R(6) : !t.inside(px, pz)) return false;
+      if (kind === 'truck' ? (this.app.backdrop.onStreet ? !t.inside(px, pz) && !(pz < 0 && pz > -t.halfZ - R(7.4) && Math.abs(px) < t.halfX + R(1)) : Math.abs(px) > t.halfX + R(6) || Math.abs(pz) > t.halfZ + R(6)) : !t.inside(px, pz)) return false;
       if (!bucket && this.out && this.out(px, pz) !== true) return false;
       const top = this._obstTop(px, pz, false, R(0.02));   // (2 cm round a block: it comes right up to it — the owner: «останавливается сильно заранее»)
       if (bucket ? top > bucketY : top > -Infinity) return false;
@@ -1867,6 +1876,8 @@ export class MachineTool {
       }
       app.scene.add(G);
     }
+    // (on a street: only out to the road, over its kerb)
+    const st = app.backdrop.onStreet; this._signs.children.forEach((m, i) => { m.visible = !st || i === 3; }); this._signs.position.y = st ? R(0.12) : 0;
     this._signs.visible = true;
   }
 

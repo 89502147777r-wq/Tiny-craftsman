@@ -152,6 +152,17 @@ export class Sky {
     }
   }
 
+  // (on a street both masts stand on the verge in front of the plot: the neighbours' fences are right behind its other sides)
+  placeLamps(street) {
+    if (this._lampsStreet === !!street) return; this._lampsStreet = !!street;
+    [[1, -1], [-1, 1]].forEach(([sx, sz], i) => {
+      const L = this.lamps[i], x = sx * (TRAY.innerX / 2 + (street ? MM(1150) : MM(2500))), z = street ? -(TRAY.innerZ / 2 + MM(900)) : sz * (TRAY.innerZ / 2 + MM(2500)), d = L.at || (L.at = L.spot.position.clone());
+      const dx = x - d.x, dz = z - d.z; d.x = x; d.z = z;
+      for (const o of L.mast.children) { o.position.x += dx; o.position.z += dz; } L.mast.children[2].lookAt(0, TRAY.soil, 0);
+      L.spot.position.set(x, L.spot.position.y, z); L.spot.target.position.set(-x * 0.2, TRAY.soil, -z * 0.2); L.spot.target.updateMatrixWorld(); L.spot.shadow.needsUpdate = true;
+    });
+  }
+
   // ---- the rain: streaks round the camera, splashes on the ground ----------------------------
   _rainMesh() {
     const N = 3000, pos = new Float32Array(N * 6), end = new Float32Array(N * 2);

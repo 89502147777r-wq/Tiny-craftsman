@@ -56,7 +56,7 @@ async function open(browserType, query, opts = {}, locale = 'ru-RU') {
   await page.goto(`${base}?dpr=1&quality=low${query}`);
   await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 120000 });
   // (TEST_NODRAW=1: the frames not drawn — many times faster for the sections that check numbers, not pixels; a FAIL there is run again drawn)
-  if (process.env.TEST_NODRAW) await page.evaluate(() => { window.__tc.renderer.render = () => {}; });
+  if (process.env.TEST_NODRAW) await page.evaluate(() => { const r = window.__tc.renderer; window._render0 = r.render; r.render = () => {}; });
   return { browser, page, errors };
 }
 
@@ -3944,7 +3944,7 @@ if (want("2xp")) {
 // force with a bounce and a shiver — item 2; the level — a 3D model, his pick №11 — on single blocks only — item 5)
 if (want('2ml')) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  await page.evaluate(() => { window.__tc.renderer.render = () => {}; });   // (nothing here is looked at: numbers only)
+  await page.evaluate(() => { const r = window.__tc.renderer; window._render0 = r.render; r.render = () => {}; });   // (nothing here is looked at: numbers only)
   const o = await page.evaluate(async () => {
     const tc = window.__tc, THREE = await import('three'), SC = (await import('/src/config.js')).MODEL_SCALE, K = 1 / SC / 1000;
     const WT = await import('/src/tools/wallTool.js'), PH = await import('/src/world/physics.js'); await PH.loadPhysics();
@@ -4030,7 +4030,7 @@ if (want('2ml')) {
 // being set does not build the roofs, the facade and the fill again every frame (72 ms a frame in a big house)
 if (want('2pv')) {
   const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  await page.evaluate(() => { window.__tc.renderer.render = () => {}; });
+  await page.evaluate(() => { const r = window.__tc.renderer; window._render0 = r.render; r.render = () => {}; });
   const o = await page.evaluate(async () => {
     const tc = window.__tc, THREE = await import('three'), SL = await import('/src/tools/slab.js'), LN = await import('/src/tools/lintels.js'), S = 1 / 1000 / 10.4651, MM = (v) => v * S, wv = tc.wallView, out = {};
     const gy = tc.terrain.heightAt(0, 0) / S, V = (x, y, z) => new THREE.Vector3(MM(x), MM(gy + y), MM(z));
@@ -4263,6 +4263,66 @@ if (want("2tr")) {
   check('terrace: the membrane turned up the upstand 400; the deck on pedestals level, ≥ 50 under the upstand\'s top; the glass railing on its top', o.upMax >= 390 && o.upMax <= 460 && o.deckY > 250 && o.deckY <= o.upH - 50 && o.rails > 0 && o.onUp === o.rails, JSON.stringify(o));
   check('slab over a propped slab: its props over the lower ones, line over line (≤ 5 mm)', o.props > 20 && o.off <= 5, JSON.stringify(o));
   check('terrace: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+// ---- 2str. The street round the plot (the owner, 2026-12-22: «чтобы фон сзади, через дорогу и везде не обрывался и имел визуально
+// законченный вид»): the wood hides the joint of the ground and the photo from everywhere the camera goes; the road's ends are in the
+// wood; nothing stands in anything else; what is between the camera and what it looks at melts away; the truck comes in off the road only ----
+if (want("2str")) {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, W = await import('/src/world/street.js'), S = 9000 / 860;
+    await tc.setBackdrop('street'); const st = tc.backdrop.street, { near, far } = st.plan, out = { near: near.length, far: far.length };
+    // the joint (138 m out) from the camera's farthest places, 24 round × 4 heights, every 3° in front of it: a tree over the line
+    const l = tc.rig.limits; let open = 0, lines = 0; const holes = [];
+    for (let k = 0; k < 24; k++) for (const pitch of [0.1, 0.3, 0.55, 0.8]) {
+      const a = k / 24 * 2 * Math.PI, d = l.maxDist * S, cx = Math.sin(a) * Math.cos(pitch) * d, cz = Math.cos(a) * Math.cos(pitch) * d, cy = 1 + Math.sin(pitch) * d;
+      for (let q = -30; q <= 30; q += 3) {
+        const t = a + Math.PI + q * Math.PI / 180, ux = Math.sin(t), uz = Math.cos(t), b = cx * ux + cz * uz, R = -b + Math.sqrt(b * b - cx * cx - cz * cz + 138 * 138); lines++;
+        const hid = far.some(([x, z, , h]) => { const px = x - cx, pz = z - cz, s = px * ux + pz * uz; if (s < 1 || s > R) return false; return Math.abs(px * uz - pz * ux) < h * 0.36 && cy * (1 - s / R) < h * 0.85; });
+        if (!hid) { open++; if (holes.length < 4) holes.push([k, pitch, q]); }
+      }
+    }
+    out.joint = { open, lines, holes };
+    // the road's ends: past the wood's inner edge, trees on them
+    const P = W.roadPath(); out.ends = [P[0], P[P.length - 1]].map(([x, z]) => ({ r: +Math.hypot(x, z).toFixed(0), trees: far.filter((t) => Math.hypot(t[0] - x, t[1] - z) < 14).length }));
+    // houses: off the plot, the road, one another; no tree in a house or on the road
+    const box = ([k, x, z, a]) => { const [w, d] = W.SIZE[k], c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [x, z, (w * c + d * s) / 2, (w * s + d * c) / 2]; }, B = W.HOUSES.map(box); out.clash = [];
+    B.forEach(([x, z, w, d], i) => { if (Math.abs(x) < W.HX + w && Math.abs(z) < W.HZ + d) out.clash.push(['plot', i]);
+      for (let u = -1; u <= 1; u += 0.25) for (let v = -1; v <= 1; v += 0.25) if (W.toRoad(x + u * w, z + v * d) < 5.3) { out.clash.push(['road', i]); u = v = 2; }
+      B.forEach(([X, Z, w2, d2], j) => { if (j > i && Math.abs(X - x) < w + w2 && Math.abs(Z - z) < d + d2) out.clash.push(['house', i, j]); });
+      for (const t of near) if (Math.abs(t[0] - x) < w + 0.5 && Math.abs(t[1] - z) < d + 0.5) out.clash.push(['tree', i, t[0], t[1]]);
+      for (const f of W.FENCES) for (let q = 0; q <= 1; q += 0.02) { const X = f[0] + (f[2] - f[0]) * q, Z = f[1] + (f[3] - f[1]) * q; if (Math.abs(X - x) < w && Math.abs(Z - z) < d) { out.clash.push(['fence', i]); break; } }
+      for (const [dx, ze, sd, dw] of W.DRIVES) if ((sd < 0 ? z < -20 && ze < z + d : z > -20 && ze > z - d && ze > -10) && Math.abs(dx - x) < w + dw / 2 && Math.abs(z) < 45) out.clash.push(['drive', i, dx]); });
+    out.onRoad = near.filter(([x, z]) => W.toRoad(x, z) < 5).length;
+    // nothing left standing over the line from the camera to what it looks at; and nothing gone that is off it
+    let block = 0, most = 0; for (let k = 0; k < 24; k++) for (const [d, p] of [[60, 0.15], [35, 0.3], [20, 0.1], [60, 0.7]]) {
+      tc.rig.setState({ target: [0, 0.12, 0], yaw: k / 24 * 6.283, pitch: p, dist: d / S }); tc.rig.shake = false; tc.rig.update(0.01); for (let i = 0; i < 5; i++) st.update(0.1);
+      const c = tc.camera.position, cx = c.x * S, cy = (c.y - 0.0988) * S, cz = c.z * S, L = Math.hypot(cx, cz); most = Math.max(most, st.items.filter((i) => i.f === 1).length);
+      for (const i of st.items) { const s = -(i.x * cx + i.z * cz) / L + L; if (s < 0 || s > L || i.f === 1) continue; const side = Math.abs(i.x * cz - i.z * cx) / L; if (side < i.r * 0.7 && cy * (1 - s / L) + 0.2 * s / L < i.h * 0.8 && s < L - i.r) block++; } }
+    out.block = block; out.most = most; out.items = st.items.length;
+    // the truck: its places and its ways in and out — over the front only, never through a fence, a mast, a house
+    await tc.machineTool.ensureTruck(); const M = tc.machineTool, bad = []; let n = 0; tc.machineTool.out = null;
+    for (const p of [[-1, 0.8], [1, 0.9], [0, -1], [1.4, -0.2], [-1.4, 0.4], [0, 1.1]]) { const pk = M._parkFor({ x: p[0], z: p[1] }); if (!pk) { bad.push(['no place', p]); continue; }
+      for (const come of [true, false]) { const D = M._route(pk, come); for (let e = 0; e <= 1.0001; e += 0.05) { const [x, z, yaw] = M._along(D, e); n++; for (const a of [-3.4, 0, 3.4]) for (const b of [-1.2, 1.2]) { const X = (x + (Math.cos(yaw) * a + Math.sin(yaw) * b) / S) * S, Z = (z + (-Math.sin(yaw) * a + Math.cos(yaw) * b) / S) * S;
+        if (Z > -W.HZ ? Math.abs(X) > W.HX + 0.2 || Z > W.HZ + 0.2 : Z < -23.4) bad.push([come, +e.toFixed(2), +X.toFixed(1), +Z.toFixed(1)]); for (const L of tc.sky.lamps) if (Math.hypot(L.spot.position.x * S - X, L.spot.position.z * S - Z) < 0.35) bad.push('mast'); } } } }
+    out.truck = { n, bad: bad.length, first: bad.slice(0, 4) };
+    // its shadows' picture is drawn; the glass, the lamps at night; another place: the street gone, the masts back
+    { const px = new Uint8Array(2048 * 4), g = tc.renderer, stub = g.render; if (window._render0) g.render = window._render0; tc.sky.setHour(13); st.sunKey = ''; st.update(0.1); g.render = stub; let dark = 0; for (let y = 200; y < 2000; y += 300) { g.readRenderTargetPixels(st.target, 0, y, 2048, 1, px); for (let i = 0; i < 2048; i++) if (px[i * 4] > 100) dark++; } out.dark = dark; }
+    { const c = new Set(); let tris = 0; st.group.traverse((q) => { if (q.isMesh && q.name !== 'street-shadow') { c.add(q.uuid); tris += q.geometry.index.count / 3 * (q.isInstancedMesh ? q.count : Number.isFinite(q.geometry.instanceCount) ? q.geometry.instanceCount : 1); } }); out.calls = c.size; out.tris = tris; }
+    const mz = tc.sky.lamps[1].spot.position.z; await tc.setBackdrop('meadow'); out.back = { gone: !st.group.visible, mast: mz < 0 && tc.sky.lamps[1].spot.position.z > 0 };
+    // (and back to it: its shadows drawn again)
+    { const m0 = tc.renderer.info.memory.textures; await tc.setBackdrop('street'); st.update(0.1); out.back.again = st.group.visible && st.sunKey !== ''; out.back.tex = m0; }
+    return out;
+  });
+  console.log('   street', JSON.stringify(o));
+  check('street: the joint of the ground and the photo behind the wood from everywhere the camera goes; the road\'s ends in the wood', o.joint.open === 0 && o.ends.every((e) => e.r > 125 && e.trees >= 3), JSON.stringify([o.joint, o.ends]));
+  check('street: houses, trees, fences, driveways, the road, the plot — nothing in anything else', o.clash.length === 0 && o.onRoad === 0, JSON.stringify([o.clash.slice(0, 8), o.onRoad]));
+  check('street: nothing left standing between the camera and what it looks at', o.block === 0 && o.most < o.items * 0.35, JSON.stringify([o.block, o.most, o.items]));
+  check('street: the truck in and out over the front only, clear of the fences and the masts', o.truck.n > 100 && o.truck.bad === 0, JSON.stringify(o.truck));
+  check('street: its shadows drawn; ≤ 60 draw calls, ≤ 450 thousand triangles', o.dark > 200 && o.calls <= 60 && o.tris < 450e3, JSON.stringify([o.dark, o.calls, o.tris]));
+  check('street: another place chosen — the street gone, the masts back in their corners', o.back.gone && o.back.mast && o.back.again, JSON.stringify(o.back));
+  check('street: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
 }
 // ---- 2s. The 360° places round the plot (the owner, 2026-11-25, screenshot: from up high the site's fence lay on the ground in long

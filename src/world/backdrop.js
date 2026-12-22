@@ -5,6 +5,7 @@ import { STOCHASTIC_GLSL, stochasticChunks } from '../render/stochastic.js';
 import { innerCorner } from './plotShape.js';
 import { seedProps } from '../tools/sitePropTool.js';
 import { LANG } from '../i18n/i18n.js';
+import { Street } from './street.js';
 
 // Background / lighting modes:
 //   workshop – the diorama on the bench in the carpentry shop (HDRI + lamp)
@@ -33,6 +34,8 @@ export const PANOS = {
   meadow: { name: 'Луг', id: 'meadow_2', R: 45, ground: 'leafy_grass', tile: 2, foot: [[0, 16]] },
   alps: { name: 'Горы', id: 'alps_field', R: 90, far: 300, ground: 'leafy_grass', tile: 2,
     foot: [[-180, 26], [-106, 26], [-94, 270], [94, 270], [106, 26]] },
+  // (the street, in 3D all round the plot — street.js; the photo only behind its wood: the mountains and the sky)
+  street: { name: 'Улица', id: 'alps_field', R: 170, far: 190, ground: null, foot: [[0, 138]], street: true },
 };
 export const isPano = (m) => !!PANOS[m];
 // (a note on the screen the owner can screenshot; a tap closes it)
@@ -102,6 +105,11 @@ export class Backdrop {
   _groundTo(r) {
     if (this._gR === r) return;
     this._gR = r;
+    this.ground.geometry.dispose();
+    this.ground.geometry = this.holeDisc(r);
+  }
+  // a disc on the ground with a hole where the plot is
+  holeDisc(r) {
     const ring = new THREE.Shape(), [hx, hz] = this.groundHole;
     ring.absarc(0, 0, r, 0, Math.PI * 2, false);
     // the hole: the plot's outline — with its rounded corner (else a gap shows there)
@@ -118,8 +126,7 @@ export class Backdrop {
     ring.holes.push(new THREE.Path(pts));
     const g = new THREE.ShapeGeometry(ring, 96);
     g.rotateX(-Math.PI / 2);
-    this.ground.geometry.dispose();
-    this.ground.geometry = g;
+    return g;
   }
 
   async set(mode) {
@@ -129,13 +136,17 @@ export class Backdrop {
     this.mode = mode;
     const day = mode !== 'workshop';
     // (the photo sheet is lit by the construction-site daylight)
-    const P = day ? await this._loadPano(pano ? mode : 'site') : null;
+    const isStreet = pano && !!PANOS[mode].street;
+    if (isStreet) this.street ||= new Street(app, this);
+    const [P] = await Promise.all([day ? this._loadPano(pano ? mode : 'site') : null, isStreet ? this.street.load() : null]);
     if (this.mode !== mode) return; // changed while loading
     ws.table.visible = !pano;
     ws.group.children.forEach((o) => { if (o.userData.prop) o.visible = !pano; });
     if (app.stacks) app.stacks.visible = !pano;
     ws.tray.traverse((o) => { if (o.isMesh) o.visible = !pano; });
     this.ground.visible = pano;
+    if (this.street) { const was = this.street.group.visible; this.street.group.visible = isStreet; if (was && !isStreet) { const go = () => { if (!this.onStreet) this.street.release(); }; if (app.warming) app.warming.then(go); else go(); } }
+    app.sky?.placeLamps?.(isStreet);
     for (const p of Object.values(this.panos)) if (p.sky) p.sky.visible = pano && p === P;
     if (pano && P?.sky) this._checkSky(P);
     // the camera stays inside the panorama (and a real camera's depth of field — no
@@ -149,6 +160,8 @@ export class Backdrop {
       lim.wallR = null;
       if (pano && P?.sky) { const { wall, N } = P.sky.geometry.userData, m = 2 / MODEL_SCALE;
         lim.wallR = (th) => { const f = ((th + Math.PI) / (2 * Math.PI)) * N, i = Math.floor(f) % N, t = f - Math.floor(f); return Math.max(0.2, wall[i] * (1 - t) + wall[(i + 1) % N] * t - m); }; }
+      // (the street: the camera over the plot and the houses round it, never at the wood)
+      if (isStreet) { lim.maxDist = 62 / MODEL_SCALE; lim.boxX = 24 / MODEL_SCALE; lim.boxZ = 24 / MODEL_SCALE; lim.sphere = 0; lim.wallR = () => 66 / MODEL_SCALE; }
       app.rig.goal.dist = Math.min(app.rig.goal.dist, lim.maxDist); app.rig.clampTarget();
     }
     if (pano) {
@@ -192,7 +205,8 @@ export class Backdrop {
     setTimeout(() => app.warmUp?.(), 50);
   }
 
-  update() {}
+  update(dt) { this.street?.update(dt); }
+  get onStreet() { return !!PANOS[this.mode]?.street; }
   get current() { return isPano(this.mode) ? this.panos[this.mode] : null; }
 
   // The photo backdrop, the way miniature photographers do it: one sheet of
