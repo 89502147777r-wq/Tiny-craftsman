@@ -1732,8 +1732,8 @@ class SpreadJob {
 }
 
 // One unit: lowered by hand onto the mortar a little off, it settles (physics: the
-// units around, the bed, the foundation), then three taps of the rubber mallet bring it
-// to the cord and the level; a brick's pressed-out mortar is cut off with the trowel. One
+// units around, the bed, the foundation), then the level is put on it and two taps of the rubber mallet (over
+// its left part and its right) bring it to the cord; a brick's pressed-out mortar is cut off with the trowel. One
 // journal entry. In a course laid along a line (`fast`) it goes quicker: set down, one tap,
 // the joint left clean (the whole show is for the unit laid by hand).
 export class LayJob {
@@ -1796,14 +1796,14 @@ export class LayJob {
     }
     // a single block, cinder block or brick (not in a course, not a lintel): set down by the hand, scripted — not dropped (the realist 416):
     // let down 20 mm with a list of 0,5–1° along it, its low end's edge touches the bed first, it rolls over onto it and rocks back once
-    // (20–30 %), still in 0,4 s; it does not bounce off fresh mortar. What is left after it: off by a few mm, sunk less than it will be
+    // (417: set down in 0,28 s in all — the owner 2026-12-22 «сделай быстрее»); it does not bounce off fresh mortar. What is left after it: off by a few mm, sunk less than it will be
     // (glue 0,5–1,2 mm; a cinder block's 10 mm of mortar 2–4 mm; a brick's bed as spread), tilted 1–1,7 mrad along it — what the taps put right
     this.hand = !fast && !unit.lintel && !this.slide && unit.kind !== 'prop';
     if (this.hand) {
       const r = Math.random, sg = () => (r() < 0.5 ? -1 : 1), cinder = unit.kind === 'cinder';
       const sink = brick ? bedT * (FAT - 1) : cinder ? MM(2 + 2 * r()) : MM(0.5 + 0.7 * r()), off = brick ? MM(3) : MM(6);
       this.err = { x: j(off), z: j(off), y: sink, tilt: sg() * (0.001 + 0.0007 * r()), roll: 0 };
-      this.set = { T: 0.22, lean: sg() * (0.009 + 0.008 * r()), drop: MM(20), touched: false };
+      this.set = { T: 0.12, roll: 0.16, lean: sg() * (0.009 + 0.008 * r()), drop: MM(20), touched: false };
       this.pivot = true;
     }
     this.body = this.ep.box(s.x / 2, s.y / 2, s.z / 2, p0, q0, { density: unit.lintel ? 2400 : unit.kind === 'block' || unit.kind === 'ublock' || unit.kind === 'prop' ? 500 : unit.kind === 'cinder' ? 1300 : 1800, friction: 0.9, kinematic: !!this.slide || this.hand });
@@ -1839,9 +1839,9 @@ export class LayJob {
       if (t < S0.T) { const u = t / S0.T; this._apply(S0.lean, S0.drop * (1 - u * u * (3 - 2 * u))); }
       else {
         if (!S0.touched) { S0.touched = true; this.app.sfx?.play?.(this.unit.kind === 'brick' ? 'brick' : 'block', { at: this.target.p, vol: 0.7 }); }
-        const v = t - S0.T, f = v < 0.18 ? Math.cos(v / 0.18 * Math.PI / 2) : v < 0.4 ? -0.25 * Math.sin((v - 0.18) / 0.22 * Math.PI) : 0;
+        const v = t - S0.T, h = S0.roll / 2, f = v < h ? Math.cos(v / h * Math.PI / 2) : v < S0.roll ? -0.25 * Math.sin((v - h) / h * Math.PI) : 0;
         this._apply(S0.lean * f, 0);
-        if (v >= 0.4) this._start();
+        if (v >= S0.roll) this._start();
       }
     }
     if (this.phase === 'drop' && (this.fast ? this.t > 0.18 && ep.still() || this.t > 0.35 : this.t > 0.35 && ep.still() || this.t > 0.9)) {
@@ -1857,7 +1857,7 @@ export class LayJob {
       this.st += dt;
       if (st.k === 'tap') this._tap(st, dt);
       else {
-        // the level put down (0,28 s), read, lifted (0,22 s); the mallet held a little up over where it will hit next
+        // the level put down, read, lifted; the mallet held a little up over where it will hit next
         const u = st.k === 'lvDown' ? Math.max(0, 1 - this.st / st.T) : st.k === 'lvUp' ? Math.min(1, this.st / st.T) : 0;
         if (st.k === 'lvDown' && u === 0 && !this.lvTouch) { this.lvTouch = true; this.app.sfx?.play?.('tap', { vol: 0.2, at: this.target.p }); }
         this._wobble(dt); this._level(dt, u);
@@ -1875,8 +1875,8 @@ export class LayJob {
       }
     }
     if (this.phase === 'trim') {
-      // the trowel: set against the face at the joint, slanted, drawn along it in 0,18 s
-      const sq = this.sq, order = sq.order, g = this.app.concreteGear, T = this.fast ? 0.1 : 0.18, lead = this.fast ? 0.03 : 0.05;   // (one quick stroke a side)
+      // the trowel: set against the face at the joint, slanted, drawn along it in 0,1 s
+      const sq = this.sq, order = sq.order, g = this.app.concreteGear, T = 0.1, lead = 0.03;   // (one quick stroke a side)
       this.trimT += dt;
       const k = order[this.trimK];
       const t = Math.min(1, Math.max(0, (this.trimT - lead) / T));
@@ -1925,7 +1925,7 @@ export class LayJob {
     this._apply();
   }
 
-  // the taps to come and the level between them, as steps: tap { at: top | high | end | side, fix: { what: k }, amp, up, down, back, rest, T,
+  // the taps to come and the level between them, as steps: tap { at: top | high | left | right, fix: { what: k }, amp, up, down, back, rest, T,
   // tool: mallet | kbutt } · lvDown / read / lvUp { T }
   _start() {
     this.phase = 'work'; this.si = 0; this.st = 0;
@@ -1933,61 +1933,41 @@ export class LayJob {
   }
 
   _plan() {
-    const r = Math.random, R = (a, b) => a + (b - a) * r(), u = this.unit, e = this.err;
+    const R = (a, b) => a + (b - a) * Math.random(), u = this.unit;
     const tool = u.kind === 'brick' ? 'kbutt' : 'mallet', soft = u.kind === 'block' || u.kind === 'ublock' || u.kind === 'prop';
-    // a tap: lifted (mallet: 0,2–0,35 s, the higher the longer; up to `amp` rad over its rest of 0,12; the trowel — `amp` mm), brought down in 0,06–0,09 s (faster
-    // and faster: the head meets it at 2–4 m/s), one bounce off the rubber (aerated block 8–12 %, mortar 5–8 %, the trowel's butt none),
-    // then a pause (`rest`: the bricklayer looks)
-    let first = null;
-    const tap = (at, fix, amp, rest, o = {}) => {
-      if (first === null) first = amp; else amp = Math.min(amp, first * 0.95);   // (none harder than the first)
-      const up = this.fast ? 0.1 : tool === 'kbutt' ? R(0.2, 0.3) : Math.min(0.35, 0.17 + 0.3 * amp + R(-0.02, 0.02)), down = this.fast ? 0.05 : tool === 'kbutt' ? R(0.05, 0.07) : Math.min(0.09, Math.max(0.05, 0.045 + amp * 0.08));
-      const back = tool === 'kbutt' ? 0 : soft ? R(0.08, 0.12) : R(0.05, 0.08), bt = back ? 0.06 : 0.02;
-      return { k: 'tap', at, fix, amp, up, down, back, bt, rest, tool, T: up + down + bt + rest, ...o };
+    // a tap: lifted (the mallet: `amp` rad over its rest of 0,12; the trowel — `amp` mm), brought down faster and faster (the head meets it
+    // at 2–4 m/s), one bounce off the rubber (aerated block 8–12 %, mortar 5–8 %, the trowel's butt none), then `rest`
+    const tap = (at, fix, amp, rest) => {
+      const up = 0.1, down = tool === 'mallet' && !this.fast ? 0.055 : 0.05, back = tool === 'kbutt' ? 0 : soft ? R(0.08, 0.12) : R(0.05, 0.08), bt = back ? 0.03 : 0.02;
+      return { k: 'tap', at, fix, amp, up, down, back, bt, rest, tool, T: up + down + bt + rest };
     };
-    const A = tool === 'kbutt' ? (a, b) => MM(R(a, b) * 60 / 0.5) : R;   // (the trowel: the swing's rad → its lift, 0,5 ↔ 60 mm)
+    const A = (a, b) => (tool === 'kbutt' ? MM(R(a, b) * 60 / 0.5) : R(a, b));   // (the trowel: the swing's rad → its lift, 0,5 ↔ 60 mm)
     if (this.fast) return [tap('top', { x: 1, y: 1, z: 1, tilt: 1, roll: 1 }, tool === 'kbutt' ? MM(35) : 0.3, 0)];
-    if (!this.hand) return [tap('top', { y: 0.6 }, A(0.3, 0.5), R(0.08, 0.2)), tap('high', { x: 1, y: 1, z: 1, tilt: 1, roll: 1 }, A(0.15, 0.3), 0.05)];
-    if (tool === 'kbutt') {
-      const n = 1 + (r() < 0.6) + (r() < 0.3), L = [];
-      for (let i = 0; i < n - 1; i++) L.push(tap('top', { y: R(0.5, 0.65) }, A(0.35, 0.5), R(0.08, 0.2)));
-      L.push(tap('high', { y: 1, tilt: 1, roll: 1 }, A(0.2, 0.3), 0.05));
-      return L;
-    }
-    // a block (glue) or a cinder block (mortar): seated with 1–2 taps from above, an end or a side tapped if it is off along or across the
-    // course, the level put down along its far edge and read; 1–2 taps on its high end beside the level (not on the level), then read again
-    const cinder = u.kind === 'cinder', hz = Math.max(Math.abs(e.x), Math.abs(e.z)) > MM(1.5) ? 1 : 0;
-    let seats = 1 + (r() < 0.5), highs = r() < 0.6 ? 2 : 1;
-    while (seats + hz + highs > 4) { if (seats > 1) seats--; else highs--; }
-    while (seats + hz + highs < 3) { if (seats < 2) seats++; else highs++; }
-    const L = [];
-    // (an uneven beat — «тук-тук … тук»: a short pause after a tap or a long one (the bricklayer looks))
-    // (short and long pauses take turns — within a block and from one block to the next)
-    const beat = LayJob.beat = (LayJob.beat | 0) + 1;
-    for (let i = 0; i < seats; i++) {
-      const last = i === seats - 1, k = cinder ? (last ? 0.7 : R(0.4, 0.6)) : last ? 0.9 : 0.6, long = (beat + i) % 2;
-      L.push(tap('top', { y: k }, i ? R(0.3, 0.45) : R(0.35, 0.5), last && !hz ? 0.05 : long ? R(0.28, 0.38) : R(0.06, 0.14)));
-    }
-    if (hz) L.push(Math.abs(e.x) >= Math.abs(e.z) ? tap('end', { x: 1 }, R(0.25, 0.4), 0.05) : tap('side', { z: 1 }, R(0.25, 0.4), 0.05));
-    if (this.lvl) L.push({ k: 'lvDown', T: 0.28 }, { k: 'read', T: 1.05 });
-    if (highs === 2) L.push(tap('high', { y: 0.6, tilt: R(0.5, 0.7), roll: 0.6 }, R(0.2, 0.35), 0.05), { k: 'read', T: 0.65 });
-    L.push(tap('high', { y: 1, tilt: 1, roll: 1 }, R(0.14, 0.2), 0.05));
-    if (this.lvl) L.push({ k: 'read', T: 0.85 }, { k: 'lvUp', T: 0.22 });
-    return L;
+    if (!this.hand) return [tap('top', { y: 0.6 }, A(0.3, 0.5), 0.05), tap('high', { x: 1, y: 1, z: 1, tilt: 1, roll: 1 }, A(0.15, 0.3), 0.03)];
+    // (the owner 2026-12-22, over 416's 5 s of taps and readings: «ставим блок на клей, прикладываем уровень, и по 1 удару киянкой сверху по
+    // левой и по правой части» — quick: the level put on it, one tap over its left part, one over its right, the level off; ~1,2 s in all.
+    // A brick the same with the trowel's butt, no level. The first tap presses it over half home, the second brings it to the cord)
+    const L = [tap('left', { x: 0.6, z: 0.6, y: 0.6, tilt: 0.6, roll: 0.6 }, A(0.27, 0.32), 0.04), tap('right', { x: 1, z: 1, y: 1, tilt: 1, roll: 1 }, A(0.24, 0.27), 0.04)];
+    return this.lvl ? [{ k: 'lvDown', T: 0.12 }, ...L, { k: 'read', T: 0.28 }, { k: 'lvUp', T: 0.1 }] : L;
   }
 
-  // where a tap hits (world point, the face's outward normal): top — the middle of its top; high — over its high end, ¼ of its length in,
-  // on the near half when the level lies on it; end / side — the middle of the end / the side it is off to (pushed back from there)
+  // where a tap hits (world point, the face's outward normal): top — the middle of its top; left / right — over its left / right part as
+  // the camera sees it, ¼ of its length in, on the near half when the level lies on it; high — the same over its high end
   _aim(st) {
     const { p, q } = this._pose(), s = this.target.s, e = this.err;
     if (!st.pt) {
       const j = (m) => (Math.random() - 0.5) * m;
       st.pt = st.at === 'top' ? [j(MM(40)), s.y / 2, j(MM(30))]
-        : st.at === 'high' ? [(e.tilt >= 0 ? 1 : -1) * s.x / 4, s.y / 2, this.lvl ? -this.lvSide0() * s.z / 4 : 0]
-        : st.at === 'end' ? [(e.x >= 0 ? 1 : -1) * s.x / 2, 0, 0] : [0, 0, (e.z >= 0 ? 1 : -1) * s.z / 2];
-      st.n = st.at === 'end' ? [Math.sign(st.pt[0]), 0, 0] : st.at === 'side' ? [0, 0, Math.sign(st.pt[2])] : [0, 1, 0];
+        : [(st.at === 'high' ? (e.tilt >= 0 ? 1 : -1) : this._left() * (st.at === 'left' ? 1 : -1)) * s.x / 4, s.y / 2, this.lvl ? -this.lvSide0() * s.z / 4 : 0];
+      st.n = [0, 1, 0];
     }
     return { at: new THREE.Vector3(...st.pt).applyQuaternion(q).add(p), n: new THREE.Vector3(...st.n).applyQuaternion(q) };
+  }
+
+  // which way along it is left on the screen (±1)
+  _left() {
+    const c = this.app.camera; if (!c) return -1;
+    return new THREE.Vector3(1, 0, 0).applyQuaternion(this.target.q).dot(new THREE.Vector3(1, 0, 0).applyQuaternion(c.quaternion)) > 0 ? -1 : 1;
   }
 
   // the side the level lies on: the far edge from the camera (fixed once)
@@ -2020,7 +2000,7 @@ export class LayJob {
         if (st.tool === 'kbutt') this.app.sfx?.play?.('trowel_tap', { vol: 0.3 + 0.5 * Math.min(1, st.amp / MM(60)), at: this.target.p });
         else this.app.sfx?.play?.('mallet', { vol: Math.min(0.8, Math.max(0.35, 0.35 + 0.45 * (st.amp - 0.1) / 0.4)) });
         // the blow: tilted to the side hit (1–2 mrad at a full swing; 0,5–1 in a course), none for a push on an end or a side
-        if (st.at === 'top' || st.at === 'high') {
+        {
           const k = st.tool === 'kbutt' ? st.amp / MM(60) : st.amp / 0.5, r = new THREE.Vector3(st.pt[0], 0, st.pt[2]);
           if (r.lengthSq() < MM(5) ** 2) { const a = Math.random() * Math.PI * 2; r.set(Math.cos(a), 0, Math.sin(a)); }
           this.wob = { t: 0, a: (this.fast ? 0.0005 + 0.0005 * Math.random() : 0.001 + 0.001 * Math.random()) * Math.min(1.2, k) * (st.at === 'top' && r.length() < MM(30) ? 0.6 : 1), ax: new THREE.Vector3(0, 1, 0).cross(r).normalize() };
