@@ -96,13 +96,13 @@ generated with image-to-3d.ai (Hi3DGen), CC BY 4.0». Минус CC BY: моде
 
 ### Пилот, текст рассказчика (2026-12-22, начало — идея хозяина «что, если доверить…», годится зачином всей серии; озвучен, ждём оценки)
 ```
-What if you let a programmer build a nine-story building?
-The first floor, he does by the book. Foundation. Walls. Slab. It takes him weeks.
+What if you let a programmer build a nine-story house?
+He builds the first floor by the book. The foundation. The walls. The concrete slab. It takes him weeks.
 Then he thinks: why do it all again? Copy. Paste. Second floor. Copy. Paste. Third. By sunrise, there are nine.
 It stands. It works. Don't touch it!
 Then he hears it... cracking. The walls are perfect. So why is the house cracking?
-He adds a prop. Then ten more. Silence. He smiles... Crack!
+He adds a prop. Then ten more. Silence. And he smiles.
 The problem was never the walls. Every floor pushes down on the one below, and all nine push on the foundation. He copied the floors. He never copied the strength underneath. It was built for two.
 So he rebuilds it, with a foundation for nine. Now it's perfect. Well... almost.
 ```
-Кадр в конце: на каждом этаже входная дверь с крыльцом, голос об этом молчит.
+После «And he smiles» — звук трещины вместо слова («Crack!» голосом слышится как «crap»). Кадр в конце: на каждом этаже входная дверь с крыльцом, голос об этом молчит.
