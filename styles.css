@@ -542,6 +542,10 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .lv-card b { font-size: 17px; }
 .lv-card p { margin: 2px 0 0; font-size: 14px; }
 .lv-card .lv-dim { color: var(--ink-dim); font-size: 13px; }
+.lv-card.job { display: grid; grid-template-columns: 112px 1fr; }
+.lv-card.job img { height: 100%; aspect-ratio: auto; }
+.lv-card .lv-pay b { font-size: 15px; color: var(--accent); }
+.lv-in > p.lv-note { margin: 2px 0 0; text-align: left; font-size: 14px; color: var(--ink-dim); }
 .lv-card.soon { display: grid; grid-template-columns: 112px 1fr; }
 .lv-card.soon img { height: 100%; aspect-ratio: auto; filter: grayscale(.8) brightness(.6); }
 .lv-card.soon > div { color: var(--ink-dim); }

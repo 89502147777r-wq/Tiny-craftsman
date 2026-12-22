@@ -1,3 +1,4 @@
+import { snapFence } from '../core/jobs.js';
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { FitJob, ease } from './fitJob.js';
@@ -183,11 +184,11 @@ export class FenceWork {
     if (!d) return;
     if (d.L === 'cord') {
       this.view.setLiveFence(null);
-      const pts = fenceLine(d.trail);
+      const pts = snapFence(app.levels?.def, fenceLine(d.trail));
       if (!pts) { this.toast('Шнур короче метра — тяните длиннее'); return; }
       const rec = { type: 'fence', v: 2, pts, g: +this._groundOf(pts).toFixed(6), step: this.step, H: this.H, kind: this.kind, col: this.col, pegs: this._onPillars(pts, pegsFor(pts, this.step)), rails: [], filled: [], gates: [], done: {} };
       rec.pegs = this.withPillars(rec);
-      this._save('fence-line', () => { this.sel = app.objects.add(rec).id; }); app.sfx?.play?.('stake');
+      this._save('fence-line', () => { this.sel = app.objects.add(rec).id; }); app.sfx?.play?.('stake'); if (app.levels?.job) this.cord = false;   // (a job's one line is pulled: next the finger moves its pegs)
       const len = legs({ pts }).reduce((a, g) => a + g.L, 0);
       this.toast(EN() ? `String ${m1(len)} m pulled, ${rec.pegs.length} pegs every ${m1(this.step)} m. Leave room for a gate: drag a peg along the string («Шнур» off). Next «2 · Holes»`
         : `Шнур ${m1(len)} м натянут, ${rec.pegs.length} колышков через ${m1(this.step)} м. Место под ворота — сдвиньте колышки вдоль шнура (выключите «Шнур»). Дальше «2 · Ямы»`);

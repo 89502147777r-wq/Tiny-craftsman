@@ -3,12 +3,15 @@ import { MODEL_SCALE, TRAY } from '../config.js';
 import { LANG } from '../i18n/i18n.js';
 import { slot, chooseSlot, clearSlot } from './storage.js';
 import { check } from './levelChecks.js';
+import { JOB_SLOT, JOB_KINDS, JOB_NAMES, JOB_RULES, jobOf, checkJob, payOf, seedJob, endsOf, FRONT } from './jobs.js';
 
 // The two ways to play (the owner, 2026-12-22: «сделай 2 режима — свободная стройка и карьера»; «симулировать игру девелопера: сначала
 // маленький домик построил и продал … и постепенно всё больше»):
 //   free building — the project as it always was, no money, no tasks;
 //   the career — one account: a plot bought, a house built on it with the money left, handed over, sold; the profit buys the next plot, a
 //     bigger house on it. One site at a time: while it goes on the money is the site's budget; sold, it is the account's (localStorage).
+//   short jobs for the neighbours (jobs.js) — any time, beside the house: a plot of their own (the slot j1), the materials' money from the
+//     client, the pay to the account — or, while a house is being built, to its budget (career().pending, then a 'wage' record there).
 // Every site has a plot of its own (storage.js: slots); the free building is never touched. What is done is read off the plot
 // (levelChecks.js); the order is advised, nothing is locked. Three stars: the house stands; built right; within the plan of the costs.
 const L = (ru, en) => (LANG === 'en' ? en : ru);
@@ -33,6 +36,7 @@ export function priceOf(d, st) {
   const area = Math.min(d.area[1], st.plan || d.size[0] * d.size[1]), house = Math.round(area * RATE / 10) * 10, bad = Object.values(st.q).filter((v) => v === false).length, off = Math.round(house * Math.min(0.6, bad * 0.125) / 10) * 10;
   return { area, house, bad, off, lot: d.lot, total: d.lot + house - off };
 }
+// (jobs: { kind: how many done }, job: the one on hand { kind, lv, done: { pay, stars } }, pending: earned, not yet on the site)
 // the career: { cash, n (the order that is on or next), site: { before } | null, sold: [{ n, price, profit, stars }] }
 const CK = 'tc-career';
 export function career() { try { const c = JSON.parse(localStorage.getItem(CK)); if (c && c.cash != null) return c; } catch { /* none yet */ } return { cash: START, n: 1, site: null, sold: [] }; }
@@ -52,6 +56,7 @@ const RULES = {
   dpc: [['Гидроизоляция под стеной', 'Damp-proof course under the walls'], ['Без неё стена тянет воду из бетона: сырость и плесень внизу', 'Without it the wall draws water from the concrete: damp and mould']],
   bond: [['Швы вразбежку', 'Joints staggered'], ['Шов над швом — готовая трещина', 'A joint over a joint is a crack waiting']],
   lintel: [['Перемычки над проёмами', 'Lintels over the openings'], ['Блоки над окном ничем не держатся', 'Nothing holds the blocks over the window']],
+  ...JOB_RULES,
   belt: [['Армопояс под крышей', 'Ring beam under the roof'], ['Крыша распирает стены, а стянуть их нечем', 'The roof pushes the walls apart and nothing ties them']],
 };
 
@@ -60,8 +65,10 @@ const star = (on) => `<svg class="lv-star${on ? ' on' : ''}" viewBox="0 0 24 24"
 
 export class Levels {
   constructor(app) { this.app = app; this.st = null; this.open = false; this._t = 0; }
-  get def() { const n = nOf(slot()); return n ? orderOf(n) : null; }
-  get sold() { const d = this.def; return d ? career().sold.find((q) => q.n === d.n) || null : null; }
+  get def() { if (slot() === JOB_SLOT) return jobOf(career().job); const n = nOf(slot()); return n ? orderOf(n) : null; }
+  get job() { return slot() === JOB_SLOT; }
+  get stages() { return this.def?.stages || STAGES; }
+  get sold() { const d = this.def; return !d ? null : d.job ? career().job?.done || null : career().sold.find((q) => q.n === d.n) || null; }
   get rec() { return this.app.objects.all('level')[0] || null; }
   get on() { return !!this.def && !!this.rec; }
   // (the money, another project, a bare plot — not in the middle of a level: said so, and nothing is lost)
@@ -75,7 +82,11 @@ export class Levels {
   prepare(fresh) {
     const d = this.def; if (!d) return;
     if (fresh) { for (const o of this.app.objects.all('outline')) this.app.objects.remove(o.id); this.app.journal.done = []; this.app.journal.undone = []; }
-    this.app.settings.backdrop = d.place; this.app.settings.propsSeeded = fresh ? false : this.app.settings.propsSeeded;
+    if (fresh && d.job) {
+      seedJob(this.app, d); this.fresh = true;
+      this.app.objects.add({ type: 'level', level: d.id, t: this.app.clock }); this.app.objects.add({ type: 'budget', money: d.advance, start: d.advance });
+    }
+    this.app.settings.backdrop = d.place; this.app.settings.propsSeeded = fresh ? !!d.job : this.app.settings.propsSeeded;
   }
   mount() {
     const ui = document.getElementById('ui');
@@ -83,13 +94,80 @@ export class Levels {
     if (!this.panel) { this.panel = h('<section id="task-panel" class="task-panel" data-notr hidden></section>'); ui.append(this.panel); }
     const menu = document.querySelector('#menu .sheet-head');
     if (menu && !document.getElementById('open-levels')) { const b = h(`<div class="buttons lv-open"><button id="open-levels" data-notr>🏠 ${L('Карьера и свободная стройка', 'Career and free building')}</button></div>`); menu.after(b); b.firstElementChild.onclick = () => { document.getElementById('menu').hidden = true; this.choose(); }; }
+    if (this.job) { this._jobMount(); return; }
     // (a site begun before there was a career — 421: its money is the account's now)
     if (this.on && !career().site && !this.sold) keep({ ...career(), n: this.def.n, cash: 0, site: { before: (this.app.budget.rec?.start ?? 0) + this.def.lot } });
-    if (this.sold) { this._board(true); this.refresh(true); this._soldSheet(); } else if (this.def && !this.rec) this._forSale(); else this.refresh(true);
+    if (this.sold) { this._board(true); this.refresh(true); this._soldSheet(); } else if (this.def && !this.rec) this._forSale(); else { this._wages(); this.refresh(true); }
     // (the first start since there are levels: what the game offers, once; not under the tests)
     let seen = true; try { seen = !!localStorage.getItem('tc-levels-seen'); } catch { /* private mode */ }
     if (!seen && !this.def && !navigator.webdriver && !this.app.filmMode) setTimeout(() => this.choose(), 900);
   }
+
+  // ---- the jobs --------------------------------------------------------------------------------------
+  _jobMount() {
+    this._marks(); this.refresh(true); if (this.sold) { this._paidSheet(); return; }
+    if (!this.fresh) return;
+    const rig = this.app.rig, f = this.def.job === 'fence';   // (the fence: both marks on a phone's screen, a finger pulls the string from one to the other)
+    if (f) rig.setState({ target: [this.def.q.cx * M, 0.05, FRONT + 0.5 * M], yaw: Math.PI - 1.1, pitch: 1, dist: Math.max(31, this.def.q.len * 1.9) * M }); else { rig.setState({ target: [0, 0.1, -M], yaw: Math.PI - 0.45, pitch: 0.55, dist: 31 * M }); rig.goal.dist = 19 * M; }
+    if (this.app.shovel) this.app.shovel.root.visible = false; this.app.poke?.();
+    this.app.scheduleSave?.(); this.app.saveNow?.(true); this.show(true);
+  }
+  // (the fence's tool opened on what the stage is about: the string in the hand, the holes, the posts, the rails, the gate)
+  _ready() {
+    const app = this.app, F = app.wallTool.fence, r = app.objects.all('fence').at(-1), k = this.stages[this.next]?.[0]; if (this.def.job !== 'fence') return;
+    const at = { line: 'line', posts: r?.pegs?.some((p) => !p.hole && !p.post) ? 'holes' : 'posts', fill: r?.rails?.length ? 'fill' : 'rails', wicket: 'gate' }[k]; if (!at) return;
+    app.settings.f2Layer = at; F.cord = at === 'line' && !r; if (at === 'gate' && !this.def.q.drive) app.settings.gateType = 'wicket'; app.applySettings();
+  }
+  // (the ends of a client's fence line: a ring and a cross of orange paint on the ground, 1,6 m over — read from as far as the whole line is seen)
+  _marks() {
+    const app = this.app, d = this.def, want = d?.job === 'fence' && !app.objects.all('fence').length; if (!want === !this.marks) return;
+    if (!want) { this._gone(this.marks); this.marks = null; return; }
+    const g = (this.marks = new THREE.Group()), m = new THREE.MeshBasicMaterial({ color: 0xff6a13, toneMapped: false }); g.name = 'line-ends';
+    for (const [x, z] of endsOf(d)) for (const geo of [new THREE.RingGeometry(0.62 * M, 0.8 * M, 40), new THREE.PlaneGeometry(1.0 * M, 0.14 * M), new THREE.PlaneGeometry(0.14 * M, 1.0 * M)]) { const o = new THREE.Mesh(geo, m); o.rotation.x = -Math.PI / 2; o.position.set(x, app.terrain.heightAt(x, z) + 0.05 * M, z); g.add(o); }
+    app.scene.add(g); app.poke?.();
+  }
+  // (what the jobs brought while the house is being built: on its site a record of its own — an undo there never takes it back; the site's
+  // «before» goes up with it: it is not the house's profit)
+  _wages() {
+    const c = career(), v = c.pending || 0; if (!v || !this.on || !c.site) return;
+    keep({ ...c, pending: 0, site: { ...c.site, before: c.site.before + v } }); this.app.objects.add({ type: 'wage', usd: v }); this.app.budget.refresh(); this.app.saveNow?.(true);
+    this.app.ui.toast(L(`С заказов пришло ${usd(v)}`, `${usd(v)} came from the jobs`)); this.app.sfx?.cash?.();
+  }
+  async take(kind) { const c = career(); keep({ ...c, job: { kind, lv: Math.min(3, (c.jobs?.[kind] || 0) + 1) } }); if (!(await this.goTo(JOB_SLOT, true))) keep({ ...career(), job: c.job }); }
+  // (three days for the concrete: the site's clock on — everything cast on it hardens)
+  _wait() { this.app.clock += 220; this.app.terrain.clock = this.app.clock; this.app.scheduleSave?.(); this.app.poke?.(); this.app.ui.toast(L('Прошло три дня. Бетон набрал прочность', 'Three days later. The concrete is strong')); this.refresh(true); }
+  _finishJob() {
+    const d = this.def, st = this.stars(), P = payOf(d, this.st, this.app.budget.money), bad = Object.entries(this.st.q).filter(([, v]) => v === false);
+    this.show(false); this.app.sfx?.play?.('till');
+    const box = this._sheet(`<h2>${L('Заказчик принимает работу', 'The client takes the work over')}</h2><div class="lv-stars">${st.map(star).join('')}</div>
+      <div class="lv-sum"><span>${L('За работу', 'For the work')}</span><b>${usd(d.pay)}</b>${P.off ? `<span>${L('Скидка за ошибки', 'Off for the mistakes')}</span><b class="lv-minus">−${usd(P.off)}</b>` : ''}<span>${P.left >= 0 ? L('Осталось от материалов', 'Left of the materials\' money') : L('Перерасход материалов', 'Overspent on materials')}</span><b${P.left < 0 ? ' class="lv-minus"' : ''}>${P.left < 0 ? '−' : ''}${usd(Math.abs(P.left))}</b><span>${L('Вы получите', 'You get')}</span><b class="lv-left">${usd(P.total)}</b></div>
+      ${bad.length ? `<div class="lv-bad"><b>${L('Что нашёл заказчик', 'What the client found')}</b>${bad.map(([k]) => `<p><b>${L(...RULES[k][0])}</b>: ${L('нет', 'no')}. ${L(...RULES[k][1])}.</p>`).join('')}</div>` : `<p>${L('Ошибок нет.', 'No mistakes.')}</p>`}
+      <button class="lv-main" data-a="paid">${L(`Сдать за ${usd(P.total)}`, `Hand over for ${usd(P.total)}`)}</button><button class="lv-ghost" data-a="on">${L('Пока не сдавать, доделать', 'Not yet, keep working')}</button>`);
+    box.querySelector('[data-a=on]').onclick = () => box.remove(); box.querySelector('[data-a=paid]').onclick = () => { box.remove(); this.paid(P, st); };
+  }
+  paid(P, st) {
+    const c = career(), d = this.def; if (this.sold) return;
+    keep({ ...c, ...(c.site ? { pending: (c.pending || 0) + P.total } : { cash: c.cash + P.total }), jobs: { ...c.jobs, [d.job]: (c.jobs?.[d.job] || 0) + 1 }, job: { ...(c.job || { kind: d.job, lv: d.lv }), done: { pay: P.total, stars: st.filter(Boolean).length } } });
+    this.app.sfx?.cash?.(); this.refresh(true); this.app.saveNow?.(true); this._paidSheet();
+  }
+  _paidSheet() {
+    const c = career(), q = this.sold; if (!q) return; document.querySelector('.lv-buy')?.remove();
+    const b = h(`<section class="lv-buy" data-notr><b>${L('Заказ сдан', 'Job done')}</b><p>${L(`Заработано ${usd(q.pay)}.`, `Earned ${usd(q.pay)}.`)}</p>
+      <div class="lv-sum">${c.site ? `<span>${L('Придёт на вашу стройку', 'Goes to your site')}</span><b class="lv-left">${usd(c.pending || 0)}</b>` : `<span>${L('На счёте', 'In the account')}</span><b class="lv-left">${usd(c.cash)}</b>`}</div>
+      <button class="lv-main" data-a="home">${c.site ? L('К моей стройке', 'To my site') : L('К участку', 'To the plot')}</button><button class="lv-ghost" data-a="more">${L('Ещё заказ', 'Another job')}</button><button class="lv-ghost" data-a="look">${L('Посмотреть на работу', 'Look at the work')}</button></section>`);
+    document.body.append(b); b.querySelector('[data-a=look]').onclick = () => b.remove(); b.querySelector('[data-a=home]').onclick = () => this.goTo(orderOf(c.n).id); b.querySelector('[data-a=more]').onclick = () => { b.remove(); this.choose('jobs'); };
+  }
+  // the jobs on the menu: the one on hand, or the three to choose from
+  _jobCards() {
+    const c = career(), on = c.job && !c.job.done ? jobOf(c.job) : null;
+    const card = (d, go) => `<article class="lv-card job"><img src="assets/levels/job-${d.job}.jpg" alt=""><div><b>${L(...JOB_NAMES[d.job])}</b><p>${L(...d.what)}</p><p class="lv-pay">${L('За работу', 'Pay')} <b>${usd(d.pay)}</b></p><p class="lv-dim">${L(`На материалы дадут ${usd(d.advance)}`, `${usd(d.advance)} given for materials`)}</p>${go}</div></article>`;
+    return `<h3 id="lv-jobs">${L('Заказы у соседей', 'Jobs for the neighbours')}</h3><p class="lv-note">${on ? L('Сначала закончите этот заказ.', 'Finish this one first.') : L('5–10 минут работы. Дом при этом ждёт.', '5–10 minutes of work. Your house waits.')}</p>
+      ${on ? card(on, `<button class="lv-main" data-job="on">${this.job ? L('Продолжить', 'Continue') : L('Продолжить заказ', 'Continue the job')}</button><button class="lv-ghost" data-job="off">${L('Отказаться от заказа', 'Give the job up')}</button>`)
+        : JOB_KINDS.map((k) => card(jobOf({ kind: k, lv: (c.jobs?.[k] || 0) + 1 }), `<button class="lv-main" data-take="${k}">${L('Взять заказ', 'Take the job')}</button>`)).join('')}`;
+  }
+  // (given up: nothing is paid; the plot given back — the player to their own)
+  async dropJob() { const c = career(); if (this.job) { this.app.ready = false; await clearSlot(JOB_SLOT).catch(() => {}); keep({ ...c, job: null }); await this.goTo(orderOf(c.n).id); return; } keep({ ...c, job: null }); await clearSlot(JOB_SLOT).catch(() => {}); this.choose('jobs'); }
+  async over() { if (this.job) await this.goTo(JOB_SLOT, true); else await this.siteOver(); }   // («New project» in the career: this plot from its start)
 
   // ---- the plot for sale: seen from above, a board at its front ------------------------------------
   _forSale() {
@@ -102,13 +180,14 @@ export class Levels {
     document.getElementById('ui').classList.add('buying');
     this.buy = h(`<section class="lv-buy" data-notr><b>${L(...d.name)}</b><p>${L(...d.what)}.</p>
       <div class="lv-sum"><span>${L('У вас', 'You have')}</span><b>${usd(career().cash)}</b><span>${L('Участок 35 × 27 м', 'Plot, 35 × 27 m')}</span><b>−${usd(d.lot)}</b><span>${L('Останется на дом', 'Left for the house')}</span><b class="lv-left">${usd(career().cash - d.lot)}</b><span>${L('Дом обычно стоит', 'A house usually costs')}</span><b>≈ ${usd(d.plan * 0.75)}</b></div>
-      <button class="lv-main">${L(`Купить участок за ${usd(d.lot)}`, `Buy the plot for ${usd(d.lot)}`)}</button><button class="lv-ghost">${L('В меню', 'To the menu')}</button></section>`);
+      <button class="lv-main">${L(`Купить участок за ${usd(d.lot)}`, `Buy the plot for ${usd(d.lot)}`)}</button><button class="lv-ghost">${L('Заказы и меню', 'Jobs and menu')}</button></section>`);
     document.body.append(this.buy);
     this.buy.querySelector('.lv-main').onclick = () => this._buy(); this.buy.querySelector('.lv-ghost').onclick = () => this.choose();
   }
   _board(sold) { this._boardOff(); this.sign = signMesh(this.def, sold); this.sign.position.set(4.6 * M, TRAY.soil, -(TRAY.innerZ / 2) + 1.4 * M); this.app.scene.add(this.sign); }
-  _boardOff() {
-    const g = this.sign, app = this.app; if (!g) return; this.sign = null; app.scene.remove(g);
+  _boardOff() { if (this.sign) this._gone(this.sign); this.sign = null; }
+  _gone(g) {
+    const app = this.app; app.scene.remove(g); app.poke?.();
     // (its materials let go only when the shaders' background warm-up is over: disposed under it, three's poll threw — as backdrop.js)
     const gone = () => g.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); if (app.warming) app.warming.then(gone); else gone();
   }
@@ -131,39 +210,40 @@ export class Levels {
     if (!this.card) return; const on = this.on; this.card.hidden = !on; if (!on) { this.panel.hidden = true; return; }
     // (not while the hand works: it looks over the whole plot)
     if (!now && (this.app.journal.pending || this.app.busy?.())) { this.changed(); return; }
-    try { this.st = check(this.app, this.def.need); } catch (e) { console.warn('level check', e); return; }
-    const was = this._ok, ok = STAGES.map(([k]) => this.st[k].ok); this._ok = ok;
-    if (was) { const i = ok.findIndex((v, n) => v && !was[n]); if (i >= 0) { this.app.ui.toast(L(`Готово: ${STAGES[i][1][0]}`, `Done: ${STAGES[i][1][1]}`)); this.app.sfx?.play?.('till'); } }
+    try { this.st = this.job ? (this._marks(), checkJob(this.app, this.def)) : check(this.app, this.def.need); } catch (e) { console.warn('level check', e); return; }
+    const was = this._ok, ok = this.stages.map(([k]) => this.st[k].ok); this._ok = ok;
+    if (was) { const i = ok.findIndex((v, n) => v && !was[n]); if (i >= 0) { this.app.ui.toast(L(`Готово: ${this.stages[i][1][0]}`, `Done: ${this.stages[i][1][1]}`)); this.app.sfx?.play?.('till'); } }
     this._draw();
   }
-  get next() { const i = STAGES.findIndex(([k]) => !this.st?.[k].ok); return i < 0 ? STAGES.length : i; }
-  stars() { const s = this.st, all = STAGES.every(([k]) => s[k].ok); return [all, all && !Object.values(s.q).includes(false), all && this.spent <= this.def.plan]; }
+  get next() { const i = this.stages.findIndex(([k]) => !this.st?.[k].ok); return i < 0 ? this.stages.length : i; }
+  stars() { const s = this.st, all = this.stages.every(([k]) => s[k].ok); return [all, all && !Object.values(s.q).includes(false), all && this.spent <= this.def.plan]; }
   get spent() { const b = this.app.budget.rec; return b ? b.start - b.money : 0; }
   show(on) { this.open = on; this._draw(); }
   _draw() {
-    const n = this.next, all = n === STAGES.length, s = this.st; if (!s) return;
-    if (this.sold) { this.card.innerHTML = `<b>${L('Дом продан', 'House sold')}</b><small>${L('Дальше', 'Next')}</small>`; this.card.classList.add('ready'); this.panel.hidden = true; if (this.open) { this.open = false; this._soldSheet(); } return; }
+    const n = this.next, all = n === this.stages.length, s = this.st; if (!s) return;
+    if (this.sold) { this.card.innerHTML = `<b>${this.job ? L('Заказ сдан', 'Job done') : L('Дом продан', 'House sold')}</b><small>${L('Дальше', 'Next')}</small>`; this.card.classList.add('ready'); this.panel.hidden = true; if (this.open) { this.open = false; if (this.job) this._paidSheet(); else this._soldSheet(); } return; }
     const bad = Object.values(s.q).filter((v) => v === false).length;
-    this.card.innerHTML = all ? `<b>${L('Дом готов', 'The house is ready')}</b><small>${L('Продать', 'Sell it')}</small>` : `<b>${n + 1}. ${L(...STAGES[n][1])}</b><small>${n + 1} ${L('из', 'of')} ${STAGES.length}${bad ? ` · ${L('ошибок', 'mistakes')}: ${bad}` : ''}</small><i style="width:${Math.round(100 * s[STAGES[n][0]].k)}%"></i>`;
+    this.card.innerHTML = all ? (this.job ? `<b>${L('Работа готова', 'The work is ready')}</b><small>${L('Сдать', 'Hand it over')}</small>` : `<b>${L('Дом готов', 'The house is ready')}</b><small>${L('Продать', 'Sell it')}</small>`) : `<b>${n + 1}. ${L(...this.stages[n][1])}</b><small>${n + 1} ${L('из', 'of')} ${this.stages.length}${bad ? ` · ${L('ошибок', 'mistakes')}: ${bad}` : ''}</small><i style="width:${Math.round(100 * s[this.stages[n][0]].k)}%"></i>`;
     this.card.classList.toggle('ready', all); this.card.setAttribute('aria-expanded', this.open);
     this.panel.hidden = !this.open; if (!this.open) return;
     const row = ([k, name, what, group, rules], i) => {
       const q = s[k], cur = i === n;
       return `<li class="${q.ok ? 'done' : cur ? 'cur' : ''}"><div class="lv-st"><span class="lv-tick">${q.ok ? '✓' : i + 1}</span><b>${L(...name)}</b>${!q.ok && q.k > 0.02 ? `<em>${Math.round(q.k * 100)} %</em>` : ''}</div>${cur ? `<p>${name[1] === 'Setting out' ? `${L(`${this.def.size[0]} × ${this.def.size[1]} м.`, `${this.def.size[0]} × ${this.def.size[1]} m.`)} ` : ''}${L(...what)}${k === 'open' ? ` ${L(`Окон — не меньше ${this.def.need.windows}.`, `At least ${this.def.need.windows} windows.`)}` : ''}</p>` : ''}
         ${rules.filter((r) => cur || s.q[r] != null).map((r) => `<div class="lv-rule ${s.q[r] === true ? 'ok' : s.q[r] === false ? 'bad' : ''}">${L(...RULES[r][0])}${s.q[r] === false ? `<small>${L(...RULES[r][1])}</small>` : ''}</div>`).join('')}
-        ${cur ? `<button class="lv-go" data-go="${group}">${L('Открыть инструмент', 'Open the tool')}</button>` : ''}</li>`; };
+        ${cur ? (s.wait ? `<button class="lv-go" data-wait>${L('Подождать три дня', 'Wait three days')}</button>` : `<button class="lv-go" data-go="${group}">${L('Открыть инструмент', 'Open the tool')}</button>`) : ''}</li>`; };
     this.panel.innerHTML = `<div class="lv-head"><b>${L(...this.def.what)}</b><button class="icon" aria-label="${L('Закрыть', 'Close')}">✕</button></div>
-      <ol>${STAGES.map(row).join('')}</ol>
-      <div class="lv-foot">${this.stars().map((on, i) => `<span>${star(on)}${[L('дом сдан', 'house built'), L('без ошибок', 'no mistakes'), L(`до ${usd(this.def.plan)}`, `under ${usd(this.def.plan)}`)][i]}</span>`).join('')}</div>
-      ${all ? `<button class="lv-main">${L('Показать покупателю', 'Show it to a buyer')}</button>` : ''}`;
+      <ol>${this.stages.map(row).join('')}</ol>
+      <div class="lv-foot">${this.stars().map((on, i) => `<span>${star(on)}${[this.job ? L('сделано', 'done') : L('дом сдан', 'house built'), L('без ошибок', 'no mistakes'), L(`до ${usd(this.def.plan)}`, `under ${usd(this.def.plan)}`)][i]}</span>`).join('')}</div>
+      ${all ? `<button class="lv-main">${this.job ? L('Позвать заказчика', 'Call the client') : L('Показать покупателю', 'Show it to a buyer')}</button>` : ''}`;
     this.panel.querySelector('.icon').onclick = () => this.show(false);
-    this.panel.querySelector('.lv-go')?.addEventListener('click', (e) => { const g = e.currentTarget.dataset.go; this.show(false); this.app.ui.openGroup(g); });
+    this.panel.querySelector('[data-wait]')?.addEventListener('click', () => this._wait());
+    this.panel.querySelector('.lv-go[data-go]')?.addEventListener('click', (e) => { const g = e.currentTarget.dataset.go; this.show(false); if (this.job) this._ready(); this.app.ui.openGroup(g); });
     this.panel.querySelector('.lv-main')?.addEventListener('click', () => this.finish());
   }
 
   // ---- the house shown to a buyer: what is paid for it and why -------------------------------------------
   finish() {
-    this.refresh(true); const st = this.stars(), d = this.def; if (!st[0] || this.sold) return;
+    this.refresh(true); const st = this.stars(), d = this.def; if (!st[0] || this.sold) return; if (this.job) { this._finishJob(); return; }
     const P = priceOf(d, this.st), money = this.app.budget.money, after = money + P.total, gain = after - (career().site?.before ?? START), bad = Object.entries(this.st.q).filter(([, v]) => v === false);
     this.show(false); this.app.sfx?.play?.('till');
     const box = this._sheet(`<h2>${L('Покупатель смотрит дом', 'A buyer looks at the house')}</h2><div class="lv-stars">${st.map(star).join('')}</div>
@@ -185,42 +265,48 @@ export class Levels {
     const q = this.sold, c = career(), nx = orderOf(c.n); if (!q) return; document.querySelector('.lv-buy')?.remove();
     const can = c.cash >= nx.lot, b = h(`<section class="lv-buy" data-notr><b>${L('Дом продан', 'House sold')}</b><p>${q.profit >= 0 ? L(`Прибыль ${usd(q.profit)}.`, `Profit ${usd(q.profit)}.`) : L(`Убыток ${usd(-q.profit)}.`, `Loss ${usd(-q.profit)}.`)}</p>
       <div class="lv-sum"><span>${L('На счёте', 'In the account')}</span><b class="lv-left">${usd(c.cash)}</b><span>${L(`Следующий участок: дом ${nx.size[0]} × ${nx.size[1]} м`, `Next plot: a house ${nx.size[0]} × ${nx.size[1]} m`)}</span><b>${usd(nx.lot)}</b></div>
-      <button class="lv-main" data-a="next">${can ? L('К следующему участку', 'To the next plot') : L('Начать карьеру заново', 'Start the career over')}</button><button class="lv-ghost" data-a="look">${L('Посмотреть на дом', 'Look at the house')}</button></section>`);
+      <button class="lv-main" data-a="next">${can ? L('К следующему участку', 'To the next plot') : L('Начать карьеру заново', 'Start the career over')}</button>${can ? '' : `<button class="lv-ghost" data-a="jobs">${L('Заработать на заказах', 'Earn on jobs')}</button>`}<button class="lv-ghost" data-a="look">${L('Посмотреть на дом', 'Look at the house')}</button></section>`);
+    b.querySelector('[data-a=jobs]')?.addEventListener('click', () => { b.remove(); this.choose('jobs'); });
     document.body.append(b); b.querySelector('[data-a=look]').onclick = () => b.remove(); b.querySelector('[data-a=next]').onclick = () => (can ? this.goTo(nx.id) : this.restart());
   }
 
   // ---- the choice: the career or the free building --------------------------------------------------------
   _sheet(html) { document.querySelector('.lv-screen')?.remove(); const b = h(`<div class="lv-screen" data-notr role="dialog"><div class="lv-in">${html}</div></div>`); document.body.append(b); return b; }
-  choose() {
+  choose(at) {
     try { localStorage.setItem('tc-levels-seen', '1'); } catch { /* private mode */ }
-    const c = career(), here = this.def ? 'career' : 'free', d = orderOf(c.n), going = !!c.site, begun = going || c.sold.length > 0;
-    const money = going && this.on ? this.app.budget.money : going ? c.site.money ?? null : c.cash;
+    const c = career(), here = this.def ? 'career' : 'free', d = orderOf(c.n), going = !!c.site, begun = going || c.sold.length > 0 || !!c.jobs || !!c.job;
+    const mine = here === 'career' && !this.job, money = going && mine && this.on ? this.app.budget.money : going ? (c.site.money != null ? c.site.money + (c.pending || 0) : null) : c.cash;
     const box = this._sheet(`<div class="lv-head"><h2>${L('Во что играем?', 'How do we play?')}</h2><button class="icon" aria-label="${L('Закрыть', 'Close')}">✕</button></div>
       <article class="lv-card"><img src="assets/levels/street.jpg" alt=""><div><b>${L('Карьера', 'Career')}</b><p>${L('Купите участок, постройте дом, продайте его дороже. На прибыль — следующий участок и дом побольше.', 'Buy a plot, build a house, sell it for more. The profit buys the next plot and a bigger house.')}</p>
         <div class="lv-sum">${money != null ? `<span>${going ? L('Осталось на стройку', 'Left for the building') : L('На счёте', 'In the account')}</span><b class="lv-left">${usd(money)}</b>` : ''}${c.sold.length ? `<span>${L('Домов продано', 'Houses sold')}</span><b>${c.sold.length}</b>` : ''}<span>${going ? L('Сейчас строится', 'Being built') : L('Следующий участок', 'Next plot')}</span><b>${L(`дом ${d.size[0]} × ${d.size[1]} м`, `house ${d.size[0]} × ${d.size[1]} m`)}</b></div>
-        <button class="lv-main" data-go="career">${here === 'career' ? L('Продолжить', 'Continue') : begun ? L('Продолжить карьеру', 'Continue the career') : L('Начать карьеру', 'Start the career')}</button>
+        <button class="lv-main" data-go="career">${mine ? L('Продолжить', 'Continue') : begun ? L('Продолжить карьеру', 'Continue the career') : L('Начать карьеру', 'Start the career')}</button>
         ${going ? `<button class="lv-ghost" data-again="site">${L('Этот участок заново', 'This plot over again')}</button>` : ''}${begun ? `<button class="lv-ghost" data-again="all">${L('Вся карьера заново', 'The whole career over')}</button>` : ''}</div></article>
+      ${this._jobCards()}
+      <h3>${L('Без денег и заданий', 'No money, no tasks')}</h3>
       <article class="lv-card"><img src="assets/levels/free.jpg" alt=""><div><b>${L('Свободная стройка', 'Free building')}</b><p>${L('Ваш проект без денег и заданий. Все инструменты и материалы сразу.', 'Your own project, no money and no tasks. All the tools and materials at once.')}</p>
         <button class="lv-main" data-go="free">${here === 'free' ? L('Продолжить', 'Continue') : L('Открыть мой проект', 'Open my project')}</button></div></article>
       <h3>${L('Новые места в карьере — позже', 'New places in the career — later')}</h3>
       ${SOON.map((q) => `<article class="lv-card soon"><img src="assets/levels/${q.img}.jpg" alt=""><div><b>${L(...q.name)}</b><p>${L(...q.what)}</p></div></article>`).join('')}`);
     box.querySelector('.icon').onclick = () => box.remove();
-    for (const b of box.querySelectorAll('[data-go]')) b.onclick = () => { if (b.dataset.go === here) { box.remove(); if (this.sold) this._soldSheet(); } else this.goTo(b.dataset.go === 'free' ? '' : orderOf(c.n).id); };
+    for (const b of box.querySelectorAll('[data-go]')) b.onclick = () => { if (b.dataset.go === here && !this.job) { box.remove(); if (this.sold) this._soldSheet(); } else this.goTo(b.dataset.go === 'free' ? '' : orderOf(c.n).id); };
+    for (const b of box.querySelectorAll('[data-take]')) b.onclick = () => this.take(b.dataset.take);
+    for (const b of box.querySelectorAll('[data-job]')) b.onclick = () => { if (b.dataset.job === 'on') { if (this.job) box.remove(); else this.goTo(JOB_SLOT); } else if (b.dataset.sure) this.dropJob(); else { b.dataset.sure = 1; b.textContent = L('Точно? За работу не заплатят', 'Sure? The work will not be paid'); b.classList.add('warn'); } };
+    if (at === 'jobs') box.scrollTop = Math.max(0, box.querySelector('#lv-jobs').offsetTop - 20);
     for (const b of box.querySelectorAll('[data-again]')) b.onclick = () => { if (b.dataset.sure) { if (b.dataset.again === 'all') this.restart(); else this.siteOver(); } else { b.dataset.sure = 1; b.textContent = b.dataset.again === 'all' ? L('Стереть карьеру: дома и деньги?', 'Erase the career, the houses and the money?') : L('Стереть этот дом? Деньги вернутся', 'Erase this house? The money comes back'); b.classList.add('warn'); } };
   }
   // (this plot over again: as before it was bought; the whole career — from the first plot)
-  async siteOver() { const c = career(), d = orderOf(c.n); if (c.site) keep({ ...c, cash: c.site.before, site: null }); await this.goTo(d.id, true); }
-  async restart() { const c = career(); for (const n of new Set([c.n, c.n - 1])) if (n > 0 && orderOf(n).id !== slot()) await clearSlot(orderOf(n).id).catch(() => {}); try { localStorage.removeItem(CK); } catch { /* private mode */ } const on = slot(); if (on && on !== 'l1') { this.app.ready = false; await clearSlot(on).catch(() => {}); } await this.goTo('l1', true); }
+  async siteOver() { const c = career(), d = orderOf(c.n); if (c.site) keep({ ...c, cash: c.site.before + (c.pending || 0), pending: 0, site: null }); await this.goTo(d.id, true); }
+  async restart() { const c = career(); if (!this.job) await clearSlot(JOB_SLOT).catch(() => {}); for (const n of new Set([c.n, c.n - 1])) if (n > 0 && orderOf(n).id !== slot()) await clearSlot(orderOf(n).id).catch(() => {}); try { localStorage.removeItem(CK); } catch { /* private mode */ } const on = slot(); if (on && on !== 'l1') { this.app.ready = false; await clearSlot(on).catch(() => {}); } await this.goTo('l1', true); }
   // (to another plot: this one saved, the game opened anew on the other — its whole state fresh, the phone's memory too)
   async goTo(id, over = false) {
-    const app = this.app; if (this._going) return; this._going = true;
+    const app = this.app; if (this._going) return false; this._going = true;
     try {
-      if (this.on) { const c = career(); if (c.site) keep({ ...c, site: { ...c.site, money: Math.round(app.budget.money) } }); }   // (for the menu, seen from the other mode)
-      if (!(over && (slot() === id || this.def))) await app.saveNow(true);
+      if (this.on && !this.job && !this.sold) { const c = career(); if (c.site) keep({ ...c, site: { ...c.site, money: Math.round(app.budget.money) } }); }   // (for the menu, seen from the other mode)
+      if (app.ready && !(over && slot() === id)) await app.saveNow(true);
       app.ready = false;   // (nothing written from here on: the slot is changing)
       if (over) await clearSlot(id);
-      chooseSlot(id); location.reload();
-    } catch (e) { console.warn(e); this._going = false; app.ready = true; app.ui.toast(L('Не удалось сохранить проект — остаёмся здесь', 'Could not save the project — staying here')); }
+      chooseSlot(id); location.reload(); return true;
+    } catch (e) { console.warn(e); this._going = false; app.ready = true; app.ui.toast(L('Не удалось сохранить проект — остаёмся здесь', 'Could not save the project — staying here')); return false; }
   }
 }
 
