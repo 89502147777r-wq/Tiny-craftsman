@@ -10,6 +10,8 @@
 | `assets/textures/excavated_soil_wall/` (1k) | Excavated Soil Wall | Amal Kumar | CC0 | https://polyhaven.com/a/excavated_soil_wall |
 | `assets/textures/wood_table_worn/` (1k) | Wood Table Worn | Dimitrios Savva (фото), Rico Cilliers (обработка) | CC0 | https://polyhaven.com/a/wood_table_worn |
 | `assets/textures/plywood/` (1k) — фанера (дно, отвалы) | Plywood | Rob Tuytel | CC0 | https://polyhaven.com/a/plywood |
+| `assets/textures/asphalt_04/` (цвет 512) — дорога, тротуар, съезды на улице | Asphalt 04 | Sergej Majboroda (фото), Jenelle van Heerden (обработка) | CC0 | https://polyhaven.com/a/asphalt_04 |
+| `assets/textures/leaf_cluster/` (256) — ветка листвы: снимок листьев дерева Island Tree 02 | Island Tree 02 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/island_tree_02 |
 | `assets/textures/raw_plank_wall/` (1k) — доски опалубки | Raw Plank Wall | Dimitrios Savva | CC0 | https://polyhaven.com/a/raw_plank_wall |
 | `assets/textures/hinoki_planks/` (1k) — доски опалубки плиты и ленты | Hinoki Planks | Charlotte Baglioni | CC0 | https://polyhaven.com/a/hinoki_planks |
 | `assets/textures/rough_concrete/` — свежий бетон и раствор (цвет, нормали; 1,23 м плитка) | Rough Concrete | Dimitrios Savva | CC0 | https://polyhaven.com/a/rough_concrete |
@@ -270,6 +272,15 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/interior/g_spray.glb` | Spray Paint Bottles | Poly Haven | CC0 | https://polyhaven.com/a/spray_paint_bottles |
 | `assets/models/interior/g_drill.glb` | Drill 01 | Poly Haven | CC0 | https://polyhaven.com/a/Drill_01 |
 | `assets/models/interior/g_car_e30.glb` | Low Poly Car - BMW E30 1985 White | roh3d | CC BY 4.0 | https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158 |
+| `assets/models/street/house1.glb` — дом на улице (упрощён, текстуры 512) | American House | AleixoAlonso | CC BY 4.0 | https://sketchfab.com/3d-models/798ffaeadacf4e08a2665785422fb45d |
+| `assets/models/street/house4.glb` — дом на улице (упрощён, текстуры 512) | Countryside Home in USA | deerdesign.vn | CC BY 4.0 | https://sketchfab.com/3d-models/6b456f3c136a462ba1b4147dde93df2a |
+| `assets/models/street/house8.glb` — дом на улице (упрощён, текстуры 512) | House: "May-Flower" (Design 371) | AleixoAlonso | CC BY 4.0 | https://sketchfab.com/3d-models/9784bb9cec634ccb911b889ef5cb1c57 |
+| `assets/models/street/house10.glb` — дом на улице (упрощён, текстуры 512) | Small Brick House | jimbogies | CC BY 4.0 | https://sketchfab.com/3d-models/c9ef0a360eff405682015c8813eee41d |
+| `assets/models/street/house11.glb` — дом на улице (упрощён, текстуры 512) | Country Home | jimbogies | CC BY 4.0 | https://sketchfab.com/3d-models/328df5999d704ffe9bfceb0e66fb540f |
+| `assets/models/street/car.glb` — машина на улице (упрощена, краска серая под оттенок) | Low Poly Car - BMW E30 1985 White | roh3d | CC BY 4.0 | https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158 |
+| `assets/models/street/lamp.glb` — уличный фонарь (упрощён) | Street Lamp 01 | Josh Dean | CC0 | https://polyhaven.com/a/street_lamp_01 |
+| `assets/models/street/tree_a.glb` — ствол и сучья (упрощено) | Tree Small 02 | Rico Cilliers | CC0 | https://polyhaven.com/a/tree_small_02 |
+| `assets/models/street/tree_c.glb` — ствол и сучья (упрощено) | Island Tree 02 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/island_tree_02 |
 | `assets/models/interior/g_bike.glb` | Bicycle | longtail | CC BY 4.0 | https://sketchfab.com/3d-models/25aa85eeba944baea33ce5cde985ca49 |
 | `assets/models/interior/g_mower.glb` | Lawn Mower | sixpence | CC BY 4.0 | https://sketchfab.com/3d-models/0b63793c9cc44cd589938f940f9a0df6 |
 

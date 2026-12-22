@@ -408,7 +408,7 @@ function step(dt, time, render = true) {
   if (app.settings.orbit) app.rig.orbit(-dt * 0.12, 0);
   app.rig.update(dt);
   shadowBox = app.workshop.followShadow(app.workshop.sun, app.rig.target, app.rig.dist, app.rig.yaw) || shadowBox;
-  app.backdrop.update();
+  app.backdrop.update(dt);
   app.sky.update(dt);
   updateFocus();
   app.terrainMat.userData.uniforms.uTime.value = time;

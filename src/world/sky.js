@@ -129,14 +129,16 @@ export class Sky {
     for (const [sx, sz] of [[1, -1], [-1, 1]]) {
       const x = sx * (TRAY.innerX / 2 + MM(2500)), z = sz * (TRAY.innerZ / 2 + MM(2500));
       const mast = new THREE.Group(); mast.name = 'floodlight'; mast.userData.noWet = false;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(MM(55), MM(80), H, 10), steel); pole.position.set(x, y0 + H / 2, z);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(MM(700), MM(120), MM(700)), new THREE.MeshStandardMaterial({ color: 0x8e8b84, roughness: 0.9 })); foot.position.set(x, y0 + MM(60), z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(MM(40), MM(55), H, 10), steel); pole.position.set(x, y0 + H / 2, z);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(MM(1200), MM(500), MM(1200)), new THREE.MeshStandardMaterial({ color: 0x8e8b84, roughness: 0.9 })); foot.position.set(x, y0 + MM(250), z);   // (a concrete block, 1,7 t: the wind on the lamps)
       // the lamp: a box with its glass face to the plot
       const head = new THREE.Group(); head.position.set(x, y0 + H + MM(150), z);
       head.lookAt(0, y0, 0);
-      const box = new THREE.Mesh(new THREE.BoxGeometry(MM(620), MM(420), MM(180)), dark);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(MM(560), MM(360)), new THREE.MeshBasicMaterial({ color: 0x404040 }));
-      face.position.z = MM(92);
+      // (two floodlights 400 × 350 × 100 on a crossbar 1,2 m)
+      const two = (w, h, d, z) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(), a = g.attributes.position.array, out = new Float32Array(a.length * 2), n = new Float32Array(a.length * 2); for (let i = 0; i < a.length; i++) { out[i] = a[i] + (i % 3 === 0 ? MM(380) : i % 3 === 2 ? z : 0); out[a.length + i] = a[i] - (i % 3 === 0 ? MM(380) : 0) + (i % 3 === 2 ? z : 0); n[i] = n[a.length + i] = g.attributes.normal.array[i]; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(out, 3)); q.setAttribute('normal', new THREE.BufferAttribute(n, 3)); return q; };
+      const box = new THREE.Mesh(two(MM(400), MM(350), MM(100), 0), dark);
+      const face = new THREE.Mesh(two(MM(350), MM(300), MM(4), MM(51)), new THREE.MeshBasicMaterial({ color: 0x404040 }));
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(MM(1200), MM(60), MM(60)), steel); bar.position.z = -MM(80); bar.castShadow = true; head.add(bar);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffe2b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
       glow.scale.setScalar(MM(2600)); glow.position.z = MM(200);
       head.add(box, face, glow);
@@ -150,6 +152,17 @@ export class Sky {
       app.scene.add(spot, spot.target);
       this.lamps.push({ mast, spot, glow, face });
     }
+  }
+
+  // (on a street both masts stand on the verge in front of the plot: the neighbours' fences are right behind its other sides)
+  placeLamps(street) {
+    if (this._lampsStreet === !!street) return; this._lampsStreet = !!street;
+    [[1, -1], [-1, 1]].forEach(([sx, sz], i) => {
+      const L = this.lamps[i], x = sx * (TRAY.innerX / 2 + (street ? MM(1150) : MM(2500))), z = street ? -(TRAY.innerZ / 2 + MM(900)) : sz * (TRAY.innerZ / 2 + MM(2500)), d = L.at || (L.at = L.spot.position.clone());
+      const dx = x - d.x, dz = z - d.z; d.x = x; d.z = z;
+      for (const o of L.mast.children) { o.position.x += dx; o.position.z += dz; } L.mast.children[2].lookAt(0, TRAY.soil, 0);
+      L.spot.position.set(x, L.spot.position.y, z); L.spot.target.position.set(-x * 0.2, TRAY.soil, -z * 0.2); L.spot.target.updateMatrixWorld(); L.spot.shadow.needsUpdate = true;
+    });
   }
 
   // ---- the rain: streaks round the camera, splashes on the ground ----------------------------

@@ -834,6 +834,7 @@ export default {
 "Лотки: тяните из лотка к наружному краю отмостки — лоток с решёткой ляжет вдоль всей стороны": "Drains: drag from the tray to the outer edge of the blind area — a drain with a grate is laid along the whole side",
 "Лоток": "Channel",
 "Луг": "Meadow",
+"Улица": "Street",
 "Луг 360°": "Meadow 360°",
 "Люк-выход": "Roof hatch",
 "Мансардное окно": "Roof window",
