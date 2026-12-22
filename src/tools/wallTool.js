@@ -299,7 +299,7 @@ export class WallTool {
     const app = this.app, v = app.wallView;
     _ray.setFromCamera(app.gestures.ndc(e.clientX, e.clientY), app.camera);
     // laid masonry only (not the unit in the hand, not the stacks on the pallets); the top of a cast column
-    const hit = _ray.intersectObjects([v.blocks, v.bricks, v.cinders, v.lintels, v.mortar, v.frames, v.ublocks, ...v.ucut.children, v.fill, v.wood, v.beltBoards, ...v.slabForm.decks.children, v.roofs, ...(v.columns ? [v.columns.group] : [])], true).find((h) => h.object === v.mortar || h.object === v.frames || (v.ownerOf(h) != null && (app.objects.get(v.ownerOf(h))?.type !== 'column' || (h.face?.normal.y > 0.5 && castDone(app.objects.get(v.ownerOf(h)))))));
+    const hit = _ray.intersectObjects([v.blocks, v.bricks, v.cinders, v.lintels, v.mortar, v.glue, v.frames, v.ublocks, ...v.ucut.children, v.fill, v.wood, v.beltBoards, ...v.slabForm.decks.children, v.roofs, ...(v.columns ? [v.columns.group] : [])], true).find((h) => h.object === v.mortar || h.object === v.glue || h.object === v.frames || (v.ownerOf(h) != null && (app.objects.get(v.ownerOf(h))?.type !== 'column' || (h.face?.normal.y > 0.5 && castDone(app.objects.get(v.ownerOf(h)))))));
     return hit ? hit.point.clone() : p;
   }
 
