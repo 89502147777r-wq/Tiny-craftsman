@@ -124,6 +124,6 @@ generated with image-to-3d.ai (Hi3DGen), CC BY 4.0». Минус CC BY: моде
 
 ### Офисный Тини (2026-12-22) — `tiny-office.glb`, исходник в черновике релиза `hero-model-3`
 Сборка: в папке с `t.glb` (вторая модель) и `ual/`: `python3 helmet.py <t.glb первого Тини>` → `HERO=office` + `rig.py`. Одеть: `src/hero/outfit.js` — `wear(tiny, очки, GLASSES)`,
-`wear(tiny, каска, HELMET)` + `pressHair(tiny, 0…1)` (каска приминает волосы), `dye(tiny, '#e8a51c')` (толстовка и кроссовки; цвет — предложение, ждёт хозяина).
-Проверка: `node scripts/hero/outfit.mjs`. В этом коммите — только движение покоя, полный набор движений досчитывается.
+`wear(tiny, каска, HELMET)` + `pressHair(tiny, 0…1)` (каска приминает волосы), `dye(tiny, '#e8a51c')` (толстовка и кроссовки; цвет выбрал хозяин 2026-12-22).
+Проверка: `node scripts/hero/outfit.mjs`. Все 36 движений: рука в теле не глубже 0 мм, кроме Idle_Talking_Loop (+4 мм, на глаз не видно).
 
