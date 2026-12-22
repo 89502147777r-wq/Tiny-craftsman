@@ -22,6 +22,18 @@ bpy.context.view_layer.objects.active=mesh;
 for o in bpy.data.objects: o.select_set(o==mesh)
 bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
 mesh.name='TinyBody'
+if OFF:   # reducing left long slivers along the fingers: nothing to bend, and the axes measured on them came out crooked
+  import bmesh
+  bm=bmesh.new();bm.from_mesh(mesh.data);n0=len(bm.faces);bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-6)   # seams closed: smooth light
+  for _ in range(6):
+    long=[e for e in bm.edges if min(abs(v.co.x) for v in e.verts)>.262 and e.calc_length()>.0055]
+    if not long: break
+    bmesh.ops.subdivide_edges(bm,edges=long,cuts=1,use_grid_fill=False);bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>3])
+  for f in bm.faces: f.smooth=True
+  bm.to_mesh(mesh.data);bm.free()
+  if 'custom_normal' in mesh.data.attributes: mesh.data.attributes.remove(mesh.data.attributes['custom_normal'])
+  for e in mesh.data.edges: e.use_edge_sharp=False
+  print('HANDS denser: faces',n0,'->',len(mesh.data.polygons))
 # ---- target skeleton (Blender coords: +x his left, -y forward, z up)
 J={'root':((0,0,0),(0,0.2,0),None),
  'DEF-hips':((0,0.01,0.235),(0,0.01,0.31),'root'),
@@ -464,7 +476,7 @@ P['noL']={'DEF-head':('rot',V(0,0,1),24)};P['noR']={'DEF-head':('rot',V(0,0,1),-
 P['hips']=both({'DEF-upper_arm.L':V(0.75,0.35,-0.56),'DEF-forearm.L':V(0.0,-0.35,-0.94),'DEF-hand.L':V(-0.6,-0.4,-0.7),**fingers('L',rest=(60,75,45),thumb=(10,20,20))});P['hips'].update({'DEF-spine.003':V(0,0.08,1),'DEF-head':V(0,0.08,1)})
 # poses that touch the body: knuckles brought to a point (at rest, carried by a bone) without going in; short arms, so solved
 REACH={'think':[('R','DEF-head',(-0.05,-0.17,0.60))],'hips':[('L','DEF-hips',(0.17,-0.05,0.33)),('R','DEF-hips',(-0.17,-0.05,0.33))]}
-if OFF: REACH={'think':[('R','DEF-head',(-0.05,-0.17,0.635))],'hips':[('L','DEF-hips',(0.175,-0.05,0.355)),('R','DEF-hips',(-0.175,-0.05,0.355))]}
+if OFF: REACH={'think':[('R','DEF-head',(-0.10,-0.185,0.62))],'hips':[('L','DEF-hips',(0.175,-0.05,0.355)),('R','DEF-hips',(-0.175,-0.05,0.355))]}
 G={'Wave':[(0,None),(0.35,'waveA'),(0.6,'waveB'),(0.85,'waveA'),(1.1,'waveB'),(1.35,'waveA'),(1.9,None)],
  'Point':[(0,None),(0.4,'point'),(1.8,'point'),(2.2,None)],
  'Think':[(0,None),(0.6,'think'),(2.6,'think'),(3.1,None)],
