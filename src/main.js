@@ -55,6 +55,7 @@ import { GardenView } from './world/gardenView.js';
 import { buildBitumen } from './world/bitumen.js';
 import { Budget } from './core/budget.js';
 import { Levels } from './core/levels.js';
+import { Crews } from './core/crews.js';
 import { HandTools } from './world/handTools.js';
 import { initLang, LANG } from './i18n/i18n.js';
 import { tameGlass } from './world/machines/models.js';
@@ -182,7 +183,7 @@ async function main() {
   app.backdrop = new Backdrop(app);
   app.sky = new Sky(app);   // the time of day and the weather (sky.js)
   app.budget = new Budget(app);
-  app.levels = new Levels(app);
+  app.levels = new Levels(app); app.crews = new Crews(app);
   app.journal.onBeforeCommit = (p) => { app.machineTool.sync(); app.budget.price(p); };   // (what an action used is paid in its own entry)
   app.clock = 0;
   app.tool = 'shovel';
@@ -294,7 +295,7 @@ async function main() {
     let p = null;
     // (in a film at once, not in the background: the film builds and throws away as it goes — a material disposed
     // while three's background poll still waited on it threw from its timer)
-    try { p = renderer.compileAsync && !app.film ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), null); } catch { /* not worth stopping for */ }
+    try { p = renderer.compileAsync && !app.film ? compileSoft(renderer, scene, camera) : (renderer.compile(scene, camera), null); } catch { /* not worth stopping for */ }
     for (const o of hid) o.visible = false;   // (the programs are made; they finish linking on their own)
     (p || Promise.resolve()).then(stage);
     // (while it waits, nothing it compiled is disposed — backdrop.js holds its disposals till then)
@@ -366,6 +367,12 @@ function checkGpuMemory() {
   app.ui?.toast(q !== 'low' ? `Не хватило видеопамяти — качество снижено до «${next === 'medium' ? 'среднее' : 'низкое'}»` : 'Не хватает видеопамяти устройства');
 }
 
+// three's compileAsync, but a material disposed meanwhile (a torch's smoke, a stand-in piece) is only left out: three's own poll threw on
+// it («reading 'isReady'») and its promise never came — what waits for the warm-up waited for ever
+function compileSoft(renderer, scene, camera) {
+  const mats = renderer.compile(scene, camera);
+  return new Promise((res) => { const poll = () => { for (const m of mats) { const p = renderer.properties.get(m).currentProgram; if (!p || p.isReady()) mats.delete(m); } if (mats.size) setTimeout(poll, 10); else res(scene); }; setTimeout(poll, 10); });
+}
 let concAcc = 0, shadowT = 0, shadowBox = true, shadowVer = -1;   // (the time since the concrete last flowed / the shadows were drawn)
 function step(dt, time, render = true) {
   if (!document.hidden) app.clock += dt;
@@ -376,7 +383,8 @@ function step(dt, time, render = true) {
   for (const t of Object.values(app.concreteTools)) t.update(dt);
   app.machineTool.update(dt);
   app.disasterTool.update(dt);
-  app.physJob?.update(dt);
+  app.physJob?.update(dt * (app.physJob.rate || 1));   // (rate: a hired crew's pace)
+  app.crews?.update(dt);
   app.wallTool.update(dt);
   app.particles.update(dt);
   // soil physics gets a time budget per frame (small piles settle in a blink)

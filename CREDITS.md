@@ -531,3 +531,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/` — fabric | crumple plastic | florianreichelt | CC0 | https://freesound.org/people/florianreichelt/sounds/447396/ |
 | `assets/sounds/` — cord | Rope Tightening.wav | EugeneEverett | CC0 | https://freesound.org/people/EugeneEverett/sounds/596513/ |
 | `assets/sounds/` — water_pour | pouring water on grass - 1 | FOSSarts | CC0 | https://freesound.org/people/FOSSarts/sounds/763461/ |
+
+## Crews (assets/crews)
+- `mason-*`, `concrete-*`, `roof-*`: pictures generated for this game with Canva's image generator (no real people).
+- `fence-*`, `window-pro`: drawn for this game.

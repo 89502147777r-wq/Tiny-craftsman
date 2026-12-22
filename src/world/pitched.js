@@ -381,6 +381,8 @@ function coverShingle(roof) {
 export function buildPitched(roof, live = null, wins = []) {
   const G = new THREE.Group(), done = { ...(roof.done || {}) };
   if (live?.stage) { const cur = done[live.stage]; done[live.stage] = live.all || cur === true ? true : [...(cur || []), [live.w, live.a0, live.a1, ...(live.key ? [live.key, live.t0 ?? 0, live.t1 ?? Infinity] : [])]]; }
+  if (live?.done) Object.assign(done, live.done);   // (a crew at work: the stages as far as they are now)
+  const gab = live?.gable ?? roof.gable ?? null;   // (the gables built up to a height over the plate, model; null — whole)
   const has = (k) => (k === 'cover' && roof.sheets?.length > 0) || (!!done[k] && (done[k] === true || done[k].length));
   const shapes = roof.wings.map((w) => wingShape(roof, w));
   const wood = mat('wood', () => new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.85 }));
@@ -408,7 +410,7 @@ export function buildPitched(roof, live = null, wins = []) {
         if (abA) { const a = s * (w.A - MM(38)), y = f.top(a, 0) - tie / f.cs - MM(100); beams.add(f.W(a, -w.B + MM(10), y), f.W(a, w.B - MM(10), y), MM(75), MM(200)); }
         else if (f.ends[s < 0 ? 0 : 1] !== 'join') beams.add(f.W(s * ia, -ib + MM(75), ya), f.W(s * ia, ib - MM(75), ya), pl, pl);
       }
-      walls(G, roof, w, f);
+      if (gab !== 0) walls(G, roof, w, f, gab);
     }
     // the ceiling joists across the house on the plate, every 600 (not inside another wing)
     const yL = roof.y0 + MM(PITCHED.plate) + MM(100), ib = w.B - roof.T / 2 + MM(roof.po || 0), jA = w.A - roof.T, joistAt = [];
@@ -492,7 +494,7 @@ export function buildPitched(roof, live = null, wins = []) {
       const Le = w.B + f.Oe;
       for (const k of [0, 1]) if (f.ends[k] === 'hip' && (has('hips') || (fr.length && inSpans(fr, k ? f.hi - MM(100) : f.lo + MM(100))))) {
         const sa = k ? 1 : -1, Ae = w.A + f.Oe - MM(80), mid = (a, d) => f.top(a, d) - tie / 2 / f.cs;
-        for (const sd of [-1, 1]) { const a0 = sa * Ae, d0 = sd * (Le - MM(80)); beams.add(f.W(a0, d0, mid(a0, d0)), f.W(sa * (f.Ra - f.R), 0, mid(sa * (f.Ra - f.R), 0) + tie * 0.3), rw * 1.6, tie); }
+        for (const sd of [-1, 1]) { if (Array.isArray(done.hips) && !done.hips.includes(k * 2 + (sd > 0 ? 1 : 0))) continue; const a0 = sa * Ae, d0 = sd * (Le - MM(80)); beams.add(f.W(a0, d0, mid(a0, d0)), f.W(sa * (f.Ra - f.R), 0, mid(sa * (f.Ra - f.R), 0) + tie * 0.3), rw * 1.6, tie); }
       }
     }
     // the membrane, the battens, the covering over what is done
@@ -649,7 +651,7 @@ export function gableWalls(roof) {
   });
   return out;
 }
-function walls(G, roof, w, f) {
+function walls(G, roof, w, f, gab = null) {
   // (the blocks in running bond: two courses to the texture, the upper one shifted half a block — the
   // vertical joints of a course over the middle of the blocks under it, as laid)
   const gm = mat('gable', () => {
@@ -665,6 +667,7 @@ function walls(G, roof, w, f) {
     const N = 16, top = [];
     for (let k = 0; k <= N; k++) { const q = F.q0 + (F.q1 - F.q0) * k / N, [a, d] = F.at(q, T / 2); top.push([q, ub(a, d)]); }
     if (Math.max(...top.map(([, y]) => y)) < y0 + MM(PITCHED.plate) + MM(150)) continue;   // (only where it stands clear: a gable, a high wall)
+    if (gab != null) for (const q of top) q[1] = Math.min(q[1], y0 + gab);
     const shp = new THREE.Shape([new THREE.Vector2(F.q0, y0), new THREE.Vector2(F.q1, y0), ...top.reverse().map(([q, y]) => new THREE.Vector2(q, y))]);
     const g = new THREE.ExtrudeGeometry(shp, { depth: T, bevelEnabled: false }), pos = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < pos.count; i++) { const q = pos.getX(i), y = pos.getY(i), e = pos.getZ(i), [a, d] = F.at(q, e); uv.setXY(i, (q + e) / MM(603), (y - y0) / MM(506)); pos.setXYZ(i, ...f.W(a, d, y)); }
