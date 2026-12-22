@@ -976,7 +976,7 @@ app.importProject = async (file) => {
 };
 
 app.newProject = async () => {
-  if (app.levels.def) { if (!app.levels.sold) await app.levels.siteOver(); return; }   // (the level from its start)
+  if (app.levels.def) { if (!app.levels.sold) await app.levels.over(); return; }   // (the level from its start)
   app.shovelTool.abort();
   app.shovelTool.finish();
   app.rakeTool.abort();

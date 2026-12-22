@@ -65,7 +65,8 @@ export class Budget {
   }
   get rec() { return this.app.objects.all('budget')[0] || null; }
   get on() { return !!this.rec; }
-  get money() { return this.rec?.money ?? 0; }
+  get wages() { return this.app.objects.all('wage').reduce((a, w) => a + w.usd, 0); }   // (from the career's jobs, levels.js: apart from the journal)
+  get money() { return this.rec ? this.rec.money + this.wages : 0; }
 
   // the HUD: the money in the top bar; the «−$…» popups
   mount() {
@@ -79,8 +80,8 @@ export class Budget {
     const r = this.rec;
     this.el.hidden = !r;
     if (!r) return;
-    this.el.textContent = `$ ${fmt(r.money)}`;
-    this.el.classList.toggle('neg', r.money < 0);
+    this.el.textContent = `$ ${fmt(this.money)}`;
+    this.el.classList.toggle('neg', this.money < 0);
   }
   start(amount) {
     if (this.app.levels?.refuse('budget')) return;
@@ -169,7 +170,7 @@ export class Budget {
     for (const [id, before] of tx) {
       const after = O.get(id);
       const type = after?.type || before?.type;
-      if (type === 'budget' || type === 'stock') continue;
+      if (type === 'budget' || type === 'stock' || type === 'wage') continue;
       try { this._priceRec(type, before, after, add); } catch { /* a record of an older shape */ }
     }
     // the ground: concrete in, sand and crushed stone brought, bitumen on it
@@ -349,11 +350,11 @@ export class Budget {
     if (!r) return;
     const usd = Math.round(items.reduce((s, q) => s + q.usd, 0));
     if (!usd) return;
-    app.objects.update(r.id, { money: Math.round(r.money - usd) });
+    const had = this.money; app.objects.update(r.id, { money: Math.round(r.money - usd) });
     if (app.film) { if (usd > 0) app.film.bill(usd, at); } else this.popup(usd, items, at);
     if (usd > 0) { if (!app.film?.byStage) app.sfx?.cash?.(); } else app.sfx?.stab?.();   // (a film billed by stages: the till rings once, with the stage's bill)
     this.refresh();
-    if (r.money - usd < 0 && r.money >= 0 && !app.film) app.ui.toast('Бюджет кончился — дальше стройка в долг (сумма красная)');
+    if (had - usd < 0 && had >= 0 && !app.film) app.ui.toast('Бюджет кончился — дальше стройка в долг (сумма красная)');
   }
   popup(usd, what, at) {
     if (!this.pops) return;
