@@ -94,15 +94,23 @@ generated with image-to-3d.ai (Hi3DGen), CC BY 4.0». Минус CC BY: моде
 Похожесть на хозяина 0,91 (было 0,88; его же запись — 0,97). ВЫБРАНО хозяином: чтец Ryan (вариант 1), темп ~2,3 слова/с
 (60 с ≈ 135 слов). Запись голоса в репозиторий не класть — просить прислать в новый сеанс.
 
-### Пилот, текст рассказчика (2026-12-22, начало — идея хозяина «что, если доверить…», годится зачином всей серии; озвучен, ждём оценки)
-```
-What if you let a programmer build a nine-story house?
-He builds the first floor by the book. The foundation. The walls. The concrete slab. It takes him weeks.
-Then he thinks: why do it all again? Copy. Paste. Second floor. Copy. Paste. Third. By sunrise, there are nine.
-It stands. It works. Don't touch it!
-Then he hears it... cracking. The walls are perfect. So why is the house cracking?
-He adds a prop. Then ten more. Silence. And he smiles.
-The problem was never the walls. Every floor pushes down on the one below, and all nine push on the foundation. He copied the floors. He never copied the strength underneath. It was built for two.
-So he rebuilds it, with a foundation for nine. Now it's perfect. Well... almost.
-```
-После «And he smiles» — звук трещины вместо слова («Crack!» голосом слышится как «crap»). Кадр в конце: на каждом этаже входная дверь с крыльцом, голос об этом молчит.
+### Пилот «Программист строит дом» (хозяин 2026-12-22: сюжет и начало его; озвучен, 49 с, ждём оценки звука)
+Правила текста от хозяина: начинать с «What if a [профессия] had to build a house?» и прыжка героя с работы на стройку; БЕЗ сленга (баг, патч, Ctrl+Z) —
+должна понять бабушка в Америке; коротко; блоки, не кирпич; перед озвучкой сверять текст с `docs/formula-3d-shorts.md`.
+Сквозной предмет — клавиатура: ею он копирует, вставляет и отменяет. Клавиши «COPY», «PASTE», «UNDO» — крупные, словами.
+Нужны (показать хозяину варианты до работы): очки, толстовка, офисный стол, клавиатура, каска отдельным предметом.
+Склейка: `scripts/voice/mix.sh p2 out.mp3 1:1.0 7:0.8 8:0.6`.
+
+| с | Голос | Кадр |
+|---|---|---|
+| 0 | What if a programmer had to build a house? | Офис: очки, толстовка, печатает (≤1 с) → рывок, он на стройке в той же позе, КЛАВИАТУРА осталась в руках → сверху каска логотипом в камеру |
+| 4.6 | One block. Two blocks. Three... So boring! | Кладёт блоки (не кирпич), зевает |
+| 8.6 | At work, he'd just copy and paste. So he does! | Смотрит на клавиатуру; рамка выделения вокруг этажа, нажал — вылетела копия |
+| 13.1 | Two floors. Five. Nine! Done before lunch. | Нажатие — этаж, всё быстрее; девять |
+| 16.9 | Then the first floor cracks. Easy! He pastes more walls over it. | Трещина на первом этаже; нажал «вставить» — поверх стен ещё стены |
+| 21.3 | Now the house is leaning. Easy! He straightens it, like a photo. | Крен; тянет дом за уголок рамки, как фото |
+| 27.2 | Then the whole house starts sinking. Undo! Undo! | Дом уходит в землю; колотит по «отменить» |
+| 31.5 | But real life has no undo. | Тишина, лицо крупно; клавиша отваливается |
+| 34.1 | Nine floors were standing on a foundation made for one. | Разрез: маленький фундамент под девятью этажами |
+| 37.9 | So he starts over. Big foundation. Strong columns. Block by block. | Клавиатуру откладывает, строит руками: фундамент, колонны, блоки |
+| 44.1 | Nine floors. Perfect. Well... almost. | Готовый дом; на каждом этаже скопирована входная дверь с крыльцом (голос молчит) |
