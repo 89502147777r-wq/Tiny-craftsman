@@ -35,3 +35,10 @@
 Готовой модели в нужном стиле с лицензией CC0/CC-BY не нашлось: на Sketchfab либо голые болванки, либо реалистичные рабочие.
 Варианты: (а) свой процедурный герой в стиле «Кадр 404» (круглая голова, глаза-точки, простая одежда; профессии — сменой одежды
 и предмета); (б) голая болванка с Sketchfab (CC-BY) + своя одежда; (в) искать дальше.
+
+## Хозяин 2026-12-22: уровень героя — как минимум «Серёга»
+Процедурный герой этого уровня не даст. Найдены готовые модели такого уровня (CC-BY, Sketchfab) — `hero-candidates-2.jpg`:
+1 Free Cartoon Game Man (Canino3d, a69c8962f4a14ea89bf623d716a81411, со скелетом) · 2 Stylized Cartoon Game Boy (Canino3d, 92b4b22d14194be191c0df00f6e62b3d) ·
+3 Grandpa (Kadre, 83d8d29ae74e4eb89775c9c0c7bc5e45, скелет + 3 анимации) · 4 3D Character Young Boy (Sunny, 60dfa6ac87e84e7dae8dba220526946d) ·
+5 Pixar style girl (Black vizual, c92355c9f57d467a9dfca2d05e52d376, скелет) · 6 Pixar Style 3d Character (Fan Fiction 3d, 2faf84c58bb84d78abd087eca8e859ca).
+Запас: Meshy (нейросеть), бесплатный план — CC BY 4.0 с указанием «Model created with Meshy».
