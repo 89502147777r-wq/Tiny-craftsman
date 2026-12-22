@@ -1,6 +1,6 @@
 import { MODEL_SCALE } from '../config.js';
 import { PRICE, PALLETS } from './budget.js';
-import { courses, floorsOf, wallLines } from './clientHouse.js';
+import { courses, floorsOf, lintelRow, wallLines } from './clientHouse.js';
 
 // The houses to choose from (the owner, 2026-12-22: by a first course nobody sees where the windows are and what size — «может быть
 // проекты, чтобы можно было выбрать»): for each order of the career three projects — the plan, the windows, the door, the roof. A crew builds by
@@ -60,6 +60,19 @@ export function materials(p) {
   let roof; if (p.roof.style === 'flat') roof = (p.a - 0.6) * (p.b - 0.6) * (PRICE.flat.vap + PRICE.flat.xps + PRICE.flat.wedge + PRICE.flat.memS); else { const g = (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0) + (p.notch ? 5 : 0); roof = per * 24 + g * (R.joists + R.frame + R.memb + R.battens + 15) + R.ridge + R.trim + R.plate * Math.sqrt(g) * 4; }
   const wins = p.ops.reduce((s, o) => s + (!o.key ? 0 : o.key.startsWith('door') ? PRICE.door : o.w * o.h / 1e6 * (o.key === 'floor' ? PRICE.windowBig : PRICE.window)), 0);
   return (p._mat = Math.round((slab + walls + over + roof + wins) / 50) * 50);
+}
+
+// its facade (426): m² of the outside walls — the masonry, the lintels, the slabs' edges, the ring beam, the gables — and the materials of the
+// plastered insulation at the game's prices (the boards cut at the openings, the mesh lapped, the reveals: FAC_M2 a m², against the crew's own work, ± 10 %)
+export const FAC_M2 = 37;
+export function facadeOf(p) {
+  if (p._fac) return p._fac; const F = floorsOf(p), n = F.length, per = 2 * (p.a + p.b), out = (q) => !q.startsWith('i'); let v = 0;
+  for (const q of courses(p)) if (out(q.side)) v += (q.b - q.a) / 1000 * 0.253;
+  for (const f of F) for (const o of f.ops) if (out(o.side) && lintelRow(o) < f.courses) v += (o.w + 500) / 1000 * 0.253;
+  v += 4 * 0.15 * 0.253 * F.reduce((s, f) => s + f.courses, 0) + per * (0.2 * (n - 1) + (p.belt ? 0.25 : 0));
+  // (the gables: of an L-shaped house one on each wing's free end; a mono-pitch roof — both sides and the high wall)
+  const t = Math.tan((p.roof.pitch || 35) * Math.PI / 180), b = Math.min(p.a, p.b), a = Math.max(p.a, p.b); if (p.roof.style === 'gable') v += p.notch ? (p.b - p.notch.d) ** 2 / 4 * t * 1 + (p.a - p.notch.w) ** 2 / 4 * t : b * b / 2 * t; if (p.roof.style === 'mono') v += b * b * t + a * b * t;
+  return (p._fac = { area: v, mat: Math.round(v * FAC_M2 / 10) * 10 });
 }
 
 // ---- drawn: the face to the street and the plans of its floors, with their sizes ------------------------------------------

@@ -92,11 +92,11 @@ export class FacadeWork {
   }
   _save(F, patch, label) {
     const app = this.app, r = this._rec(F);
-    const rec = { ux: F.ux, uz: F.uz, sg: F.sg, P: F.P, y0: F.y0, ...(F.ceil ? { ceil: F.ceil } : {}), ...(r || {}), ...patch };
+    const rec = { ux: F.ux, uz: F.uz, sg: F.sg, P: F.P, y0: F.y0, ...(F.ceil ? { ceil: F.ceil } : {}), ...(F.isRev ? { rev: 1 } : {}), ...(r || {}), ...patch };
     delete rec.id;
     app.journal.act(label, {}, app.clock, () => { if (r) app.objects.update(r.id, rec); else app.objects.add({ type: 'facade', ...rec }); });
   }
-  _live(F, live) { const v = this.app.wallView; v.liveFacade = F && live ? { key: F.key, ...live } : null; v.facadeDirty = true; }
+  _live(F, live) { const v = this.app.wallView; v.liveFacade = F && live ? { key: F.key, ...live } : null; v.facadeDirty ||= 'part'; }
 
   // what is under a cell (its middle) — for the coats
   _under(F, rec, layer, live) {

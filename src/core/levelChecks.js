@@ -4,6 +4,7 @@ import { findHouse } from '../tools/pitchedTool.js';
 import { boxOf } from '../tools/freeBrick.js';
 import { beltContains } from '../tools/belt.js';
 import { done as roofDone, roofArea } from '../world/roof.js';
+import { facadeState } from './crewFacade.js';
 
 // Is the house of a level built, and built right (the foreman, 2026-12-22): read off what stands on the plot — the records and the ground —
 // whichever way it was built (a slab or a strip foundation, a pitched roof or a flat one), never off what the player pressed.
@@ -96,5 +97,7 @@ export function check(app, need) {
     // the membrane under the sheets of a pitched roof
     q.memb = pr.some((r) => r.done?.cover === true) ? pr.every((r) => r.done?.cover !== true || !!r.done?.memb) : null;
   }
+  // the facade — not one of the stages: a house is sold without it too, for less (levels.js); q.fmesh: the mesh under its plaster
+  if (B.length && app.wallView) { let f = null; try { f = facadeState(app); } catch (e) { console.warn('facade check', e); } out.facade = f || { ok: false, k: 0, area: 0 }; if (f?.q != null) q.fmesh = f.q; } else out.facade = { ok: false, k: 0, area: 0 };
   out.q = q; return out;
 }

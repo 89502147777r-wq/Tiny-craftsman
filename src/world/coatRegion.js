@@ -33,7 +33,10 @@ export function rawFaces(app) {
     // front, the owner 2026-12-15 «все торцы плит мажутся клеем»; a ring beam / a strip of another kind — only one on the walls (masonry at
     // its level), not a foundation on the ground)
     if (b.kind !== 'slab' && !boxes.some((q) => Math.abs(q.top - b.top) < MM(60))) continue;
-    const P = plan(b), y0 = b.top, y1 = b.top + Math.max(...(b.lv?.length ? b.lv : [b.H / S])) * S;
+    const P = plan(b), y0 = b.top; let y1 = b.top + Math.max(...(b.lv?.length ? b.lv : [b.H / S])) * S;
+    // (up to the masonry laid on it: the bed joint of the first course, 3 mm, was no one's — a slit right round the house at each floor through
+    // the boards and the plaster alike — 426)
+    const on = boxes.map((q) => q.bot - (q.u.bedT ?? 0)).filter((y) => y > y1 && y - y1 < MM(20)); if (on.length) y1 = Math.min(...on);
     for (const [i, j] of P.cells) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const q = i + di, r = j + dj;
       if (q >= 0 && r >= 0 && q < b.ni && r < b.nj && P.index[r * b.ni + q] >= 0) continue;

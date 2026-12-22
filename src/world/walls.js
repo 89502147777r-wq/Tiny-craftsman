@@ -521,7 +521,7 @@ export class WallView {
         return;
       }
       if (rec?.type === 'rail' || rec?.type === 'lift' || this._railIds?.has(id)) { if (!(rec?.type === 'lift' && this._liftG?.has(id) && this._ride?.id === id)) this.railDirty = true; return; }
-      if (rec?.type === 'facade' || this._facKnown.has(id)) { this.facadeDirty = true; if (rec?.type === 'facade') this._facKnown.add(id); return; }
+      if (rec?.type === 'facade' || this._facKnown.has(id)) { this.facadeDirty ||= 'part'; if (rec?.type === 'facade') this._facKnown.add(id); return; }
       if (rec?.type === 'stock' || this._stockIds?.has(id)) { this.dirty = true; return; }
       // (a column cast, or one gone: the frame's faces in «Фасад» change — its cladding — 376; not on every pour step)
       if (rec?.type === 'column' || this._colCast?.has(id)) { const c = !!rec && rec.fill > 0.5; if (c !== !!this._colCast?.get(id)) { (this._colCast || (this._colCast = new Map())).set(id, c); this._faces = null; this.facadeDirty = true; } }
@@ -601,7 +601,8 @@ export class WallView {
     // concrete of a slab, a ring beam, a lintel poured right after a change of the masonry was not seen till it was let go — the owner 2026-12-22)
     const pouring = !!(this.fillLive || this.beltLive || this.blindLive);
     if (this._late && !laying && !this.dirty) { this._late = false; this.facadeDirty = this.roofDirty = this.fillDirty = this.blindDirty = true; this._faces = null; }
-    if (!this.dirty) { if (this.fillDirty && (!this._late || pouring)) this._buildFill(); if (this.roofDirty && !this._late) this._buildRoofs(); if (this.facadeDirty && !this._late) this._buildFacades(); if (this.proofDirty) this._buildProofs(); if (this.blindDirty && !this._late) this._buildBlinds(); return; }
+    // (a facade being done is drawn too: a crew works with no pause at all, hired right after the masonry it was not seen till it had finished — 426)
+    if (!this.dirty) { if (this.fillDirty && (!this._late || pouring)) this._buildFill(); if (this.roofDirty && !this._late) this._buildRoofs(); if (this.facadeDirty && (!this._late || this.liveFacade || this.facadeDirty === 'part')) this._buildFacades(); if (this.proofDirty) this._buildProofs(); if (this.blindDirty && !this._late) this._buildBlinds(); return; }
     this.dirty = false;
     const late = (this._byUnits || !!this.live) && laying; this._byUnits = false;
     if (late) this._late = true;
@@ -1371,15 +1372,21 @@ export class WallView {
     return faces;
   }
   _buildFacades() {
-    this.facadeDirty = false;
-    for (const g of [...this.facades.children]) { this.facades.remove(g); g.traverse((o) => { if (o.isMesh) o.geometry?.dispose(); }); }
-    const recs = this.objects.all('facade'), live = this.liveFacade;
+    // (only the facade's records or what is being laid have changed — 'part': the faces that they touch are made anew, the others kept — a face
+    // knows its own record and the ones it asked for, the walls round its corners. A house of 19 faces was all built again at every step of a
+    // spatula, a third of a second each — 426)
+    const recs = this.objects.all('facade'), live = this.liveFacade, faces = recs.length || live ? this.facadeFaces() : [], keep = new Set();
+    const part = this.facadeDirty === 'part' && this._facWas === faces; this.facadeDirty = false; this._facWas = faces;
+    for (const g of [...this.facades.children]) {
+      const u = g.userData.fac; if (part && u && !u.live && live?.key !== u.F.key && recOf(recs, u.F) === u.r && u.asked.every(([G, q]) => recOf(recs, G) === q)) { keep.add(u.F); continue; }
+      this.facades.remove(g); g.traverse((o) => { if (o.isMesh) o.geometry?.dispose(); });
+    }
     for (const r of recs) this._facKnown.add(r.id);
-    if (!recs.length && !live) return;
-    for (const F of this.facadeFaces()) {
-      const r = recOf(recs, F), lv = live && live.key === F.key ? live : null;
+    for (const F of faces) {
+      if (keep.has(F)) continue;
+      const r = recOf(recs, F), lv = live && live.key === F.key ? live : null, asked = [];
       if (!r && !lv) continue;
-      const g = buildFacade(F, r || {}, lv, (G) => recOf(recs, G));
+      const g = buildFacade(F, r || {}, lv, (G) => { const q = recOf(recs, G); asked.push([G, q]); return q; }); g.userData.fac = { F, r, live: !!lv, asked };
       g.traverse((o) => { if (o.isMesh && !o.userData.noPick) o.userData.uOwner = r?.id ?? null; });
       this.facades.add(g);
     }
