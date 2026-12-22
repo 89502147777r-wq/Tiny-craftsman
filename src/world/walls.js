@@ -589,11 +589,15 @@ export class WallView {
     // (blocks being laid one after another: the blocks themselves at once; what follows from them — the
     // facade over the walls, the roofs on them, the fill, the blind area — when the hand rests: each
     // block built them all again, a pause of its own on a phone)
-    const app = this.app, laying = !!app && (performance.now() - (app.lastInput || -1e9) < 900 || !!app.wallTool?.busy);
+    // (a unit being set — LayJob, `live` — moves every frame: the units again, not the facade, the roofs and the fill each time)
+    const app = this.app, laying = !!app && (performance.now() - (app.lastInput || -1e9) < 900 || !!app.wallTool?.busy || !!this.live);
+    // (concrete being poured or worked is always drawn, whatever waits for the hand to rest: the finger on the hose is no rest, and the
+    // concrete of a slab, a ring beam, a lintel poured right after a change of the masonry was not seen till it was let go — the owner 2026-12-22)
+    const pouring = !!(this.fillLive || this.beltLive || this.blindLive);
     if (this._late && !laying && !this.dirty) { this._late = false; this.facadeDirty = this.roofDirty = this.fillDirty = this.blindDirty = true; this._faces = null; }
-    if (!this.dirty) { if (this.fillDirty && !this._late) this._buildFill(); if (this.roofDirty && !this._late) this._buildRoofs(); if (this.facadeDirty && !this._late) this._buildFacades(); if (this.proofDirty) this._buildProofs(); if (this.blindDirty && !this._late) this._buildBlinds(); return; }
+    if (!this.dirty) { if (this.fillDirty && (!this._late || pouring)) this._buildFill(); if (this.roofDirty && !this._late) this._buildRoofs(); if (this.facadeDirty && !this._late) this._buildFacades(); if (this.proofDirty) this._buildProofs(); if (this.blindDirty && !this._late) this._buildBlinds(); return; }
     this.dirty = false;
-    const late = this._byUnits && laying; this._byUnits = false;
+    const late = (this._byUnits || !!this.live) && laying; this._byUnits = false;
     if (late) this._late = true;
     const O = this.objects, walls = O.all('wall'), m = new THREE.Matrix4(), c = new THREE.Color();
     this._known = new Set([...walls, ...O.all('unit'), ...O.all('bed'), ...O.all('opening'), ...O.all('belt'), ...O.all('window'), ...O.all('roof')].map((r) => r.id));
@@ -602,7 +606,9 @@ export class WallView {
     if (this.proofDirty) this._buildProofs();
     let nb = 0, nk = 0, nm = 0, nl = 0, nf = 0, nw = 0, nu = 0, ncb = 0, nbb = 0;
     const c3 = new THREE.Color();
-    this.owner = { blocks: [], bricks: [], cinders: [], lintels: [], frames: [], ublocks: [], fill: [], wood: [], beltBoards: [] };
+    // (the fill's owners stay with its mesh: built again later — till then the concrete lay on the picture with no owner, a finger on it found
+    // no U-block, no formwork)
+    this.owner = { blocks: [], bricks: [], cinders: [], lintels: [], frames: [], ublocks: [], fill: this.owner.fill, wood: [], beltBoards: [] };
     this._buildN = (this._buildN || 0) + 1;   // (the units' instances laid again: what moveUnits kept is stale)
     const P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sv = new THREE.Vector3();
     // the corner U-blocks (their cuts) — drawn on their own
@@ -970,7 +976,7 @@ export class WallView {
     }
     this.blocks.count = nb; this.bricks.count = nk; this.cinders.count = ncb; this.mortar.count = nm; this.lintels.count = nl; this.frames.count = nf; this.wood.count = nw; this.ublocks.count = nu; this.beltBoards.count = nbb; this.beltBoards.geometry.attributes.aBoard.needsUpdate = true;
     for (const im of [this.blocks, this.bricks, this.cinders, this.mortar, this.lintels, this.frames, this.wood, this.ublocks, this.beltBoards]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
-    if (!late) this._buildFill(); else this.fillDirty = true;
+    if (!late || pouring) this._buildFill(); else this.fillDirty = true;
     for (const im of [this.blocks, this.bricks, this.cinders]) if (im.instanceColor) im.instanceColor.needsUpdate = true;
     this.bricks.geometry.attributes.aSkin.needsUpdate = true; this.bricks.geometry.attributes.aLayer.needsUpdate = true;
   }
