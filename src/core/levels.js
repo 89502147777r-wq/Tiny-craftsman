@@ -3,8 +3,8 @@ import { MODEL_SCALE, TRAY } from '../config.js';
 import { LANG } from '../i18n/i18n.js';
 import { slot, chooseSlot, clearSlot } from './storage.js';
 import { check } from './levelChecks.js';
-import { CREWS, pic } from './crews.js';
-import { projectsOf, projectOf, siteFor, materials, sketch } from './projects.js';
+import { CREWS, pic, wagesOf } from './crews.js';
+import { projectsOf, projectOf, siteFor, materials, sketch, areaOf, needOf, projectBy } from './projects.js';
 import { JOB_SLOT, JOB_KINDS, JOB_NAMES, JOB_RULES, jobOf, checkJob, payOf, seedJob, endsOf, FRONT } from './jobs.js';
 
 // The two ways to play (the owner, 2026-12-22: «сделай 2 режима — свободная стройка и карьера»; «симулировать игру девелопера: сначала
@@ -19,24 +19,29 @@ import { JOB_SLOT, JOB_KINDS, JOB_NAMES, JOB_RULES, jobOf, checkJob, payOf, seed
 const L = (ru, en) => (LANG === 'en' ? en : ru);
 const M = 1 / MODEL_SCALE, usd = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
 
-export const START = 30000, RATE = 480;   // the money to begin with; what a buyer pays for a m² of house on the street (USD)
-// the orders, a bigger one each time; after the last — the last again. cost — the foreman's estimate at the game's prices (6 × 8 m: $13 200, by
-// the test that builds it), plan — with a margin for a novice: the third star
+export const START = 30000;   // the money to begin with
+// what a buyer pays for what a house cost — the more, the bigger and the finer it is (the owner, 2026-12-22: «чем дом больше, тем больше с него заработок»: one storey
+// 27 → 45 thousand, two 32 → 55–60, a fine villa 37 → 80–100)
+export const saleK = (p) => (p.villa ? 2.4 : [1.67, 1.8, 2.05][(p.storeys || 1) - 1]);
+// the orders: the plot, the size for one built by hand with no project (area, windows), what is offered (projects.js); after the last — the last again
 const ORDERS = [
-  { size: [6, 8], area: [40, 62], windows: 3, lot: 12000, plan: 18000 },
-  { size: [7, 10], area: [62, 84], windows: 4, lot: 15000, plan: 24000 },
-  { size: [8, 11], area: [80, 104], windows: 5, lot: 18000, plan: 29000 },
+  { size: [6, 8], area: [40, 62], windows: 3, lot: 10000, plan: 18000, what: ['Одноэтажный дом', 'A one-storey house'] },
+  { size: [7, 10], area: [62, 84], windows: 4, lot: 14000, plan: 24000, what: ['Дом в один или два этажа', 'A house of one or two storeys'] },
+  { size: [8, 11], area: [62, 104], windows: 5, lot: 18000, plan: 29000, what: ['Двухэтажный дом', 'A two-storey house'] },
+  { size: [8, 11], area: [62, 104], windows: 5, lot: 24000, plan: 32000, what: ['Дом в два или три этажа', 'A house of two or three storeys'] },
+  { size: [8, 11], area: [62, 104], windows: 5, lot: 30000, plan: 32000, what: ['Трёхэтажный дом', 'A three-storey house'] },
 ];
 export function orderOf(n) {
   const o = ORDERS[Math.min(n, ORDERS.length) - 1], [a, b] = o.size;
-  return { ...o, n, id: n === 1 ? 'l1' : `c${n}`, place: 'street', name: ['Улица', 'Street'], what: [`Одноэтажный дом ${a} × ${b} м`, `A one-storey house, ${a} × ${b} m`], need: { area: o.area, high: 2.4, masonry: Math.round((a + b) * 1.15), windows: o.windows } };
+  return { ...o, n, id: n === 1 ? 'l1' : `c${n}`, place: 'street', name: ['Улица', 'Street'], need: { area: o.area, high: 2.4, masonry: Math.round((a + b) * 1.15), windows: o.windows } };
 }
+// what a project's house is sold for: the plot, the materials, a good crew's wages × its class (a cheaper crew, one's own hands — the rest is the player's)
+export const saleOf = (d, p) => Math.round((d.lot + materials(p) + wagesOf(p)) * saleK(p) / 10) * 10;
 const nOf = (slotName) => (slotName === 'l1' ? 1 : +(/^c(\d+)$/.exec(slotName)?.[1] || 0));
 const SOON = [{ img: 'lake', name: ['У озера', 'By the lake'], what: ['Дома с террасой', 'Houses with a terrace'] }, { img: 'snow', name: ['Зимний парк', 'Winter park'], what: ['Тёплые дома в два этажа', 'Warm two-storey houses'] }];
-// what a buyer pays: the plot, the house by its area; each mistake takes off an eighth of the house
-// (a project's looks — k — count once its windows are in)
-export function priceOf(d, st, k = 1) {
-  const area = Math.min(d.area[1], st.plan || d.size[0] * d.size[1]), house = Math.round(area * RATE * k / 10) * 10, bad = Object.values(st.q).filter((v) => v === false).length, off = Math.round(house * Math.min(0.6, bad * 0.125) / 10) * 10;
+// what a buyer pays: by the project; with none — as for the plot's simplest house, by the area; each mistake takes an eighth off the house
+export function priceOf(d, st, p = null) {
+  const base = p || projectsOf(d.n)[0], area = p ? areaOf(p) : Math.min(d.area[1], st.plan || d.size[0] * d.size[1]), full = p ? saleOf(d, p) : Math.round((saleOf(d, base) - d.lot) * area / areaOf(base) + d.lot), house = full - d.lot, bad = Object.values(st.q).filter((v) => v === false).length, off = Math.round(house * Math.min(0.6, bad * 0.125) / 10) * 10;
   return { area, house, bad, off, lot: d.lot, total: d.lot + house - off };
 }
 // (jobs: { kind: how many done }, job: the one on hand { kind, lv, done: { pay, stars } }, pending: earned, not yet on the site)
@@ -51,7 +56,7 @@ const STAGES = [
   ['found', ['Фундамент', 'Foundation'], ['Доски по контуру, каркас из арматуры, потом бетон слоем 25 см.', 'Boards round the outline, a cage of rebar, then 25 cm of concrete.'], 'found', ['rebar']],
   ['walls', ['Стены', 'Walls'], ['Купите поддоны газоблока. Раскатайте гидроизоляцию по бетону, затем кладите 11 рядов со сдвигом швов.', 'Buy pallets of blocks. Roll out the damp-proof course on the concrete, then lay 11 courses, the joints staggered.'], 'walls', ['dpc', 'bond', 'lintel']],
   ['roof', ['Крыша', 'Roof'], ['По верху стен залейте армопояс. Потом скатная крыша снизу вверх: от мауэрлата до листа. Или плита с плоской кровлей.', 'Cast a ring beam on top of the walls. Then a pitched roof from the wall plate up to the sheets. Or a slab with a flat roof.'], 'roofG', ['belt', 'memb']],
-  ['open', ['Окна и дверь', 'Windows and door'], ['Дверь и окна.', 'The door and the windows.'], 'winG', []],
+  ['open', ['Окна и дверь', 'Windows and door'], ['Дверь и окна.', 'The door and the windows.'], 'winG', ['foam']],
 ];
 const RULES = {
   compact: [['Подушка уплотнена', 'The bed is compacted'], ['Рыхлая подушка просядет, по стенам пойдут трещины', 'A loose bed settles, and the walls crack']],
@@ -60,10 +65,12 @@ const RULES = {
   bond: [['Швы вразбежку', 'Joints staggered'], ['Шов над швом — готовая трещина', 'A joint over a joint is a crack waiting']],
   lintel: [['Перемычки над проёмами', 'Lintels over the openings'], ['Блоки над окном ничем не держатся', 'Nothing holds the blocks over the window']],
   ...JOB_RULES,
+  foam: [['Швы окон запенены', 'The windows foamed in'], ['Из щели дует, на откосах появится плесень', 'A draught through the gap, mould on the reveals']],
   memb: [['Мембрана под кровлей', 'A membrane under the sheets'], ['Без неё под листом собирается вода, утеплитель мокнет', 'Without it water gathers under the sheets and the insulation gets wet']],
   belt: [['Армопояс под крышей', 'Ring beam under the roof'], ['Крыша распирает стены, а стянуть их нечем', 'The roof pushes the walls apart and nothing ties them']],
 };
 
+const ROOFS = { gable: ['двускатная крыша', 'a gable roof'], hip: ['вальмовая крыша', 'a hip roof'], mono: ['односкатная крыша', 'a single-pitch roof'], flat: ['плоская крыша', 'a flat roof'] };
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const star = (on) => `<svg class="lv-star${on ? ' on' : ''}" viewBox="0 0 24 24"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2 6.4 20.3l1.2-6.3L3 9.6l6.3-.8z"/></svg>`;
 
@@ -183,12 +190,12 @@ export class Levels {
     rig.goal.dist = 21 * M; rig.goal.pitch = 0.33; if (app.shovel) app.shovel.root.visible = false; app.poke?.();
     document.getElementById('ui').classList.add('buying');
     this.buy = h(`<section class="lv-buy" data-notr><b>${L(...d.name)}</b><p>${L(...d.what)}.</p>
-      <div class="lv-sum"><span>${L('У вас', 'You have')}</span><b>${usd(career().cash)}</b><span>${L('Участок 35 × 27 м', 'Plot, 35 × 27 m')}</span><b>−${usd(d.lot)}</b><span>${L('Останется на дом', 'Left for the house')}</span><b class="lv-left">${usd(career().cash - d.lot)}</b><span>${L('Дом обычно стоит', 'A house usually costs')}</span><b>≈ ${usd(d.plan * 0.75)}</b></div>
+      <div class="lv-sum"><span>${L('У вас', 'You have')}</span><b>${usd(career().cash)}</b><span>${L('Участок 35 × 27 м', 'Plot, 35 × 27 m')}</span><b>−${usd(d.lot)}</b><span>${L('Останется на дом', 'Left for the house')}</span><b class="lv-left">${usd(career().cash - d.lot)}</b><span>${L('Дом обычно стоит', 'A house usually costs')}</span><b>≈ ${usd(materials(projectsOf(d.n)[0]))}</b></div>
       <button class="lv-main">${L(`Купить участок за ${usd(d.lot)}`, `Buy the plot for ${usd(d.lot)}`)}</button><button class="lv-ghost">${L('Заказы и меню', 'Jobs and menu')}</button></section>`);
     document.body.append(this.buy);
     this.buy.querySelector('.lv-main').onclick = () => this._buy(); this.buy.querySelector('.lv-ghost').onclick = () => this.choose();
   }
-  _board(sold) { this._boardOff(); this.sign = signMesh(this.def, sold); this.sign.position.set(4.6 * M, TRAY.soil, -(TRAY.innerZ / 2) + 1.4 * M); this.app.scene.add(this.sign); }
+  _board(sold) { this._boardOff(); this.sign = signMesh(sold && this.built ? { ...this.def, size: [this.built.a, this.built.b] } : this.def, sold); this.sign.position.set(4.6 * M, TRAY.soil, -(TRAY.innerZ / 2) + 1.4 * M); this.app.scene.add(this.sign); }
   _boardOff() { if (this.sign) this._gone(this.sign); this.sign = null; }
   _gone(g) {
     const app = this.app; app.scene.remove(g); app.poke?.();
@@ -214,14 +221,18 @@ export class Levels {
     if (!this.card) return; const on = this.on; this.card.hidden = !on; if (!on) { this.panel.hidden = true; return; }
     // (not while the hand works: it looks over the whole plot)
     if (!now && (this.app.journal.pending || this.app.busy?.())) { this.changed(); return; }
-    try { this.st = this.job ? (this._marks(), checkJob(this.app, this.def)) : check(this.app, this.def.need); } catch (e) { console.warn('level check', e); return; }
+    try { this.st = this.job ? (this._marks(), checkJob(this.app, this.def)) : check(this.app, this.need); } catch (e) { console.warn('level check', e); return; }
     const was = this._ok, ok = this.stages.map(([k]) => this.st[k].ok); this._ok = ok;
     if (was) { const i = ok.findIndex((v, n) => v && !was[n]); if (i >= 0) { this.app.ui.toast(L(`Готово: ${this.stages[i][1][0]}`, `Done: ${this.stages[i][1][1]}`)); this.app.sfx?.play?.('till'); } }
     this._draw();
   }
-  get looks() { const p = projectOf(this.app); return p && this.app.crews && !this.app.crews.missingWins(p).length ? p.k : 1; }
+  // the project the house was built by (all its windows in), or null
+  get built() { const p = projectOf(this.app); return p && !this.app.crews.missingWins(p).length ? p : null; }
+  get need() { const p = this.job ? null : projectOf(this.app); return p ? needOf(p) : this.def.need; }
+  // the third star's plan of the costs: the project's materials + 12 %
+  get plan() { const p = this.job ? null : projectOf(this.app); return p ? Math.round(materials(p) * 1.12 / 100) * 100 : this.def.plan; }
   get next() { const i = this.stages.findIndex(([k]) => !this.st?.[k].ok); return i < 0 ? this.stages.length : i; }
-  stars() { const s = this.st, all = this.stages.every(([k]) => s[k].ok); return [all, all && !Object.values(s.q).includes(false), all && this.spent <= this.def.plan]; }
+  stars() { const s = this.st, all = this.stages.every(([k]) => s[k].ok); return [all, all && !Object.values(s.q).includes(false), all && this.spent <= this.plan]; }
   get spent() { const b = this.app.budget.rec; return b ? b.start - b.money : 0; }
   show(on) { this.open = on; this._draw(); }
   _draw() {
@@ -233,14 +244,14 @@ export class Levels {
     this.panel.hidden = !this.open; if (!this.open) return;
     const row = ([k, name, what, group, rules], i) => {
       const q = s[k], cur = i === n;
-      return `<li class="${q.ok ? 'done' : cur ? 'cur' : ''}"><div class="lv-st"><span class="lv-tick">${q.ok ? '✓' : i + 1}</span><b>${L(...name)}</b>${!q.ok && q.k > 0.02 ? `<em>${Math.round(q.k * 100)} %</em>` : ''}</div>${cur ? `<p>${name[1] === 'Setting out' ? `${L(`${this.def.size[0]} × ${this.def.size[1]} м.`, `${this.def.size[0]} × ${this.def.size[1]} m.`)} ` : ''}${L(...what)}${k === 'open' ? ` ${L(`Окон — не меньше ${this.def.need.windows}.`, `At least ${this.def.need.windows} windows.`)}` : ''}</p>` : ''}
+      return `<li class="${q.ok ? 'done' : cur ? 'cur' : ''}"><div class="lv-st"><span class="lv-tick">${q.ok ? '✓' : i + 1}</span><b>${L(...name)}</b>${!q.ok && q.k > 0.02 ? `<em>${Math.round(q.k * 100)} %</em>` : ''}</div>${cur ? `<p>${name[1] === 'Setting out' ? `${L(`${this.def.size[0]} × ${this.def.size[1]} м.`, `${this.def.size[0]} × ${this.def.size[1]} m.`)} ` : ''}${L(...what)}${k === 'open' ? ` ${L(`Окон — не меньше ${this.need.windows}.`, `At least ${this.need.windows} windows.`)}` : ''}</p>` : ''}
         ${rules.filter((r) => cur || s.q[r] != null).map((r) => `<div class="lv-rule ${s.q[r] === true ? 'ok' : s.q[r] === false ? 'bad' : ''}">${L(...RULES[r][0])}${s.q[r] === false ? `<small>${L(...RULES[r][1])}</small>` : ''}</div>`).join('')}
         ${cur && k === 'mark' && !this.job ? `<button class="lv-go" data-proj>${projectOf(this.app) ? L('Сменить проект', 'Change the project') : L('Выбрать проект дома', 'Choose a house project')}</button>` : ''}
         ${cur && !s.wait ? this._crewBtn(k) : ''}
         ${cur ? (s.wait ? `<button class="lv-go" data-wait>${L('Подождать три дня', 'Wait three days')}</button>` : `<button class="lv-go" data-go="${group}">${L('Открыть инструмент', 'Open the tool')}</button>`) : ''}</li>`; };
     this.panel.innerHTML = `<div class="lv-head"><b>${(() => { const p = this.job ? null : projectOf(this.app); return p ? `${L(...p.name)}, ${LANG === 'en' ? p.a : String(p.a).replace('.', ',')} × ${LANG === 'en' ? p.b : String(p.b).replace('.', ',')} ${L('м', 'm')}` : L(...this.def.what); })()}</b><button class="icon" aria-label="${L('Закрыть', 'Close')}">✕</button></div>
       <ol>${this.stages.map(row).join('')}</ol>
-      <div class="lv-foot">${this.stars().map((on, i) => `<span>${star(on)}${[this.job ? L('сделано', 'done') : L('дом сдан', 'house built'), L('без ошибок', 'no mistakes'), L(`до ${usd(this.def.plan)}`, `under ${usd(this.def.plan)}`)][i]}</span>`).join('')}</div>
+      <div class="lv-foot">${this.stars().map((on, i) => `<span>${star(on)}${[this.job ? L('сделано', 'done') : L('дом сдан', 'house built'), L('без ошибок', 'no mistakes'), L(`до ${usd(this.plan)}`, `under ${usd(this.plan)}`)][i]}</span>`).join('')}</div>
       ${all ? `<button class="lv-main">${this.job ? L('Позвать заказчика', 'Call the client') : L('Показать покупателю', 'Show it to a buyer')}</button>` : ''}`;
     this.panel.querySelector('.icon').onclick = () => this.show(false);
     this.panel.querySelector('[data-proj]')?.addEventListener('click', () => { this.show(false); this.projects(); });
@@ -255,7 +266,7 @@ export class Levels {
   crewOf(k) {
     const j = this.def.job, app = this.app; if (j === 'fence') return 'fence'; if (j === 'blind') return 'concrete';
     if (j === 'garage') return k === 'gate' ? 'window' : k === 'frame' && !app.objects.all('belt').some((b) => b.stripped) ? 'mason' : 'roof';
-    return { earth: 'concrete', found: 'concrete', walls: 'mason', roof: app.objects.all('belt').length ? 'roof' : 'mason', open: 'window' }[k] || null;
+    return { earth: 'concrete', found: 'concrete', walls: 'mason', roof: (app.crews.quote('mason')?.left || 0) > 0.001 && !app.crews.quote('mason').why ? 'mason' : 'roof', open: 'window' }[k] || null;
   }
   _crewBtn(k) {
     const c = this.crewOf(k), app = this.app; if (!c || !app.crews) return ''; if (app.crews.rec) return `<p class="lv-note2">${L('Бригада работает', 'A crew is at work')}</p>`;
@@ -264,8 +275,8 @@ export class Levels {
   projects() {
     const app = this.app, d = this.def, en = LANG === 'en', cur = projectOf(app), num = (v) => (en ? String(v) : String(v).replace('.', ','));
     const box = this._sheet(`<div class="lv-head"><h2>${L('Проект дома', 'House project')}</h2><button class="icon" aria-label="${L('Закрыть', 'Close')}">✕</button></div><p class="lv-note">${L('По проекту строит бригада. Своими руками можно строить и без него.', 'A crew builds by the project. By hand you can build without one.')}</p>
-      ${projectsOf(d.n).map((p) => { const m = materials(p), sale = priceOf(d, { plan: p.a * p.b, q: {} }, p.k).total; return `<article class="lv-card proj"><div>${sketch(p, en)}</div><div><b>${L(...p.name)}</b><p>${num(p.a)} × ${num(p.b)} ${L('м', 'm')}, ${num(+(p.a * p.b).toFixed(0))} ${L('м²', 'm²')}. ${L('Окон', 'Windows')}: ${p.ops.length - 1}. ${p.roof.style === 'hip' ? L('Вальмовая крыша', 'A hip roof') : L('Двускатная крыша', 'A gable roof')}</p>
-        <div class="lv-sum"><span>${L('Материалы', 'Materials')}</span><b>≈ ${usd(m)}</b><span>${L('Продажа без ошибок', 'Sale, no mistakes')}</span><b class="lv-left">${usd(sale)}</b></div><button class="lv-main" data-p="${p.key}">${cur?.key === p.key ? L('Выбран', 'Chosen') : L('Строить этот', 'Build this one')}</button></div></article>`; }).join('')}`);
+      ${projectsOf(d.n).map((p) => { const m = materials(p), sale = saleOf(d, p), w = Math.round(wagesOf(p) / 50) * 50; return `<article class="lv-card proj"><div>${sketch(p, en)}</div><div><b>${L(...p.name)}${p.villa ? ` · ${L('вилла', 'a villa')}` : ''}</b><p>${num(p.a)} × ${num(p.b)} ${L('м', 'm')}, ${num(+areaOf(p).toFixed(0))} ${L('м²', 'm²')}. ${[L('Один этаж', 'One storey'), L('Два этажа', 'Two storeys'), L('Три этажа', 'Three storeys')][(p.storeys || 1) - 1]}, ${L(...ROOFS[p.roof.style])}${p.rooms[0] ? `. ${L(...p.rooms).replace(/^./, (c) => c.toUpperCase())}` : ''}.</p>
+        <div class="lv-sum"><span>${L('Материалы', 'Materials')}</span><b>≈ ${usd(m)}</b><span>${L('Бригады', 'Crews')}</span><b>≈ ${usd(w)}</b><span>${L('Продажа', 'Sale')}</span><b>${usd(sale)}</b><span>${L('Заработок', 'Profit')}</span><b class="lv-left">≈ ${usd(Math.round((sale - d.lot - m - w) / 100) * 100)}</b></div><button class="lv-main" data-p="${p.key}">${cur?.key === p.key ? L('Выбран', 'Chosen') : L('Строить этот', 'Build this one')}</button></div></article>`; }).join('')}`);
     box.querySelector('.icon').onclick = () => box.remove(); for (const b of box.querySelectorAll('[data-p]')) b.onclick = () => { if (this.setProject(b.dataset.p)) box.remove(); };
   }
   setProject(key) {
@@ -292,7 +303,7 @@ export class Levels {
   // ---- the house shown to a buyer: what is paid for it and why -------------------------------------------
   finish() {
     this.refresh(true); const st = this.stars(), d = this.def; if (!st[0] || this.sold) return; if (this.job) { this._finishJob(); return; }
-    const P = priceOf(d, this.st, this.looks), money = this.app.budget.money, after = money + P.total, gain = after - (career().site?.before ?? START), bad = Object.entries(this.st.q).filter(([, v]) => v === false);
+    const P = priceOf(d, this.st, this.built), money = this.app.budget.money, after = money + P.total, gain = after - (career().site?.before ?? START), bad = Object.entries(this.st.q).filter(([, v]) => v === false);
     this.show(false); this.app.sfx?.play?.('till');
     const box = this._sheet(`<h2>${L('Покупатель смотрит дом', 'A buyer looks at the house')}</h2><div class="lv-stars">${st.map(star).join('')}</div>
       <div class="lv-sum"><span>${L('Участок', 'Plot')}</span><b>${usd(P.lot)}</b><span>${L(`Дом, ${P.area.toFixed(0)} м²`, `House, ${P.area.toFixed(0)} m²`)}</span><b>${usd(P.house)}</b>${P.off ? `<span>${L('Скидка за ошибки', 'Off for the mistakes')}</span><b class="lv-minus">−${usd(P.off)}</b>` : ''}<span>${L('Цена', 'Price')}</span><b class="lv-left">${usd(P.total)}</b></div>
@@ -312,7 +323,7 @@ export class Levels {
   _soldSheet() {
     const q = this.sold, c = career(), nx = orderOf(c.n); if (!q) return; document.querySelector('.lv-buy')?.remove();
     const can = c.cash >= nx.lot, b = h(`<section class="lv-buy" data-notr><b>${L('Дом продан', 'House sold')}</b><p>${q.profit >= 0 ? L(`Прибыль ${usd(q.profit)}.`, `Profit ${usd(q.profit)}.`) : L(`Убыток ${usd(-q.profit)}.`, `Loss ${usd(-q.profit)}.`)}</p>
-      <div class="lv-sum"><span>${L('На счёте', 'In the account')}</span><b class="lv-left">${usd(c.cash)}</b><span>${L(`Следующий участок: дом ${nx.size[0]} × ${nx.size[1]} м`, `Next plot: a house ${nx.size[0]} × ${nx.size[1]} m`)}</span><b>${usd(nx.lot)}</b></div>
+      <div class="lv-sum"><span>${L('На счёте', 'In the account')}</span><b class="lv-left">${usd(c.cash)}</b><span>${`${L('Следующий участок', 'Next plot')}: ${L(...nx.what).toLowerCase()}`}</span><b>${usd(nx.lot)}</b></div>
       <button class="lv-main" data-a="next">${can ? L('К следующему участку', 'To the next plot') : L('Начать карьеру заново', 'Start the career over')}</button>${can ? '' : `<button class="lv-ghost" data-a="jobs">${L('Заработать на заказах', 'Earn on jobs')}</button>`}<button class="lv-ghost" data-a="look">${L('Посмотреть на дом', 'Look at the house')}</button></section>`);
     b.querySelector('[data-a=jobs]')?.addEventListener('click', () => { b.remove(); this.choose('jobs'); });
     document.body.append(b); b.querySelector('[data-a=look]').onclick = () => b.remove(); b.querySelector('[data-a=next]').onclick = () => (can ? this.goTo(nx.id) : this.restart());
@@ -326,7 +337,7 @@ export class Levels {
     const mine = here === 'career' && !this.job, money = going && mine && this.on ? this.app.budget.money : going ? (c.site.money != null ? c.site.money + (c.pending || 0) : null) : c.cash;
     const box = this._sheet(`<div class="lv-head"><h2>${L('Во что играем?', 'How do we play?')}</h2><button class="icon" aria-label="${L('Закрыть', 'Close')}">✕</button></div>
       <article class="lv-card"><img src="assets/levels/street.jpg" alt=""><div><b>${L('Карьера', 'Career')}</b><p>${L('Купите участок, постройте дом, продайте его дороже. На прибыль — следующий участок и дом побольше.', 'Buy a plot, build a house, sell it for more. The profit buys the next plot and a bigger house.')}</p>
-        <div class="lv-sum">${money != null ? `<span>${going ? L('Осталось на стройку', 'Left for the building') : L('На счёте', 'In the account')}</span><b class="lv-left">${usd(money)}</b>` : ''}${c.sold.length ? `<span>${L('Домов продано', 'Houses sold')}</span><b>${c.sold.length}</b>` : ''}<span>${going ? L('Сейчас строится', 'Being built') : L('Следующий участок', 'Next plot')}</span><b>${L(`дом ${d.size[0]} × ${d.size[1]} м`, `house ${d.size[0]} × ${d.size[1]} m`)}</b></div>
+        <div class="lv-sum">${money != null ? `<span>${going ? L('Осталось на стройку', 'Left for the building') : L('На счёте', 'In the account')}</span><b class="lv-left">${usd(money)}</b>` : ''}${c.sold.length ? `<span>${L('Домов продано', 'Houses sold')}</span><b>${c.sold.length}</b>` : ''}<span>${going ? L('Сейчас строится', 'Being built') : L('Следующий участок', 'Next plot')}</span><b>${L(...d.what).toLowerCase()}</b></div>
         <button class="lv-main" data-go="career">${mine ? L('Продолжить', 'Continue') : begun ? L('Продолжить карьеру', 'Continue the career') : L('Начать карьеру', 'Start the career')}</button>
         ${going ? `<button class="lv-ghost" data-again="site">${L('Этот участок заново', 'This plot over again')}</button>` : ''}${begun ? `<button class="lv-ghost" data-again="all">${L('Вся карьера заново', 'The whole career over')}</button>` : ''}</div></article>
       ${this._jobCards()}
@@ -362,7 +373,7 @@ export class Levels {
 function signMesh(d, sold = false) {
   const g = new THREE.Group(), c = document.createElement('canvas'); c.width = 768; c.height = 512; const q = c.getContext('2d');
   q.fillStyle = '#f4efe4'; q.fillRect(0, 0, 768, 512); q.fillStyle = sold ? '#2f6b3a' : '#b5341f'; q.fillRect(0, 0, 768, 150); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#fff'; q.font = '700 84px system-ui, sans-serif'; q.fillText(sold ? L('ПРОДАНО', 'SOLD') : L('ПРОДАЁТСЯ', 'FOR SALE'), 384, 80);
-  q.fillStyle = '#23211d'; q.font = '700 128px system-ui, sans-serif'; q.fillText(sold ? L(`${d.size[0]} × ${d.size[1]} м`, `${d.size[0]} × ${d.size[1]} m`) : usd(d.lot), 384, 270); q.font = '500 58px system-ui, sans-serif'; q.fillText(sold ? L('дом с участком', 'house and plot') : L('участок 35 × 27 м', 'plot 35 × 27 m'), 384, 410);
+  q.fillStyle = '#23211d'; q.font = '700 128px system-ui, sans-serif'; q.fillText(sold ? `${d.size.join(' × ')} ${L('м', 'm')}`.replace(/\./g, L(',', '.')) : usd(d.lot), 384, 270); q.font = '500 58px system-ui, sans-serif'; q.fillText(sold ? L('дом с участком', 'house and plot') : L('участок 35 × 27 м', 'plot 35 × 27 m'), 384, 410);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const wood = new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.9 }), face = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 });
   const add = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x * M, y * M, z * M); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; g.add(o); };

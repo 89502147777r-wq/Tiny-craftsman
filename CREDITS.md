@@ -534,4 +534,4 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 
 ## Crews (assets/crews)
 - `mason-*`, `concrete-*`, `roof-*`: pictures generated for this game with Canva's image generator (no real people).
-- `fence-*`, `window-pro`: drawn for this game.
+- `fence-*`, `window-*`: drawn for this game.

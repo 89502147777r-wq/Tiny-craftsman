@@ -342,11 +342,15 @@ export function buildRoof(b, units, rec, live) {
   // the field closed: turned up the parapet, the drain
   if (memDone) {
     const pos = [], bars = [], { ni, nj } = b;
+    // (a low parapet: the membrane up its whole height, under the coping; a wall: 150 over the membrane at least, 300 over the slab —
+    // the realist, 425: the insulation and the wedges take 260 of it; r.upS: the sides turned up so far)
+    const lows = parapetLines(b, units).map((l) => (l.y - top0) / MM(1)), low = lows.length && lows.every((h) => h <= 650) ? Math.min(...lows) : 0;
     for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) {
-      if (!area.on(i, j)) continue;
+      if (!area.on(i, j)) continue; let side = 0;
       for (const [q, e0, e1] of [[[i + 1, j], [i + 1, j], [i + 1, j + 1]], [[i - 1, j], [i, j + 1], [i, j]], [[i, j + 1], [i + 1, j + 1], [i, j + 1]], [[i, j - 1], [i, j], [i + 1, j]]]) {
+        if (side++ >= (r.upS ?? 4)) continue;
         if (area.on(...q) || isHole(...q)) continue;   // (at an opening: its curb, below)
-        const bq = q[0] >= 0 && q[1] >= 0 && q[0] < ni && q[1] < nj ? q[1] * ni + q[0] : -1, up = bq >= 0 && area.blocked[bq] ? (area.up[bq] || ROOF.upstand) : 0, onUp = bq >= 0 && area.up[bq] > 0;   // (off the grid: the slab's edge — a cell index there would wrap to the next row)
+        const bq = q[0] >= 0 && q[1] >= 0 && q[0] < ni && q[1] < nj ? q[1] * ni + q[0] : -1, up = bq >= 0 && area.blocked[bq] ? (area.up[bq] || low || Math.max(ROOF.upstand, top(e0[0] * c, e0[1] * c) + ROOF.mem + 150)) : 0, onUp = bq >= 0 && area.up[bq] > 0;   // (off the grid: the slab's edge — a cell index there would wrap to the next row)
         const [s0, t0] = [e0[0] * c, e0[1] * c], [s1, t1] = [e1[0] * c, e1[1] * c];
         const h0 = top(s0, t0) + ROOF.mem, h1 = top(s1, t1) + ROOF.mem;
         const A = W(s0, t0, Math.max(h0, up)), B = W(s1, t1, Math.max(h1, up)), C = W(s0, t0, 0), D = W(s1, t1, 0);
@@ -520,7 +524,8 @@ export function parapetLines(b, units) {
   const all = units.filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf), par = onSlab(units, b);
   const up = new Set(par); let grown = true;
   while (grown) { grown = false; for (const x of all) if (!up.has(x) && [...up].some((y) => Math.abs(x.bot - y.top) < MM(25) && Math.hypot(x.x - y.x, x.z - y.z) < x.hl + y.hl)) { up.add(x); grown = true; } }
-  const tops = [...up].filter((x) => ![...up].some((y) => y !== x && Math.abs(y.bot - x.top) < MM(25) && Math.hypot(x.x - y.x, x.z - y.z) < Math.max(x.hl, y.hl)));
+  // (a block under the joint of two laid half a block on has their ends over it — 300 off its middle: covered too, no coping on that course)
+  const tops = [...up].filter((x) => ![...up].some((y) => y !== x && Math.abs(y.bot - x.top) < MM(25) && Math.hypot(x.x - y.x, x.z - y.z) < (Math.abs(x.ux * y.uz - x.uz * y.ux) < 0.1 && Math.abs((y.x - x.x) * x.uz - (y.z - x.z) * x.ux) < MM(60) ? x.hl + y.hl - MM(60) : Math.max(x.hl, y.hl))));
   const lines = [];
   for (const x of tops) {
     let ux = x.ux, uz = x.uz; if (ux < -1e-6 || (Math.abs(ux) < 1e-6 && uz < 0)) { ux = -ux; uz = -uz; }

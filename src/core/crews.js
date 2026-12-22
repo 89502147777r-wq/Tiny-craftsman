@@ -10,9 +10,13 @@ import { wingShape, planes, frameOf, MEMB } from '../world/pitched.js';
 import { pegsFor, bays2, pegXZ, railRows } from '../world/fence2.js';
 import { aacTint, homeOf, glueOf } from '../world/aacLook.js';
 import { newBlind, planOf, cellList, runsOf, leftOf } from '../world/blind.js';
-import { housePieces, courses } from './clientHouse.js';
+import { housePieces, courses, floorsOf, WALL, ROW } from './clientHouse.js';
+import { findSlab, slabCage, slabHole, isSlab } from '../tools/slab.js';
+import { beltContains } from '../tools/belt.js';
+import { uStrength } from '../tools/lintels.js';
+import { roofArea, parapetLines, ROOF } from '../world/roof.js';
 import { PALLETS } from './budget.js';
-import { projectOf } from './projects.js';
+import { projectOf, footOf } from './projects.js';
 import { siteOf, endsOf } from './jobs.js';
 import { GATE } from '../world/street.js';
 
@@ -24,13 +28,17 @@ import { GATE } from '../world/street.js';
 // (wage). A cheap crew forgets things (bad): what it forgot the checks find, and the buyer after them.
 const L = (ru, en) => (LANG === 'en' ? en : ru), S = MODEL_SCALE, M = 1 / S, MM = M / 1000, V = THREE.Vector3, UP = new V(0, 1, 0);
 export const CREWS = {
-  concrete: { name: ['Бетонщики', 'Concrete crew'], job: ['Фундамент под ключ: земля, подушка, доски, арматура, бетон', 'The whole foundation: the dig, the bed, the boards, the rebar, the concrete'], rate: [26, 45], bad: ['compact', 'rebar'], pic: 'concrete' },
-  mason: { name: ['Каменщики', 'Masons'], job: ['Стены по проекту: гидроизоляция, кладка, перемычки, армопояс', 'The walls by the project: the damp course, the blocks, the lintels, the ring beam'], rate: [42, 72], bad: ['dpc', 'bond', 'lintel', 'belt'], pic: 'mason' },
-  roof: { name: ['Кровельщики', 'Roofers'], job: ['Крыша целиком: от мауэрлата до конька', 'The whole roof: from the wall plate to the ridge'], rate: [15, 27], bad: ['memb'], pic: 'roof' },
-  window: { name: ['Оконщики', 'Window fitters'], job: ['Окна и дверь по проекту', 'The windows and the door by the project'], rate: [0, 90], bad: [], pic: 'window' },
-  fence: { name: ['Заборщики', 'Fencers'], job: ['Забор под ключ: столбы, бетон, заполнение, калитка', 'The whole fence: the posts, the concrete, the infill, the wicket'], rate: [22, 38], bad: ['thin', 'hinge'], pic: 'fence' },
+  concrete: { name: ['Бетонщики', 'Concrete crew'], job: ['Фундамент под ключ: земля, подушка, доски, арматура, бетон', 'The whole foundation: the dig, the bed, the boards, the rebar, the concrete'], rate: [28, 45], bad: ['compact', 'rebar'], pic: 'concrete' },
+  mason: { name: ['Каменщики', 'Masons'], job: ['Стены по проекту: гидроизоляция, кладка, перемычки, армопояс', 'The walls by the project: the damp course, the blocks, the lintels, the ring beam'], rate: [45, 72], bad: ['dpc', 'bond', 'lintel', 'belt'], pic: 'mason' },
+  roof: { name: ['Кровельщики', 'Roofers'], job: ['Крыша целиком: от мауэрлата до конька', 'The whole roof: from the wall plate to the ridge'], rate: [17, 27], bad: ['memb'], pic: 'roof' },
+  window: { name: ['Оконщики', 'Window fitters'], job: ['Окна и дверь по проекту', 'The windows and the door by the project'], rate: [56, 90], bad: ['foam'], pic: 'window' },
+  fence: { name: ['Заборщики', 'Fencers'], job: ['Забор под ключ: столбы, бетон, заполнение, калитка', 'The whole fence: the posts, the concrete, the infill, the wicket'], rate: [24, 38], bad: ['thin', 'hinge'], pic: 'fence' },
 };
 const RISK = 0.5;   // (a cheap crew: how often it makes a mistake)
+// (the owner, 2026-12-22: a good crew costs 50–70 % more than a cheap one)
+// how much of each crew's work there is in a project: m² of slab, m³ of masonry (a floor over: its deck, bars, concrete — as 0,34 m³ a m²), m² of roof, windows
+export const sizeOf = (kind, p) => ({ concrete: p.a * p.b, mason: courses(p).reduce((s, q) => s + (q.b - q.a) / 1000 * 0.075, 0) + footOf(p) * (floorsOf(p).length - 1) * 0.34, roof: p.roof.style === 'flat' ? footOf(p) * 0.8 : (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0), window: p.ops.filter((o) => o.key).length }[kind]);
+export const wagesOf = (p, tier = 1) => ['concrete', 'mason', 'roof', 'window'].reduce((s, k) => s + CREWS[k].rate[tier] * sizeOf(k, p), 0);
 export const RENTS = { loader: { name: ['Погрузчик', 'Loader'], usd: 140 }, truck: { name: ['Самосвал', 'Dump truck'], usd: 90 }, excavator: { name: ['Экскаватор', 'Excavator'], usd: 190 }, haul: { name: ['Погрузчик с самосвалом', 'Loader with a dump truck'], usd: 210 } };
 const SHIFT = 600;   // s of the game: a shift of a hired machine
 
@@ -57,9 +65,10 @@ export class Crews {
     if (kind === 'concrete') { if (d.job) return null; const G = this.soil(p); return { left: G.conc > 0.93 && !this.forms(p).length ? 0 : 1 - 0.35 * G.dug - 0.25 * G.bed - 0.35 * G.conc, size: p.a * p.b, unit: ['м²', 'm²'] }; }
     if (kind === 'mason') {
       if (d.job) return { left: this.belt(p)?.stripped ? 0 : 1, size: 2 * (p.a + p.b) * 0.16, unit: ['м³', 'm³'] };
-      const P = this.pieces(p), miss = P ? this.missing(P.units).length / P.units.length : 1, b = this.belt(p); return { left: miss * 0.85 + (b?.stripped ? 0 : 0.15), size: courses(p).reduce((s, q) => s + (q.b - q.a) / 1000 * 0.075, 0), unit: ['м³', 'm³'], ...(P ? {} : { why: 'slab' }) };
+      const P = this.pieces(p), miss = P ? this.missing(P.units).length / P.units.length : 1, F = floorsOf(p), n = F.length - 1, over = P ? F.slice(0, n).filter((_, k) => this.slabAt(P.floors[k].wt)?.stripped).length : 0, b = p.belt === false ? { stripped: true } : this.belt(p, P); return { left: miss * (n ? 0.7 : 0.85) + (n ? 0.25 * (1 - over / n) : 0) + (b?.stripped ? 0 : n ? 0.05 : 0.15), size: sizeOf('mason', p), unit: ['м³', 'm³'], ...(P ? {} : { why: 'slab' }) };
     }
-    if (kind === 'roof') { const r = this.roofRec(p), sq = r ? stepsOf(r) : STEPS, n = r ? sq.filter((k) => r.done?.[k] === true).length : 0, up = app.objects.all('unit').length > 40 && !!findHouse(app, new V(p.cx * M, 0, p.cz * M), true); return { left: 1 - n / sq.length, size: (p.a + 1) * (p.b + 1), unit: ['м²', 'm²'], ...(up && (d.job || app.levels.st?.walls?.ok) ? {} : { why: 'walls' }) }; }
+    if (kind === 'roof' && p.roof.style === 'flat') { const R = this.flatRec(p), n = R ? FLAT.filter(([k]) => R.rec?.[k]?.length).length : 0; return { left: 1 - n / FLAT.length, size: sizeOf('roof', p), unit: ['м²', 'm²'], ...(R && app.levels.st?.walls?.ok ? {} : { why: 'walls' }) }; }
+    if (kind === 'roof') { const r = this.roofRec(p), sq = r ? stepsOf(r) : STEPS, n = r ? sq.filter((k) => r.done?.[k] === true).length : 0, up = app.objects.all('unit').length > 40 && !!findHouse(app, new V(p.cx * M, 0, p.cz * M), true); return { left: 1 - n / sq.length, size: d.job ? (p.a + 1) * (p.b + 1) : sizeOf('roof', p), unit: ['м²', 'm²'], ...(up && (d.job || app.levels.st?.walls?.ok) ? {} : { why: 'walls' }) }; }
     if (kind === 'window') { const w = p.ops.filter((o) => o.key), have = this.missingWins(p); return { left: have.length / Math.max(1, w.length), size: w.length, unit: ['шт', 'pcs'], ...(this.pieces(p) && app.levels.st?.[d.job ? 'gate' : 'walls'] && (d.job || app.levels.st.walls.ok) ? {} : { why: 'walls' }) }; }
     return null;
   }
@@ -77,7 +86,7 @@ export class Crews {
   // (the camera to where they work — once; the finger may turn it any way after)
   look(kind) {
     const app = this.app, p = this.spec(), d = app.levels.def, g = app.rig.goal; if (!p) { if (d.job === 'fence') return; g.target.set(0, 0.1, 0); g.dist = 20 * M; g.pitch = 0.5; return; }
-    g.target.set(p.cx * M, (kind === 'concrete' ? 0 : kind === 'roof' ? 2.6 : 1.2) * M + 0.02, p.cz * M); g.dist = (kind === 'concrete' ? 20 : 23) * M * Math.max(1, p.a / 9); g.pitch = kind === 'roof' ? 0.62 : 0.5; app.poke?.();
+    const up = ((p.storeys || 1) - 1) * 3 * (kind === 'roof' ? 1 : kind === 'window' ? 0.5 : 0); g.target.set(p.cx * M, ((kind === 'concrete' ? 0 : kind === 'roof' ? 2.6 : 1.2) + up) * M + 0.02, p.cz * M); g.dist = (kind === 'concrete' ? 20 : 23) * M * Math.max(1, p.a / 9, 0.85 + 0.17 * (p.storeys || 1)); g.pitch = kind === 'roof' ? 0.62 : 0.5; app.poke?.();
   }
   dismiss() { const r = this.rec; if (r) this.app.objects.remove(r.id); this.fast = false; this.bar(); this.app.scheduleSave?.(); this.app.levels.refresh(true); }
 
@@ -88,6 +97,7 @@ export class Crews {
     this.t += dt; if (this.t < 0.12 || app.journal.pending || app.physLoading || app.wallTool.dpc?.busy || app.wallTool.busy) return; this.t = 0;
     if (Object.values(app.concreteTools).some((t) => t.busy) || app.machineTool.busy() || app.shovelTool.busy) return;
     let f = null; try { f = this[`_${r.kind}`](r); } catch (e) { console.warn('crew', r.kind, e); f = null; this.err = String(e); }
+    if (r.kind === 'mason' && ((A) => A.length >= (f ? 5 : 2) && (A.at(-1).e || 1) + (A.at(-2).e || 1) <= 10)(this.lone)) f = [L('Складывают пустые поддоны', 'Piling up the empty pallets'), () => this.tidy()];
     if (!f) { const C = CREWS[r.kind]; this.dismiss(); app.ui.toast(L(`${C.name[0]} закончили. Проверьте работу`, `${C.name[1]}: done. Look the work over`)); app.sfx?.play?.('till'); return; }
     if (app.budget.on && app.budget.money + this.credit < 0) { this.say(L('Стоят: нет денег на материалы', 'Standing idle: no money for materials')); this.t = -1; return; }
     this.say(f[0]); f[1](); if (app.physJob) app.physJob.crew = f[2] || 1;
@@ -129,7 +139,7 @@ export class Crews {
     if (F.length) return [L('Снимают опалубку', 'Taking the boards off'), () => { if (app.formTool.softFor(F) > 0) this.days(); app.formTool.strip(new V((o.x0 + o.x1) / 2, 0, (o.z0 + o.z1) / 2), {}); }];
     return null;
   }
-  days() { const app = this.app; app.clock += 220; app.terrain.clock = app.clock; app.ui.toast(L('Прошло три дня: бетон окреп', 'Three days later: the concrete is strong')); }
+  days(say = null) { const app = this.app; app.clock += 220; app.terrain.clock = app.clock; app.ui.toast(say || L('Прошло три дня: бетон окреп', 'Three days later: the concrete is strong')); }
   // the slab: the hose going to and fro ahead of a sloping front, the concrete level behind it (12 m³ in 14 s)
   pour(o) {
     const app = this.app, t = app.terrain, G = app.concreteGear, long = o.x1 - o.x0 >= o.z1 - o.z0, A0 = long ? o.x0 : o.z0, A1 = long ? o.x1 : o.z1, C0 = long ? o.z0 : o.x0, C1 = long ? o.z1 : o.x1, T = 250 * MM, slope = 1.3 * M, len = A1 - A0 + slope, cells = [];
@@ -159,7 +169,7 @@ export class Crews {
   pieces(p, bad = this.rec?.kind === 'mason' ? this.rec.bad : []) {
     const app = this.app, t = app.terrain, x = p.cx * M, z = p.cz * M; if (!t.inside(x, z) || !(t.conc[t.index(x, z)] > 100 * MM)) return null;
     const top = t.heightAt(x, z), key = [p.key || 'g', p.a, p.b, top.toFixed(5), bad.join()].join('|'); if (this._pk === key) return this._pp;
-    const first = p.ops.findIndex((o) => o.sill > 0); this._pk = key; return (this._pp = housePieces({ ...p, stack: bad.includes('bond'), ops: p.ops.map((o, i) => (bad.includes('lintel') && i === first ? { ...o, noLintel: true } : o)) }, top));
+    const fix = (ops) => { const first = ops.findIndex((o) => o.sill > 0); return ops.map((o, i) => (bad.includes('lintel') && i === first ? { ...o, noLintel: true } : o)); }; this._pk = key; return (this._pp = housePieces({ ...p, stack: bad.includes('bond'), ops: fix(p.ops), floors: p.floors?.map((f, i) => (i ? f : { ...f, ops: fix(f.ops) })) }, top));
   }
   // (a place is taken where there is masonry already: the player's own blocks are built on, not through)
   missing(list) {
@@ -168,22 +178,92 @@ export class Crews {
     const over = (u) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) for (const v of map.get(`${Math.floor(u.p[0] / cell) + i},${Math.round(u.p[1] / (253 * MM)) + j},${Math.floor(u.p[2] / cell) + k}`) || []) { const Xu = Math.abs(u.q[1]) < 0.1 || Math.abs(u.q[1]) > 0.99, Xv = Math.abs(v.q[1]) < 0.1 || Math.abs(v.q[1]) > 0.99, w = (o, X, i2) => (i2 ? (X ? o.s[2] : o.s[0]) : (X ? o.s[0] : o.s[2])) / 2; if (Math.abs(u.p[1] - v.p[1]) < 130 * MM && Math.abs(u.p[0] - v.p[0]) < w(u, Xu, 0) + w(v, Xv, 0) - 30 * MM && Math.abs(u.p[2] - v.p[2]) < w(u, Xu, 1) + w(v, Xv, 1) - 30 * MM) return true; } return false; };
     return list.filter((u) => !over(u));
   }
-  belt(p) { return this.app.objects.all('belt').find((b) => { const [x, z] = toWorld(b, b.ni * b.c / 2, b.nj * b.c / 2); return b.kind !== 'pool' && Math.hypot(x - p.cx * M, z - p.cz * M) < 2 * M; }) || null; }
+  // the ring beam on the top of its walls; a floor's slab on the walls that end at wt
+  belt(p, P = null) { const wt = P ? P.wt : null; return this.app.objects.all('belt').find((b) => { if (b.kind || b.lform) return false; const [x, z] = toWorld(b, b.ni * b.c / 2, b.nj * b.c / 2); return Math.hypot(x - p.cx * M, z - p.cz * M) < 2.5 * M && (wt == null || Math.abs(b.top - wt) < 0.3 * M); }) || null; }
+  slabAt(wt) { return this.app.objects.all('belt').find((b) => isSlab(b) && Math.abs(b.top - wt) < 0.15 * M) || null; }
   _mason(r) {
     const app = this.app, p = this.spec(), O = app.objects, job = !!app.levels.def.job; if (!p) return null;
     if (!job) {
       const P = this.pieces(p); if (!P) return null; const none = this.missing(P.units);
       if (!r.bad.includes('dpc') && none.length === P.units.length) { const q = P.dpc.find((d) => !O.all('dpc').some((e) => Math.hypot((e.a[0] + e.b[0] - d.a[0] - d.b[0]) / 2, (e.a[1] + e.b[1] - d.a[1] - d.b[1]) / 2) < 0.3 * M)); if (q) return [L('Гидроизоляция под стены', 'The damp course'), () => { app.settings.dpcW = 400; app.wallTool.dpc.line(new V(q.a[0], q.y, q.a[1]), new V(q.b[0], q.y, q.b[1])); }]; }
       if (none.length) {
-        const row = Math.min(...none.map((u) => u.row)), us = none.filter((u) => u.row === row), ls = this.missing(P.lintels.filter((u) => u.row === row)); if (!this.stock(us.length)) return [L('Ждут блоки: нет денег', 'Waiting for blocks: no money'), () => {}];
-        return [L(`Кладут ряд ${row + 1} из ${p.courses}`, `Laying course ${row + 1} of ${p.courses}`), () => this.course(us, ls)];
+        const row = Math.min(...none.map((u) => u.row)), k = Math.floor(row / 100), F = floorsOf(p); for (let i = 0; i < k; i++) { const w = this.over(p, P, i, r); if (w) return w; }
+        if (this._storey !== k) { this._storey = k; if (k && performance.now() - this.touchT > 4000) { app.rig.goal.target.y = (1.2 + 3 * k) * M; app.poke?.(); } }
+        const us = none.filter((u) => u.row === row), ls = this.missing(P.lintels.filter((u) => u.row === row)); if (!this.stock(us.length)) return [L('Ждут блоки: нет денег', 'Waiting for blocks: no money'), () => {}];
+        return [F[k].parapet ? L('Кладут парапет', 'Laying the parapet') : (p.storeys > 1 ? L(`${k + 1} этаж: `, `Floor ${k + 1}: `) : '') + L(`${p.storeys > 1 ? 'ряд' : 'Кладут ряд'} ${row % 100 + 1} из ${F[k].courses}`, `${p.storeys > 1 ? 'course' : 'Laying course'} ${row % 100 + 1} of ${F[k].courses}`), () => this.course(us, ls)];
       }
     }
-    const wt = Math.max(...O.all('unit').map((u) => (u.p ? u.p[1] + u.s[1] / 2 : 0))), b = this.belt(p), cz = p.cz * M + (p.b / 2 - 0.15) * M;
-    if (!b) { const f = findBelt(app, new V((p.cx - p.a / 4) * M, wt, cz), null, null), rec = f?.rec || f?.belt || f; if (!rec?.mask) return null; return [L('Опалубка армопояса', 'Boards for the ring beam'), () => this.beltForm(rec)]; }
+    const PP = job ? null : this.pieces(p); if (PP) for (let i = 0; i < PP.floors.length - 1; i++) { const w = this.over(p, PP, i, r); if (w) return w; }
+    if (p.belt === false) return null;
+    const wt = PP ? PP.wt : Math.max(...O.all('unit').map((u) => (u.p ? u.p[1] + u.s[1] / 2 : 0))), b = this.belt(p, PP), cz = p.cz * M + (p.b / 2 - 0.15) * M;
+    if (!b) { const f = findBelt(app, new V((p.cx + (p.notch?.sz > 0 ? -p.notch.sx : -1) * p.a / 4) * M, wt, cz), null, null), rec = f?.rec || f?.belt || f; if (!rec?.mask) return null; return [L('Опалубка армопояса', 'Boards for the ring beam'), () => this.beltForm(rec)]; }
     if (b.stripped) return null; const caged = O.all('cage').some((c) => c.beltId === b.id);
-    if (!(b.fill >= 0.95)) { if (!caged && !r.bad.includes('belt')) return [L('Каркас армопояса', 'The ring beam\'s cage'), () => this.taps(b, 'hook', 1.8, () => app.journal.act('belt-cage', {}, app.clock, () => O.add({ type: 'cage', beltId: b.id, ...beltCage(b) })), 'wire')]; return [L('Льют армопояс', 'Casting the ring beam'), () => this.beltPour(b)]; }
+    if (!(b.fill >= 0.95)) { if (!caged && !r.bad.includes('belt')) return [L('Каркас армопояса', 'The ring beam\'s cage'), () => this.cageIn(b, beltCage(b), 3)]; return [L('Льют армопояс', 'Casting the ring beam'), () => this.beltPour(b)]; }
     return [L('Снимают доски пояса', 'Taking the ring beam\'s boards off'), () => { this.days(); this.taps(b, 'hammer', 1.2, () => app.journal.act('belt-strip', {}, app.clock, () => O.update(b.id, { stripped: true, set: true })), 'plank'); }];
+  }
+  // a floor over the storey k: the deck on its props, the stair's well boxed, two mats of bars, the concrete, a week, the props out, the
+  // stair in — the next thing to do there, or null when all is done
+  over(p, P, k, r) {
+    const app = this.app, O = app.objects, wt = P.floors[k].wt, b = this.slabAt(wt), name = p.storeys > 1 && k + 1 < p.storeys ? L(`Перекрытие ${k + 1} этажа`, `Slab over floor ${k + 1}`) : L('Плита крыши', 'The roof slab'), sx = p.notch?.sz > 0 ? -p.notch.sx : -1, at = new V((p.cx + sx * p.a / 4) * M, wt, (p.cz + p.b / 2 - 0.15) * M);
+    if (!b) {
+      const F = findSlab(app, at, null, null, 0); if (!F?.rec) { this.err = 'no slab ' + k + ' ' + (F?.why || ''); return null; } let rec = F.rec; if (p.well && k + 1 < p.storeys) { const [x0, z0, x1, z1] = p.well, H = slabHole(rec, (p.cx + x0) * M, (p.cz + z0) * M, (p.cx + x1) * M, (p.cz + z1) * M); if (H.patch) rec = { ...rec, ...H.patch }; else this.err = H.why; }
+      return [`${name}: ${L('стойки и палуба', 'props and deck')}`, () => this.slabForm(rec)];
+    }
+    if (!(b.fill >= 0.95)) {
+      if (!O.all('cage').some((c) => c.beltId === b.id) && !r.bad.includes('belt')) return [`${name}: ${L('две сетки арматуры', 'two mats of rebar')}`, () => this.cageIn(b, slabCage(b, O), 8)];
+      return [`${name}: ${L('льют бетон', 'pouring')}`, () => this.slabPour(b)];
+    }
+    if (!b.stripped) { if (b.stripAt != null) return [`${name}: ${L('снимают стойки', 'the props come out')}`, () => { this.t = -0.4; if (app.clock - b.stripAt > 12) app.journal.act('belt-strip', {}, app.clock, () => O.update(b.id, { stripped: true, set: true })); }]; return [`${name}: ${L('снимают стойки', 'the props come out')}`, () => { if (uStrength(b, app.clock) < 1) this.days(L('Прошла неделя: плита держит себя сама', 'A week later: the slab carries itself')); app.sfx?.seq?.(['crowbar', 'plank', 'plank']); app.journal.act('belt-strip', {}, app.clock, () => O.update(b.id, { stripAt: +app.clock.toFixed(3) })); }]; }
+    if (p.well && k + 1 < p.storeys && !O.all('stair').some((q) => q.slab === b.id || Math.abs(q.y1 - b.top - b.H) < 0.2 * M)) {
+      const S1 = app.wallTool.stair, s0 = app.settings, [x0, z0, x1, z1] = p.well, model = p.stair || 'wood', V1 = S1.V?.models; if (V1 && !V1.got?.has(model) && !this._st?.[model]) { (this._st ||= {})[model] = 1; V1.load(model).then(() => { this._st[model] = 2; }, () => { this._st[model] = 2; }); }
+      if (this._st?.[model] === 1) return [L('Везут лестницу', 'The stair is on its way'), () => {}];
+      const keep = [s0.stairKind, s0.stairModel, s0.stairFlip]; s0.stairKind = 'ready'; s0.stairModel = model; let Q = null; for (const flip of [false, true]) { s0.stairFlip = flip; const q0 = S1.plan(new V((p.cx + (x0 + x1) / 2) * M, P.floors[k].y0, (p.cz + (z0 + z1) / 2) * M)); const q = q0?.rec && q0.rec.dir[0] + q0.rec.dir[1] < 0 ? { why: 'the other way' } : q0; if (q?.rec && !q.why) { Q = q; break; } if (!Q || q?.rec) Q = q; }   // (it comes up at the well's far edge, x+ / z+: the landing is there by the project)
+      const put = Q?.rec && !Q.why; [s0.stairKind, s0.stairModel, s0.stairFlip] = keep; if (!put) { this.err = 'stair ' + k + ': ' + (Q?.why || 'none'); return null; }
+      return [L('Ставят лестницу', 'Fitting the stair'), () => { const m0 = s0.stairModel; s0.stairModel = model; S1._ready(Q); s0.stairModel = m0; }];
+    }
+    return null;
+  }
+  // the deck of a slab put up: the props and the beams over the floor in rows, then the sheets — the record's own formwork shown when they are up
+  slabForm(rec) {
+    const app = this.app, W = app.wallView; app.journal.begin('slab-form', {}, app.clock); const id = app.objects.add({ ...rec, id: undefined }).id; let n = -1, ub = 0; W.reveal = { id, slab: true, u: 0, ub: 0 };
+    new FitJob(app, { steps: [[11, (u) => {
+      const q = Math.min(1, u / 0.8), e = u < 0.8 ? 0 : Math.ceil((u - 0.8) / 0.05 - 1e-9) / 4; W.reveal = { id, slab: true, u: q, ub: Math.min(1, e) }; if (e !== ub) { ub = e; W.dirty = true; app.sfx?.play?.('hammer_nail', { vol: 0.6 }); }
+      const T = W.slabForm.revealTip; if (T && T.n !== n && q < 1) { n = T.n; app.sfx?.play?.(T.k === 'prop' ? 'pipe' : 'plank', { vol: 0.45, gap: 0.12, at: { x: T.at[0], y: T.at[1], z: T.at[2] } }); }
+    }]], cleanup: () => { W.reveal = null; W.dirty = true; }, onAbort: () => app.journal.cancel(), commit: () => app.journal.commit(app.clock) });
+  }
+  // a cage put in: its chairs, bar after bar, then the ties with the hook (rebar.js: reveal)
+  cageIn(b, c, dur) {
+    const app = this.app, R = app.rebarView; app.journal.begin('slab-cage', {}, app.clock); const id = app.objects.add({ type: 'cage', beltId: b.id, ...c }).id, tie = c.ties?.length ? c.ties : null; let at = -1; R.reveal = { id, u: 0 };
+    new FitJob(app, { steps: [[dur, (u) => {
+      const q = Math.floor(u * dur * 12); if (q !== at || u >= 1) { at = q; R.reveal = { id, u }; R.dirty = true; if (u < 0.72) app.sfx?.play?.('rebar', { gap: 0.28, vol: 0.5 }); }
+      if (tie && u > 0.72 && u < 1) { const f = (u - 0.72) / 0.28 * Math.min(tie.length, dur * 1.1), t = tie[Math.min(tie.length - 1, Math.floor(f / Math.min(tie.length, dur * 1.1) * tie.length))]; app.handTools.set('hook', new V(t[0], t[1], t[2]), UP, null, Math.abs(Math.sin(f * Math.PI)) * 0.6); app.sfx?.play?.('wire', { gap: 0.2, vol: 0.6 }); }
+    }]], cleanup: () => { R.reveal = null; R.dirty = true; }, onAbort: () => app.journal.cancel(), commit: () => app.journal.commit(app.clock) });
+  }
+  // the concrete of a floor: the hose to and fro ahead of its sloping front, then the rule
+  slabPour(b) {
+    const app = this.app, ch = new BeltChannel(app, b), G = app.concreteGear, n = ch.h.length, cap = b.H / MM, C = ch.P.cells, long = b.ni >= b.nj, A = long ? b.ni : b.nj, B = long ? b.nj : b.ni, sl = 1.1 * M / b.c, T1 = Math.max(8, Math.min(16, n * b.c * b.c / M / M * 0.16)), rows = Math.max(2, Math.ceil(B * b.c / (1.8 * M))), off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('vibro', 0); app.sfx?.engine?.('pump', 0); }; let ph = 0, last = 0, shown = -1;
+    const tip = (a, c) => { const [x, z] = toWorld(b, (long ? a : c) * b.c, (long ? c : a) * b.c); return new V(x, b.top + b.H * 0.8, z); };
+    new FitJob(app, { steps: [[T1, (u) => {
+      const f = (A + sl) * u; ph += Math.max(0, u - last) * T1 * Math.min(2.2, 3.3 * M / (B * b.c * 0.42)); last = u; const c = B / 2 + Math.sin(ph) * B * 0.42;
+      if (Math.floor(u * 90) !== shown || u >= 1) { shown = Math.floor(u * 90); for (let k = 0; k < n; k++) { const a = long ? C[k][0] : C[k][1], q = long ? C[k][1] : C[k][0], g = Math.max(0, Math.min(1, (f + (u < 1 ? Math.sin(q * 0.7) * 1.2 : 0) - a) / sl)); if (g > 0) { ch.h[k] = Math.max(ch.h[k], cap * (g >= 1 ? 1 : g * (2 - g))); ch.sm[k] = 0.35; } } ch.show(app.wallView); }
+      const q = tip(Math.max(1, Math.min(A - 1, f - sl * 0.4)), c); if (u < 1) { G.set('hose', q, 0); app.sfx?.engine?.('pump', 0.45); if (G.pump?.ready) G.pump.setStream(true, () => q.y, app.clock, 1 / 40); }
+    }], [0.1, () => off()], [3.2, (u) => { const f = u * 7.999, w = Math.floor(f), g = w % 2 ? 1 - (f - w) : f - w, len = B * b.c / (0.5 * M); G.set('vibro', tip(A * (w + 0.5) / 8, B * (0.05 + 0.9 * g)).setY(b.top + b.H - 60 * MM * Math.abs(Math.sin((f - w) * len * Math.PI / 2))), 0); app.sfx?.engine?.('vibro', 0.35); }],
+      // (the 2 m straightedge: as many passes as the slab is wide, 1,8 m each; smooth only where it has been)
+      [Math.max(3, rows * 0.9), (u) => { const f = u * rows * 0.9999, w = Math.floor(f), a = (f - w) * A; app.sfx?.engine?.('vibro', 0); G.set('screed', tip(a, B * (w + 0.5) / rows).setY(b.top + b.H), Math.atan2(long ? b.u[0] : -b.u[1], long ? b.u[1] : b.u[0])); for (let k = 0; k < n; k++) { const q = long ? C[k][1] : C[k][0], l = Math.floor(q / B * rows); if (l < w || (l === w && (long ? C[k][0] : C[k][1]) <= a) || u >= 1) ch.sm[k] = 0.9; } if (Math.floor(u * 40) !== shown || u >= 1) { shown = Math.floor(u * 40); ch.show(app.wallView); } app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
+    onAbort: () => { off(); app.wallView.beltLive?.delete(b.id); app.wallView.fillDirty = true; }, commit: () => { off(); app.journal.act('slab-pour', {}, app.clock, () => ch.write(app)); } });
+  }
+  // the empty pallets piled up, ten high at most, as on site — not left all over the plot (the first empty one stays, the others onto it)
+  get lone() { return this.app.objects.all('stock').filter((s) => !s.n && !s.lift && (s.e || 1) < 10).sort((a, b) => (b.e || 1) - (a.e || 1)); }
+  tidy() {
+    const app = this.app, O = app.objects, W = app.wallView, E = this.lone, plan = []; let to = E[0], e = to.e || 1; const put = new Map([[to, e]]);
+    for (const s of E.slice(1)) { const k = s.e || 1; if (e + k > 10) { to = s; e = k; put.set(s, k); continue; } plan.push([s, to, e]); e += k; put.set(to, e); }
+    const P = PALLETS.block, pw = (P.na * (P.L + 4) + 40) * MM, pd = (P.nc * (P.T + 4) + 40) * MM, wood = app.formView.boards.material, y = (s) => app.terrain.heightAt(s.x, s.z), parts = [], steps = [], box = (g, a, h, c, x, k, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x, k * MM, z), wood); m.position.set(a, h * MM, c); m.castShadow = true; g.add(m); };
+    app.journal.begin('pallet-move', {}, app.clock); const T = Math.min(0.45, 6 / Math.max(1, plan.length));
+    for (const [s, t, at] of plan) { const g = new THREE.Group(); for (let l = 0; l < (s.e || 1); l++) { for (const c of [-1, 0, 1]) box(g, 0, l * 122 + 50, c * (pd / 2 - 50 * MM), pw, 100, 100 * MM); for (let i = 0; i < 8; i++) box(g, (i / 7 - 0.5) * (pw - 100 * MM), l * 122 + 111, 0, 100 * MM, 22, pd); }
+      const A = new V(s.x, y(s), s.z), B = new V(t.x, y(t) + at * 122 * MM, t.z), y0 = s.yaw || 0, dy = Math.atan2(Math.sin((t.yaw || 0) - y0), Math.cos((t.yaw || 0) - y0)), up = Math.max(A.y, B.y) + 0.3 * M; g.position.copy(A); g.rotation.y = y0; parts.push(g);
+      const D = Math.hypot(B.x - A.x, B.z - A.z) / M; steps.push([Math.max(T, D / 14), (u) => { const v = ease(Math.max(0, Math.min(1, (u - 0.15) / 0.65))); g.position.set(A.x + (B.x - A.x) * v, u < 0.15 ? A.y + (up - A.y) * u / 0.15 : u > 0.8 ? up + (B.y - up) * (u - 0.8) / 0.2 : up, A.z + (B.z - A.z) * v); g.rotation.y = y0 + dy * v; if (u >= 1) app.sfx?.play?.('plank', { vol: 0.6, at: g.position }); }]); }
+    for (const [s] of plan) O.remove(s.id);
+    new FitJob(app, { steps, parts, onAbort: () => app.journal.cancel(), cleanup: () => { W.dirty = true; }, commit: () => { for (const [s, k] of put) if ((s.e || 1) !== k) O.update(s.id, { e: k }); app.journal.commit(app.clock); } });
   }
   // the pallets bought as they go; no room / no spot in view: by the pallets already there
   stock(n) {
@@ -195,8 +275,9 @@ export class Crews {
   // little list, two blows home (the realist, 424: T 0,6 s; it touches 3,5 mm high, the last 30 mm at 0,3 m/s; the sound at the contact);
   // the glue spread ahead; the lintels before the blocks beside them
   course(us0, ls) {
-    const app = this.app, W = app.wallView, H = app.handTools.tools.mallet, T = 0.6, side = (u) => (Math.abs(u.q[1]) > 0.3 ? 2 : 0) + ((Math.abs(u.q[1]) > 0.3 ? u.p[0] - this.spec().cx * M : u.p[2] - this.spec().cz * M) > 0 ? 1 : 0);
-    const groups = [0, 1, 2, 3].map((k) => us0.filter((u) => side(u) === k).sort((a, b) => (k > 1 ? a.p[2] - b.p[2] : a.p[0] - b.p[0]) * (k % 2 ? 1 : -1))).filter((g) => g.length).map((g) => (g.length > 2 ? [g[0], g.at(-1), ...g.slice(1, -1)] : g)), us = groups.flat(), n = us.length, row0 = us[0]?.row === 0;
+    const app = this.app, W = app.wallView, H = app.handTools.tools.mallet, T = 0.6;
+    const by = new Map(); for (const u of us0) { const k = WALL.get(u) || (Math.abs(u.q[1]) > 0.3 ? 'x' + Math.round(u.p[0] / M * 4) : 'z' + Math.round(u.p[2] / M * 4)); (by.get(k) || by.set(k, []).get(k)).push(u); }
+    const groups = [...by.values()].map((g, k) => { const X = Math.abs(g[0].q[1]) < 0.3; g.sort((a, b) => (X ? a.p[0] - b.p[0] : a.p[2] - b.p[2]) * (k % 2 ? 1 : -1)); return g.length > 2 ? [g[0], g.at(-1), ...g.slice(1, -1)] : g; }), us = groups.flat(), n = us.length, row0 = us[0]?.row % 100 === 0;
     const geo = W.blocks.geometry.clone(), hs = W.blocks.geometry.attributes.aHome.itemSize; for (const [k, w] of [['aGlue', 4], ['aHome', hs]]) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * w), w));
     const I = new THREE.InstancedMesh(geo, W.blocks.material, n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Quaternion(), c = new THREE.Color(); I.castShadow = I.receiveShadow = true; I.frustumCulled = false;
     const pos = us.map((u) => new V(...u.p)), sc = us.map((u) => new V(...u.s)), qs = us.map((u) => new THREE.Quaternion(...u.q)), zero = new THREE.Matrix4().makeScale(0, 0, 0), ax = new V(0, 0, 1), glue = glueOf([...app.objects.all('unit'), ...us]);
@@ -228,8 +309,8 @@ export class Crews {
     new FitJob(app, { steps, parts: [I, ...lm, ...tools, ...beds], cleanup: () => { I.dispose?.(); }, commit: () => app.journal.act('crew-course', { row: us[0]?.row }, app.clock, () => { for (const u of us) { app.budget.take('block', { x: u.p[0], z: u.p[2] }); app.objects.add(u); } for (const u of ls) app.objects.add(u); }) });
   }
   // taps of a tool round a ring beam, then what they did is there
-  taps(b, tool, dur, commit, snd) {
-    const app = this.app, E = boardsOf(b), pts = []; for (const [s0, t0, s1, t1] of E) for (const f of [0.15, 0.5, 0.85]) { const [x, z] = toWorld(b, s0 + (s1 - s0) * f, t0 + (t1 - t0) * f); pts.push(new V(x, b.top + b.H, z)); } let k = -1;
+  taps(b, tool, dur, commit, snd, all = false) {
+    const app = this.app, E = boardsOf(b), pts = []; for (const [s0, t0, s1, t1] of E) for (const f of [0.15, 0.5, 0.85]) { const [x, z] = toWorld(b, s0 + (s1 - s0) * f, t0 + (t1 - t0) * f); pts.push(new V(x, b.top + b.H, z)); } if (all) { pts.length = 0; for (let j = 1; j < 6; j++) for (let i = 1; i < 7; i++) { const [x, z] = toWorld(b, b.ni * b.c * (j % 2 ? i : 7 - i) / 7, b.nj * b.c * j / 6); if (beltContains(b, x, z)) pts.push(new V(x, b.top + b.H * 0.8, z)); } } let k = -1;
     new FitJob(app, { steps: [[dur, (u) => { const f = u * pts.length * 0.999, i = Math.floor(f); app.handTools.set(tool, pts[i], UP, null, Math.abs(Math.sin((f - i) * Math.PI)) * 0.6); if (i !== k) { k = i; app.sfx?.play?.(snd === 'wire' ? 'wire' : 'hammer_nail', { at: pts[i], vol: 0.6, gap: 0.08 }); } }]], commit });
   }
   beltForm(rec) {
@@ -247,11 +328,30 @@ export class Crews {
   }
 
   // ---- the roof ------------------------------------------------------------------------------------------------
-  roofRec(p) { return this.app.objects.all('proof').find((r) => r.wings.some((w) => Math.hypot(w.cx - p.cx * M, w.cz - p.cz * M) < 2 * M)) || null; }
+  roofRec(p) { return this.app.objects.all('proof').find((r) => r.wings.some((w) => Math.abs(w.cx - p.cx * M) < p.a / 2 * M && Math.abs(w.cz - p.cz * M) < p.b / 2 * M)) || null; }
+  // a flat roof: the slab under it, its record
+  flatRec(p) { const P = this.pieces(p, []), n = P && floorsOf(p).length; if (!P) return null; const b = this.slabAt(P.floors[n - 2]?.wt ?? -1); if (!b || !(b.fill >= 0.95)) return null; const rec = this.app.objects.all('roof').find((q) => q.slab === b.id); return { b, rec, id: rec?.id }; }
+  // its layers: the rolls strip by strip, the boards row by row (each strip a rectangle of the slab's frame, laps as rolled)
+  _flat(p) {
+    const app = this.app, R = this.flatRec(p); if (!R) return null; const { b } = R, area = roofArea(b, app.objects.all('unit')), [i0, j0, i1, j1] = area.bbox, c = b.c, X0 = i0 * c, Z0 = j0 * c, X1 = i1 * c, Z1 = j1 * c, layer = FLAT.find(([k]) => !R.rec?.[k]?.length); if (!layer || !(area.n > 0)) return null; const [k, ru, en, wide, lap, len, snd] = layer, list = [];
+    // (the boards' joints broken: every other row half a board on, no end piece under 200; the tapered ones off the insulation's joints both ways — the realist, 425)
+    const cutOf = (o) => { for (let q = 0; q < 5; q++) { const e = ((X1 - X0) / MM + o) % len; if (e < 1 || e >= 200) break; o = (o + 200) % len; } return o; }, zOff = k === 'wedge' ? 350 * MM : 0; let row = 0;
+    for (let z = Z0 - zOff; z < Z1 - 30 * MM; z += (wide - lap) * MM, row++) { const za = Math.max(Z0, z), z1 = Math.min(Z1, z + wide * MM); if (len) { for (let x = X0 - cutOf((k === 'wedge' ? 400 : 0) + (row % 2 ? len / 2 : 0)) * MM; x < X1 - 5 * MM; x += len * MM) if (x + len * MM > X0 + 5 * MM) list.push([Math.max(X0, x), za, Math.min(X1, x + len * MM), z1, x, z]); } else list.push([X0, za, X1, z1]); if (z1 >= Z1 - 1e-9) break; }
+    return [L(ru, en), () => {
+      const base = R.rec || { slab: b.id, vap: [], xps: [], wedge: [], memS: [], copS: [], grav: [] }, W = app.wallView, per = len ? Math.max(1, Math.ceil(list.length / 26)) : 1, steps = [], got = [], O = app.objects, mid = (q) => { const [x, z] = toWorld(b, (q[0] + q[2]) / 2, (q[1] + q[3]) / 2); return new V(x, b.top + b.H + 0.2 * M, z); };
+      app.journal.begin('roof-' + k, {}, app.clock); let id = R.id; if (!id) id = O.add({ type: 'roof', ...base }).id;
+      let cop = [], upS = 0; const show = (rects) => { O.update(id, { [k]: rects, ...(k === 'wedge' && !base.drain ? { drain: [(X0 + X1) / 2, (Z0 + Z1) / 2] } : {}), ...(k === 'memS' ? { mem: 'graphite', upS, copS: cop, cop: 'ral7016' } : {}) }); W.roofDirty = true; };
+      for (let i = 0; i < list.length; i += per) { const q = list.slice(i, i + per); if (len) steps.push([0.22, (u) => { if (u >= 1) { got.push(...q); show(got.slice()); app.sfx?.play?.(snd, { vol: 0.5, gap: 0.08, at: mid(q[0]) }); } }]); else { let h = -1; steps.push([0.9, (u) => { const e = Math.ceil(u * 6); if (e > h && e > 0) { h = e; const r1 = [...q[0]]; r1[2] = X0 + (X1 - X0) * e / 6; show([...got, r1]); app.sfx?.play?.(snd, { vol: 0.5, gap: 0.15, at: mid(q[0]) }); } if (u >= 1 && !got.includes(q[0])) got.push(q[0]); }]); } }
+      // (the copings last, onto the membrane turned over the parapet: pieces of 2 m, one by one)
+      if (k === 'memS') for (let d = 1; d <= 4; d++) steps.push([0.5, (u) => { if (u >= 1) { upS = d; show(list); app.sfx?.play?.('fabric', { vol: 0.5, gap: 0.2 }); } }]);   // (first turned up the parapet, a side at a time)
+      if (k === 'memS') for (const l of parapetLines(b, O.all('unit'))) { const D = Math.hypot(l.p1[0] - l.p0[0], l.p1[1] - l.p0[1]), n = Math.max(1, Math.ceil(D / (2 * M) - 0.05)), at = (f) => [l.p0[0] + (l.p1[0] - l.p0[0]) * f, l.p0[1] + (l.p1[1] - l.p0[1]) * f]; for (let i = 0; i < n; i++) steps.push([0.35, (u) => { if (u >= 1) { cop = [...cop, [...at(i / n), ...at((i + 1) / n), l.y, l.w]]; show(list); const [x, z] = at((i + 0.5) / n); app.sfx?.play?.('sheet', { vol: 0.5, gap: 0.1, at: new V(x, l.y, z) }); } }]); }
+      new FitJob(app, { steps, onAbort: () => { app.journal.cancel(); W.roofDirty = true; }, commit: () => { cop = 'all'; upS = null; show(list); app.journal.commit(app.clock); } });
+    }];
+  }
   _roof(r) {
-    const app = this.app, p = this.spec(), O = app.objects; if (!p) return null; const f = this.roofRec(p), RW = app.wallTool.proof;
+    const app = this.app, p = this.spec(), O = app.objects; if (!p) return null; if (p.roof.style === 'flat') return this._flat(p); const f = this.roofRec(p), RW = app.wallTool.proof;
     if (!f) {
-      const H = findHouse(app, new V(p.cx * M, 0, p.cz * M)); if (!H) return null; const rec = { type: 'proof', ...H, ...RW.opts(null), style: p.roof.style, pitch: 30, po: 0, done: { plate: true }, ...(p.roof.style === 'hip' ? {} : { gable: 0 }) };
+      const top = this.pieces(p, [])?.wt ?? 0, H = findHouse(app, new V(p.cx * M, top, p.cz * M)); if (!H) return null; const O0 = RW.opts(null), rec = { type: 'proof', ...H, ...O0, style: p.roof.style, pitch: p.roof.pitch || 30, cover: { ...O0.cover, ...(p.col === 'anth' ? { kind: 'seam', col: 'ral7016' } : {}) }, po: 0, done: { plate: true }, ...(p.roof.style === 'hip' ? {} : { gable: 0 }) };
       return [L('Мауэрлат на пояс', 'The wall plate'), () => {
         // (four beams, one after another, let down and screwed to the belt's studs)
         const w = H.wings[0], hA = w.A - H.T / 2, hB = w.B - H.T / 2, P2 = (a, b, y) => new V(w.cx + w.ux * a - w.uz * b, H.y0 + y * MM, w.cz + w.uz * a + w.ux * b), E = [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]].map((q) => [P2(q[0] * hA, q[1] * hB, 75), P2(q[2] * hA, q[3] * hB, 75)]), parts = [], steps = [];
@@ -266,11 +366,16 @@ export class Crews {
   live(f, l) { const W = this.app.wallView; W.liveProof = l ? { ...l, id: f.id } : null; W.proofDirty = true; }
   // the gables, course by course, cut to the slope
   gables(f) {
-    const app = this.app, w = f.wings[0], sh = wingShape(f, w), top = sh.ridge - f.y0, n = Math.max(3, Math.ceil(top / (253 * MM))), steps = [];
-    for (let i = 1; i <= n; i++) steps.push([0.6, (u) => { const s = i % 2 ? 1 : -1, y = f.y0 + (i - 0.5) * 253 * MM, half = Math.max(0.2 * M, w.B * (1 - i / n)), d = (u * 2 - 1) * half, [a, b, c] = sh.W(s * (w.A - f.T / 2), d, y); app.handTools.set('mallet', new V(a, b + 0.13 * M, c), UP, null, Math.abs(Math.sin(u * Math.PI * 3)) * 0.6); app.sfx?.play?.('block', { at: { x: a, y: b, z: c }, vol: 0.45, gap: 0.2 }); if (u >= 1) this.live(f, { gable: i * 253 * MM }); }]);
-    new FitJob(app, { steps, cleanup: () => this.live(f, null), commit: () => app.journal.act('proof-gable', {}, app.clock, () => { app.objects.update(f.id, { gable: null }); this.gablePay(w); }) });
+    const app = this.app, S0 = f.wings.map((w) => [w, wingShape(f, w)]), tops = ([w, q]) => Math.max(...[[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, d]) => q.top(a * w.A, d * w.B))) - f.y0, n = Math.max(3, Math.ceil(Math.max(...S0.map(tops)) / (253 * MM))), steps = [];
+    // (the runs of a course: each wing's free ends; a mono-pitch roof — its high wall from end to end first, the ends rising to it)
+    const lay = (sh, P, t, i, last) => steps.push([t, (u) => { const [a, b, c] = sh.W(...P(u), f.y0 + (i - 0.5) * 253 * MM); app.handTools.set('mallet', new V(a, b + 0.13 * M, c), UP, null, Math.abs(Math.sin(u * Math.PI * Math.max(2, Math.round(t / 0.2)))) * 0.6); app.sfx?.play?.('block', { at: { x: a, y: b, z: c }, vol: 0.45, gap: 0.2 }); if (u >= 1 && last) this.live(f, { gable: i * 253 * MM }); }]);
+    for (let i = 1; i <= n; i++) { const L0 = []; for (const [w, sh] of S0) { const q = i / Math.ceil(tops([w, sh]) / (253 * MM)); if (q > 1.001) continue;
+      if (sh.mono) { const h = w.md === 1 ? -1 : 1; L0.push([sh, (u) => [(u * 2 - 1) * w.A, h * (w.B - f.T / 2)], 0.7]); for (const s of [-1, 1]) L0.push([sh, (u) => [s * (w.A - f.T / 2), h * w.B * (-1 + 2 * Math.min(0.95, q) + (2 - 2 * Math.min(0.95, q)) * u)], 0.25]); continue; }
+      sh.ends.forEach((e, k) => { if (e !== 'gable') return; const s = k ? 1 : -1, half = Math.max(0.2 * M, w.B * (1 - q)); L0.push([sh, (u) => [s * (w.A - f.T / 2), (u * 2 - 1) * half], 0.35]); }); }
+      if (!L0.length) L0.push([S0[0][1], (u) => [0, u * 0.1 * M], 0.2]); L0.forEach(([sh, P, t], j) => lay(sh, P, t, i, j === L0.length - 1)); }
+    new FitJob(app, { steps, cleanup: () => this.live(f, null), commit: () => app.journal.act('proof-gable', {}, app.clock, () => { app.objects.update(f.id, { gable: null }); this.gablePay(f); }) });
   }
-  gablePay(w) { const B = this.app.budget, v = w.B * w.B * 0.577 * 2 / M / M * 0.3; if (B.on) B._pay([{ usd: v / 0.045 / PALLETS.block.n * PALLETS.block.usd, what: PALLETS.block.name }], null); }
+  gablePay(f) { const B = this.app.budget; let v = 0; for (const w of f.wings) { const q = wingShape(f, w); v += (q.mono ? 4 * w.B * w.B * q.tn + 4 * w.A * w.B * q.tn : w.B * w.B * q.tn * q.ends.filter((e) => e === 'gable').length) / M / M * 0.3; } if (B.on) B._pay([{ usd: v / 0.045 / PALLETS.block.n * PALLETS.block.usd, what: PALLETS.block.name }], null); }
   // a stage of the roof as it is done: the joists, the rafters along the ridge; the hip rafters one by one; the membrane in rolls from the eave
   // up; the battens from the eave up; the sheets one by one along the eave, a slope at a time (the realist, 424)
   roofStage(f, k) {
@@ -293,21 +398,22 @@ export class Crews {
   }
 
   // ---- the windows, the door, the gate -------------------------------------------------------------------------
-  missingWins(p) { const app = this.app, P = this.pieces(p); if (!P) return p.ops.filter((o) => o.key); return P.wins.filter((w) => !app.objects.all('window').some((o) => Math.hypot(o.x - w.x, o.z - w.z) < 0.4 * M)); }
-  _window() {
+  missingWins(p) { const app = this.app, P = this.pieces(p); if (!P) return p.ops.filter((o) => o.key); return P.wins.filter((w) => !app.objects.all('window').some((o) => Math.hypot(o.x - w.x, o.z - w.z) < 0.4 * M && Math.abs(o.y - w.y) < 1.2 * M)); }
+  _window(r) {
     const app = this.app, p = this.spec(); if (!p) return null; const all = p.ops.filter((o) => o.key).length, left = this.missingWins(p), w = left[0]; if (!w) return null; const n = [Math.sin(w.yaw), Math.cos(w.yaw)];
     // (seen from the side it is fitted on — unless the finger has just turned the camera)
     if (performance.now() - this.touchT > 4000) { const g = app.rig.goal, to = w.yaw + 0.45; g.yaw += Math.atan2(Math.sin(to - g.yaw), Math.cos(to - g.yaw)); }
     return [L(`Ставят ${all - left.length + 1} из ${all}`, `Fitting ${all - left.length + 1} of ${all}`), () => {
-      const W = app.wallView, ux = Math.cos(w.yaw), uz = -Math.sin(w.yaw), out = new V(n[0], 0, n[1]), hw = w.w / 2 * MM, big = w.w >= 1900, D = 700 * MM; W.liveWin = { ...w, x: w.x + n[0] * D, z: w.z + n[1] * D }; W.dirty = true;
+      const W = app.wallView, ux = Math.cos(w.yaw), uz = -Math.sin(w.yaw), out0 = new V(n[0], 0, n[1]), hw = w.w / 2 * MM, big = w.w >= 1900, F1 = this.pieces(p)?.floors?.[1], side = (p.storeys || 1) > 1 && F1 && w.y > F1.y0 - 0.1 * M ? -1 : 1, D = side * 700 * MM, out = out0.multiplyScalar(side);   // (above the ground floor: from the room, nobody stands outside at 4 m)
+      W.liveWin = { ...w, x: w.x + n[0] * D, z: w.z + n[1] * D }; W.dirty = true;
       const grp = () => W._win?.get('live')?.group, put = (d, up, tilt) => { const g = grp(); if (g) { g.position.set(w.x + n[0] * d, w.y + up, w.z + n[1] * d); g.rotation.set(tilt, w.yaw, 0, 'YXZ'); } };
       // (carried in leaning 5° to the fitter, its foot on two blocks first, then stood up into the plane; the level; the screws sideways through the frame)
       const m = Math.max(2, Math.ceil((w.h - 340) / 700) + 1), fix = []; for (const s of [-1, 1]) for (let i = 0; i < m; i++) fix.push([s, 170 + (w.h - 340) * i / (m - 1)]);
-      new FitJob(app, { steps: [[big ? 2.1 : 1.5, (u) => { const a = Math.min(1, u / 0.72), d = D * (1 - a) * (1 - a * 0.35); put(d, 25 * MM * (1 - Math.max(0, (u - 0.6) / 0.15 > 1 ? 1 : (u - 0.6) / 0.15)), 0.09 * (1 - ease(Math.max(0, Math.min(1, (u - 0.72) / 0.28))))); if (u >= 1) app.sfx?.play?.('plank', { vol: 0.6 }); }],
-        [0.5, () => { put(0, 0, 0); app.handTools.set('level', new V(w.x + n[0] * 40 * MM, w.y + 60 * MM, w.z + n[1] * 40 * MM), UP, out); }],
-        ...fix.map(([s, y]) => [0.26, (u) => { const at = new V(w.x + ux * s * (hw - 55 * MM) + n[0] * 45 * MM, w.y + y * MM, w.z + uz * s * (hw - 55 * MM) + n[1] * 45 * MM); app.handTools.set('driver', at, new V(-ux * s, 0, -uz * s), null, u * 60); app.sfx?.engine?.('fit-driver', u < 0.9 ? 0.12 : 0, 6); }]),
-        [0.7, (u) => { app.handTools.set('foam', new V(w.x + ux * (2 * u - 1) * hw + n[0] * 60 * MM, w.y + w.h * MM, w.z + uz * (2 * u - 1) * hw + n[1] * 60 * MM), out); app.sfx?.play?.('foam', { gap: 0.5, vol: 0.4 }); }]],
-      cleanup: () => { W.liveWin = null; W.dirty = true; }, commit: () => app.journal.act('window', {}, app.clock, () => app.objects.add({ ...w })) });
+      new FitJob(app, { steps: [[big ? 2.1 : 1.5, (u) => { const a = Math.min(1, u / 0.72), d = D * (1 - a) * (1 - a * 0.35); put(d, 25 * MM * (1 - Math.max(0, (u - 0.6) / 0.15 > 1 ? 1 : (u - 0.6) / 0.15)), side * 0.09 * (1 - ease(Math.max(0, Math.min(1, (u - 0.72) / 0.28))))); if (u >= 1) app.sfx?.play?.('plank', { vol: 0.6 }); }],
+        [0.5, () => { put(0, 0, 0); app.handTools.set('level', new V(w.x + n[0] * side * 40 * MM, w.y + 60 * MM, w.z + n[1] * side * 40 * MM), UP, out); }],
+        ...fix.map(([s, y]) => [0.26, (u) => { const at = new V(w.x + ux * s * (hw - 55 * MM) + n[0] * side * 45 * MM, w.y + y * MM, w.z + uz * s * (hw - 55 * MM) + n[1] * side * 45 * MM); app.handTools.set('driver', at, new V(-ux * s, 0, -uz * s), null, u * 60); app.sfx?.engine?.('fit-driver', u < 0.9 ? 0.12 : 0, 6); }]),
+        [0.7, (u) => { app.handTools.set('foam', new V(w.x + ux * (2 * u - 1) * hw + n[0] * side * 60 * MM, w.y + w.h * MM, w.z + uz * (2 * u - 1) * hw + n[1] * side * 60 * MM), out); app.sfx?.play?.('foam', { gap: 0.5, vol: 0.4 }); }]],
+      cleanup: () => { W.liveWin = null; W.dirty = true; }, commit: () => app.journal.act('window', {}, app.clock, () => app.objects.add({ ...w, ...(r.bad.includes('foam') ? { nofoam: 1 } : {}) })) });
     }];
   }
 
@@ -365,6 +471,8 @@ const hipOf = (r) => r.wings.some((w) => { const f = wingShape(r, w); return !f.
 const XA = new V(1, 0, 0), lerp3 = (a, b, u) => a + (b - a) * u, ease2 = (u) => 1 - (1 - u) * (1 - u);
 // how far round a rectangle (half sides hx, hy) a point beside it is: 0…1, evenly by its length
 function round1(x, y, hx, hy) { const P = 4 * (hx + hy), kx = x / hx, ky = y / hy, c = (v, h) => Math.max(-h, Math.min(h, v)); if (Math.abs(ky) >= Math.abs(kx)) return (ky < 0 ? c(x, hx) + hx : 2 * hx + 2 * hy + (hx - c(x, hx))) / P; return (kx > 0 ? 2 * hx + c(y, hy) + hy : 4 * hx + 2 * hy + (hy - c(y, hy))) / P; }
+// (a flat roof's layers: the record's key, the words, the strip's width, its lap, a board's length (0: a roll), the sound)
+const FLAT = [['vap', 'Пароизоляция', 'The vapour barrier', ROOF.vapW, ROOF.vapLap, 0, 'fabric'], ['xps', 'Утеплитель 150 мм', 'Insulation, 150 mm', ROOF.xpsW, 0, ROOF.xpsL, 'plank'], ['wedge', 'Клинья, уклон 2 %', 'Tapered boards, a 2 % fall', ROOF.wedgeL, 0, ROOF.wedgeL, 'plank'], ['memS', 'Мембрана и отливы парапета', 'The membrane and the copings', ROOF.memW, ROOF.memLap, 0, 'fabric']];
 const STEPS = ['plate', 'joists', 'ridge', 'frame', 'memb', 'battens', 'cover', 'trim'];
 // (the crews' pictures: photographs where there are, else a drawing — the owner puts his own under the same names)
 export const pic = (kind, tier) => `assets/crews/${CREWS[kind].pic}-${tier ? 'pro' : 'low'}.jpg`;

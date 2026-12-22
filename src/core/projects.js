@@ -1,13 +1,13 @@
 import { MODEL_SCALE } from '../config.js';
 import { PRICE, PALLETS } from './budget.js';
-import { courses } from './clientHouse.js';
+import { courses, floorsOf, wallLines } from './clientHouse.js';
 
 // The houses to choose from (the owner, 2026-12-22: by a first course nobody sees where the windows are and what size — «может быть
 // проекты, чтобы можно было выбрать»): for each order of the career three projects — the plan, the windows, the door, the roof. A crew builds by
 // it; built by hand it is a drawing to follow. k — what a buyer pays for its looks (× the price of a m²).
 const W = (side, at, w = 1500, key = 'pvc2') => ({ side, at, w, h: 1265, sill: 1012, key }), F = (side, at, w = 1500) => ({ side, at, w, h: 2277, sill: 0, key: 'floor' }), D = (at, side = 'n') => ({ side, at, w: 1000, h: 2277, sill: 0, key: 'door1' });
 const P = (key, name, a, b, roof, k, ops) => ({ key, name, a, b, k, courses: 11, ops, belt: true, roof: { style: roof } });
-export const PROJECTS = [
+const OLD = [
   [P('a1', ['Компакт', 'Compact'], 8, 6, 'gable', 1, [D(1.6), W('n', -1.9), W('s', -2), W('s', 2)]),
     P('a2', ['Светлый', 'Sunny'], 8, 6, 'hip', 1.32, [D(0), W('n', -2.5), W('n', 2.5), F('s', -1.9, 2000), F('s', 1.9, 2000), W('e', 0)]),
     P('a3', ['Семейный', 'Family'], 9.2, 6.6, 'gable', 1, [D(0), W('n', -2.8), W('n', 2.8), W('s', -2.8), W('s', 0), W('s', 2.8), W('w', 0)])],
@@ -18,30 +18,64 @@ export const PROJECTS = [
     P('c2', ['Вилла', 'Villa'], 11, 8, 'hip', 1.26, [D(-3), W('n', 0, 2000), W('n', 3.4, 2000), F('s', -3.5, 2400), F('s', 0, 2400), F('s', 3.5, 2400), W('e', 0, 1800), W('w', 0, 1800)]),
     P('c3', ['Большая семья', 'Big family'], 12, 8.4, 'hip', 1.04, [D(0), W('n', -4, 1800), W('n', 4, 1800), W('s', -4.2, 1800), W('s', -1.4, 1500), W('s', 1.4, 1500), W('s', 4.2, 1800), W('e', 0), W('w', 0)])],
 ];
+// a house of storeys (the owner, 2026-12-22: «двух- и трёхэтажные дома, с разными крышами и разными планировками»): floors — each its openings and
+// bearing walls inside; well — the stair's opening in the slabs over it (m: x0, z0, x1, z1), the flight under it along its long side; a flat
+// roof stands on a slab of its own with a parapet of two courses. notch: a corner cut out — a house round a yard. rooms: what is in it
+const N = (at, w = 900, side = 'i1') => ({ side, at, w, h: 2277, sill: 0 }), I = (x, from, to, id = 'i1') => ({ id, x, from, to }), Z = (z, from, to, id = 'i1') => ({ id, z, from, to });
+const T = (key, name, a, b, roof, floors, more = {}) => ({ key, name, a, b, k: 1, ops: floors.flatMap((f) => f.ops), floors: [...floors.map((f) => ({ courses: 11, inner: more.inner, ...f })), ...(roof === 'flat' ? [{ courses: 2, ops: [], inner: [], parapet: true }] : [])], storeys: floors.length, belt: roof !== 'flat', roof: { style: roof, pitch: more.pitch }, ...more });
+const same = (ops, n) => Array.from({ length: n }, () => ({ ops }));
+const K1 = [W('n', -2.2, 1800), W('n', 2.4, 1500), W('s', -2.2, 1800), W('s', 2, 1200), W('w', -1.8), W('w', 1.8), W('e', -2.4, 1200), N(-2.4)];
+const H1 = [W('n', -2.2, 1800), W('n', 2.4, 1500), W('s', -2.2, 2000), W('s', 1.9, 1200), W('w', -1.9), W('w', 1.9), W('e', -2.5, 1200), N(-2.4)];
+const H2 = [W('n', -3.2, 1800), W('n', 0.2, 1500), W('n', 3.2, 1500), W('s', -2.8, 2000), W('s', 2.8, 2000), W('w', -2.2, 1200), W('w', 2.2, 1200), W('e', 2.2, 1200), N(-3, 1200)];
+const M1 = [W('n', -3.4, 1800), W('n', 0.5, 1500), W('n', 3.8, 1500), W('s', -3.4, 2000), W('s', 1, 1200), W('s', 3.8, 1500), W('w', -1.9), W('w', 1.9), W('e', 0, 1800), N(-2.4), N(-2.4, 900, 'i2')];
+const M3 = [W('n', -3.4, 2000), W('n', 0.8, 1200), W('n', 4.1, 1500), W('s', 0.3, 1200), W('s', 4.1, 1500), W('s2', -3.5, 2000), W('w2', 3), W('w', -2, 1800), W('e', -2.4), W('e', 2.2), N(-2.4), N(-2.4, 900, 'i2')];
+const K2 = [W('n', -2.2, 1800), W('n', 2.8, 1500), W('s', -1.4, 1800), W('s2', 3, 1800), W('e', -1.8), W('e2', 2.8, 1200), W('w', -2.4), N(-2.4)];
+const H3 = [W('n', -4, 1800), W('n', 0.2, 1500), W('n', 4, 1800), W('s', -4, 1800), W('s', 0, 1500), W('s', 4, 1800), W('w', -2.2, 1500), W('w', 2.2, 1200), W('e', -2.2, 1500), W('e', 2.2, 1200), N(-2.6), N(-2.6, 900, 'i2')];
+const swap = (L, ...sub) => [...L.filter((o) => !sub.some((q) => q.side === o.side && Math.abs(q.at - o.at) < 0.9)), ...sub];
+export const TALL = {
+  k1: T('k1', ['Дуэт', 'Duet'], 9, 8, 'gable', [{ ops: swap(K1, D(2.4), F('s', -2.2, 2000)) }, { ops: K1 }], { inner: [I(0.5, -3.7, 3.7)], well: [3.1, -1.05, 4.15, 2.8], pitch: 35, rooms: ['гостиная-кухня, холл, 3 спальни', 'a living kitchen, a hall, 3 bedrooms'] }),
+  k2: T('k2', ['Уголок', 'Corner'], 10, 9, 'gable', [{ ops: swap(K2, D(2.8), F('s', -1.4, 1800), F('s2', 3, 1800)) }, { ops: K2 }], { inner: [I(0.85, -4.2, 0.7)], notch: { sx: 1, sz: 1, w: 4, d: 3.5 }, well: [-4.65, -0.55, -3.6, 3.3], pitch: 30, rooms: ['гостиная с выходом во двор, кухня, 3 спальни', 'a living room to the yard, a kitchen, 3 bedrooms'] }),
+  k3: T('k3', ['Куб', 'Cube'], 9, 8, 'flat', [{ ops: [D(-2.6), W('n', 2.2, 1800), F('s', -2.3, 2400), F('s', 2.3, 2400), W('w', 2.1, 1200), W('e', 2.1, 1200), N(-2.6, 1200)] }, { ops: [W('n', -2.6, 1800), W('n', 2.2, 1800), W('s', -2.3, 2000), W('s', 2.3, 2000), W('w', 2.1, 1200), W('w', -2, 1200), W('e', 2.1, 1200), N(-2.6)] }], { inner: [Z(0.4, -4.2, 4.2)], well: [-0.55, -0.85, 3.3, 0.2], col: 'anth', rooms: ['большая гостиная, кухня, 3 спальни', 'a big living room, a kitchen, 3 bedrooms'] }),
+  m1: T('m1', ['Резиденция', 'Residence'], 11, 8.5, 'hip', [{ ops: swap(M1, D(0.5), F('s', -3.4, 2400), F('s', 3.8, 1800)) }, { ops: M1 }], { inner: [I(-1.4, -3.95, 3.95), I(2.2, -3.95, 3.95, 'i2')], well: [-1.2, -0.85, -0.15, 3], villa: true, pitch: 25, rooms: ['гостиная, кухня, кабинет, 4 спальни', 'a living room, a kitchen, a study, 4 bedrooms'] }),
+  m2: T('m2', ['Скат', 'Slope'], 9, 7.5, 'mono', [{ ops: [D(1.4), W('n', -2.6), F('s', -2.6, 2000), F('s', 1.2, 1800), W('w', 0, 1800), W('e', -2.3, 1200), N(-2.2)] }, { ops: [W('n', -2.6), W('n', 1.4, 1800), W('s', -2.6, 1800), W('s', 1.2, 1800), W('w', 0, 1800), W('e', -2.3, 1200), N(-2.2)] }], { inner: [I(-0.6, -3.45, 3.45)], well: [3.1, -1.3, 4.15, 2.55], pitch: 12, col: 'anth', rooms: ['гостиная-кухня, холл, 2 спальни, кабинет', 'a living kitchen, a hall, 2 bedrooms, a study'] }),
+  m3: T('m3', ['Дворик', 'Courtyard'], 12, 10, 'hip', [{ ops: swap(M3, D(0.8), F('s2', -3.5, 2400), F('s', 4.1, 2000)) }, { ops: M3 }], { inner: [I(-0.85, -4.7, 0.7), I(2.6, -4.7, 4.7, 'i2')], notch: { sx: -1, sz: 1, w: 5, d: 4 }, well: [1.35, -0.05, 2.4, 3.8], villa: true, pitch: 25, rooms: ['гостиная с двориком, столовая, кухня, 5 спален', 'a living room to the yard, a dining room, a kitchen, 5 bedrooms'] }),
+  h1: T('h1', ['Башня', 'Tower'], 9, 8.5, 'hip', [{ ops: swap(H1, D(2.4), F('s', -2.2, 2000)) }, ...same(H1, 2)], { inner: [I(0.5, -3.95, 3.95)], well: [3.1, -0.85, 4.15, 3], pitch: 30, rooms: ['гостиная, кухня, 5 спален, мастерская', 'a living room, a kitchen, 5 bedrooms, a studio'] }),
+  h2: T('h2', ['Лофт', 'Loft'], 10, 8.5, 'flat', [{ ops: swap(H2, D(-3), F('s', -2.8, 2400), F('s', 2.8, 2400)) }, ...same(H2, 2)], { inner: [Z(0.4, -4.7, 4.7)], well: [-0.05, -0.85, 3.8, 0.2], col: 'anth', rooms: ['общая гостиная, кухня, 6 спален', 'a shared living room, a kitchen, 6 bedrooms'] }),
+  h3: T('h3', ['Большая семья', 'Big family'], 12, 9, 'gable', [{ ops: swap(H3, D(0.2), F('s', -4, 2000), F('s', 4, 2000)) }, ...same(H3, 2)], { inner: [I(-2, -4.2, 4.2), I(2, -4.2, 4.2, 'i2')], well: [0.8, -0.65, 1.85, 3.2], pitch: 35, rooms: ['гостиная, кухня, столовая, кабинет, 8 спален', 'a living room, a kitchen, a dining room, a study, 8 bedrooms'] }),
+};
+// (what is offered with each plot; OLD: 424's bigger one-storey ones, for a site begun then)
+const one = (p) => ({ storeys: 1, rooms: ['', ''], ...p });
+export const PROJECTS = [OLD[0].map(one), [one(OLD[1][0]), TALL.k1, TALL.k2], [TALL.k3, TALL.m2, TALL.m1], [TALL.m3, TALL.h1, TALL.h2], [TALL.h3, TALL.h1, TALL.h2]];
 export const projectsOf = (n) => PROJECTS[Math.min(n, PROJECTS.length) - 1];
-export const projectBy = (key) => PROJECTS.flat().find((p) => p.key === key) || null;
+export const projectBy = (key) => PROJECTS.flat().find((p) => p.key === key) || OLD.flat().map(one).find((p) => p.key === key) || null;
+export const footOf = (p) => p.a * p.b - (p.notch ? p.notch.w * p.notch.d : 0), areaOf = (p) => footOf(p) * (p.storeys || 1);
 export const wallVolume = (p) => { let v = 0; for (const q of courses(p)) v += (q.b - q.a) / 1000 * 0.25 * 0.3; return v; };
-// the materials at the game's prices (USD; the foreman's way of counting — against a house built whole by the test: ± 8 %)
+// what has to stand for the checks (levelChecks.js)
+export const needOf = (p) => { const f = footOf(p); return { area: [f * 0.9, f * 1.12], high: 2.4 * (p.storeys || 1), masonry: wallVolume(p) * 0.92, windows: p.ops.filter((o) => o.key && !o.key.startsWith('door')).length - ((p.storeys || 1) > 1 ? 1 : 0), slabs: floorsOf(p).length - 1, stairs: (p.storeys || 1) - 1 }; };
+// the materials at the game's prices (USD; against houses built whole by the test: ± 10 %)
 export function materials(p) {
-  const A = (p.a + 0.1) * (p.b + 0.1), per = 2 * (p.a + p.b), roofA = (p.a + 1) * (p.b + 1), R = PRICE.roof, blocks = courses(p).length;
+  if (p._mat) return p._mat; const f = footOf(p), A = (p.a + 0.1) * (p.b + 0.1), per = 2 * (p.a + p.b), F = floorsOf(p), n = F.length, R = PRICE.roof, blocks = courses(p).length;
   const slab = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel + 0.25 * PRICE.concrete + 22) + per * 0.5 * PRICE.board;
-  const walls = Math.ceil(blocks / PALLETS.block.n) * PALLETS.block.usd + per * 0.35 * PRICE.dpc + p.ops.reduce((s, o) => s + (o.w + 500) / 1000 * PRICE.lintel, 0) + per * 24;
-  const roof = roofA * (R.joists + R.frame + R.memb + R.battens + 15) + R.ridge + R.trim + R.plate * Math.sqrt(roofA) * 4;
-  const wins = p.ops.reduce((s, o) => s + (o.key.startsWith('door') ? PRICE.door : o.w * o.h / 1e6 * (o.key === 'floor' ? PRICE.windowBig : PRICE.window)), 0);
-  return Math.round((slab + walls + roof + wins) / 50) * 50;
+  const walls = Math.ceil(blocks / PALLETS.block.n) * PALLETS.block.usd + per * 0.35 * PRICE.dpc + p.ops.reduce((s, o) => s + (o.w + 500) / 1000 * PRICE.lintel, 0), over = (n - 1) * f * (PRICE.deck + 0.2 * PRICE.concrete + 21) + ((p.storeys || 1) - 1) * PRICE.stair;
+  let roof; if (p.roof.style === 'flat') roof = (p.a - 0.6) * (p.b - 0.6) * (PRICE.flat.vap + PRICE.flat.xps + PRICE.flat.wedge + PRICE.flat.memS); else { const g = (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0) + (p.notch ? 5 : 0); roof = per * 24 + g * (R.joists + R.frame + R.memb + R.battens + 15) + R.ridge + R.trim + R.plate * Math.sqrt(g) * 4; }
+  const wins = p.ops.reduce((s, o) => s + (!o.key ? 0 : o.key.startsWith('door') ? PRICE.door : o.w * o.h / 1e6 * (o.key === 'floor' ? PRICE.windowBig : PRICE.window)), 0);
+  return (p._mat = Math.round((slab + walls + over + roof + wins) / 50) * 50);
 }
 
-// ---- drawn: the face to the street and the plan, with their sizes ------------------------------------------
+// ---- drawn: the face to the street and the plans of its floors, with their sizes ------------------------------------------
 const ru = (v) => String(v).replace('.', ',');
 export function sketch(p, en = false) {
-  const k = 170 / 12.4, cx = 100, w = p.a * k, h = p.b * k, hip = p.roof.style === 'hip', f = (v) => v.toFixed(1), top = 62, H = 2.9 * k, base = top + H, py = base + 26, m = en ? 'm' : 'м';
-  const rh = Math.min(2.6, p.b * 0.3) * k, e = 0.5 * k, x0 = cx - w / 2;
+  const n = p.storeys || 1, k = 170 / 12.8, cx = 100, w = p.a * k, st = p.roof.style, f = (v) => v.toFixed(1), H = 2.98 * k, rh = st === 'flat' ? 0.5 * k : st === 'mono' ? p.b * 0.2 * k : Math.min(2.8, p.b * (st === 'hip' ? 0.25 : 0.33)) * k, top = 8 + rh, base = top + H * n, e = 0.5 * k, x0 = cx - w / 2, m = en ? 'm' : 'м', F = floorsOf(p).slice(0, n);
   // (the face: seen from the street its left is the plan's right — the door where it is seen)
-  const face = p.ops.filter((o) => o.side === 'n').map((o) => { const x = cx - o.at * k - o.w / 2000 * k, y = base - ((o.sill || 0) + o.h) / 1000 * k, W = o.w / 1000 * k, Hh = o.h / 1000 * k; return `<rect x="${f(x)}" y="${f(y)}" width="${f(W)}" height="${f(Hh)}" class="${o.key.startsWith('door') ? 'dr' : 'gl'}"/>${o.key.startsWith('door') ? '' : `<path d="M${f(x + W / 2)} ${f(y)}v${f(Hh)}" class="ln"/>`}`; }).join('');
-  const roof = hip ? `M${f(x0 - e)} ${f(top)}L${f(x0 + h * 0.42)} ${f(top - rh)}H${f(x0 + w - h * 0.42)}L${f(x0 + w + e)} ${f(top)}z` : `M${f(x0 - e)} ${f(top)}V${f(top - rh)}H${f(x0 + w + e)}V${f(top)}z`;
-  const t = 0.3 * k, gaps = p.ops.map((o) => { const X = o.side === 'n' || o.side === 's', L = o.w / 1000 * k, c = o.at * k, a = X ? [cx - c - L / 2, o.side === 'n' ? py + h - t : py, L, t] : [o.side === 'e' ? x0 : x0 + w - t, py + h / 2 - c - L / 2, t, L]; return `<rect x="${f(a[0])}" y="${f(a[1])}" width="${f(a[2])}" height="${f(a[3])}" class="${o.key.startsWith('door') ? 'dr' : 'gl'}"/>`; }).join('');
-  return `<svg class="pr-svg" viewBox="0 0 200 ${f(py + h + 22)}" aria-hidden="true"><path d="M8 ${f(base)}H192" class="gr"/><rect x="${f(x0)}" y="${f(top)}" width="${f(w)}" height="${f(H)}" class="wl"/><path d="${roof}" class="rf"/>${face}
-    <path d="M${f(x0)} ${f(py)}h${f(w)}v${f(h)}h${f(-w)}zM${f(x0 + t)} ${f(py + t)}v${f(h - 2 * t)}h${f(w - 2 * t)}v${f(-(h - 2 * t))}z" class="wl" fill-rule="evenodd"/>${gaps}<text x="${cx}" y="${f(py + h + 14)}">${en ? p.a : ru(p.a)} ${m}</text><text x="${f(cx)}" y="${f(py + h / 2 + 3)}">${en ? p.b : ru(p.b)} ${m} ↕</text></svg>`;
+  const cls = (o) => (o.key?.startsWith('door') ? 'dr' : 'gl');
+  const face = F.map((fl, i) => fl.ops.filter((o) => o.side === 'n').map((o) => { const x = cx - o.at * k - o.w / 2000 * k, y = base - i * H - ((o.sill || 0) + o.h) / 1000 * k, W1 = o.w / 1000 * k, Hh = o.h / 1000 * k; return `<rect x="${f(x)}" y="${f(y)}" width="${f(W1)}" height="${f(Hh)}" class="${cls(o)}"/>`; }).join('') + (i ? `<path d="M${f(x0)} ${f(base - i * H)}h${f(w)}v-1.4h${f(-w)}z" class="sl"/>` : '')).join('');
+  const roof = st === 'flat' ? `M${f(x0)} ${f(top)}v${f(-rh)}h${f(w)}v${f(rh)}z` : st === 'hip' ? `M${f(x0 - e)} ${f(top)}L${f(x0 + p.b * k * 0.4)} ${f(top - rh)}H${f(x0 + w - p.b * k * 0.4)}L${f(x0 + w + e)} ${f(top)}z` : `M${f(x0 - e)} ${f(top)}V${f(top - rh)}H${f(x0 + w + e)}V${f(top)}z`;
+  // (the plans: the ground floor and the one over it side by side; the stair hatched)
+  const two = n > 1, q = two ? 92 / Math.max(p.a, 9.5) : k * 0.94, pw = p.a * q, ph = p.b * q, py = base + 14, t = 0.3 * q, plan = (fl, X) => { const sx = (v) => X + (p.a / 2 - v) * q, sy = (v) => py + (p.b / 2 - v) * q; return wallLines(p, fl.inner).map((L) => { const c0 = L.face + Math.min(0, L.inn * 0.3), [A0, A1, B0, B1] = L.X ? [L.lo, L.hi, c0, c0 + 0.3] : [c0, c0 + 0.3, L.lo, L.hi], r = (a0, a1, b0, b1, c) => `<rect x="${f(sx(a1))}" y="${f(sy(b1))}" width="${f((a1 - a0) * q)}" height="${f((b1 - b0) * q)}" class="${c}"/>`; return r(A0, A1, B0, B1, 'wl') + fl.ops.filter((o) => o.side === L.id).map((o) => { const a = o.at - o.w / 2000, b = o.at + o.w / 2000; return L.X ? r(a, b, B0, B1, o.key ? cls(o) : 'vd') : r(A0, A1, a, b, o.key ? cls(o) : 'vd'); }).join(''); }).join('') + (two && p.well ? (() => { const [a0, b0, a1, b1] = p.well, X1 = a1 - a0 > b1 - b0, c = 8; return Array.from({ length: c }, (_, i) => (X1 ? `<rect x="${f(sx(a0 + (a1 - a0) * (i + 1) / c))}" y="${f(sy(b1))}" width="${f((a1 - a0) * q / c - 0.8)}" height="${f((b1 - b0) * q)}" class="stp"/>` : `<rect x="${f(sx(a1))}" y="${f(sy(b0 + (b1 - b0) * (i + 1) / c))}" width="${f((a1 - a0) * q)}" height="${f((b1 - b0) * q / c - 0.8)}" class="stp"/>`)).join(''); })() : ''); };
+  void t;
+  const lab = (x, s) => `<text x="${f(x)}" y="${f(py + ph + 11)}">${s}</text>`, size = `${en ? p.a : ru(p.a)} × ${en ? p.b : ru(p.b)} ${m}`;
+  return `<svg class="pr-svg" viewBox="0 0 200 ${f(py + ph + 16)}" aria-hidden="true"><path d="M6 ${f(base)}h188v1.5h-188z" class="gr"/><rect x="${f(x0)}" y="${f(top)}" width="${f(w)}" height="${f(H * n)}" class="wl"/><path d="${roof}" class="${st === 'flat' ? 'wl' : 'rf'}"/>${face}
+    ${two ? plan(F[0], 50 - pw / 2) + plan(F[1], 150 - pw / 2) + lab(50, en ? 'floor 1' : '1 этаж') + lab(150, n > 2 ? (en ? 'floors 2, 3' : '2 и 3 этаж') : en ? 'floor 2' : '2 этаж') : plan(F[0], 100 - pw / 2) + lab(100, size)}</svg>`;
 }
 
 // ---- on the plot: the project chosen, where it stands (its record; or the ground it was marked on) -----------

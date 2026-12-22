@@ -794,7 +794,7 @@ export class WallView {
       // (a lintel's end against a block: no board across it, the side boards stop at it)
       const cl = b.lform?.closed || [false, false], c0 = cl[0] ? 1 : 0, c1 = cl[1] ? 1 : 0;
       // (formwork going up — this.reveal = { id, u }: board after board, face after face)
-      const rv = this.reveal && b.id != null && this.reveal.id === b.id ? this.reveal.u : 1, faces = rv < 1 ? inOrder(boardsOf(b)) : boardsOf(b);
+      const rv = this.reveal && b.id != null && this.reveal.id === b.id ? this.reveal.ub ?? this.reveal.u : 1, faces = rv < 1 ? inOrder(boardsOf(b)) : boardsOf(b);
       const lim = rv >= 1 ? Infinity : Math.max(rv > 0 ? 1 : 0, Math.floor(rv * faces.length * Math.ceil((over + b.H) / (150.4 * S))));   // (the first board up at once: the hammer has one to nail)
       let shown = 0;
       // (a terrace's upstand: the outer board laps down the slab's edge; a board over the slab stands on it — over 0, never in the concrete)

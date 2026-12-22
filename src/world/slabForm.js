@@ -129,8 +129,11 @@ export class SlabFormView {
       if (!isSlab(b) || b.stripped) continue;
       // (a slab still propped under it: this one's props over those — line over line)
       const [cx0, cz0] = toWorld(b, b.ni * b.c / 2, b.nj * b.c / 2), low = belts.filter((q) => isSlab(q) && q !== b && !q.stripped && q.stripAt == null && q.top < b.top - MM(1500) && beltContains(q, cx0, cz0)).sort((p, q) => q.top - p.top)[0];
-      const below = low ? slabForm(low, (x, z) => floor(x, z, low.top - MM(500))).props : null;
-      const F = slabForm(b, (x, z) => floor(x, z, b.top - MM(500)), below, (this.boxes?.() || []).filter((q) => Math.abs(q.top - b.top) < MM(60))), yaw = Math.atan2(-b.u[1], b.u[0]), ux = b.u[0], uz = -b.u[1];
+      // (going up piece by piece, drawn every frame: its layout worked out once — the realist's way of building it, 425, cost 8 ms a frame)
+      const kept = reveal && reveal.id === b.id && b.id != null && this._kept?.b === b ? this._kept : null;
+      const below = kept ? null : low ? slabForm(low, (x, z) => floor(x, z, low.top - MM(500))).props : null;
+      const F = kept ? kept.F : slabForm(b, (x, z) => floor(x, z, b.top - MM(500)), below, (this.boxes?.() || []).filter((q) => Math.abs(q.top - b.top) < MM(60))), yaw = Math.atan2(-b.u[1], b.u[0]), ux = b.u[0], uz = -b.u[1];
+      if (reveal && reveal.id === b.id && b.id != null) this._kept = { b, F }; else if (!reveal) this._kept = null;
       // the pieces: plywood sheets 1220 × 2440, beams cut to their stock lengths (2,45 / 3,9 m), the props
       const items = [], SH = [MM(1220), MM(2440)];
       if (F.deckPolys) {

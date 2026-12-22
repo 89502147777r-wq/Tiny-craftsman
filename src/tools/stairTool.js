@@ -44,18 +44,21 @@ export class StairWork {
       for (const [a0, b0, a1, b1] of b.holes) {
         const c = b.c, [sp, tp] = toFrameW(b, p.x, p.z), pad = MM(600);
         if (sp < a0 * c - pad || sp > a1 * c + pad || tp < b0 * c - pad || tp > b1 * c + pad) continue;
-        if (!best || b.top < best.b.top) best = { b, rect: [a0 * c, b0 * c, a1 * c, b1 * c], sp, tp };
+        const taken = this.app.objects.all('stair').some((o) => o.slab === b.id);   // (wells one over another: the lowest with no stair in it yet)
+        if (!best || (taken === best.taken ? b.top < best.b.top : best.taken)) best = { b, taken, rect: [a0 * c, b0 * c, a1 * c, b1 * c], sp, tp };
       }
     }
     return best;
   }
-  // the floor's cast concrete under (x, z), below y (its top), or null
-  floorAt(x, z, below) {
+  // the floor's cast concrete under (x, z), below y (its top), or null; over: a well in a floor counts as that floor (wells one over
+  // another: the upper flight passes over the lower well, its foot past it — not on the storey below)
+  floorAt(x, z, below, over = false) {
     let top = null;
     for (const b of this.app.objects.all('belt')) {
       if (!(b.fill > 0.3) || b.top > below - MM(500)) continue;
       const k = cellAt(b, x, z), i = k < 0 ? -1 : beltPlan(b).index[k];
       if (i >= 0) { const y = b.top + (b.lv?.[i] || 0) * S; if (top == null || y > top) top = y; }
+      else if (over && isSlab(b) && b.holes?.length) { const [q, w] = toFrameW(b, x, z); if (b.holes.some(([a0, b0, a1, b1]) => q >= a0 * b.c && q <= a1 * b.c && w >= b0 * b.c && w <= b1 * b.c) && (top == null || b.top + b.H > top)) top = b.top + b.H; }
     }
     const t = this.app.terrain;
     if (t?.inside?.(x, z)) { const i = t.index(x, z); if (t.conc[i] > MM(20)) { const y = t.heightAt(x, z); if (y < below - MM(500) && (top == null || y > top)) top = y; } }
@@ -81,14 +84,14 @@ export class StairWork {
       const across = (alongS ? t1 - t0 : s1 - s0) / S, w = Math.min(STAIR.width[1], Math.round((across - 60) / 10) * 10);
       const y1 = b.top + b.H;
       const cand = (flip ? [far, near] : [near, far]).map((E) => {
-        const c = at0(E), y0 = this.floorAt(c.ex - c.ux0 * MM(1500), c.ez - c.uz0 * MM(1500), b.top), H = y0 == null ? this.height : (y1 - y0) / S;
+        const c = at0(E), y0 = this.floorAt(c.ex - c.ux0 * MM(1500), c.ez - c.uz0 * MM(1500), b.top, true), H = y0 == null ? this.height : (y1 - y0) / S;
         // (the steps to the storey and to the floor there: the comfortable one first, then a shorter run — a steeper rise, a narrower going —
         // till its foot is on the floor: auto, the owner 2026-12-12)
         const fits = this._fits(H, w);
         let F = fits[0], L = (F.n - 1) * F.g, footOn = false;
         for (const F1 of fits) { const L1 = (F1.n - 1) * F1.g;
         // (every 250 mm from 0,4 of the run to past its foot: one floor, no gap — the pavilion and the ridge stand 0,7 m apart)
-        const on1 = F1.spiral || (y0 != null && Array.from({ length: Math.ceil((L1 * 0.6 + 300) / 250) + 1 }, (_, k) => Math.min(L1 + 150, L1 * 0.4 + k * 250)).every((d) => { const y = this.floorAt(c.ex - c.ux0 * MM(d), c.ez - c.uz0 * MM(d), b.top); return y != null && Math.abs(y - y0) < MM(30); }));
+        const on1 = F1.spiral || (y0 != null && Array.from({ length: Math.ceil((L1 * 0.6 + 300) / 250) + 1 }, (_, k) => Math.min(L1 + 150, L1 * 0.4 + k * 250)).every((d) => { const y = this.floorAt(c.ex - c.ux0 * MM(d), c.ez - c.uz0 * MM(d), b.top, d < L1 - 300); return y != null && Math.abs(y - y0) < MM(30); }));
           if (on1) { F = F1; L = L1; footOn = true; break; } }
         return { ...c, y0, H, F, L, footOn };
       });

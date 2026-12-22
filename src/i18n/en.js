@@ -582,6 +582,7 @@ export default {
 "Двери": "Doors",
 "Дверь": "Door",
 "Дверь · 1 шт": "Door · 1 pc",
+"Лестница · 1 шт": "Stair · 1 pc",
 "Дверь — в проём до пола: оставьте его в кладке (перемычка или перекрытие сверху) и поднесите дверь к нему": "A door goes into an opening down to the floor: leave it in the masonry (a lintel or a slab over it) and bring the door to it",
 "Дверь: выберите вид и тяните из лотка к проёму до пола, оставленному в кладке (сверху перемычка, U-блоки или перекрытие) — дверь подгонится по его размеру; снять — «Удалить»": "Door: pick a kind and drag from the tray to an opening down to the floor left in the masonry (a lintel, U-blocks or a slab over it) — the door fits its size; to remove — “Remove”",
 "Двойное": "Twin",

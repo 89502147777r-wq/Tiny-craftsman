@@ -553,7 +553,7 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .lv-note2 { color: var(--accent); }
 .lv-go.hire { background: var(--accent); color: var(--accent-ink); }
 .pr-svg { display: block; width: 100% !important; height: auto !important; }
-.pr-svg * { stroke: none; } .pr-svg .wl { fill: #e6e4de; } .pr-svg .rf { fill: #8c3a38; } .pr-svg .gl { fill: #6fa9c9; } .pr-svg .dr { fill: #3a3431; } .pr-svg .ln { stroke: #e6e4de; stroke-width: 1; } .pr-svg .gr { stroke: var(--line); stroke-width: 1.5; }
+.pr-svg * { stroke: none; } .pr-svg .wl { fill: #e6e4de; } .pr-svg .rf { fill: #8c3a38; } .pr-svg .gl { fill: #6fa9c9; } .pr-svg .dr { fill: #3a3431; } .pr-svg .sl { fill: #b9b5ab; } .pr-svg .stp { fill: #b98d4f; } .pr-svg .vd { fill: #4a443c; } .pr-svg .ln { stroke: #e6e4de; stroke-width: 1; } .pr-svg .gr { fill: #6d675d; }
 .pr-svg text { fill: var(--ink-dim); font: 500 10.5px system-ui, sans-serif; text-anchor: middle; }
 .crew-bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 104px); width: min(330px, calc(100% - 24px)); display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 14px; border: 1px solid var(--line); background: rgba(24, 22, 19, .86); color: var(--ink); pointer-events: auto; z-index: 6; }
 .crew-bar[hidden], #ui.crewed .hint, #ui.driving .crew-bar { display: none !important; }
