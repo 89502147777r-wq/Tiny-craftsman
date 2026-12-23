@@ -2778,7 +2778,7 @@ if (want('2fc')) {
         // (a board as cut — a corner's notch in it is one board)
         if ((bx1 - bx0 < 199 * S && w > 210 * S) || by1 - by0 < 199 * S) out.small.push([mm(bx1 - bx0), mm(by1 - by0), F.cheek || 'wall']);
         for (const q of parts) {
-          const near = (F.cn0 && q[0] < F.a0 + 1000 * S) || (F.cn1 && q[2] > F.a1 - 1000 * S), ar = (q[2] - q[0]) * (q[3] - q[1]) / (1000 * S) ** 2;
+          const cx = (q[0] + q[2]) / 2, near = (F.cn0 && cx <= F.a0 + 1000 * S) || (F.cn1 && cx >= F.a1 - 1000 * S), ar = (q[2] - q[0]) * (q[3] - q[1]) / (1000 * S) ** 2;
           if (q[2] - q[0] >= 600 * S && q[3] - q[1] >= 400 * S) { const D = near ? out.dNear : out.dField; D.a += ar; }
           for (const [da, dy, joint] of epsDowels(F, sl)) { if (da < q[0] - 1e-7 || da > q[2] + 1e-7 || dy < q[1] - 1e-7 || dy > q[3] + 1e-7) continue; out.dowels++;
             if (q[2] - q[0] >= 600 * S && q[3] - q[1] >= 400 * S) (near ? out.dNear : out.dField).n++;
@@ -2795,6 +2795,23 @@ if (want('2fc')) {
         if (!ok(ck(i, j))) { out.glue++; if ((out.glueAt ||= []).length < 6) out.glueAt.push([F.cheek || (F.ceil ? 'ceil' : F.overOpen != null ? 'over' : F.ledge ? 'ledge' : 'wall'), mm(a), mm(y)]); } }
       if (F.cheek === 'end') out.ends.push(mm(Math.abs(F.P)));   // (the walls' ends at z = 0: its plane on them)
     }
+    // (434, the realist: what the numbers above did not see) every whole board's dowels a m², the low rows too; the boards on end of a slim face
+    // two; the notched ones; the corner column's pieces by height; the flashing over every free top; the track to the boards' outer corner
+    out.r434 = { dense: [], end: [], notch: 0, col: [], flash: [], track: [], shelf: faces.filter((F) => F.shelf?.length).length };
+    for (const F of faces) for (const sl of FT._rec(F)?.eps || []) {
+      const P = cutPiece(F, sl, OFF.eps); if (!P.length) continue; const b = [0, 1].map((i) => Math.min(...P.map((q) => q[i]))).concat([2, 3].map((i) => Math.max(...P.map((q) => q[i])))), w = b[2] - b[0], h = b[3] - b[1];
+      if (b[2] < F.a0 - OFF.eps - 1e-6 || b[0] > F.a1 + OFF.eps + 1e-6) continue;
+      if (typeof sl[6] === 'number') out.r434.notch++;
+      const D = epsDowels(F, sl), ar = P.reduce((t, q) => t + (q[2] - q[0]) * (q[3] - q[1]), 0) / (1000 * S) ** 2;
+      if (!F.coatOnly && !F.ceil && !FC.isXps(F, sl) && h > 300 * S && w >= 600 * S) out.r434.dense.push(+(D.length / ar).toFixed(1));
+      if (F.cheek === 'end' && h > 550 * S) out.r434.end.push(D.map(([a, y]) => [mm(Math.min(y - b[1], b[3] - y)), mm(Math.min(a - F.a0, F.a1 - a))]));
+    }
+    // (the front corner's column 100 × 100: which piece of which face is in it, up its height)
+    { const f = (F, e) => (FT._rec(F)?.eps || []).flatMap((sl) => cutPiece(F, sl, OFF.eps)).filter((q) => (e ? q[2] > F.a1 + 50 * S : q[0] < F.a0 - 50 * S)).map((q) => [mm(q[1]), mm(q[3])]);
+      for (const E of faces.filter((F) => F.cheek === 'end')) for (const e of [0, 1]) { const cn = e ? E.cn1 : E.cn0; if (!cn || cn.G.cheek) continue; const O = faces.find((F) => F.overOpen != null), W = cn.G, we = Math.abs(W.a0 - cn.aF) < Math.abs(W.a1 - cn.aF) ? 0 : 1;
+        out.r434.col.push([...f(E, e), ...f(O, e), ...f(W, we)].filter((q) => q[1] > mm(E.y0) + 330).sort((p, q) => p[0] - q[0])); } }
+    for (const F of faces) if (F.overOpen != null || (F.conc && F.coatOnly) || F.ledge) out.r434.flash.push([F.overOpen != null ? 'over' : F.ledge ? 'ledge' : 'top', mm((F.flash || []).reduce((t, [p, q]) => t + q - p, 0) + (F.shelf || []).reduce((t, [p, q]) => t + q - p, 0)), mm(F.a1 - F.a0 + (F.cn0 ? OFF.fin : 0) + (F.cn1 ? OFF.fin : 0))]);
+    for (const F of faces) if (F.ledge) { const g = FC.buildFacade(F, FT._rec(F)); g.traverse((o) => { if (!o.userData.track) return; const p = o.geometry.attributes.position; let a0 = 1e9, a1 = -1e9; for (let i = 0; i < p.count; i++) { const a = p.getX(i) * F.ux + p.getZ(i) * F.uz; a0 = Math.min(a0, a); a1 = Math.max(a1, a); } out.r434.track.push([mm(F.a0 - OFF.eps - a0), mm(a1 - F.a1 - OFF.eps)]); }); }
     // the corners: the column 100 × 100 round each filled (by this face's boards running on, or the other's), the turn by the row, the rows
     // one line
     const seen = new Set();
@@ -2877,6 +2894,9 @@ if (want('2fc')) {
   check('the dowels: ≥ 50 mm from the piece\'s edges or on a joint (the «T»), ≥ 100 mm from the masonry\'s end; ~6 a m² on the field, 8…10 within a metre of a corner (the realist, 379)', o.dowels > 100 && o.dowelsBad.length === 0 && o.dField.a > 2 && o.dNear.a > 2 && o.dField.n / o.dField.a >= 5 && o.dField.n / o.dField.a <= 7 && o.dNear.n / o.dNear.a >= 7.5 && o.dNear.n / o.dNear.a <= 10, JSON.stringify({ n: o.dowels, bad: o.dowelsBad.slice(0, 6), field: +(o.dField.n / o.dField.a).toFixed(2), near: +(o.dNear.n / o.dNear.a).toFixed(2) }));
   check('a slab\'s edge under the walls (its boards in their plane when it stands out less than the boards): the boards\' face ≥ 25 mm in front of its concrete — not in it (the realist, 379: the concrete flickered through the plinth)', o.plinth.length > 0 && o.plinth.every((q) => q.front >= 25), JSON.stringify(o.plinth));
   check('the joints of rows next to each other ≥ 200 mm apart — in the box and on model faces 2…8 m every 10 mm, 3 heights (the realist, 379: the ends cut row by row put them 5 mm apart)', o.seams.every((v) => v >= 199) && o.model.bad === 0, JSON.stringify({ seams: o.seams, model: o.model, ex: o.ex }));
+  { const q = o.r434, col = q.col.every((c) => c.length > 3 && c.every((v, i) => v[1] - v[0] >= 199 && (!i || Math.abs(v[0] - c[i - 1][1]) <= 3)));
+    check('a board is one board (434, the realist): no notches where the rows of two walls are one, ≤ 12,1 dowels a m² in every row, a board on end on a wall\'s end — two, ¼ and ¾ up; the front corner\'s column of whole pieces ≥ 200, none over another', q.notch === 0 && q.dense.length > 20 && Math.max(...q.dense) <= 12.1 && q.end.length >= 2 && q.end.every((d) => d.length === 2 && d.every(([y, a]) => y >= 150 && a >= 100)) && q.col.length === 2 && col, JSON.stringify({ notch: q.notch, dense: [Math.min(...q.dense), Math.max(...q.dense)], end: q.end, col: q.col }));
+    check('every free top under a flashing — the front over a recess too, a strip over the shelf on a slab\'s edge; the starter track to the boards\' outer corner', q.flash.length >= 7 && q.flash.every(([, a, b]) => Math.abs(a - b) <= 20) && q.shelf >= 1 && q.track.length >= 4 && q.track.flat().every((v) => v >= -1 && v <= 8), JSON.stringify({ flash: q.flash, shelf: q.shelf, track: q.track })); }
   check('the glue goes on every cell of every face — the corners too; a wall\'s end insulated on the masonry (its plane at the end ± 2 mm)', o.glue === 0 && o.ends.length === 2 && o.ends.every((v) => v <= 2), JSON.stringify({ glue: o.glue, at: o.glueAt, ends: o.ends }));
   // (the owner: «сделай возможность наносить штукатурку без утеплителя»): the back wall's insulation taken off; the glue (the base coat)
   // drawn over it with the finger — on the masonry itself, then no board of insulation over the coats

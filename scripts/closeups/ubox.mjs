@@ -38,9 +38,10 @@ export async function setup() {
       const c = allCells(F); FT._save(F, { glue: c, mesh: [ext(F, OFF.loose)], emb: c, pl: { 'bark:white': c } }, 'cu');
     } }
   tc.wallView.dirty = true; for (let i = 0; i < 10; i++) tc.simulate(1 / 30);
-  return { rec: [1000 * S, fy + 2300 * S, 300 * S], ter: [X[1] * S, fy, 850 * S], foot: [1850 * S, fy + 200 * S, -100 * S], all: [0, fy + 1400 * S, -2000 * S], fl: [X[0] * S, fy + 1400 * S, Z[1] * S], fr: [X[1] * S, fy + 1400 * S, Z[1] * S], bl: [X[0] * S, fy + 1400 * S, Z[0] * S], lob: [X[1] * S, fy, Z[0] * S] };
+  return { top: [X[0] * S, fy + 2700 * S, Z[1] * S], rec: [1000 * S, fy + 2300 * S, 300 * S], ter: [X[1] * S, fy, 850 * S], foot: [1850 * S, fy + 200 * S, -100 * S], all: [0, fy + 1400 * S, -2000 * S], fl: [X[0] * S, fy + 1400 * S, Z[1] * S], fr: [X[1] * S, fy + 1400 * S, Z[1] * S], bl: [X[0] * S, fy + 1400 * S, Z[0] * S], lob: [X[1] * S, fy, Z[0] * S] };
 }
 export const views = [
+  { name: 'front left top corner', at: 'top', yaw: 0.6, pitch: 0.35, dist: 1.9 },
   { name: 'all', at: 'all', yaw: 0.6, pitch: 0.25, dist: 11 },
   { name: 'front left corner', at: 'fl', yaw: 0.6, pitch: 0.15, dist: 2.2 },
   { name: 'front left from the side', at: 'fl', yaw: -0.9, pitch: 0.15, dist: 2.2 },
