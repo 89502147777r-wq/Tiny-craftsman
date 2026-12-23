@@ -1,3 +1,4 @@
+import { yardOf } from './yardValue.js';
 import { MODEL_SCALE, M_SAND, M_G5, M_G20 } from '../config.js';
 import { contains, isClosed } from '../world/outlines.js';
 import { findHouse } from '../tools/pitchedTool.js';
@@ -104,5 +105,6 @@ export function check(app, need, final = false) {
   if (B.length && app.wallView) { let f = null; try { f = facadeState(app); } catch (e) { console.warn('facade check', e); } out.facade = f || { ok: false, k: 0, area: 0 }; if (f?.q != null) q.fmesh = f.q; } else out.facade = { ok: false, k: 0, area: 0 };
   // (what is begun and not done — and may still be done: a stage another one has closed is not of it; what it lacks is a mistake)
   out.poured = !!G?.poured || B.length > 0; const shut = { mark: out.poured, earth: out.poured, found: B.length > 10 }; out.todo = ['mark', 'earth', 'found', 'walls', 'roof', 'open'].filter((k) => !out[k].ok && !shut[k]);
+  try { out.yard = yardOf(app); } catch (e) { console.warn('yard value', e); }
   out.q = q; return out;
 }

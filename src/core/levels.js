@@ -5,6 +5,7 @@ import { slot, chooseSlot, clearSlot, saveHome, clearHomes } from './storage.js'
 import { bakeHome } from '../world/homeBake.js';
 import { homesOf, standing } from '../world/homes.js';
 import { check } from './levelChecks.js';
+import { YARD_NAMES } from './yardValue.js';
 import { CREWS, pic, wagesOf, wageOf, facadeWage } from './crews.js';
 import { projectsOf, projectOf, siteFor, materials, materialParts, sketch, areaOf, needOf, projectBy, facadeOf, FAC_M2 } from './projects.js';
 import { JOB_SLOT, JOB_KINDS, JOB_NAMES, JOB_RULES, jobOf, checkJob, payOf, seedJob, endsOf, FRONT } from './jobs.js';
@@ -46,15 +47,15 @@ const SOON = [{ img: 'lake', name: ['У озера', 'By the lake'], what: ['Д�
 // what a buyer pays: by the project; with none — as for the plot's simplest house, by the area; each mistake takes an eighth off the house
 export function priceOf(d, st, p = null, fac = !!st.facade?.ok) {
   const base = p || projectsOf(d.n)[0], area = p ? areaOf(p) : Math.min(d.area[1], st.plan || d.size[0] * d.size[1]), full = p ? saleOf(d, p, fac) : Math.round((saleOf(d, base, fac) - d.lot) * area / areaOf(base) + d.lot), house = full - d.lot, bad = Object.values(st.q).filter((v) => v === false).length, off = Math.round(house * Math.min(0.6, bad * 0.125) / 10) * 10;
-  return { area, house, bad, off, fac, lot: d.lot, total: d.lot + house - off };
+  const yard = st.yard?.usd || 0; return { area, house, bad, off, fac, lot: d.lot, yard, total: d.lot + house - off + yard };
 }
-// a house sold unfinished (the owner, 2026-12-23): another builder takes it over — the plot and four fifths of what the work done has cost (its materials, a
-// good crew's wages), stage by stage; a mistake takes its eighth off here too. Always less than the house finished: nothing is earned on what is not there
-export const RAW = 0.8;
+// a house sold unfinished (the owner, 2026-12-23): another builder takes it over — the plot and what the work done has cost (its materials, a
+// good crew's wages), stage by stage, × 1.5 (his number, 430); a mistake takes its eighth off here too. Always less than the house finished: there the plot is marked up as well
+export const RAW = 1.5;
 export function rawPriceOf(d, st, p = null) {
   const base = p || projectsOf(d.n)[0], area = p ? areaOf(p) : Math.min(d.area[1], st.plan || d.size[0] * d.size[1]), m = materialParts(base), w = wageOf(base), done = (k) => (st[k].ok || (k !== 'mark' && st.todo && !st.todo.includes(k)) ? 1 : st[k].k), f = st.facade?.k || 0;
   const cost = ['earth', 'found', 'walls', 'roof', 'open'].reduce((s, k) => s + (m[k] + w[k]) * done(k), 0) * (p ? 1 : area / areaOf(base)) + f * (facadeOf(base).mat + facadeWage(base)), house = Math.round(cost * RAW / 10) * 10, bad = Object.values(st.q).filter((v) => v === false).length, off = Math.round(house * Math.min(0.6, bad * 0.125) / 10) * 10;
-  return { raw: true, area, house, bad, off, fac: f >= 1, lot: d.lot, total: d.lot + house - off };
+  const yard = st.yard?.usd || 0; return { raw: true, area, house, bad, off, fac: f >= 1, lot: d.lot, yard, total: d.lot + house - off + yard };
 }
 // (jobs: { kind: how many done }, job: the one on hand { kind, lv, done: { pay, stars } }, pending: earned, not yet on the site)
 // the career: { cash, n (the order that is on or next), site: { before } | null, sold: [{ n, price, profit, stars }] }
@@ -247,8 +248,8 @@ export class Levels {
   get built() { const p = projectOf(this.app); return p && !this.app.crews.missingWins(p).length ? p : null; }
   get need() { const p = this.job ? null : projectOf(this.app); return p ? needOf(p) : this.def.need; }
   // the third star's plan of the costs: the project's materials + 12 %
-  // (the facade begun: its materials too)
-  get plan() { const p = this.job ? null : projectOf(this.app), f = this.job ? null : this.st?.facade, m = f?.k > 0.01 ? (p ? facadeOf(p).mat : f.area * FAC_M2) : 0; return p ? Math.round((materials(p) + m) * 1.12 / 100) * 100 : this.def.plan + Math.round(m * 1.12 / 100) * 100; }
+  // (the facade begun: its materials too; what is on the plot: its materials)
+  get plan() { const p = this.job ? null : projectOf(this.app), f = this.job ? null : this.st?.facade, m = (f?.k > 0.01 ? (p ? facadeOf(p).mat : f.area * FAC_M2) : 0) + (this.job ? 0 : this.st?.yard?.mat || 0); return p ? Math.round((materials(p) + m) * 1.12 / 100) * 100 : this.def.plan + Math.round(m * 1.12 / 100) * 100; }
   get next() { const i = this.stages.findIndex(([k]) => !this.st?.[k].ok); return i < 0 ? this.stages.length : i; }
   stars() { const s = this.st, all = this.stages.every(([k]) => s[k].ok); return [all, all && !Object.values(s.q).includes(false), all && this.spent <= this.plan]; }
   get spent() { const b = this.app.budget.rec; return b ? b.start - b.money : 0; }
@@ -267,7 +268,7 @@ export class Levels {
         ${cur && !s.wait ? this._crewBtn(k) : ''}
         ${cur ? (s.wait ? `<button class="lv-go" data-wait>${L('Подождать три дня', 'Wait three days')}</button>` : `<button class="lv-go" data-go="${group}">${L('Открыть инструмент', 'Open the tool')}</button>`) : ''}</li>`; };
     this.panel.innerHTML = `<div class="lv-head"><b>${(() => { const p = this.job ? null : projectOf(this.app); return p ? `${L(...p.name)}, ${LANG === 'en' ? p.a : String(p.a).replace('.', ',')} × ${LANG === 'en' ? p.b : String(p.b).replace('.', ',')} ${L('м', 'm')}` : L(...this.def.what); })()}</b><button class="icon" aria-label="${L('Закрыть', 'Close')}">✕</button></div>
-      <ol>${this.stages.map(row).join('')}${all && !this.job ? this._facRow() : ''}</ol>
+      <ol>${this.stages.map(row).join('')}${all && !this.job ? this._facRow() : ''}${this._yardRow(all)}</ol>
       <div class="lv-foot">${this.stars().map((on, i) => `<span>${i === 1 ? '<i class="lv-ask">?</i>' : star(on)}${[this.job ? L('сделано', 'done') : L('дом сдан', 'house built'), L('без ошибок', 'no mistakes'), L(`до ${usd(this.plan)}`, `under ${usd(this.plan)}`)][i]}</span>`).join('')}</div>
       ${all ? `<button class="lv-main">${this.job ? L('Позвать заказчика', 'Call the client') : L('Показать покупателю', 'Show it to a buyer')}</button>` : this.canRaw ? `<button class="lv-ghost" data-raw>${L('Продать недостроенным', 'Sell it unfinished')}</button>` : ''}`;
     this.panel.querySelector('.icon').onclick = () => this.show(false);
@@ -284,6 +285,12 @@ export class Levels {
     return `<li class="${f.ok ? 'done' : 'cur'}" data-fac><div class="lv-st"><span class="lv-tick">${f.ok ? '✓' : '+'}</span><b>${L('Фасад, по желанию', 'A facade, if you like')}</b>${!f.ok && f.k > 0.02 ? `<em>${Math.round(f.k * 100)} %</em>` : ''}</div>
       ${f.ok ? '' : `<p>${L(`Коробку купят за ${usd(box)}, дом с фасадом за ${usd(full)}, если покупатель не найдёт ошибок. Нужны утеплитель, сетка и штукатурка или панели на всех наружных стенах.`, `The bare house sells for ${usd(box)}, with a facade for ${usd(full)}, if the buyer finds no mistakes. It takes insulation, mesh and plaster, or panels, on every outside wall.`)}</p>`}
       ${f.ok ? '' : `${this._crewBtn('facade')}<button class="lv-go" data-go="facadeG">${L('Открыть инструмент', 'Open the tool')}</button>`}</li>`;
+  }
+
+  // (the plot: what a buyer adds for the fence, the pool, … — kept in sight while they are being built)
+  _yardRow(all) {
+    const y = this.st.yard; if (this.job || (!y?.usd && !all)) return '';
+    return `<li class="${y?.usd ? 'done' : 'cur'}" data-yard><div class="lv-st"><span class="lv-tick">${y?.usd ? '✓' : '+'}</span><b>${L('Участок, по желанию', 'The plot, if you like')}</b></div><p>${y?.usd ? `${L(`Покупатель доплатит ${usd(y.usd)}`, `The buyer will add ${usd(y.usd)}`)}: ${y.items.map((q) => `${L(...YARD_NAMES[q.k]).toLowerCase()} ${usd(q.usd)}`).join(', ')}.` : L('За забор, бассейн, дорожки, газон, деревья и светильники покупатель доплатит: материалы и работа хорошей бригады, плюс 50 %.', 'For a fence, a pool, paths, a lawn, trees and lamps the buyer adds the materials and a good crew\'s work, plus 50%.')}</p></li>`;
   }
 
   // ---- the project, the crews, a machine for hire -----------------------------------------------------------
@@ -357,8 +364,8 @@ export class Levels {
     this.refresh(true); if (raw) { if (!this.canRaw) return; this._final(); } const st = this.stars(), d = this.def; if ((!st[0] && !raw) || this.sold) return; if (this.job) { this._finishJob(); return; }
     const pr = projectOf(this.app), P = raw ? rawPriceOf(d, this.st, pr) : priceOf(d, this.st, this.built), todo = raw ? this.st.todo.map((k) => this.stages.find((s) => s[0] === k)) : [], money = this.app.budget.money, after = money + P.total, gain = after - (career().site?.before ?? START), bad = Object.entries(this.st.q).filter(([, v]) => v === false);
     this.show(false); this.app.sfx?.play?.('till');
-    const box = this._sheet(`<h2>${raw ? L('Недострой', 'Unfinished house') : L('Решение покупателя', 'The buyer\'s decision')}</h2>${raw ? `<p>${L('Покупатель достроит сам. Он платит за участок и 80 % того, во что обошлась сделанная работа.', 'The buyer will finish it himself. He pays for the plot and 80% of what the work done has cost.')}</p>` : `<div class="lv-stars">${st.map(star).join('')}</div>`}
-      <div class="lv-sum"><span>${L('Участок', 'Plot')}</span><b>${usd(P.lot)}</b>${raw ? `<span>${L('Сделанная работа', 'Work done')}</span><b>${usd(P.house)}</b>` : `<span>${L(`Дом, ${P.area.toFixed(0)} м²`, `House, ${P.area.toFixed(0)} m²`)}</span><b>${usd(P.house)}</b><span>${L('Фасад', 'Facade')}</span><b>${P.fac ? L('есть', 'done') : L('нет', 'none')}</b>`}${P.off ? `<span>${L('Скидка за ошибки', 'Off for the mistakes')}</span><b class="lv-minus">−${usd(P.off)}</b>` : ''}<span>${L('Цена', 'Price')}</span><b class="lv-left">${usd(P.total)}</b></div>
+    const box = this._sheet(`<h2>${raw ? L('Недострой', 'Unfinished house') : L('Решение покупателя', 'The buyer\'s decision')}</h2>${raw ? `<p>${L('Покупатель достроит сам. Он платит за землю, а за сделанное — материалы и работу хорошей бригады, плюс 50 %.', 'The buyer will finish it himself. He pays for the land, and for what is done the materials and a good crew\'s work, plus 50%.')}</p>` : `<div class="lv-stars">${st.map(star).join('')}</div>`}
+      <div class="lv-sum"><span>${L('Земля', 'Land')}</span><b>${usd(P.lot)}</b>${raw ? `<span>${L('Сделанная работа', 'Work done')}</span><b>${usd(P.house)}</b>` : `<span>${L(`Дом, ${P.area.toFixed(0)} м²`, `House, ${P.area.toFixed(0)} m²`)}</span><b>${usd(P.house)}</b><span>${L('Фасад', 'Facade')}</span><b>${P.fac ? L('есть', 'done') : L('нет', 'none')}</b>`}${P.off ? `<span>${L('Скидка за ошибки', 'Off for the mistakes')}</span><b class="lv-minus">−${usd(P.off)}</b>` : ''}${(this.st.yard?.items || []).map((q) => `<span>${L(...YARD_NAMES[q.k])}</span><b>${usd(q.usd)}</b>`).join('')}<span>${L('Цена', 'Price')}</span><b class="lv-left">${usd(P.total)}</b></div>
       ${todo.length ? `<div class="lv-todo"><b>${L('Не достроено, за это скидки нет', 'Not finished yet, nothing taken off for it')}</b>${todo.map(([k, name]) => `<p>${L(...name)}${this.st[k].k > 0.02 ? `: ${L('сделано', 'done')} ${Math.round(this.st[k].k * 100)} %` : ''}</p>`).join('')}</div>` : ''}
       ${bad.length ? `<div class="lv-bad"><b>${raw ? L('Ошибки, их уже закрыла следующая работа', 'Mistakes, already covered by the next work') : L('Что нашёл покупатель', 'What the buyer found')}</b>${bad.map(([k]) => `<p><b>${L(...RULES[k][0])}</b>: ${L('нет', 'missing')}. ${L(...RULES[k][1])}.</p>`).join('')}</div>` : `<p>${L('Ошибок стройки нет.', 'No building mistakes.')}</p>`}
       ${raw ? `<p>${L(`Достроенным этот дом без фасада купили бы за ${usd(priceOf(d, { ...this.st, q: this.st.q }, pr, false).total)}.`, `Finished, this house would sell for ${usd(priceOf(d, this.st, pr, false).total)} without a facade.`)}</p>` : P.fac ? '' : `<p>${L(`С фасадом этот дом купили бы за ${usd(priceOf(d, this.st, this.built, true).total)}.`, `With a facade this house would sell for ${usd(priceOf(d, this.st, this.built, true).total)}.`)}</p>`}
