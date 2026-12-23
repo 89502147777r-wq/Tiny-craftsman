@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRAY, MODEL_SCALE } from '../config.js';
+import { TRAY, MODEL_SCALE, M_SAND, M_G5, M_G20 } from '../config.js';
 import { isPano } from './backdrop.js';
 import { WATER } from './pitched.js';
 
@@ -36,6 +36,17 @@ export class Sky {
   get on() { const m = this.app.backdrop?.mode; return !!m && m !== 'workshop'; }
   get busy() { return this.on && this.rain > 0.01; }   // (the rain moves: drawn at 30 a second)
   setHour(h) { this.hour = ((h % 24) + 24) % 24; this.app.settings.dayHour = +this.hour.toFixed(2); this.app.poke?.(); }
+  // the rain sat out: the sky clear, the ground still damp (a crew's wait skipped — crews.js)
+  clearUp() {
+    const st = this.app.settings; if (st.weather === 'rain') { st.weather = 'auto'; this.app.applySettings?.(); }
+    this.raining = false; this.weatherT = 240 + Math.random() * 480; this.rain = this.over = 0; this.wet = Math.min(this.wet, 0.3); this.pool = Math.min(this.pool, 0.4);
+  }
+  // days gone by at once (sec of the clock): the rain runs out, what was wet dries; no new rain inside the jump
+  pass(sec) {
+    const w = this.app.settings.weather || 'auto'; if (w === 'rain') return; let dry = sec;
+    if (w === 'auto') { const left = this.weatherT; this.weatherT -= sec; if (this.raining) { if (this.weatherT > 0) return; dry = sec - Math.max(0, left); this.raining = false; this.weatherT = 240 + Math.random() * 480; } }
+    this.rain = this.over = 0; this.wet = Math.max(0, this.wet - dry / 240); this.pool = Math.max(0, this.pool - dry / 420);
+  }
   label() {
     const h = this.hour, hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
@@ -54,7 +65,8 @@ export class Sky {
     const w = st.weather || 'auto';
     if (w === 'auto') {
       this.weatherT -= dt;
-      if (this.weatherT <= 0) {
+      // (no rain begins on what a crew is just pouring or coating: they work by the forecast)
+      if (this.weatherT <= 0 && !(!this.raining && this.app.crews?.holdsRain)) {
         this.raining = !this.raining && Math.random() < 0.6;
         this.weatherT = this.raining ? 90 + Math.random() * 240 : 240 + Math.random() * 480;
       }
@@ -241,6 +253,8 @@ export class Sky {
   _spots() {
     const t = this.app.terrain, step = 0.022, hx = TRAY.innerX / 2 - 0.02, hz = TRAY.innerZ / 2 - 0.02, out = [];
     const H = (x, z) => (t.inside(x, z) ? t.heightAt(x, z) : Infinity);
+    // (sand and crushed stone let the water through)
+    const holds = (x, z) => { const i = t.index(x, z); return t.conc[i] > 1e-6 || ![M_SAND, M_G5, M_G20].includes(t.topMat(i)); };
     const nx = Math.floor(2 * hx / step), nz = Math.floor(2 * hz / step), grid = [];
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) grid.push(H(-hx + i * step, -hz + j * step));
     const at = (i, j) => (i < 0 || j < 0 || i > nx || j > nz ? Infinity : grid[j * (nx + 1) + i]);
@@ -252,7 +266,7 @@ export class Sky {
       if (!low) continue;
       for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; rim = Math.min(rim, H(-hx + i * step + Math.cos(a) * step * 3, -hz + j * step + Math.sin(a) * step * 3)); }
       const depth = rim - h;
-      if (depth > MM(15)) out.push({ x: -hx + i * step, z: -hz + j * step, h, depth, r: step * 3.4 });
+      if (depth > MM(15) && holds(-hx + i * step, -hz + j * step)) out.push({ x: -hx + i * step, z: -hz + j * step, h, depth, r: step * 3.4 });
     }
     out.sort((a, b) => b.depth - a.depth);
     const keep = [];
@@ -261,8 +275,9 @@ export class Sky {
     let tries = 0;
     while (keep.length < 9 && tries++ < 80) {
       const x = (Math.random() * 2 - 1) * hx, z = (Math.random() * 2 - 1) * hz, h = H(x, z);
-      if (!isFinite(h) || keep.some((q) => Math.hypot(q.x - x, q.z - z) < step * 4)) continue;
-      keep.push({ x, z, h, depth: MM(6), r: MM(900) + Math.random() * MM(1400), flat: true });
+      const r = MM(900) + Math.random() * MM(1400);
+      if (!isFinite(h) || !holds(x, z) || keep.some((q) => Math.hypot(q.x - x, q.z - z) < step * 4) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => Math.abs(H(x + a * r * 0.8, z + b * r * 0.8) - h) > MM(60))) continue;   // (not over the edge of a pit, nor under a heap)
+      keep.push({ x, z, h, depth: MM(6), r, flat: true });
     }
     return keep;
   }
@@ -275,11 +290,11 @@ export class Sky {
         this._pm = new THREE.MeshStandardMaterial({ color: 0x3a362f, roughness: 0.04, metalness: 0.05, transparent: true, opacity: 0.86, alphaMap: puddleTex(), normalMap: rippleTex(), normalScale: new THREE.Vector2(0.4, 0.4), envMapIntensity: 1.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
         this._pm.userData.noWet = true;
       }
-      for (const p of this._spots()) {
-        const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), this._pm);
-        m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6.28; m.userData = { p, noWet: true }; m.receiveShadow = true; m.renderOrder = 3;
-        G.add(m);
-      }
+      this._pudT = 1; for (const p of this._spots()) this._puddle(p);
+    } else if ((this._pudT -= dt) <= 0) {
+      // (the ground dug or filled under one: it goes, and lies in a new low place — the realist, 433)
+      this._pudT = 1; const t = this.app.terrain, bad = G.children.filter((m) => m.userData.at.some(([x, z, h]) => Math.abs(t.heightAt(x, z) - h) > MM(10)));
+      if (bad.length) { for (const m of bad) { G.remove(m); m.geometry.dispose(); } const N = this._spots(); for (const p of N) if (G.children.length < 10 && G.children.every((m) => Math.hypot(m.userData.p.x - p.x, m.userData.p.z - p.z) > 0.088)) this._puddle(p); }
     }
     for (const m of G.children) {
       const p = m.userData.p, k = sm(0, 1, f);
@@ -289,6 +304,10 @@ export class Sky {
     }
     const nm = this._pm.normalMap; nm.offset.x = (nm.offset.x + dt * 0.05 * this.rain) % 1; nm.offset.y = (nm.offset.y + dt * 0.031 * this.rain) % 1;
     this._pm.normalScale.setScalar(0.08 + 0.5 * this.rain);
+  }
+  _puddle(p) {
+    const t = this.app.terrain, m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), this._pm), at = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [p.x + a * p.r * 0.8, p.z + b * p.r * 0.8]).filter(([x, z]) => t.inside(x, z)).map(([x, z]) => [x, z, t.heightAt(x, z)]);
+    m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6.28; m.userData = { p, at, noWet: true }; m.receiveShadow = true; m.renderOrder = 3; this.puddles.add(m);
   }
   _clearPuddles() { for (const m of [...this.puddles.children]) { this.puddles.remove(m); m.geometry.dispose(); } }
 

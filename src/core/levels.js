@@ -170,7 +170,7 @@ export class Levels {
   }
   async take(kind) { const c = career(); keep({ ...c, job: { kind, lv: Math.min(3, (c.jobs?.[kind] || 0) + 1) } }); if (!(await this.goTo(JOB_SLOT, true))) keep({ ...career(), job: c.job }); }
   // (three days for the concrete: the site's clock on — everything cast on it hardens)
-  _wait() { this.app.clock += 220; this.app.terrain.clock = this.app.clock; this.app.scheduleSave?.(); this.app.poke?.(); this.app.ui.toast(L('Прошло три дня. Бетон набрал прочность', 'Three days later. The concrete is strong')); this.refresh(true); }
+  _wait() { this.app.clock += 220; this.app.terrain.clock = this.app.clock; this.app.sky?.pass(220); this.app.scheduleSave?.(); this.app.poke?.(); this.app.ui.toast(L('Прошло три дня. Бетон набрал прочность', 'Three days later. The concrete is strong')); this.refresh(true); }
   _finishJob() {
     const d = this.def, st = this.stars(), P = payOf(d, this.st, this.app.budget.money), bad = Object.entries(this.st.q).filter(([, v]) => v === false);
     this.show(false); this.app.sfx?.play?.('till');
