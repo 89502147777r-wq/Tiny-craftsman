@@ -30,7 +30,7 @@ function slabs(t) {
 const SCX = -2.65, SX = -1.80, TX = S[8] - 0.55, trx = (t) => mix(-3.75, -1.55, ss(T.rubs - 0.05, T.shines + 0.25, t));
 
 // ==== the sun: the hour of the day
-const HR = [[-1, 9.6], [REW, 10.2], [REW + 0.01, 7.3], [POUR[0], 7.5], [T.today, 8.5], [T.dry2 + 0.2, 9.6], [T.early, 9.7], [T.scrapes, 10.2], [T.sifts, 11.5], [T.shines, 12.5], [T.hard, 15.0], [T.one, 15.2], [T.dry5, 16.2], [T.every, 16.4], [T.noon, 36], [T.noon + 0.25, 36.5], [T.mid - 0.1, 47.6], [T.even, 48.6], [S[6] - 0.35, 51.0], [S[6] + 0.3, 57.8], [S[9], 58.2], [NEW10, 58.4], [T.month + 0.15, 80.0], [T.both, 106.2], [S[14] - 0.3, 106.4], [DUR + 1, 106.6]];
+const HR = [[-1, 9.6], [REW, 10.2], [REW + 0.01, 7.3], [POUR[0], 7.5], [T.today, 8.5], [T.dry2 + 0.2, 9.6], [T.early, 9.7], [T.scrapes, 10.2], [T.sifts, 11.5], [T.shines, 12.5], [T.hard, 15.0], [T.one, 15.2], [T.dry5, 16.2], [T.every, 16.4], [T.noon, 36], [T.noon + 0.25, 36.5], [T.mid - 0.1, 47.6], [T.even, 48.6], [S[6] - 0.35, 51.0], [S[6] + 0.3, 57.8], [S[9], 58.2], [NEW10, 58.4], [T.both + 0.05, 82.2], [S[14] - 0.3, 82.4], [DUR + 1, 82.6]];
 const hour = (t) => { let i = 0; while (i < HR.length - 2 && t > HR[i + 1][0]) i++; return mix(HR[i][1], HR[i + 1][1], ss(HR[i][0], HR[i + 1][0], t)); };
 function light(t) {
   const a = (12 - hour(t)) / 12 * PI, sy = Math.cos(a), day = ss(-0.02, 0.30, sy), n = 1 - day, warm = 1 - ss(0.25, 0.75, sy), ck = cut(t) < 50 ? 1 : 0;
@@ -81,7 +81,7 @@ function film(t, last) {
 
 // ==== the camera
 const K = [
-  [0, [-2.35, 1.15, 8.9], [-0.72, 0.60, 4.4], 47], [T.garden, [-2.6, 1.2, 8.7], [-0.70, 0.62, 4.4], 47], [T.nb1 + 0.15, [-1.1, 1.2, 7.9], [0.15, 0.80, 4.35], 44], [T.laugh + 0.2, [-0.4, 1.2, 7.3], [0.44, 0.84, 4.3], 42],
+  [0, [-2.05, 0.85, 7.6], [-0.80, 0.50, 4.6], 49], [T.garden, [-2.35, 0.92, 7.75], [-0.80, 0.54, 4.55], 49], [T.nb1 + 0.15, [-1.1, 1.2, 7.9], [0.15, 0.80, 4.35], 44], [T.laugh + 0.2, [-0.4, 1.2, 7.3], [0.44, 0.84, 4.3], 42],
   [POUR[0] + 0.05, [-0.2, 4.4, 16.2], [0, 0.1, 5.6], 52], [T.today, [0.5, 3.6, 15.6], [0.1, 0.2, 6.4], 50], [T.sun2, [2.0, 1.6, 11.6], [0.75, 0.70, 6.4], 46], [T.dry2 + 0.2, [2.7, 1.35, 10.9], [0.95, 0.75, 6.4], 44],
   [T.grabs + 0.1, [-2.2, 1.3, 8.3], [-0.65, 0.65, 4.4], 46], [T.early + 0.15, [-2.9, 1.15, 8.3], [-1.15, 0.45, 4.6], 46], [T.water3, [-3.1, 0.95, 7.6], [-1.95, 0.12, 5.0], 44], [T.soup + 0.1, [-3.4, 0.80, 7.1], [-2.15, 0.02, 4.95], 44],
   [T.scrapes + 0.1, [-5.8, 1.5, 9.4], [-1.95, 0.40, 7.6], 56], [T.soup4 + 0.15, [-5.3, 1.25, 10.4], [-1.75, 0.42, 9.6], 56], [T.sifts + 0.05, [-3.9, 1.2, 9.8], [-3.2, 0.60, 6.3], 47], [T.cement + 0.1, [-3.0, 1.05, 9.5], [-3.0, 0.56, 6.35], 46], [T.sugar + 0.05, [-2.0, 0.95, 9.1], [-2.35, 0.44, 6.4], 45], [T.cake + 0.2, [-2.9, 0.8, 9.0], [-2.35, 0.42, 6.4], 46],
@@ -117,10 +117,11 @@ const NX = 0.5, P2 = [
   [CUT0 + 0.4, 'Idle_Loop', 'sad', NX + 0.05, null, 3.0, 0.8, 0.3], [CUT1 - 0.3, 'Idle_Loop', 'sad', NX + 0.05, null, 4.4, 1.2, 0.35], [END, 'Idle_Loop', 'sad', NX, null, 4.4, PI / 2 - 0.5, 0.15], [T.really - 0.1, 'Idle_Loop', 'happy', NX, null, 4.4, PI / 2 - 0.5, 0.15, 0.3, 1],
 ];
 let bobN = 0; const HT = 0.72; const lawnY = (x, z) => (Math.abs(x) > X0 - 0.02 && Math.abs(x) < X1 && z > Z0 && z < Z1 ? TOP : z > 9 && z < 10.6 ? 0.05 : 0);
-function actor(man, PP) { const RR = man.root; let pi = -1, mv = null, br = 0, jy = 0; return (t, dt, AR, extraY) => {
+function actor(man, PP) { const RR = man.root; let pi = -1, mv = null, br = 0, jy = 0, hq = null; return (t, dt, AR, extraY) => {
+  if (hq) AR.HE.head.quaternion.copy(hq);   // the mixer may skip a bone that does not move: yesterday's nod must not add up
   while (pi < PP.length - 1 && t >= PP[pi + 1][0]) { pi++; jy = RR.position.y; const [t0, c, f, x, , z, r, , d, sm] = PP[pi]; mv = sm ? { x: RR.position.x, z: RR.position.z, r: RR.rotation.y, bx: x, bz: z, br: r, t0, d: d || 0.35 } : null; if (!sm) { RR.position.x = x; RR.position.z = z; RR.rotation.y = r; } man.play(c, { fade: sm ? 0.22 : 0, then: /Loop|HandsOnHips|Scared|ArmsOut|Kneeling/.test(c) ? null : c === 'Cheer' ? 'HandsOnHips' : 'Idle_Loop' }); man.face(f); if (!sm) { man.f = man._face(f); man.mixer.update(0.001); } }
   const p = PP[pi]; if (mv) { const u = lin(mv.t0, mv.t0 + mv.d, t), e = ss(0, 1, u); RR.position.x = mix(mv.x, mv.bx, e); RR.position.z = mix(mv.z, mv.bz, e); RR.rotation.y = mix(mv.r, mv.br, e); if (u >= 1) mv = null; }
-  RR.position.y = (p[4] === 9 ? TOP + 0.075 : p[4] === 8 ? 0.36 : lawnY(RR.position.x, RR.position.z)) + extraY; AR.stretch('L', 1); AR.stretch('R', 1); if (p[1] === 'Fixing_Kneeling') man.cur.time = 0.80 + 0.06 * Math.sin(t * 7.5) - dt; man.update(dt); RR.updateMatrixWorld(true); br += (p[7] - br) * Math.min(1, dt * 9); AR.nod(br); return p; }; }
+  RR.position.y = (p[4] === 9 ? TOP + 0.075 : p[4] === 8 ? 0.36 : lawnY(RR.position.x, RR.position.z)) + extraY; AR.stretch('L', 1); AR.stretch('R', 1); if (p[1] === 'Fixing_Kneeling') man.cur.time = 0.80 + 0.06 * Math.sin(t * 7.5) - dt; man.update(dt); RR.updateMatrixWorld(true); br += (p[7] - br) * Math.min(1, dt * 9); hq = AR.HE.head.quaternion.clone(); AR.nod(br); return p; }; }
 const heroA = actor(tiny, P), nbA = actor(nb, P2);
 
 // a hose in both hands: where the nozzle is, where it looks; the stream until it lands
@@ -158,7 +159,7 @@ function world(t, dt, last) {
   const fl = hp[1] === 'Fixing_Kneeling'; W.trowel.visible = fl; if (fl) { const x = trx(t); TR.position.x = x + 0.06; TR.updateMatrixWorld(true); TR.position.z = ZP + 0.12; TR.updateMatrixWorld(true); lean(A, TR, 0.80); const b = V(x - 0.10 + 0.10 * Math.cos(t * 7.5), TOP + 0.006, ZP + 0.56 + 0.13 * Math.sin(t * 7.5)); W.trowel.position.copy(b); W.trowel.rotation.set(0, 0.25 * Math.sin(t * 7.5), 0.09 * Math.sign(-Math.sin(t * 7.5))); A.stretch('R', 2.1); A.reach('R', b.clone().add(V(-0.01, 0.10, -0.06)), V(0.15, -0.25, 0.95).normalize(), V(0, -0.95, -0.25).normalize(), 1.0); { const h = A.HE.R.h.getWorldPosition(V()); W.trowel.position.set(h.x + 0.012, TOP + clamp0(h.y - TOP - 0.115), h.z + 0.055); } A.stretch('L', 1.9); A.reach('L', V(TR.position.x + 0.27, TOP + 0.12, ZP + 0.27), V(0.2, -0.2, 0.95).normalize(), V(0, -1, -0.2).normalize(), 0.15); }
   // his hose
   const J = JET.find(([a, b]) => t >= a && t < b + 0.12), jk = J ? ss(J[0], J[0] + 0.16, t) * (1 - ss(J[1] - 0.05, J[1] + 0.1, t)) : 0, holds = (hp[1] === 'Idle_Loop' && Math.abs(hp[3] - LW) < 0.01 && Math.abs(hp[5] - HZ) < 0.01) || hp[4] === 8; const early = t > S[3] - 0.2 && t < S[4]; W.rays[0].visible = W.rays[1].visible = false; let hz = null; W.noz.visible = W.jet.visible = false; W.hose.visible = t < REW || t > S[3] - 0.2;
-  if (holds) { const lim = hp[4] === 8; hz = hold(A, TR, W.noz, W.jet, W.hose, -1, jk, lim ? 0.12 : early ? 0.02 + 0.38 * Math.sin(t * 3.1 + 0.6) : 0.12 + 0.40 * Math.sin(t * 2.3 + 0.9), lim ? 0.02 : early ? 0.14 + 0.08 * Math.sin(t * 2.7) : 0.20 + 0.14 * Math.sin(t * 3.4), lim ? 2.5 : early ? 3.9 : 4.1, t, lim ? 1 : 0, early ? null : W.rays[0]); }
+  if (holds) { const lim = hp[4] === 8; hz = hold(A, TR, W.noz, W.jet, W.hose, -1, jk, lim ? 0.12 : early ? 0.02 + 0.38 * Math.sin(t * 3.1 + 0.6) : (t < 4 ? 0.36 + 0.16 * Math.sin(t * 2.3 + 0.9) : 0.12 + 0.40 * Math.sin(t * 2.3 + 0.9)), lim ? 0.02 : early ? 0.14 + 0.08 * Math.sin(t * 2.7) : 0.20 + 0.14 * Math.sin(t * 3.4), lim ? 2.5 : early ? 3.9 : 4.1, t, lim ? 1 : 0, early ? null : W.rays[0]); }
   else if (W.hose.visible && last && W.hoseK !== hp[0]) { W.hoseK = hp[0]; const C = new THREE.CatmullRomCurve3([tapPt(-1), V(-0.62, 0.16, 0.16), V(-0.55, 0.022, 0.42), V(-0.2, 0.022, 1.2), V(-0.3, 0.022, 2.4), V(-0.17, 0.022, 3.6), V(-0.42, 0.022, 3.9), V(-0.5, 0.022, 3.4), V(-0.3, 0.022, 3.1)], false, 'centripetal'); W.hose.userData.set((u, o) => { C.getPoint(u, o); o.y = Math.max(0.021, o.y); return o; }); } if (holds) W.hoseK = null;
   // what the water does where it lands
   if (!W.mk0) { W.mk0 = 1; for (const [x, z] of [[-1.7, 6.2], [-2.0, 6.0], [-2.3, 5.8], [-2.6, 5.5], [-2.9, 5.2], [-3.1, 4.9]]) maskPaint(x, z, 0.62, 0.8, 0); }
