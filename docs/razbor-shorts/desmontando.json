@@ -1,0 +1,394 @@
+{
+ "дата": "2026-12-23",
+ "поля": [
+  "дата",
+  "просмотры",
+  "лайки",
+  "комментарии",
+  "длина",
+  "id",
+  "название"
+ ],
+ "ролики": [
+  [
+   "2026-10-21",
+   2099887,
+   119783,
+   1736,
+   "PT2M22S",
+   "WRF6yZDeMDA",
+   "Como o ar-condicionado funciona? Ele não fabrica frio!"
+  ],
+  [
+   "2026-10-22",
+   2419700,
+   131011,
+   1623,
+   "PT2M1S",
+   "c5cB2JTgwrY",
+   "Como uma lâmpada funciona? Do filamento ao LED"
+  ],
+  [
+   "2026-10-22",
+   2497916,
+   123543,
+   1956,
+   "PT1M57S",
+   "aKlvL0pZphg",
+   "Como o micro-ondas aquece a comida? Não é de dentro para fora!"
+  ],
+  [
+   "2026-10-22",
+   4495107,
+   270366,
+   3923,
+   "PT2M46S",
+   "910WubkL-vw",
+   "Como um telhado funciona? A engenharia por trás das telhas"
+  ],
+  [
+   "2026-10-23",
+   2323996,
+   131111,
+   2190,
+   "PT2M52S",
+   "s4UX7ZNWXFY",
+   "Como o motor do carro transforma gasolina em movimento?"
+  ],
+  [
+   "2026-10-23",
+   2656149,
+   147867,
+   2482,
+   "PT2M30S",
+   "PeMdjaJvnR4",
+   "Por que a geladeira esfria por dentro e esquenta por fora?"
+  ],
+  [
+   "2026-10-24",
+   4890921,
+   210160,
+   3486,
+   "PT2M59S",
+   "yyUC52kaF_g",
+   "Como um avião tão pesado consegue voar?"
+  ],
+  [
+   "2026-10-24",
+   6499750,
+   325104,
+   4133,
+   "PT2M28S",
+   "s2ZKh01UZng",
+   "Como se constrói um arranha-céu? A engenharia por trás dos gigantes"
+  ],
+  [
+   "2026-10-25",
+   9747468,
+   247946,
+   4673,
+   "PT1M45S",
+   "sKarzQzml9E",
+   "Como uma ponte sustenta tanto peso sem cair?"
+  ],
+  [
+   "2026-10-26",
+   6515559,
+   242468,
+   3558,
+   "PT2M54S",
+   "iJNMOxuKvKA",
+   "Como o elevador funciona? Cabos, contrapeso e freios"
+  ],
+  [
+   "2026-10-27",
+   2020907,
+   117259,
+   1615,
+   "PT2M41S",
+   "puZ17RT6_jc",
+   "Como o cinto de segurança trava na hora certa?"
+  ],
+  [
+   "2026-10-27",
+   3084076,
+   164039,
+   1595,
+   "PT2M43S",
+   "J23lojvQNYA",
+   "Como um para-raios protege uma casa?"
+  ],
+  [
+   "2026-10-28",
+   3227067,
+   127402,
+   2034,
+   "PT2M30S",
+   "ghmISqCNpU0",
+   "Como é feito o metrô?"
+  ],
+  [
+   "2026-10-29",
+   4546009,
+   250683,
+   3338,
+   "PT2M49S",
+   "B0G4yyXqXTs",
+   "Como uma casa fica de pé? Da fundação ao telhado"
+  ],
+  [
+   "2026-10-30",
+   14165317,
+   322204,
+   7067,
+   "PT2M21S",
+   "PtHNEI5rIXA",
+   "Como se constrói um estádio de futebol?"
+  ],
+  [
+   "2026-10-31",
+   8194245,
+   338420,
+   6338,
+   "PT2M23S",
+   "r5VjIQgbxyw",
+   "Como construir um MURO DE ARRIMO? #arrimo #desmontandoomundo #telhado"
+  ],
+  [
+   "2026-11-02",
+   45798,
+   746,
+   57,
+   "PT32M14S",
+   "bFbhn2FOQTI",
+   "Primeira Live do Desmontando o Mundo!"
+  ],
+  [
+   "2026-11-03",
+   8517393,
+   249188,
+   4038,
+   "PT2M43S",
+   "P337IKPsixQ",
+   "Como uma rua é construída? Muito além do asfalto"
+  ],
+  [
+   "2026-11-04",
+   6148819,
+   210144,
+   1388,
+   "PT2M51S",
+   "GzG4Y9wHbho",
+   "Como um paraquedas freia uma queda? O poder do ar"
+  ],
+  [
+   "2026-11-05",
+   6291251,
+   264847,
+   2730,
+   "PT2M56S",
+   "niHitC3tfPM",
+   "Como uma barragem segura tanta água sem cair?"
+  ],
+  [
+   "2026-11-06",
+   4415142,
+   144252,
+   1036,
+   "PT2M55S",
+   "RjxoXF4Z-BE",
+   "Como o bungee jump freia a queda e faz você subir de novo?"
+  ],
+  [
+   "2026-11-08",
+   40670,
+   415,
+   57,
+   "PT25M1S",
+   "4Al5SFF0Nys",
+   "Live 2 do Desmontando o Mundo - 3 Desafios para vocês "
+  ],
+  [
+   "2026-11-08",
+   157162,
+   2538,
+   65,
+   "PT7M38S",
+   "o42exkMj3mk",
+   "Desmontando o Vídeo - Como fazer um vídeo como os nossos?"
+  ],
+  [
+   "2026-11-08",
+   4877299,
+   174690,
+   4261,
+   "PT2M43S",
+   "gPeewo1JOD0",
+   "Como a fechadura reconhece a chave certa?"
+  ],
+  [
+   "2026-11-09",
+   3457979,
+   128175,
+   920,
+   "PT2M19S",
+   "pNxyg0uQgVY",
+   "Como uma sacada fica de pé sem coluna embaixo?"
+  ],
+  [
+   "2026-11-10",
+   3462003,
+   144442,
+   1076,
+   "PT2M58S",
+   "ZiFAZ4rUxVQ",
+   "Como uma grua levanta cargas e cresce junto com o prédio?"
+  ],
+  [
+   "2026-11-12",
+   1435026,
+   60153,
+   1146,
+   "PT3M",
+   "60XCFUCHNQU",
+   "Como um foguete sai do chão e entra em órbita?"
+  ],
+  [
+   "2026-11-14",
+   3954843,
+   194695,
+   2258,
+   "PT3M",
+   "Rgt71ZXN-dQ",
+   "Como funciona uma estufa de plantas?"
+  ],
+  [
+   "2026-11-21",
+   9416878,
+   316425,
+   7233,
+   "PT2M58S",
+   "oSrHxfppxpY",
+   "Como uma casa fica de pé numa encosta?"
+  ],
+  [
+   "2026-11-25",
+   1634567,
+   58484,
+   635,
+   "PT2M59S",
+   "JquoLP0zu1g",
+   "Como funciona uma gôndola de fachada?"
+  ],
+  [
+   "2026-11-27",
+   1842011,
+   83002,
+   758,
+   "PT3M",
+   "l8gKykC7nvc",
+   "Como funciona um poste de energia?"
+  ],
+  [
+   "2026-12-01",
+   1357175,
+   56336,
+   2012,
+   "PT2M59S",
+   "yElmkiVa3tg",
+   "Como é feito um porão embaixo de uma casa?"
+  ],
+  [
+   "2026-12-05",
+   805772,
+   31514,
+   705,
+   "PT2M54S",
+   "Vd33BFsjqNI",
+   "Como funciona o encanamento da sua casa?"
+  ],
+  [
+   "2026-12-12",
+   65115,
+   1057,
+   234,
+   "PT41S",
+   "kxrn0ri0byw",
+   "Small Giants: o jogo do Desmontando o Mundo"
+  ],
+  [
+   "2026-12-13",
+   4589134,
+   135977,
+   3524,
+   "PT2M50S",
+   "cEz1-ySlz0Y",
+   "Como se constrói um MIRANTE DE VIDRO?"
+  ],
+  [
+   "2026-12-15",
+   2279302,
+   101854,
+   2498,
+   "PT2M55S",
+   "djZmqufuVj4",
+   "Como funciona uma MÁQUINA DE RAIO-X?"
+  ],
+  [
+   "2026-12-20",
+   85438,
+   6068,
+   285,
+   "PT2M52S",
+   "2Yo6cPWOw-Q",
+   "Como funciona um SATÉLITE DE INTERNET?"
+  ],
+  [
+   "2026-12-22",
+   805349,
+   30690,
+   528,
+   "PT2M59S",
+   "3Q7cogunMho",
+   "Como é construído um VIADUTO?"
+  ]
+ ],
+ "замеры": {
+  "стадион": {
+   "T": 140.2,
+   "склеек": 22,
+   "камера_сред": 0.63,
+   "быстрых_в_мин": 23,
+   "стоит_доля": 0.07,
+   "слов_с": 3.36,
+   "пауз_04_в_мин": 3.4,
+   "фон_под_голосом": 7.7,
+   "яркость": 0.43,
+   "контраст": 0.16,
+   "p10": 0.22,
+   "p90": 0.61,
+   "p98": 0.72,
+   "насыщ": 0.53,
+   "темных": 0.08,
+   "LUFS": -14.1
+  },
+  "спутник": {
+   "T": 171.9,
+   "склеек": 47,
+   "камера_сред": 0.24,
+   "быстрых_в_мин": 11,
+   "стоит_доля": 0.17,
+   "слов_с": 3.05,
+   "пауз_04_в_мин": 10.5,
+   "фон_под_голосом": 4.4,
+   "яркость": 0.31,
+   "контраст": 0.21,
+   "p10": 0.11,
+   "p90": 0.59,
+   "p98": 0.76,
+   "насыщ": 0.28,
+   "темных": 0.44,
+   "LUFS": -14.2
+  }
+ }
+}
