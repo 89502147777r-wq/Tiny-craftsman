@@ -1,4 +1,4 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Tiny Craftsman — short</title>
 <style>@font-face{font-family:Cap;src:url(assets/fonts/TinyCraftsmanCaption-Heavy.ttf)}html,body{margin:0;background:#000;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}</style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script></head>
-<body><canvas id="view"></canvas><canvas id="cap"></canvas><script type="module">const f=/^(mouse|coder)$/.exec(new URLSearchParams(location.search).get("film"))?.[1]||"mouse";if(f!=="mouse")document.getElementById("view").style.filter="saturate(0.92)";import(`./src/shorts/${f}/film.js`);</script></body></html>
+<body><canvas id="view"></canvas><canvas id="cap"></canvas><script type="module">const f=/^(mouse|coder|wall)$/.exec(new URLSearchParams(location.search).get("film"))?.[1]||"mouse";if(f!=="mouse")document.getElementById("view").style.filter="saturate(0.92)";import(`./src/shorts/${f}/film.js`);</script></body></html>

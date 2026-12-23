@@ -10,12 +10,12 @@ import { wear, pressHair, dye, GLASSES, HELMET } from '../../hero/outfit.js';
 
 export const FH = 2.6, HW = 2.5, HD = 5, Y0 = 0.3, FB = -0.15, NF = 13, DX = -1.1, WX = 1.1, TS = 1.42;   // floor height, half width, depth, slab top / bottom, floors, door and window
 let seed = 7; export const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-const V = (x, y, z) => new THREE.Vector3(x, y, z), TL = new THREE.TextureLoader(), GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), A = 'assets/';
-const tex = async (u, srgb, r = 1) => { const t = await TL.loadAsync(A + u); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); t.anisotropy = 8; return t; };
-const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
-const soft = (o) => { o.traverse((c) => { if (c.isMesh) { c.castShadow = c.receiveShadow = true; c.frustumCulled = false; } }); return o; };
+const V = (x, y, z) => new THREE.Vector3(x, y, z), TL = new THREE.TextureLoader(), A = "assets/"; export const GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+export const tex = async (u, srgb, r = 1) => { const t = await TL.loadAsync(A + u); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); t.anisotropy = 8; return t; };
+export const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
+export const soft = (o) => { o.traverse((c) => { if (c.isMesh) { c.castShadow = c.receiveShadow = true; c.frustumCulled = false; } }); return o; };
 export const U = { cut: { value: 99 }, wet: { value: 0 }, ofx: { value: 99 }, grow: { value: 999 }, time: { value: 0 } };
-const NOISE = `float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+export const NOISE = `float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){return n2(p)*.55+n2(p*2.3)*.3+n2(p*5.1)*.15;}`;
 // world-space touches: the cut plane, wetness, large patches of tone
@@ -47,15 +47,15 @@ export function boxG(x0, x1, y0, y1, z0, z1, s = 1) {
   for (let i = 0; i < p.count; i++) { const a = [p.getX(i), p.getY(i), p.getZ(i)], nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)); u.setXY(i, (nx > 0.5 ? a[2] : a[0]) / s, (ny > 0.5 ? a[2] : a[1]) / s); }
   return g;
 }
-const mesh = (g, m) => { const k = new THREE.Mesh(g, m); k.castShadow = k.receiveShadow = true; return k; };
+export const mesh = (g, m) => { const k = new THREE.Mesh(g, m); k.castShadow = k.receiveShadow = true; return k; };
 // a wall in the plane x-y with openings [x0, x1, y0, y1], t thick from z0 to z1
-function wallG(x0, x1, y0, y1, z0, z1, ops) {
+export function wallG(x0, x1, y0, y1, z0, z1, ops) {
   const xs = [...new Set([x0, x1, ...ops.flatMap((o) => [o[0], o[1]])])].sort((a, b) => a - b), out = [];
   for (let i = 0; i < xs.length - 1; i++) { const a = xs[i], b = xs[i + 1], o = ops.find((q) => q[0] <= a + 1e-6 && q[1] >= b - 1e-6); if (!o) out.push(boxG(a, b, y0, y1, z0, z1)); else { if (o[2] > y0) out.push(boxG(a, b, y0, o[2], z0, z1)); if (o[3] < y1) out.push(boxG(a, b, o[3], y1, z0, z1)); } }
   return mergeGeometries(out);
 }
 // concrete blocks, 400×200 with 10 mm joints, half lapped: 1.6 m a tile, colour and height
-function blockwork(img, base, jointC) {
+export function blockwork(img, base, jointC) {
   const S = 1024, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; }, a = mk(), b = mk(), x = a.getContext('2d', { willReadFrequently: true }), y = b.getContext('2d'), u = S / 1.6; let sd = 3; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   x.fillStyle = jointC; x.fillRect(0, 0, S, S); y.fillStyle = '#404040'; y.fillRect(0, 0, S, S);
   for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const px = (i * 0.4 + (j % 2) * 0.2) * u, py = j * 0.2 * u, w = 0.39 * u, h = 0.19 * u, c = ((i + 4) % 4) * 31 + j * 7; sd = 1000 + c * 97; for (let k = 0; k < 4; k++) r(); const l = 0.86 + 0.24 * r(), hue = r();
@@ -64,7 +64,7 @@ function blockwork(img, base, jointC) {
   const t = (c, s) => { const k = new THREE.CanvasTexture(c); k.wrapS = k.wrapT = THREE.RepeatWrapping; k.repeat.set(1 / 1.6, 1 / 1.6); k.anisotropy = 8; if (s) k.colorSpace = THREE.SRGBColorSpace; return k; };
   return ground(std({ map: t(a, true), bumpMap: t(b), bumpScale: 2.2, roughness: 0.93 }), 'wall');
 }
-function paper(draw, w = 1024, h = 1400) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+export function paper(draw, w = 1024, h = 1400) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
 export async function buildScene(renderer) {
   const scene = new THREE.Scene(), W = { scene }, add = (...o) => scene.add(...o);
