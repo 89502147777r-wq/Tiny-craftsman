@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MODEL_SCALE, M_BLACK } from '../config.js';
 import { kerbOuter, inQuads, boxOf } from './garden.js';
 import { pitBox, deckRing, worldBox } from './pool.js';
+import { eqBox } from './poolKit.js';
 
 // The lawn, made the way a landscaper makes it:
 //   area  – its outline drawn by the finger (closed by itself); what lies inside it and is not a
@@ -71,7 +72,7 @@ export function cellsOf(app, r) {
   const t = app.terrain, u = r.u || [1, 0], n = [-u[1], u[0]], C = MM(LAWN.cell), [RL, RW] = LAWN.roll.map(MM);
   const P = r.poly.map(([x, z]) => [x * u[0] + z * u[1], x * n[0] + z * n[1]]);
   const a0 = Math.min(...P.map((q) => q[0])), a1 = Math.max(...P.map((q) => q[0])), b0 = Math.min(...P.map((q) => q[1])), b1 = Math.max(...P.map((q) => q[1]));
-  const paths = app.objects.all('path').map((p) => kerbOuter(p)), pools = app.objects.all('pool').map((q) => { if (!q.base) return pitBox(q); const R = deckRing(q, (q.base.w || 1500) + 100), b = worldBox(q, [R[0][0], R[0][1], R[1][2], R[1][3]]), p = pitBox(q); return [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[2]), Math.max(b[3], p[3])]; });   // (nor under its terrace)
+  const paths = app.objects.all('path').map((p) => kerbOuter(p)), pools = app.objects.all('pool').map((q) => { if (!q.base) return pitBox(q); const R = deckRing(q, (q.base.w || 1500) + 100), b = worldBox(q, [R[0][0], R[0][1], R[1][2], R[1][3]]), p = pitBox(q); return [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[2]), Math.max(b[3], p[3])]; }).concat(app.objects.all('pool').filter((q) => q.eq).map((q) => eqBox(q)));   // (nor under its terrace)
   const out = [];
   for (let b = b0; b < b1; b += C) for (let a = a0; a < a1; a += C) {
     // (the cell cut to the outline: a cell on a slanted side keeps only its part inside — no steps of

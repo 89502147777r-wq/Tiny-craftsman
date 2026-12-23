@@ -28,7 +28,7 @@ import { VILLA } from './villa.js';
 //          ft (the top of the slab, world), hw (the walls' height over it),
 //          proof: [strings per face, a digit per cell: the coats], tile: [strings per face
 //          ('0' none, else the colour's letter)], cope: [strings per side], copeCol,
-//          water (mm over the slab), light }
+//          water (mm over the slab), light, ladder, eq (the pump and the filter: poolKit.js) }
 const S = 1 / 1000 / MODEL_SCALE, MM = (v) => v * S;
 export const POOL = {
   L: 8000, W: 3500, T: 250, F: 250, slabOut: 100, rim: 300, cope: 40, glue: 10, wallH: 1550,
@@ -38,7 +38,7 @@ export const POOL = {
 };
 export const POOL_LAYERS = [
   ['pit', 'Разметка'], ['dig', 'Котлован'], ['bed', 'Щебень и подбетонка'], ['form1', 'Опалубка днища'], ['cage1', 'Арматура днища'], ['cage2', 'Арматура стен'], ['form2', 'Опалубка стен и закладные'],
-  ['strip', 'Снять опалубку'], ['proof', 'Гидроизоляция'], ['tile', 'Мозаика'], ['cope', 'Бортовой камень'], ['water', 'Вода'], ['light', 'Подсветка'],
+  ['strip', 'Снять опалубку'], ['proof', 'Гидроизоляция'], ['tile', 'Мозаика'], ['cope', 'Бортовой камень'], ['ladder', 'Лесенка'], ['eq', 'Трубы, насос и фильтр'], ['water', 'Вода'], ['light', 'Подсветка'],
   ['fill', 'Обратная засыпка'], ['base', 'Основание площадки'], ['deck', 'Покрытие площадки'],
 ];
 // the deck round the pool (its top flush with the coping's): the kind of base under it, the boards /

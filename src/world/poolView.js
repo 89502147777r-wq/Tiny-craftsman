@@ -5,6 +5,7 @@ import {
   POOL, MOSAICS, MOSAIC_BY_LETTER, COPES, PW, faces, cellsOf, sheetsOf, sheetRect, faceStr, copeLayout, embeds, wallLines,
   floorTopY, wallH, rimY, waterMax, pitRect, outer, isPoolBelt, PF, DECKS, deckRing,
 } from './pool.js';
+import { buildLadder, buildEq } from './poolKit.js';
 
 // The pool drawn (pool.js): what is not concrete, reinforcement or boards (those are the
 // belts' and the cages' — walls.js, rebar.js): the walers and tie rods of the walls'
@@ -275,6 +276,10 @@ export class PoolView {
     // ground's), the boards / the tiles (as many sides as laid; the live job shows them going on)
     const dl = this.deckLive?.id === r.id ? this.deckLive : null, sides = dl ? dl.sides : r.deck ? 4 : 0, bk = r.base ? JSON.stringify(r.base) : '';
     this._part(e, 'deck', r.base ? geo + bk + ':' + sides + ':' + (dl?.base ?? 1) : null, () => (r.base ? buildDeck(r, sides, dl ? dl.base : 1) : null));
+    // the ladder over the coping, the pump and the filter on their pad (their models come when they have loaded)
+    this._part(e, 'ladder', r.ladder ? geo + JSON.stringify(r.ladder) : null, () => (r.ladder ? buildLadder(r, (m) => underwater(m, e.U)) : null));
+    const q = this._part(e, 'eq', r.eq ? geo + JSON.stringify(r.eq) + !!r.filled : null, () => (r.eq ? buildEq(r) : null)), ql = this.eqLive && this.eqLive.id === r.id ? this.eqLive.u : 1;
+    if (q && q.userData.u !== ql) { q.userData.u = ql; q.userData.show(ql); }
     // the water and the hose
     const w = this._part(e, 'water', wb ? geo : null, () => (wb ? buildWater(r) : null));
     e.water = w?.userData.water || null; e.stream = w?.userData.stream || null; e.hose = w?.userData.hose || null;
