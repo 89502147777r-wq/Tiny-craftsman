@@ -49,7 +49,7 @@ v,_=sf.read(sys.argv[1]);v=np.concatenate([v,np.zeros(N)])[:N]
 mu=rd('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,9)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165
 tm=np.arange(N)/SR;env=1-.85*((tm>F1-.1)&(tm<L[3][0]))-.85*((tm>F2-.2)&(tm<L[5][0]))-.9*((tm>at(10,'swallows')-.1)&(tm<L[11][0]))-1.0*(tm>at(15,'neighbor'));mu*=np.convolve(env,np.ones(4800)/4800,'same')   # the music stops where things fall and before the last words
 e=np.sqrt(np.convolve(v**2,np.ones(4800)/4800,'same'));duck=1/(1+(e/.03));duck=np.convolve(duck,np.ones(7200)/7200,'same');fx=fx[:N]*(.36+.64*duck)
-k=.40;o=v*1.0+fx*k*2.0+mu*1.9
+k=.38;o=v*1.0+fx*k*2.0+mu*1.9
 act=e>.03;rms=lambda x:20*np.log10(np.sqrt((x[act]**2).mean()));print('voice over the rest under it, dB: %.1f'%(rms(v)-rms(fx*k*2+mu*1.9)))
 sf.write(sys.argv[2]+'.raw.wav',np.stack([o,o],1)/max(1,np.abs(o).max()*1.02),SR)
 subprocess.run(['ffmpeg','-y','-v','error','-i',sys.argv[2]+'.raw.wav','-af','loudnorm=I=-14:TP=-1.2:LRA=11,aresample=48000',sys.argv[2]],check=True)
