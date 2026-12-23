@@ -9,7 +9,7 @@ import { reaches } from './crewDig.js';
 // on ground not dug yet and backs away along it, strip by strip — two cuts of 0,9 m each across the whole width; the truck beside it, also on
 // undug ground (never at the edge of a pit that deep), takes the soil and goes away full, after every fourteen buckets.
 const M = 1 / MODEL_SCALE, MM = M / 1000, lerp = (a, b, u) => a + (b - a) * u, V = THREE.Vector3;
-const BACK = 3.1, SIDE = 2.95, TAIL = 2.7, AFT = 0.9, STEP = 1.1, LOAD = 14;   // (m: the machine's middle to the strip's near edge; the truck beside it; its tail behind; the truck's body behind the machine's middle: its nose a metre short of the edge)
+const BACK = 3.1, SIDE = 2.95, TAIL = 3.1, AFT = 1.4, STEP = 1.1, LOAD = 14;   // (m: the machine's middle to the strip's near edge; the truck beside it; its tail behind; the truck's body behind the machine's middle: its nose a metre short of the edge)
 
 // how the machines can stand: { d — the way they back, n — the side the truck is on, out — how far it can drive off, box — the ground they need, m };
 // null — no room. props: false — the site's own things are not counted (a crew moves them aside)
