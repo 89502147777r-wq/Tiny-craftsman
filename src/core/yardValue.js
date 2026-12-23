@@ -58,12 +58,12 @@ export function yardOf(app) {
   return { items, q, mat: all('mat'), work: all('work') };
 }
 // what the buyer pays for it (the owner, 2026-12-23: «за благоустройство тоже нужно платить, нужно найти компромисс»): the whole × 1.5 while it is under half the
-// price of the house itself; of what goes over it — the materials back, no more: nothing put into the plot is lost, but it never earns more than the house.
+// price of the house itself; what goes over it — × 1.15 (the owner, 435: with the materials alone back the pool took money away from a fence and a garden).
 // A mistake takes a quarter off the thing it is in. → { items: [{ k, usd }], usd, off, limit, full }
-export const YARD_LIMIT = 0.5, YARD_BAD = 0.25, YARD_RULES = { thin: 'fence', hinge: 'fence', coat: 'pool', geo: 'path' };
+export const YARD_LIMIT = 0.5, YARD_OVER = 1.15, YARD_BAD = 0.25, YARD_RULES = { thin: 'fence', hinge: 'fence', coat: 'pool', geo: 'path' };
 export function yardPay(y, house, q = y?.q || {}) {
   const limit = Math.round(Math.max(0, house) * YARD_LIMIT / 10) * 10, r10 = (v) => Math.round(v / 10) * 10; if (!y?.items.length) return { items: [], usd: 0, off: 0, limit, full: 0 };
-  const F = y.items.reduce((s, i) => s + (i.mat + i.work) * YARD_K, 0), k = F > limit ? limit / F : 1, items = y.items.map((i) => ({ k: i.k, usd: r10((i.mat + i.work) * YARD_K * k + i.mat * (1 - k)) }));
+  const F = y.items.reduce((s, i) => s + (i.mat + i.work) * YARD_K, 0), k = F > limit ? limit / F : 1, items = y.items.map((i) => ({ k: i.k, usd: r10((i.mat + i.work) * (YARD_K * k + YARD_OVER * (1 - k))) }));
   const off = r10(items.reduce((s, i) => s + i.usd * Math.min(0.5, YARD_BAD * Object.keys(YARD_RULES).filter((e) => YARD_RULES[e] === i.k && q[e] === false).length), 0));
   return { items, off, usd: items.reduce((s, i) => s + i.usd, 0) - off, limit, full: r10(F) };
 }
