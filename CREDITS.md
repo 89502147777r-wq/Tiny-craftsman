@@ -545,6 +545,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/tv.glb` — старый телевизор (ужат; картинка на экране — своя) | Retro Television | Tom Seddon | CC BY 4.0 | https://sketchfab.com/3d-models/retro-television-e938241a182a4229ad48a1fc589e676e |
 | `assets/models/shorts/popcorn.glb` — ведро попкорна (ужато) | Popcorn bucket | itsbroccoletto | CC BY 4.0 | https://sketchfab.com/3d-models/popcorn-bucket-76276af669454d3585072a41056f1bcd |
 | `assets/models/shorts/container.glb` — морской контейнер (ужат, мнётся в коде) | Classic Shipping Container (Free/Gameready) | Sebastian Webster | CC BY 4.0 | https://sketchfab.com/3d-models/classic-shipping-container-freegameready-772f4be391a245f699c54e6cf157c58d |
+| `assets/models/shorts/kitchen.glb` — плита и кастрюли (вырезаны из набора, ужаты) | Kitchen props 001 | stylo0 | CC BY 4.0 | https://sketchfab.com/3d-models/kitchen-props-001-1130d0b35efc40efaf527e193e06decd |
 | `assets/sounds/shorts/march.mp3` — музыка ролика (первые 45 с) | Children's March Theme | Cleyton Kauffman | CC0 | https://opengameart.org/content/childrens-march-theme |
 | `assets/sounds/shorts/meow.mp3` — мяуканье | Meow | IgnasD | CC0 | https://opengameart.org/content/meow |
 | `assets/sounds/shorts/kitten.mp3` — мяуканье котёнка | Kitten Mew | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/kitten-mew |
