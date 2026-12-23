@@ -67,7 +67,7 @@ wh(at(18,'floor')+.2,.75,-13)
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v,np.zeros(N)])[:N]
 mu=rd('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,9)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165
 tm=np.arange(N)/SR;env=1-.85*((tm>DR-.35)&(tm<L[9][0]))-.55*((tm>RN-.2)&(tm<L[11][0]))-1.0*((tm>U[2]+.1)&(tm<L[13][0]))-1.0*(tm>at(18,'plans')+.35);mu*=np.convolve(env,np.ones(4800)/4800,'same')   # the music stops where the house falls, where UNDO breaks and before the last words
-e=np.sqrt(np.convolve(v**2,np.ones(4800)/4800,'same'));duck=1/(1+(e/.03));duck=np.convolve(duck,np.ones(7200)/7200,'same');fx=fx[:N]*(.55+.45*duck)
+e=np.sqrt(np.convolve(v**2,np.ones(4800)/4800,'same'));duck=1/(1+(e/.03));duck=np.convolve(duck,np.ones(7200)/7200,'same');fx=fx[:N]*(.36+.64*duck)
 k=.40;o=v*1.0+fx*k*2.0+mu*1.9
 act=e>.03;rms=lambda x:20*np.log10(np.sqrt((x[act]**2).mean()));print('voice over the rest under it, dB: %.1f'%(rms(v)-rms(fx*k*2+mu*1.9)))
 sf.write(sys.argv[2]+'.raw.wav',np.stack([o,o],1)/max(1,np.abs(o).max()*1.02),SR)
