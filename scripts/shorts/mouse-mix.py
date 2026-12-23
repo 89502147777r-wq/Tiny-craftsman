@@ -17,16 +17,16 @@ def put(x,t,db=0,rate=1,ln=None,fi=.01,fo=.05,ss=0,peak=True):
   x=x.copy();
   if peak:x/=max(1e-6,np.abs(x).max())
   a=min(int(fi*SR),len(x)//2);b=min(int(fo*SR),len(x)//2);x[:a]*=np.linspace(0,1,a);x[-b:]*=np.linspace(1,0,b);i=int(t*SR);x=x[:len(fx)-i];fx[i:i+len(x)]+=x*10**(db/20)
-T=dict(gnaw=at(2,'mouse'),cat=L[3][0],second=at(3,'second'),alive=at(3,'alive'),slots=at(4,'slots'),rain=at(6,'rains')-.35,brick=at(6,'brick'),those=at(6,'those'),open=at(8,'open'),mesh=at(8,'push'),mice=at(8,'mice'),con=L[10][0],bad=L[11][0]);print(T)
+T=dict(gnaw=at(2,'mouse'),cat=L[3][0],second=at(3,'mouse'),hide=at(3,'hides'),slots=at(4,'slots'),rain=at(6,'rains')-.35,brick=at(6,'brick'),those=at(6,'those'),open=at(8,'open'),mesh=at(8,'push'),mice=at(8,'mice'),con=L[10][0],bad=L[11][0]);print(T)
 g=rd
 put(g('foam-0'),0,-13,ln=L[1][1]-.9,fo=.4);put(g('birds-0'),0,-27,ln=T['rain']+.4,fo=1,fi=.3);put(g('birds-1'),L[9][0]+.3,-25,ln=DUR-L[9][0]-.3,fi=.8,fo=.2)
 put(g('crickets-0'),L[1][1]-.25,-18,ln=1.5,fi=.2,fo=.7)
 r=np.random.RandomState(3)
 for t in np.arange(T['gnaw'],L[2][1]-.35,.085):put(g('wood_crack-%d'%r.randint(3)),t,-17-5*r.rand(),rate=2.2+r.rand(),ln=.06,fo=.04)
 m=g('shorts/mouse');put(m,L[2][1]-.3,-10,rate=1.25);put(g('shorts/kitten'),T['cat']+.75,-11)
-put(m,T['second']+.5,-9,rate=1.4);put(g('thud-0'),T['alive']+.02,-13)
-for i in range(9):put(g('tap-0'),T['alive']+.1+i*.09,-23,rate=1.8,ln=.05)
-put(g('fabric-0'),T['alive']-.05,-14)
+put(m,T['hide']-.35,-9,rate=1.4)
+for i in range(8):put(g('tap-0'),T['hide']-.3+i*.08,-20,rate=1.8,ln=.05)
+put(g('fabric-0'),T['hide']+.35,-16);put(g('shorts/meow'),T['hide']+.7,-12)
 def wh(t,d=.55,db=-20):   # a soft whoosh for a fast flight: filtered noise
   n=int(d*SR);x=np.random.RandomState(int(t*10)).randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/700))/1.1)**2);x=np.fft.irfft(X,n)*np.hanning(n)**1.5;put(x,t,db)
 for t in (L[2][1]-.15,L[4][0]+.05,L[5][0]-.2,T['brick']-.45,L[8][0]-.05,L[10][0]-.25,L[11][0]-.05):wh(t)
@@ -37,7 +37,7 @@ put(g('creak-0'),L[7][0]+.5,-15,ln=1.5,fo=.5)
 put(g('snap-0'),T['open']+.12,-8);put(g('water_pour-0'),T['open']+.35,-13,ln=L[9][0]+.4-T['open']-.35,fi=.15,fo=.9)
 put(g('metal_hit-0'),T['mesh']+.4,-15,rate=1.5,ln=.35,fo=.25)
 put(m,T['mice']+.35,-9,rate=1.3);put(g('tap-0'),T['mice']+.35,-14);put(g('tap-0'),T['mice']+.72,-15)
-put(m,T['bad']+.35,-13,rate=1.5);put(m,T['bad']+1.45,-14,rate=1.15);put(g('shorts/meow'),L[11][1]-.12,-13,ln=.56,fo=.1)
+put(m,T['bad']+.35,-13,rate=1.5);put(g('shorts/meow'),L[11][1]-.12,-13,ln=.56,fo=.1)
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v,np.zeros(N)])[:N]
 mu=rd('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,3)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165
 tm=np.arange(N)/SR;mu*=1-.8*((tm>T['rain']-.05)&(tm<T['open']))*np.clip((tm-T['rain'])/.4,0,1)
