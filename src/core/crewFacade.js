@@ -83,13 +83,13 @@ export function facadeWork(crews, r) {
     const slots = as('eps', () => T._areaSlots(F, [lo > F.a0 ? lo - 600 * MM : ext(F, 0)[0], F.y0, hi < F.a1 ? hi + 600 * MM : ext(F, 0)[2], F.y1]).slots).map((s) => { s = [...s]; for (const [i, j] of [[4, 5], [7, 8]]) if (typeof s[i] === 'number') { if (lo > F.a0) s[i] = Math.max(s[i], +lo.toFixed(6)); if (hi < F.a1) s[j] = Math.min(s[j], +hi.toFixed(6)); } return s; }).filter((s) => s[5] - s[4] > 20 * MM);
     if (!slots.length) { note(F, 'eps', have); continue; }
     const k0 = have?.length || 0, own = { hd: 1, ...track(order[n]) }, nd = rec(F)?.nd ?? k0;   // (its boards from this one on: no dowels yet)
-    return [say('Клеят утеплитель', 'Gluing the insulation', n), () => play(crews, order[n], slots, { ...own, nd }, () => { save(order[n], 'eps', { eps: [...(rec(F)?.eps || []), ...slots], bare: false, nd, ...own }, 'crew-facade-eps'); note(F, 'eps', rec(F).eps); })];
+    return crews.rain('eps') || [say('Клеят утеплитель', 'Gluing the insulation', n), () => play(crews, order[n], slots, { ...own, nd }, () => { save(order[n], 'eps', { eps: [...(rec(F)?.eps || []), ...slots], bare: false, nd, ...own }, 'crew-facade-eps'); note(F, 'eps', rec(F).eps); })];
   }
   // (three days on the glue, then the dowels — through boards that hold)
   const noMesh = r.bad.includes('fmesh'), days = (say2) => crews.days(say2);
   for (let n = 0; n < order.length; n++) {
     const { F } = order[n], e = rec(F); if (e?.nd == null || !e.eps?.length) continue;
-    return [say('Ставят дюбели', 'Setting the dowels', n), () => { if (!order.some((q) => { const v = rec(q.F); return v?.eps?.length && v.nd == null; })) days(L('Прошло три дня: клей под утеплителем схватился', 'Three days later: the glue under the boards has set')); run(crews, order[n], Math.max(0.6, area2(order[n].want.size) * PACE.dow), (u) => ({ layer: 'dow', dow: u }), 'fit-drill', () => save(order[n], 'dow', { nd: null }, 'crew-facade-dowels')); }];
+    return crews.rain('drill') || [say('Ставят дюбели', 'Setting the dowels', n), () => { if (!order.some((q) => { const v = rec(q.F); return v?.eps?.length && v.nd == null; })) days(L('Прошло три дня: клей под утеплителем схватился', 'Three days later: the glue under the boards has set')); run(crews, order[n], Math.max(0.6, area2(order[n].want.size) * PACE.dow), (u) => ({ layer: 'dow', dow: u }), 'fit-drill', () => save(order[n], 'dow', { nd: null }, 'crew-facade-dowels')); }];
   }
   // 2 — the base coat of a wall: the glue, the mesh rolled down into it, pressed in
   for (let n = 0; n < down.length; n++) {
@@ -97,12 +97,12 @@ export function facadeWork(crews, r) {
     if (!known(F, 'glue', e.glue)) {
       const have = cellsOf(e.glue), cells = under(T, F, e, lo, hi).filter((k) => !have.has(k));
       if (cells.length * CELL * CELL * S * S < 0.05) note(F, 'glue', e.glue);
-      else return [say('Базовый слой клея', 'The base coat', n), () => coat(crews, down[n], 'glue', cells, () => { save(down[n], 'glue', { glue: runsOf(new Set([...have, ...cells])) }, 'crew-facade-glue'); note(F, 'glue', rec(F).glue); })];
+      else return crews.rain('glue') || [say('Базовый слой клея', 'The base coat', n), () => coat(crews, down[n], 'glue', cells, () => { save(down[n], 'glue', { glue: runsOf(new Set([...have, ...cells])) }, 'crew-facade-glue'); note(F, 'glue', rec(F).glue); })];
     }
     if (noMesh) continue; const glue = cellsOf(e.glue), emb = cellsOf(e.emb), left = [...glue].filter((k) => !emb.has(k)); if (left.length * CELL * CELL * S * S < 0.05) continue;
     const strips = meshStrips(F, lo, hi, e.mesh || [], left);
-    if (strips.length) return [say('Раскатывают сетку по клею', 'Rolling the mesh out on the glue', n), () => unroll(crews, down[n], strips, () => save(down[n], 'mesh', { mesh: [...(rec(F).mesh || []), ...strips] }, 'crew-facade-mesh'))];
-    return [say('Вдавливают сетку в клей', 'Pressing the mesh in', n), () => coat(crews, down[n], 'emb', left, () => save(down[n], 'emb', { emb: runsOf(new Set([...emb, ...left])) }, 'crew-facade-emb'))];
+    if (strips.length) return crews.rain('glue', true) || [say('Раскатывают сетку по клею', 'Rolling the mesh out on the glue', n), () => unroll(crews, down[n], strips, () => save(down[n], 'mesh', { mesh: [...(rec(F).mesh || []), ...strips] }, 'crew-facade-mesh'))];
+    return crews.rain('glue', true) || [say('Вдавливают сетку в клей', 'Pressing the mesh in', n), () => coat(crews, down[n], 'emb', left, () => save(down[n], 'emb', { emb: runsOf(new Set([...emb, ...left])) }, 'crew-facade-emb'))];
   }
   // 3 — the plaster: all of a side of the house in one go, storey after storey from the top (no cold joint at the slab), floated after it the same way
   for (const sd of [...new Set(down.map(side))]) for (const step of ['pl', 'fl']) for (let n = 0; n < down.length; n++) {
@@ -110,10 +110,10 @@ export function facadeWork(crews, r) {
     const on = new Set(Object.values(e.pl || {}).flatMap((s) => [...cellsOf(s)])), v = T.variant;
     if (step === 'pl') {
       const left = [...cellsOf(noMesh ? e.glue : e.emb)].filter((k) => !on.has(k)); if (left.length * CELL * CELL * S * S < 0.05) continue;
-      return [say('Наносят штукатурку', 'Putting the plaster on', n), () => { if (!recs.some((q) => Object.keys(q.pl || {}).length)) days(L('Прошло три дня: базовый слой высох', 'Three days later: the base coat is dry')); coat(crews, down[n], 'pl', left, () => { const q = rec(F); save(down[n], 'pl', { pl: { ...(q.pl || {}), [v]: runsOf(new Set([...cellsOf(q.pl?.[v]), ...left])) } }, 'crew-facade-plaster'); }, v); }];
+      return crews.rain('glue', down.some((q) => side(q) === sd && Object.keys(rec(q.F)?.pl || {}).length)) || [say('Наносят штукатурку', 'Putting the plaster on', n), () => { if (!recs.some((q) => Object.keys(q.pl || {}).length)) days(L('Прошло три дня: базовый слой высох', 'Three days later: the base coat is dry')); coat(crews, down[n], 'pl', left, () => { const q = rec(F); save(down[n], 'pl', { pl: { ...(q.pl || {}), [v]: runsOf(new Set([...cellsOf(q.pl?.[v]), ...left])) } }, 'crew-facade-plaster'); }, v); }];
     }
     const fl = new Set([...cellsOf(e.fl?.v), ...cellsOf(e.fl?.h)]), wet = [...on].filter((k) => !fl.has(k)); if (wet.length * CELL * CELL * S * S < 0.05) continue;
-    return [say('Затирают фактуру', 'Floating the texture', n), () => coat(crews, down[n], 'fl', wet, () => { const q = rec(F); save(down[n], 'fl', { fl: { v: runsOf(new Set([...cellsOf(q.fl?.v), ...wet])), h: q.fl?.h || [] } }, 'crew-facade-float'); })];
+    return crews.rain('glue', true) || [say('Затирают фактуру', 'Floating the texture', n), () => coat(crews, down[n], 'fl', wet, () => { const q = rec(F); save(down[n], 'fl', { fl: { v: runsOf(new Set([...cellsOf(q.fl?.v), ...wet])), h: q.fl?.h || [] } }, 'crew-facade-float'); })];
   }
   return null;
 }
