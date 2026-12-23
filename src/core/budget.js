@@ -50,7 +50,10 @@ export const PRICE = {
   column: { cage: 45, form: 35 },
   // the pool: the coating per m² per coat, the glass mosaic per m² (with its glue), a coping stone,
   // the embeds (2 skimmers, 3 inlets, 2 lights, the main drain), water per m³
-  pool: { coat: 6, mosaic: 48, stone: 28, embeds: 1250, water: 2, joists: 24 },
+  // (431, the owner: «почему бассейн стоит так же как домик» — the plot's things come down to the measure of the house's own prices)
+  pool: { coat: 2.5, mosaic: 14, stone: 8, embeds: 400, water: 2, joists: 6 },
+  // the fence: m² of each infill, a gate each;
+  fence: { fill: { slat: 20, picket: 15, louvre: 22, mesh: 13, chain: 5, prof: 10 }, gate: { swing: 700, swingArch: 850, slide: 1200, wicket: 250, wicketArch: 300, wicketIntercom: 500 } },
   haul: 18,          // m³ of soil taken off the plot by the dump truck
   // a garden path: a kerb 1000 × 200 × 80 set on concrete (per piece, the concrete with it), the
   // geotextile per m², the sand brushed into the joints per m² (the pavers: PAVERS[…].usd per m²)
@@ -261,7 +264,7 @@ export class Budget {
       if (d1.joint && !d0.joint) add(P.path.joint * A, 'Песок для швов');
     } else if (type === 'lawn' && a) {
       const d0 = b?.done || {}, d1 = a.done || {}, A = areaOf(a.poly) * M1 * M1;
-      if (d1.soil && !d0.soil) add(P.lawn.soil * A * 0.1, `Плодородный грунт · ${(A * 0.1).toFixed(1)} м³`);
+      // (its topsoil is paid for as it goes into the ground — _priceGround; here as well it was paid for twice, 431)
       if (d1.grass && !d0.grass) add((a.how === 'seed' ? P.lawn.seed : P.lawn.turf) * A, a.how === 'seed' ? `Семена газона · ${(A * 0.035).toFixed(1)} кг` : `Рулонный газон · ${A.toFixed(0)} м²`);
     } else if (type === 'fence' && a) {
       // the fence by the post: each post with its length of pipe, the concrete in each hole as it goes in,
@@ -274,9 +277,9 @@ export class Budget {
       const rl = (L) => (L || []).reduce((s, q) => s + (q.b - q.a) / 1000, 0), dr = rl(a.rails) - rl(b?.rails);
       if (dr > 0) add(4.5 * dr, `Прожилины · ${dr.toFixed(1)} м`);
       const nf = (a.filled || []).length - (b?.filled || []).length;
-      if (nf > 0) { const k = kindOf(a), A = nf * (a.step || 2500) / 1000 * (a.H || 1800) / 1000; add({ slat: 42, picket: 28, louvre: 46, mesh: 25, chain: 6, prof: 12 }[k] * A, `${{ slat: 'Доска ДПК', picket: 'Евроштакетник', louvre: 'Жалюзи', mesh: '3D-панели', chain: 'Сетка-рабица', prof: 'Профлист С20' }[k]} · ${A.toFixed(1)} м²`); }
+      if (nf > 0) { const k = kindOf(a), A = nf * (a.step || 2500) / 1000 * (a.H || 1800) / 1000; add(P.fence.fill[k] * A, `${{ slat: 'Доска ДПК', picket: 'Евроштакетник', louvre: 'Жалюзи', mesh: '3D-панели', chain: 'Сетка-рабица', prof: 'Профлист С20' }[k]} · ${A.toFixed(1)} м²`); }
       const nb = (b?.gates || []).length, na = (a.gates || []).length;
-      for (let i = nb; i < na; i++) { const T = GATES[a.gates[i].type]; if (T) add({ swing: 1400, swingArch: 1650, slide: 2600, wicket: 450, wicketArch: 540, wicketIntercom: 980 }[a.gates[i].type] || 800, T.name); }
+      for (let i = nb; i < na; i++) { const T = GATES[a.gates[i].type]; if (T) add(P.fence.gate[a.gates[i].type] || 400, T.name); }
     } else if (type === 'porch' && a) {
       const d0 = b?.done || {}, d1 = a.done || {}, B = porchBlocks(a), v = B.reduce((s, [a0, a1, x0, x1, top]) => s + (a1 - a0) * (x1 - x0) * (top + 150) / 1e9, 0), A = B.reduce((s, [a0, a1, x0, x1, top], k) => s + (a1 - a0) * ((x1 - x0) + (top - (k < B.length - 1 ? B[k + 1][4] : 0))) / 1e6, 0);
       if (d1.form && !d0.form) add(P.board * A * 0.8, 'Доски опалубки крыльца');

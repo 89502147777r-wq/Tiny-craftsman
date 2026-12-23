@@ -20,6 +20,7 @@ const page = await (await br.newContext({ viewport: { width: W, height: H }, dev
 page.setDefaultTimeout(600000);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+if (S.init) await page.addInitScript(S.init);   // (before the page: which save to open)
 await page.goto(`http://127.0.0.1:${port}/?dpr=1`, { timeout: 600000, waitUntil: 'load' });
 await page.waitForFunction(() => window.__tc?.ready, null, { timeout: 600000 });
 // (the game's panels out of the picture)

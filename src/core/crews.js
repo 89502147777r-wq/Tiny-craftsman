@@ -20,6 +20,7 @@ import { PALLETS } from './budget.js';
 import { projectOf, footOf, facadeOf } from './projects.js';
 import { siteOf, endsOf } from './jobs.js';
 import { GATE } from '../world/street.js';
+import { yardWork, yardLook, fencePlan, clearFence, optOf, gateOf, YARD_STEPS } from './crewYard.js';
 
 // The crews for hire (the owner, 2026-12-22: «игра из симуляции строителя превращается в симуляцию менеджера: инвестировал деньги,
 // а получил больше»; two levels of them; «работа идёт на глазах»): the concrete men (the foundation from the dig to the boards off), the
@@ -35,6 +36,8 @@ export const CREWS = {
   window: { name: ['Оконщики', 'Window fitters'], job: ['Окна и дверь по проекту', 'The windows and the door by the project'], rate: [56, 90], bad: ['foam'], pic: 'window' },
   facade: { name: ['Фасадчики', 'Facade crew'], job: ['Фасад под ключ: утеплитель, сетка в клею, штукатурка', 'The whole facade: the insulation, the mesh in its base coat, the plaster'], rate: [17, 27], bad: ['fmesh'], pic: 'facade' },
   fence: { name: ['Заборщики', 'Fencers'], job: ['Забор под ключ: столбы, бетон, заполнение, калитка', 'The whole fence: the posts, the concrete, the infill, the wicket'], rate: [24, 38], bad: ['thin', 'hinge'], pic: 'fence' },
+  pool: { name: ['Бассейнщики', 'Pool builders'], job: ['Бассейн под ключ: котлован, чаша, гидроизоляция, мозаика, вода, терраса', 'The whole pool: the pit, the bowl, the waterproofing, the mosaic, the water, the terrace'], rate: [68, 110], bad: ['coat'], pic: 'pool' },
+  garden: { name: ['Ландшафтники', 'Landscapers'], job: ['Дорожка к двери, стоянка, газон, деревья, светильники', 'The path to the door, the car\'s stand, the lawn, the trees, the lamps'], rate: [17, 27], bad: ['geo'], pic: 'garden' },
 };
 const RISK = 0.5;   // (a cheap crew: how often it makes a mistake)
 // (the owner, 2026-12-22: a good crew costs 50–70 % more than a cheap one)
@@ -58,12 +61,15 @@ export class Crews {
   get credit() { return this.app.levels?.def?.job ? this.app.levels.def.pay : 0; }
 
   // ---- what there is to do: { left (0…1), size (m², m³, …), unit, usd: [cheap, good], why (it can not begin) } ----
-  quote(kind) {
-    const C = CREWS[kind], w = this.work(kind); if (!w) return null;
+  quote(kind, opt) {
+    const C = CREWS[kind], w = this.work(kind, opt); if (!w) return null;
+    // (the plot's: a good crew's price is the work the buyer pays for — yardValue.js)
+    if (w.wage != null) return { ...w, usd: C.rate.map((r) => Math.max(60, Math.round(w.wage * r / C.rate[1] * w.left / 10) * 10)) };
     const usd = C.rate.map((r) => Math.max(r ? 60 : 0, Math.round(r * w.size * w.left / 10) * 10)); return { ...w, usd };
   }
-  work(kind) {
+  work(kind, opt) {
     const app = this.app, d = app.levels?.def, p = this.spec();
+    if (d && !d.job && ['fence', 'pool', 'garden'].includes(kind)) return yardWork(app, kind, opt);
     if (kind === 'fence') { if (d?.job !== 'fence') return null; const st = app.levels.st, k = st ? ['posts', 'conc', 'fill', 'wicket'].reduce((s, q) => s + (st[q]?.k || 0), 0) / 4 : 0; return { left: k > 0.99 ? 0 : 1 - k, size: d.q.len, unit: ['м', 'm'] }; }
     if (kind === 'concrete' && d?.job === 'blind') { const st = app.levels.st, k = st ? ['form', 'bed', 'top', 'strip'].reduce((s, q) => s + (st[q]?.k || 0), 0) / 4 : 0; return { left: 1 - k, size: (d.q.size[0] + d.q.size[1]) * 2 * 0.62, unit: ['м²', 'm²'] }; }
     // (the facade is measured off the walls themselves: a house built by hand with no project has one too)
@@ -79,20 +85,21 @@ export class Crews {
     if (kind === 'window') { const w = p.ops.filter((o) => o.key), have = this.missingWins(p); return { left: have.length / Math.max(1, w.length), size: w.length, unit: ['шт', 'pcs'], ...(this.pieces(p) && app.levels.st?.[d.job ? 'gate' : 'walls'] && (d.job || app.levels.st.walls.ok) ? {} : { why: 'walls' }) }; }
     return null;
   }
-  hire(kind, tier) {
-    const app = this.app, q = this.quote(kind); if (!q || q.why || !(q.left > 0.001) || this.rec) return false;
+  hire(kind, tier, opt) {
+    const app = this.app, q = this.quote(kind, opt); if (!q || q.why || !(q.left > 0.001) || this.rec) return false;
     const usd = q.usd[tier]; if (app.budget.money + this.credit < usd) { app.ui.toast(L('На бригаду не хватает денег', 'Not enough money for the crew')); return false; }
     if (app.journal.pending) app.journal.commit(app.clock);
     const C = CREWS[kind], rules = app.levels.def.rules, list = C.bad.filter((b) => !rules || !app.levels.def.job || rules.includes(b) || (b === 'compact' && 0)), bad = [];
     if (tier === 0 && list.length && Math.random() < RISK) bad.push(list[Math.floor(Math.random() * list.length)]);
     if (usd) app.objects.add({ type: 'wage', usd: -usd, crew: kind });
-    app.objects.add({ type: 'crew', kind, tier, bad, usd, t: app.clock });
-    app.sfx?.cash?.(); app.budget.refresh(); app.scheduleSave?.(); this.look(kind); this.bar(); this.touchT = -1e9;
+    app.objects.add({ type: 'crew', kind, tier, bad, usd, t: app.clock, ...(q.wage != null ? { opt: optOf(kind, opt) } : {}) });
+    app.sfx?.cash?.(); app.budget.refresh(); app.scheduleSave?.(); this.look(kind, opt); this.bar(); this.touchT = -1e9;
     return true;
   }
   // (the camera to where they work — once; the finger may turn it any way after)
-  look(kind) {
-    const app = this.app, p = this.spec(), d = app.levels.def, g = app.rig.goal; if (!p) { if (d.job === 'fence') return; g.target.set(0, 0.1, 0); g.dist = 20 * M; g.pitch = 0.5; return; }
+  look(kind, opt) {
+    const app = this.app, p = this.spec(), d = app.levels.def, g = app.rig.goal;
+    if (!d.job && ['fence', 'pool', 'garden'].includes(kind)) { const [x, z, far] = yardLook(app, kind, opt); g.target.set(x * M, 0.08, z * M); g.dist = far * M; g.pitch = 0.62; g.yaw = kind === 'pool' && z > 0 ? 0.35 : Math.PI - 0.5; app.poke?.(); return; } if (!p) { if (d.job === 'fence') return; g.target.set(0, 0.1, 0); g.dist = 20 * M; g.pitch = 0.5; return; }
     const up = ((p.storeys || 1) - 1) * 3 * (kind === 'roof' ? 1 : kind === 'window' ? 0.5 : 0); g.target.set(p.cx * M, ((kind === 'concrete' ? 0 : kind === 'roof' ? 2.6 : 1.2) + up) * M + 0.02, p.cz * M); g.dist = (kind === 'concrete' ? 20 : 23) * M * Math.max(1, p.a / 9, 0.85 + 0.17 * (p.storeys || 1)); g.pitch = kind === 'roof' ? 0.62 : 0.5; app.poke?.();
   }
   dismiss() { const r = this.rec; if (r) this.app.objects.remove(r.id); this.fast = false; this.bar(); this.app.scheduleSave?.(); this.app.levels.refresh(true); }
@@ -147,6 +154,8 @@ export class Crews {
     return null;
   }
   days(say = null) { const app = this.app; app.clock += 220; app.terrain.clock = app.clock; app.ui.toast(say || L('Прошло три дня: бетон окреп', 'Three days later: the concrete is strong')); }
+  // (d days gone by between two jobs: a concrete, a coat, a glue left to set — the realist 431)
+  wait(d, say) { const app = this.app; app.clock += 220 / 3 * d; app.terrain.clock = app.clock; app.ui.toast(say); }
   // the slab: the hose going to and fro ahead of a sloping front, the concrete level behind it (12 m³ in 14 s)
   pour(o) {
     const app = this.app, t = app.terrain, G = app.concreteGear, long = o.x1 - o.x0 >= o.z1 - o.z0, A0 = long ? o.x0 : o.z0, A1 = long ? o.x1 : o.z1, C0 = long ? o.z0 : o.x0, C1 = long ? o.z1 : o.x1, T = 250 * MM, slope = 1.3 * M, len = A1 - A0 + slope, cells = [];
@@ -431,24 +440,34 @@ export class Crews {
 
   // ---- a fence ---------------------------------------------------------------------------------------------------
   _fence(r) {
-    const app = this.app, d = app.levels.def, F = app.wallTool.fence, O = app.objects, s = app.settings; if (d?.job !== 'fence') return null; const f = O.all('fence')[0], [A, B] = endsOf(d);
+    const app = this.app, d = app.levels.def, F = app.wallTool.fence, O = app.objects, s = app.settings; if (d?.job && d.job !== 'fence') return null;
+    const own = !d.job, f = own ? O.all('fence').find((q) => q.pegs?.some((e) => !e.post && !e.pillar)) || O.all('fence').at(-1) : O.all('fence')[0], fill = own ? (f?.kind && (f.filled || []).length ? f.kind : optOf('fence', r.opt)) : d.q.fill;
+    if (own && !f) {
+      const c = clearFence(app); if (c) return c; const rec = fencePlan(app, fill), [A, B] = rec.pts, len = rec.pegs.at(-1).s; rec.g = +F._groundOf(rec.pts).toFixed(6); rec.col = F.col;
+      return [L('Натягивают шнур', 'Pulling the string'), () => new FitJob(app, { steps: [[1.6, (u) => { app.gardenView.setLiveFence({ ...rec, pts: [A, [A[0] + (B[0] - A[0]) * Math.max(0.05, u), A[1]]], pegs: rec.pegs.filter((q) => q.s <= len * u) }); app.sfx?.play?.('stake', { gap: 0.25, vol: 0.5 }); }]], cleanup: () => app.gardenView.setLiveFence(null), commit: () => app.journal.act('fence-line', {}, app.clock, () => { F.sel = O.add(rec).id; }) })];
+    }
+    const [A, B] = own ? [] : endsOf(d);
     if (!f) return [L('Натягивают шнур', 'Pulling the string'), () => {
       const pts = [A, B]; let pegs = pegsFor(pts, 2500); if (d.q.drive) { const k = pegs.findIndex((q) => { const x = pegXZ({ pts }, q.s)[0]; return x > (GATE - 1.6) * M && x < GATE * M; }); if (k > 0) pegs = pegs.map((q, i) => (i === k ? { ...q, s: q.s - 1000 } : q)); }
       const rec = { type: 'fence', v: 2, pts, g: +F._groundOf(pts).toFixed(6), step: 2500, H: 1800, kind: d.q.fill, col: F.col, pegs, rails: [], filled: [], gates: [], done: {} };
       new FitJob(app, { steps: [[1.6, (u) => { const E = [A[0] + (B[0] - A[0]) * Math.max(0.05, u), A[1] + (B[1] - A[1]) * u]; app.gardenView.setLiveFence({ ...rec, pts: [A, E], pegs: pegs.filter((q) => q.s <= d.q.len * 1000 * u) }); app.sfx?.play?.('stake', { gap: 0.25, vol: 0.5 }); }]], cleanup: () => app.gardenView.setLiveFence(null), commit: () => app.journal.act('fence-line', {}, app.clock, () => { F.sel = O.add(rec).id; }) });
     }];
-    const P = f.pegs, bays = bays2(f), narrow = bays.filter((b) => b.gate < 0 && !b.railed && b.L >= 800 && b.L <= 1500).sort((a, b) => Math.abs(a.L - 1000) - Math.abs(b.L - 1000))[0], hung = (k) => bays.find((b) => b.gate >= 0 && String(f.gates[b.gate].type).startsWith('wicket') === k), wicket = hung(true) || narrow, drive = d.q.drive ? hung(false) || bays.find((b) => b.L >= 3000 && b.L <= 4500) : null, ways = [wicket, drive].filter(Boolean), n = P.length;
+    const P = f.pegs, bays = bays2(f), narrow = bays.filter((b) => b.gate < 0 && !b.railed && b.L >= 800 && b.L <= 1500).sort((a, b) => Math.abs(a.L - 1000) - Math.abs(b.L - 1000))[0], hung = (k) => bays.find((b) => b.gate >= 0 && String(f.gates[b.gate].type).startsWith('wicket') === k), wicket = hung(true) || narrow, drive = own || d.q.drive ? hung(false) || bays.find((b) => b.L >= 3000 && b.L <= 4500) : null, ways = [wicket, drive].filter(Boolean), n = P.length;
     let i = P.findIndex((q) => !q.hole && !q.pillar); if (i >= 0) return [L(`Бурят ямы: ${i + 1} из ${n}`, `Boring the holes: ${i + 1} of ${n}`), () => F._drill(f, i), 2.2];
-    i = P.findIndex((q) => !q.post && !q.pillar); if (i >= 0) return [L(`Ставят столбы: ${i + 1} из ${n}`, `Setting the posts: ${i + 1} of ${n}`), () => { const k = s.postA, by = ways.some((b) => b.a.s === P[i].s || b.b.s === P[i].s); s.postA = r.bad.includes('thin') ? 40 : by && !r.bad.includes('hinge') ? 80 : 60; F._post(f, i); s.postA = k; }, 1.6];
+    i = P.findIndex((q) => !q.post && !q.pillar); if (i >= 0) return [L(`Ставят столбы: ${i + 1} из ${n}`, `Setting the posts: ${i + 1} of ${n}`), () => { const k = s.postA, kh = s.postH, by = ways.some((b) => b.a.s === P[i].s || b.b.s === P[i].s); s.postA = r.bad.includes('thin') ? 40 : by && !r.bad.includes('hinge') ? 80 : 60; if (own) s.postH = f.H || 1800; F._post(f, i); s.postA = k; s.postH = kh; }, 1.6];
     i = P.findIndex((q) => q.post && !(q.fill >= 1) && q.hole !== 'anchor'); if (i >= 0) return [L(`Бетонируют столбы: ${i + 1} из ${n}`, `Concreting the posts: ${i + 1} of ${n}`), () => { const key = 'F' + f.id, G = app.concreteGear, [x, z] = pegXZ(f, P[i].s), q = new V(x + 90 * MM, f.g + 60 * MM, z), off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('pump', 0); app.gardenView.setAnim(key, null); }; new FitJob(app, { steps: [[1.1, (u) => { app.gardenView.setAnim(key, { pour: { i, f: u } }); G.set('hose', q, 0); app.sfx?.engine?.('pump', 0.4); if (G.pump?.ready) G.pump.setStream(u < 0.95, () => q.y - 200 * MM * (1 - u), app.clock, 1 / 40, true); }]], onAbort: off, commit: () => { off(); app.journal.act('fence-conc', {}, app.clock, () => O.update(f.id, { pegs: O.get(f.id).pegs.map((e, k) => (k === i ? { ...e, fill: 1, pourT: +app.clock.toFixed(3) } : e)) })); } }); }];
     const need = bays.filter((b) => !ways.includes(b) && !b.railed); if (need.length) {
       // (a pipe over two bays where the next one is a plain bay too)
-      const b = need[0], nx = need[1], b1 = nx && Math.abs(nx.a.s - b.b.s) < 1 && nx.b.s - b.a.s <= 6000 ? nx : b, y = railRows(1800).find((v) => !(f.rails || []).some((o) => Math.abs(o.y - v) < 5 && o.a < b.b.s - 1 && o.b > b.a.s + 1)); if (y != null) return [L('Варят прожилины', 'Welding the rails'), () => F._weld(f, { a: b.a.s, b: b1.b.s, y, sec: 'r4020', side: 1 }), 3];
+      const b = need[0], nx = need[1], b1 = nx && Math.abs(nx.a.s - b.b.s) < 1 && nx.b.s - b.a.s <= 6000 ? nx : b, y = railRows(own ? b.a.post?.h || f.H || 1800 : 1800).find((v) => !(f.rails || []).some((o) => Math.abs(o.y - v) < 5 && o.a < b.b.s - 1 && o.b > b.a.s + 1)); if (y != null) return [L('Варят прожилины', 'Welding the rails'), () => { if (own && !(f.rails || []).length) this.wait(3, L('Прошло три дня: бетон у столбов схватился', 'Three days later: the concrete round the posts has set')); F._weld(f, { a: b.a.s, b: b1.b.s, y, sec: 'r4020', side: own ? -1 : 1 }); }, 3];   // (the infill to the street, the posts inside)
     }
-    if (bays.some((b) => b.railed && !b.filled && b.gate < 0)) return [L('Крепят заполнение', 'Fixing the infill'), () => { s.fenceKind = d.q.fill; F._fill(f); }, 1.3];
-    for (const [b, t] of [[wicket, 'wicket'], [drive, 'swing']]) if (b && b.gate < 0) return [t === 'wicket' ? L('Вешают калитку', 'Hanging the wicket') : L('Вешают ворота', 'Hanging the gate'), () => { s.gateType = t; F._gate(f, b.mid); }];
+    if (bays.some((b) => b.railed && !b.filled && b.gate < 0)) return [L('Крепят заполнение', 'Fixing the infill'), () => { const k = [s.fenceKind, s.fenceCol]; s.fenceKind = fill; if (own) s.fenceCol = f.col; F._fill(f); if (own) [s.fenceKind, s.fenceCol] = k; }, 1.3];
+    for (const [b, t] of [[wicket, 'wicket'], [drive, own ? gateOf(app) : 'swing']]) if (b && b.gate < 0) return [t === 'wicket' ? L('Вешают калитку', 'Hanging the wicket') : L('Вешают ворота', 'Hanging the gate'), () => { const w = s.gateSwing, hg = s.gateHinge; if (own && !(f.gates || []).length) this.wait(4, L('Прошла неделя: столбы держат ворота', 'A week since the pour: the posts will carry the gate')); if (own) s.gateSwing = 'back'; if (t === 'slide') s.gateHinge = wicket && wicket.mid < b.mid ? 'R' : 'L'; s.gateType = t; F._gate(f, b.mid); s.gateSwing = w; s.gateHinge = hg; }]   // (a sliding leaf goes away from the wicket);
     return null;
   }
+
+  // ---- the plot: a pool, the garden (crewYard.js) ----
+  _pool(r) { return YARD_STEPS.pool(this.app, this, r); }
+  _garden(r) { return YARD_STEPS.garden(this.app, this, r); }
 
   // ---- a blind area --------------------------------------------------------------------------------------------
   _blindArea(r, d) {

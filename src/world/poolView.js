@@ -668,21 +668,24 @@ export function buildDeck(r, sides = 4, base = 1) {
     q.computeVertexNormals(); list.push(q.index ? q.toNonIndexed() : q);
   };
   // the base under the boards: concrete pads on the ground every 600, joists 50 × 100 across them every 400
+  // (a pad's edge ≥ 50 in from the fascia: flush with it they showed through as grey teeth — the realist 431)
+  const evenly = (a, b, step) => { const n = Math.max(1, Math.ceil((b - a - 300) / step)); return Array.from({ length: n + 1 }, (_, i) => a + 150 + (b - a - 300) * i / n); };
   if (D.base === 'joists') {
     const pads = [], joists = [], jt = top - 25, jb = jt - 100, list = [];
-    ring.forEach(([s0, t0, s1, t1]) => { for (let s = s0 + 200; s <= s1 - 100; s += 400) list.push([s, t0, t1]); });
+    ring.forEach(([s0, t0, s1, t1]) => { for (const s of evenly(s0, s1, 400)) list.push([s, t0, t1]); });
     // (base < 1: the job going on — joist after joist on its pads, the last one coming down)
     const nJ = list.length * Math.min(1, base), full = Math.floor(nJ);
     list.forEach(([s, t0, t1], k) => {
       if (k > full || (k === full && nJ - full < 1e-3)) return;
       const drop = k === full ? (1 - (nJ - full)) * 120 : 0;
       box(joists, s - 25, t0 + 20, s + 25, t1 - 20, jb + drop, jt + drop);
-      for (let t = t0 + 200; t <= t1 - 100; t += 600) box(pads, s - 100, t - 100, s + 100, t + 100, gy - 50, jb);
+      for (const t of evenly(t0, t1, 600)) box(pads, s - 100, t - 100, s + 100, t + 100, gy - 50, jb);
     });
     if (pads.length) { const m = new THREE.Mesh(mergeGeometries(pads), new THREE.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.9 })); m.castShadow = m.receiveShadow = true; g.add(m); }
     if (joists.length) { const m = new THREE.Mesh(mergeGeometries(joists), new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.8 })); m.castShadow = m.receiveShadow = true; g.add(m); }
   }
   // the covering
+  const grain = (a, b) => (D.across ? [b, a] : [a, b]);   // (some pictures have their grain up the picture)
   const cov = [], [TL, TW] = D.tile, joint = D.base === 'joists' ? 6 : 3, th = D.base === 'joists' ? 25 : 20, photo = 1600, pieces = [];
   ring.forEach(([s0, t0, s1, t1]) => {
     // (laid from the pool outwards, row by row: the near rows first)
@@ -702,18 +705,24 @@ export function buildDeck(r, sides = 4, base = 1) {
   pieces.forEach(([a, t, b, tb, ou, ov], k) => {
     if (k > fullP || (k === fullP && nP - fullP < 1e-3)) return;
     const drop = k === fullP ? (1 - (nP - fullP)) * 90 : 0;
-    box(cov, a, t, b, tb, top - th + drop, top + drop, (ss, tt, y, up) => (up ? [(ss + ou) / photo, (tt + ov) / photo] : [(ss + tt + ou) / photo, (y + ov) / photo]));
+    box(cov, a, t, b, tb, top - th + drop, top + drop, (ss, tt, y, up) => grain(...(up ? [(ss + ou) / photo, (tt + ov) / photo] : [(ss + tt + ou) / photo, (y + ov) / photo])));
   });
+  // (a walk of the same boards to a door, a step down to the ground: B.ext — [s0, t0, s1, t1, the top over the ground])
+  if (D.base === 'joists' && sides >= 4) for (const [s0, t0, s1, t1, h] of B.ext || []) {
+    const n = Math.max(1, Math.round((t1 - t0 + 6) / (TW + joint))), w = (t1 - t0 + joint) / n, y = gy + h;
+    for (let i = 0; i < n; i++) { const ou = rnd() * photo, ov = rnd() * photo; box(cov, s0, t0 + i * w, s1, t0 + (i + 1) * w - joint, y - th, y, (ss, tt) => grain((ss + ou) / photo, (tt + ov) / photo)); }
+    for (const [a, b, c, d] of [[s0, t0, s1, t0 + 18], [s0, t1 - 18, s1, t1], [s0, t0, s0 + 18, t1], [s1 - 18, t0, s1, t1]]) box(cov, a, b, c, d, gy, y - th, (ss, tt, yy) => grain((ss + tt) / photo, yy / photo));
+  }
   if (cov.length) {
     const map = tex(D.tex, 'col.jpg', true), nor = D.tex.startsWith('deck/') ? tex(D.tex, 'nor.jpg', false) : null;
-    const m = new THREE.MeshStandardMaterial({ map, normalMap: nor, color: D.tint ?? 0xffffff, roughness: D.base === 'joists' ? 0.72 : 0.55 });
+    const m = new THREE.MeshStandardMaterial({ map, normalMap: nor, color: D.tint ?? 0xffffff, roughness: D.base === 'joists' ? 0.8 : 0.55 });
     // (a deck on joists: its outer edge closed with a fascia board of the same, down to the ground)
     if (D.base === 'joists' && sides >= 4) {
       const R = ring, sMin = R[0][0], sMax = R[0][2], tMin = R[0][1], tMax = R[1][3], ft = 18;
-      box(cov, sMin, tMin, sMax, tMin + ft, gy, top - th, (ss, tt, y) => [ss / photo, y / photo]);
-      box(cov, sMin, tMax - ft, sMax, tMax, gy, top - th, (ss, tt, y) => [ss / photo, y / photo]);
-      box(cov, sMin, tMin, sMin + ft, tMax, gy, top - th, (ss, tt, y) => [tt / photo, y / photo]);
-      box(cov, sMax - ft, tMin, sMax, tMax, gy, top - th, (ss, tt, y) => [tt / photo, y / photo]);
+      box(cov, sMin, tMin, sMax, tMin + ft, gy, top - th, (ss, tt, y) => grain(ss / photo, y / photo));
+      box(cov, sMin, tMax - ft, sMax, tMax, gy, top - th, (ss, tt, y) => grain(ss / photo, y / photo));
+      box(cov, sMin, tMin, sMin + ft, tMax, gy, top - th, (ss, tt, y) => grain(tt / photo, y / photo));
+      box(cov, sMax - ft, tMin, sMax, tMax, gy, top - th, (ss, tt, y) => grain(tt / photo, y / photo));
     }
     const mesh = new THREE.Mesh(mergeGeometries(cov), m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
     // (under the tiles: the grey of the glue and the grout in the joints)

@@ -154,25 +154,26 @@ export class LawnWork {
   }
 
   // the rake drawn along the lanes over the cells: the soil level at y (the heaps down, the pits filled)
-  _rakeSteps(r, c, cells, y, box) {
+  _rakeSteps(r, c, cells, y, box, k = 1) {
     const app = this.app, t = app.terrain;
     const a0 = c.a0, a1 = c.a1, b0 = c.b0, b1 = c.b1, lanes = Math.max(2, Math.ceil((b1 - b0) / MM(900)));
     const rk = app.rake, vis = rk.root.visible, pos0 = rk.target.pos.clone(), dir0 = rk.target.dir.clone(), lift0 = rk.target.lift;
     const back = () => { rk.setPose({ pos: pos0, dir: dir0, lift: lift0 }, true); rk.root.visible = vis; };
     const steps = [];
     // 2 · the rake along the lanes: the soil drawn level (the heaps down, the pits and the ditch filled)
-    const u = r.u || [1, 0], dur = Math.max(3, Math.min(14, lanes * (a1 - a0) / MM(1000) * 0.35));
+    // (each lane its own cells and its own box: only the strip under the rake is drawn anew — a lawn before a whole house was 0,2 s a frame)
+    const lane = Array.from({ length: lanes }, () => []), bw = (b1 - b0) / lanes || 1; for (const q of cells) { const f = (q.b - b0) / bw, k = Math.floor(f); for (const i of new Set([k, Math.floor(f - MM(50) / bw), Math.floor(f + MM(50) / bw)])) lane[Math.max(0, Math.min(lanes - 1, i))].push(q); }
+    const lbox = lane.map((c2) => (c2.length ? cellsBox(t, c2) : null)); let doneL = 0;
+    const flat = (q) => { const h = t.hAt(q.i); if (h < y - 1e-7) t._push(q.i, y - h, M_BLACK); else if (h > y + 1e-7) t._pop(q.i, h - y); };
+    const u = r.u || [1, 0], dur = k * Math.max(3, Math.min(14, lanes * (a1 - a0) / MM(1000) * 0.35));
     steps.push([0, () => { rk.root.visible = true; app.sfx?.scrapeStart?.('rake_loop'); app.sfx?.scrapeLevel?.(0.6); }]);
     steps.push([dur, (q) => {
       const L = Math.min(lanes - 1, Math.floor(q * lanes)), f = q * lanes - L, back2 = L % 2, a = back2 ? a1 - (a1 - a0) * f : a0 + (a1 - a0) * f, bl0 = b0 + (b1 - b0) * L / lanes, bl1 = b0 + (b1 - b0) * (L + 1) / lanes, sw = Math.sin(q * 160), b = (bl0 + bl1) / 2 + sw * (bl1 - bl0) * 0.3;
       const [x, z] = frameW(r, a, b);
       rk.setPose({ pos: new THREE.Vector3(x, Math.max(t.heightAt(x, z), y) + MM(10), z), dir: new THREE.Vector2(back2 ? u[0] : -u[0], back2 ? u[1] : -u[1]), lift: 0.4 + 0.2 * Math.abs(sw) }, q === 0);
-      for (const qq of cells) {
-        if (qq.b < bl0 - MM(50) || qq.b > bl1 + MM(50) || (back2 ? qq.a < a : qq.a > a)) continue;
-        const h = t.hAt(qq.i);
-        if (h < y - 1e-7) t._push(qq.i, y - h, M_BLACK); else if (h > y + 1e-7) t._pop(qq.i, h - y);
-      }
-      t._touch(...box);
+      // (the lanes gone over since the last frame — whole; the one it is in — as far as the rake is)
+      for (; doneL < L; doneL++) if (lbox[doneL]) { for (const qq of lane[doneL]) flat(qq); t._touch(...lbox[doneL]); }
+      if (lbox[L]) { for (const qq of lane[L]) if (!(back2 ? qq.a < a : qq.a > a)) flat(qq); t._touch(...lbox[L]); }
       if (Math.random() < 0.12) app.sfx?.scrapeLevel?.(0.25);
     }]);
     steps.push([0.05, () => { for (const q of cells) { const h = t.hAt(q.i); if (h < y) t._push(q.i, y - h, M_BLACK); else if (h > y) t._pop(q.i, h - y); } t._touch(...box); back(); app.sfx?.scrapeStop?.(); }]);
@@ -184,7 +185,7 @@ export class LawnWork {
     const app = this.app, t = app.terrain, c = cellsOf(app, r);
     if (!c.length) { this.toast('Внутри разметки нет свободной земли'); return; }
     const cells = groundCells(t, r, c), hs = cells.map((q) => t.hAt(q.i));
-    const lo = Math.min(...hs), hi = Math.max(...hs);
+    const [lo, hi] = ends(hs);
     if (hi - lo < MM(60)) { then(); return; }
     const y = hs.reduce((a, b) => a + b, 0) / hs.length, box = cellsBox(t, c), { steps, back } = this._rakeSteps(r, c, cells, y, box);
     app.journal.begin('lawn-rake', {}, app.clock);
@@ -200,25 +201,30 @@ export class LawnWork {
   _soil(r) {
     const app = this.app, t = app.terrain, c = cellsOf(app, r), A = c.length * (LAWN.cell / 1000) ** 2;
     if (!c.length) { this.toast('Внутри разметки нет свободной земли'); return; }
-    const y = r.g + MM(LAWN.soil), nH = Math.max(2, Math.min(9, Math.round(A / 6)));
+    // (r.strip — mm of the ground taken off first: the turf comes 10 … 30 mm under the kerbs' tops, the soil does not wash onto the path — the realist 431)
+    const g0 = r.g - MM(r.strip || 0), y = g0 + MM(LAWN.soil), nH = Math.max(2, Math.min(9, Math.round(A / 6)));
     // the heaps: spread over the area (the cells' middles of nH parts)
-    const heaps = [];
-    for (let k = 0; k < nH; k++) { const q = c[Math.floor((k + 0.5) / nH * c.length)]; heaps.push({ x: q.x, z: q.z, R: MM(700 + Math.random() * 300), h: MM(350 + Math.random() * 120), p: 0 }); }
+    const heaps = [], edge = (q) => r.poly.reduce((m, [ax, az], i) => { const [bx, bz] = r.poly[(i + 1) % r.poly.length], dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.z - az) * dz) / (dx * dx + dz * dz || 1e-12))); return Math.min(m, Math.hypot(ax + dx * u - q.x, az + dz * u - q.z)); }, Infinity);   // (a heap keeps clear of the lawn's edge)
+    for (let k = 0; k < nH; k++) { let q = c[Math.floor((k + 0.5) / nH * c.length)], d = edge(q), R = MM(700 + Math.random() * 300); for (let i = 0; i < 40 && d < R + MM(200); i++) { const n = c[Math.floor(Math.random() * c.length)], e = edge(n); if (e > d && Math.hypot(n.x - q.x, n.z - q.z) < MM(2500)) { q = n; d = e; } } R = Math.max(MM(300), Math.min(R, d - MM(200))); heaps.push({ x: q.x, z: q.z, R, h: Math.min(MM(350 + Math.random() * 120), R * 0.5), p: 0 }); }
     const cells = groundCells(t, r, c), box = cellsBox(t, c);
     const { steps: rake, back } = this._rakeSteps(r, c, cells, y, box);
     app.journal.begin('lawn-soil', {}, app.clock);
-    const steps = [];
+    const steps = [], mask = new Set(cells.map((q) => q.i)), m = Math.ceil(MM(500) / t.cell), ob = [Math.max(0, box[0] - m), Math.max(0, box[1] - m), Math.min(t.rx, box[2] + m), Math.min(t.rz, box[3] + m)], round = []; for (let iz = ob[1]; iz <= ob[3]; iz++) for (let ix = ob[0]; ix <= ob[2]; ix++) { const i = iz * t.nx + ix; if (!mask.has(i)) round.push([i, t.hAt(i)]); }
+    if (r.strip) { const x0 = t.toWorldX(box[0]), x1 = t.toWorldX(box[2]), z0 = t.toWorldZ(box[1]), z1 = t.toWorldZ(box[3]), on = (x, z) => { const i = t.index(x, z); return mask.has(i) && t.hAt(i) > g0; }; let k = 0; steps.push([Math.min(5, 1.5 + A / 30), (u) => { const n = Math.floor(u * 24); for (; k < n; k++) t.levelTo(on, g0, [x0 + (x1 - x0) * k / 24, z0, x0 + (x1 - x0) * (k + 1) / 24, z1]); if (Math.random() < 0.15) app.sfx?.play?.('shovel_dig'); }]); }
     // 1 · the heaps tipped one after another
     for (const H of heaps) steps.push([0.6, (u) => {
       const want = Math.min(1, u * 1.1);
       if (want <= H.p) return;
       H.p = want;
-      for (const q of cells) { const d = Math.hypot(q.x - H.x, q.z - H.z); if (d >= H.R) continue; const top = r.g + H.h * want * (1 - (d / H.R) ** 2); const h = t.hAt(q.i); if (h < top) t._push(q.i, top - h, M_BLACK); }
-      t._touch(...box);
+      H.near ||= cells.filter((q) => Math.hypot(q.x - H.x, q.z - H.z) < H.R); H.box ||= cellsBox(t, H.near);
+      for (const q of H.near) { const d = Math.hypot(q.x - H.x, q.z - H.z); const top = g0 + H.h * want * (1 - (d / H.R) ** 2); const h = t.hAt(q.i); if (h < top) t._push(q.i, top - h, M_BLACK); }
+      if (H.near.length) t._touch(...H.box);
       if (Math.random() < 0.7) app.particles?.emit(new THREE.Vector3(H.x, r.g + H.h + MM(300), H.z), new THREE.Vector3((Math.random() - 0.5) * 0.1, -0.2, (Math.random() - 0.5) * 0.1), 0, MM(30), 0, 0, M_BLACK);   // (no clods left lying: raked away)
       if (Math.random() < 0.2) app.sfx?.pour?.(0.35, 'soil_pour');
     }]);
     steps.push(...rake);
+    // (what slid off the heaps over the edge: gathered up)
+    steps.push([0.1, (u) => { if (u < 1) return; for (const [i, h] of round) if (t.topMat(i) === M_BLACK && t.hAt(i) > h + 1e-6) t._pop(i, t.hAt(i) - h); t._touch(...ob); }]);
     new FitJob(app, {
       steps, parts: [],
       onAbort: () => { app.journal.cancel(); back(); },
@@ -269,9 +275,11 @@ function rectOf(a, b) {
   if (Math.abs(b[0] - a[0]) < MM(300) || Math.abs(b[1] - a[1]) < MM(300)) return null;
   return [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]].map(([x, z]) => [+x.toFixed(5), +z.toFixed(5)]);
 }
+// (a loop, not Math.min(...): a lawn before a whole house has more cells than a call takes arguments)
+function ends(a) { let lo = Infinity, hi = -Infinity; for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; } return [lo, hi]; }
 function cellsBox(t, c) {
-  const xs = c.map((q) => q.x), zs = c.map((q) => q.z);
-  return [Math.max(0, Math.floor(t.toCellX(Math.min(...xs))) - 1), Math.max(0, Math.floor(t.toCellZ(Math.min(...zs))) - 1), Math.min(t.rx, Math.ceil(t.toCellX(Math.max(...xs))) + 1), Math.min(t.rz, Math.ceil(t.toCellZ(Math.max(...zs))) + 1)];
+  const [x0, x1] = ends(c.map((q) => q.x)), [z0, z1] = ends(c.map((q) => q.z));
+  return [Math.max(0, Math.floor(t.toCellX(x0)) - 1), Math.max(0, Math.floor(t.toCellZ(z0)) - 1), Math.min(t.rx, Math.ceil(t.toCellX(x1)) + 1), Math.min(t.rz, Math.ceil(t.toCellZ(z1)) + 1)];
 }
 
 // the sprinkler: the model (a spinner on wheels, Poly Haven), its jets of drops

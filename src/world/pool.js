@@ -46,16 +46,16 @@ export const POOL_LAYERS = [
 // boards 140 × 25 with a 6 mm gap) | 'slab' (crushed stone, a concrete slab, tiles on glue), tile
 // (mm, along × across), tex folder, tint, usd per m² }
 export const DECKS = {
-  'wpc:teak': { name: 'ДПК · тик', base: 'joists', tex: 'deck/teak', tile: [4000, 140], usd: 62, tint: 0xd9c7b6 },
-  'wpc:walnut': { name: 'ДПК · орех', base: 'joists', tex: 'deck/walnut', tile: [4000, 140], usd: 62 },
-  'wpc:wenge': { name: 'ДПК · венге', base: 'joists', tex: 'deck/wenge', tile: [4000, 140], usd: 62 },
-  'wpc:grey': { name: 'ДПК · серый', base: 'joists', tex: 'deck/grey', tile: [4000, 140], usd: 62, tint: 0xd8d8d8 },
-  'wpc:graphite': { name: 'ДПК · графит', base: 'joists', tex: 'deck/graphite', tile: [4000, 140], usd: 62, tint: 0xb8b8b8 },
-  'thermo:ash': { name: 'Термоясень', base: 'joists', tex: 'deck/thermo', tile: [3000, 120], usd: 74 },
-  'porc:oak': { name: 'Керамогранит 20 мм · под дуб', base: 'slab', tex: 'deck/oakporc', tile: [1200, 200], usd: 58 },
-  'porc:concrete': { name: 'Керамогранит 20 мм · бетон', base: 'slab', tex: 'facade/porc_concrete', tile: [600, 600], usd: 55 },
-  'porc:anthracite': { name: 'Керамогранит 20 мм · антрацит', base: 'slab', tex: 'facade/porc_anthracite', tile: [600, 600], usd: 55 },
-  'trav': { name: 'Травертин', base: 'slab', tex: 'travertine', tile: [600, 400], usd: 82 },
+  'wpc:teak': { name: 'ДПК · тик', base: 'joists', tex: 'deck/teak', across: true, tile: [4000, 140], usd: 18, tint: 0xcce6ff },
+  'wpc:walnut': { name: 'ДПК · орех', base: 'joists', tex: 'deck/walnut', tile: [4000, 140], usd: 18 },
+  'wpc:wenge': { name: 'ДПК · венге', base: 'joists', tex: 'deck/wenge', tile: [4000, 140], usd: 18 },
+  'wpc:grey': { name: 'ДПК · серый', base: 'joists', tex: 'deck/grey', tile: [4000, 140], usd: 18, tint: 0xd8d8d8 },
+  'wpc:graphite': { name: 'ДПК · графит', base: 'joists', tex: 'deck/graphite', tile: [4000, 140], usd: 18, tint: 0xb8b8b8 },
+  'thermo:ash': { name: 'Термоясень', base: 'joists', tex: 'deck/thermo', across: true, tile: [3000, 120], usd: 24 },
+  'porc:oak': { name: 'Керамогранит 20 мм · под дуб', base: 'slab', tex: 'deck/oakporc', tile: [1200, 200], usd: 18 },
+  'porc:concrete': { name: 'Керамогранит 20 мм · бетон', base: 'slab', tex: 'facade/porc_concrete', tile: [600, 600], usd: 17 },
+  'porc:anthracite': { name: 'Керамогранит 20 мм · антрацит', base: 'slab', tex: 'facade/porc_anthracite', tile: [600, 600], usd: 17 },
+  'trav': { name: 'Травертин', base: 'slab', tex: 'travertine', tile: [600, 400], usd: 28 },
 };
 export const DECK_WIDTHS = [1000, 1500, 2000, 3000];
 // the deck's plan: four rects in the pool's frame (s, t; mm) — the long sides full length with the

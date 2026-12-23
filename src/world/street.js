@@ -59,6 +59,7 @@ const inYard = (x, z, m = 0, fence = false) => YARDS.some(([a, b, c, d, f]) => (
 // fences: [x0, z0, x1, z1]; cut where another one meets it
 const FB = HZ + 0.4, FX = HX + 0.35;
 const LINES = [
+  [-FX, -HZ + 1.2, -HX + 0.09, -HZ + 1.2], [HX - 0.09, -HZ + 1.2, FX, -HZ + 1.2],   // (their returns to the ends of a fence along the street: no gap to walk through)
   [-FX, -HZ + 0.2, -FX, FB], [FX, -HZ + 0.2, FX, FB], [-FX, FB, FX, FB],
   [-45, -8, -45, FB], [-68, FB, -FX, FB], [-68, -8, -68, FB], [41, -8, 41, FB], [FX, FB, 65.5, FB],
   [-48, FB, -48, 36], [-20, FB, -20, 36], [10, FB, 10, 36], [38, FB, 38, 36], [62, FB, 62, 36],

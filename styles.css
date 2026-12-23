@@ -553,6 +553,10 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .lv-card.crew img { aspect-ratio: 4 / 3; }
 .lv-purse { margin: 14px 2px 0; }
 .lv-note2 { color: var(--accent); }
+.lv-opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 2px; }
+.lv-opts button { flex: 1 1 auto; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 14px; }
+.lv-opts button.on { border-color: var(--accent); color: var(--accent); }
+.lv-main:disabled { opacity: .45; }
 .lv-go.hire { background: var(--accent); color: var(--accent-ink); }
 .pr-svg { display: block; width: 100% !important; height: auto !important; }
 .pr-svg * { stroke: none; } .pr-svg .wl { fill: #e6e4de; } .pr-svg .rf { fill: #8c3a38; } .pr-svg .gl { fill: #6fa9c9; } .pr-svg .dr { fill: #3a3431; } .pr-svg .sl { fill: #b9b5ab; } .pr-svg .stp { fill: #b98d4f; } .pr-svg .vd { fill: #4a443c; } .pr-svg .ln { stroke: #e6e4de; stroke-width: 1; } .pr-svg .gr { fill: #6d675d; }
