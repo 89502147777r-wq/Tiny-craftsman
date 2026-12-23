@@ -3,10 +3,11 @@
 Название: «How a Nine-Story House Becomes a Basement» (Как девятиэтажный дом становится подвалом). «What if» — только первая фраза, не название.
 Ход: скопировал этаж → скопировалась и дверь → вставил крыльца → все на одной стороне, крен → выпрямил мышкой, как картинку → упал обратно, трещины →
 вставил стены поверх → тяжелее, первый этаж под землёй → вставил этаж сверху → тонет дальше → отмены нет → фундамент на один этаж → переделал руками →
-заказывали один этаж (чертёж с одноэтажным домом стоит на стройке с первой секунды, голос о нём молчит).
+наконец открыл проект: там один этаж.
+Хозяин 2026-12-23: в начале акцент — строит не по проекту, поэтому и не увидел, какой нужен фундамент. Про один этаж голос до последней фразы молчит.
 
 - What if a programmer had to build a house?
-- One block. Two blocks. Three... So boring! At work, he'd just copy and paste. So he does.
+- He skips the plans, of course. One block. Two blocks. So boring! At work, he'd just copy and paste. So he does.
 - Nine floors before lunch!
 - But he copied the front door, too. Now there's one on every floor. He finds out on the sixth.
 - Easy! He copies the concrete porch and pastes it under every door. Perfect!
@@ -17,10 +18,10 @@
 - But now the house is even heavier. And the first floor sinks into the ground.
 - So he pastes another floor on top. It sinks again. Paste. Sink. Paste. Sink. Now he has a four-story basement.
 - Undo! Undo! Undo! But real life has no undo.
-- He copied everything except the foundation. It was made for one floor. That's like high heels on a wet lawn.
+- The foundation! It was on page one of the plans. And it's far too small for nine floors. That's like high heels on a wet lawn.
 - That's why tall buildings stand on a wide, thick slab. It spreads the weight out.
 - So he starts over. By hand. Block by block.
 - Congratulations! Nine perfect floors.
-- Too bad the plans said one.
+- Then he finally opens the plans. One floor.
 
 Допущения: копирование клавиатурой и уход на четыре этажа за минуту — мультяшное преувеличение; причины (узкий фундамент, вес с одной стороны, лишний вес) — настоящие.
