@@ -1423,7 +1423,8 @@ function board(geo, F, rects, off0, off1, tile, o = [0, 0], met = null) {
   const u = [F.ux, 0, F.uz];
   for (const q of rects) {
     const hid = met ? [0, 1, 2, 3].map((i) => along(met, q, i)) : [], g = MM(3);
-    if (hid.some(Boolean)) sheet(geo, F, [[q[0] - (hid[0] ? g : 0), q[1] - (hid[1] ? g : 0), q[2] + (hid[2] ? g : 0), q[3] + (hid[3] ? g : 0)]], off1 - MM(2), tile, o);
+    const l0 = hid[0] || (met && F.cn0 && Math.abs(q[0] - F.a0) < MM(1)), l1 = hid[2] || (met && F.cn1 && Math.abs(q[2] - F.a1) < MM(1));   // (a corner: into the next wall's board)
+    if (l0 || l1 || hid[1] || hid[3]) sheet(geo, F, [[q[0] - (l0 ? g : 0), q[1] - (hid[1] ? g : 0), q[2] + (l1 ? g : 0), q[3] + (hid[3] ? g : 0)]], off1 - MM(2), tile, o);
   for (const r of slant(F, q)) {
     // [a0, a1, y0, top at a0, top at a1]: the bottom, the top (along a slope), the ends
     // (the cut: the same grain as the face, at its scale — along a by the face's tile, across by the depth; not one tile's strip stretched
@@ -1504,8 +1505,11 @@ function flashing(group, F, runs = F.flash, sec0 = null) {
 // that reaches a cell of the region's edge on to it: no coat in the air past an open corner, none missing at an edge, 2026-12-13)
 export function cellsCut(F, set, off) {
   if (F.bareOf && F.region) return F.region.length ? regionCut(F, set, off) : [];   // (no masonry of its own: no coat — not in the air over its rectangle)
-  const e = ext(F, off), C = CELL * 1.01, out = [];
+  const e = ext(F, off), C = CELL * 1.01; let out = [];
   for (let r of cellRects(set)) { r = [r[0] - e[0] < C ? Math.min(r[0], e[0]) : r[0], r[1] - e[1] < C ? Math.min(r[1], e[1]) : r[1], e[2] - r[2] < C ? Math.max(r[2], e[2]) : r[2], e[3] - r[3] < C ? Math.max(r[3], e[3]) : r[3]]; out.push(...cutPiece(F, r, off)); }
+  // (a recess's ceiling runs in over the cheeks' boards: there its edge lies in the plane of the wall's end — a dark line on the finished end, as long
+  // as the boards are thick; 25 back from it, hidden — 434)
+  if (F.ceil) { const b = e[3] - MM(25), a0 = F.a0 + OFF.fin, a1 = F.a1 - OFF.fin; out = out.flatMap((q) => (q[3] <= b ? [q] : [[q[0], q[1], q[2], b], [Math.max(q[0], a0), b, Math.min(q[2], a1), q[3]]].filter((v) => v[2] - v[0] > 1e-7 && v[3] - v[1] > 1e-7))); }
   return out;
 }
 // a coat's pieces drawn, each at its plane's depth (.d: a course set back or a slab's edge standing out on a bare wall)
@@ -1592,7 +1596,7 @@ export function epsDowels(F, s) {
   const nearHole = (a, y, r) => F.holes.some((hh) => a > hh[0] - r && a < hh[2] + r && y > hh[1] - r && y < hh[3] + r);
   const ok = (a, y) => a >= lo - 1e-9 && a <= hi + 1e-9 && y >= F.y0 + m - 1e-9 && (F.topAt ? y <= F.topAt(a) - m : y <= F.y1 - m + 1e-9);   // (a gable: up to its slopes, not to the beam under it — no dowel was seen over that, 426)
   for (const q of P) {
-    const w = q[2] - q[0], h = q[3] - q[1], my = (q[1] + q[3]) / 2, cx = (q[0] + q[2]) / 2, corner = F.ceil || (F.cn0 && cx <= F.a0 + M1) || (F.cn1 && cx >= F.a1 - M1);   // (a ceiling: as by a corner, ≥ 6 a m² — the realist)
+    const w = q[2] - q[0], h = q[3] - q[1], my = (q[1] + q[3]) / 2, cx = (q[0] + q[2]) / 2, corner = F.ceil || F.topAt || (F.cn0 && cx <= F.a0 + M1) || (F.cn1 && cx >= F.a1 - M1);   // (a ceiling: as by a corner, ≥ 6 a m² — the realist)
     // (by a corner up to three across the middle: as many as keep it to 12 a m² with the joints' plates — 434)
     const nm = Math.max(1, Math.min(3, Math.floor(12.05 * w * h / MM(1000) ** 2 + 1e-6) - (h < MM(400) ? 1 : 2)));
     const mid = corner && w >= MM(600) ? Array.from({ length: nm }, (_, n) => [q[0] + w * (2 * n + 1) / (2 * nm), my]) : w < MM(600) && h > MM(550) ? [[cx, q[1] + h / 4], [cx, q[3] - h / 4]] : [[cx, my]];   // (a board on end on a wall's end: two on its axis, not one — 434)
@@ -1901,7 +1905,7 @@ export function buildFacade(F, rec, live, recG = null) {
     group.add(gr.mesh(m));
   }
   // (a frame's top face with nothing on its slab yet: the coat turned over the insulation's top and 50 onto the slab — the realist)
-  if (F.capTop) {
+  if (F.capTop && !F.flash?.length) {   // (a flashing over it: that closes the top — the coat's turn stood out through it, 434)
     const v = Object.entries(pl).find(([, set]) => set.size);
     if (v) { const [tex, col] = v[0].split(':'), e = ext(F, OFF.fin), gc = new Geo(), tile = MM(500); capBox(gc, F, e[0], e[2], -MM(50), OFF.fin, F.y1, F.y1 + MM(4), tile); group.add(gc.mesh(mat('cap' + v[0], () => { const m = stdMat(plasterTex(tex, col), {}, 3); m.normalScale = new THREE.Vector2(0.3, 0.3); return m; }))); }   // (from above: the float's grooves 15–30 darker, not black — the relief softer) }
   }
