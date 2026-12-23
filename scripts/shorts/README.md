@@ -9,3 +9,8 @@
 Голос (тембр хозяина) в репозиторий не класть.
 
 Хозяину — лёгкий файл (у него слабый интернет, 2026-12-23): собирать из кадров `-preset slow -crf 26 -maxrate 4M -bufsize 8M`, звук aac 128k (71 с = 37 МБ вместо 74); совсем слабая связь — `-crf 29 -maxrate 3M -bufsize 6M` (27 МБ). Публикует хозяин сам, статистика — его скриншоты через 48 часов.
+
+## «Программист строит дом» (`src/shorts/coder/`, 71 с)
+Всё с `FILM=coder` (без него — мышь): `FILM=coder node scripts/shorts/render.mjs frames <папка> <от> <до> [шаг]`; части считаются только вперёд, стык частей не ставить
+на 62,4–64,2 с (кладка рукой помнит прошлый блок). Проверка: `FILM=coder node scripts/shorts/check.mjs scripts/shorts/coder-clash.js`. Звук: `python3 scripts/shorts/coder-mix.py voice.wav out.wav`.
+Цвет — цели в `docs/formula-svodnaya.md`, раздел «Цвет».
