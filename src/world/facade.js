@@ -921,7 +921,7 @@ function splashAndCaps(objects, faces) {
   const solid = (x, y, z) => boxes.some((q) => y > q.bot - (q.u.bedT ?? 0) && y < q.top && Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) < q.hl && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) < q.hw) || belts.some((b) => y >= b.top && y <= b.top + b.H && beltContains(b, x, z));
   const at = (F, a, c) => [F.ux * a + F.nx * c, F.uz * a + F.nz * c];
   for (const F of faces) {
-    if (!F.coatOnly || F.flash || !isOut || F.a1 - F.a0 < MM(50)) continue;
+    if (!F.coatOnly || F.flash || F.topAt || !isOut || F.a1 - F.a0 < MM(50)) continue;   // (a gable — topAt — has the roof over it: its flashing stood out through the sheets by the ridge)
     const mid = at(F, (F.a0 + F.a1) / 2, F.P + F.sg * MM(300)), ym = (F.y0 + F.y1) / 2;
     if (isOut(mid[0], mid[1]) !== true) continue;
     // (a room's wall: masonry across the room in front of it — not outside, no flashing)
