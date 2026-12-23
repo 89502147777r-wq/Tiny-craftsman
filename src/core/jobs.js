@@ -5,6 +5,7 @@ import { leftOf } from '../world/blind.js';
 import { uStrength } from '../tools/lintels.js';
 import { check as houseCheck } from './levelChecks.js';
 import { GATE } from '../world/street.js';
+import { PRICE } from './budget.js';
 import { clientHouse } from './clientHouse.js';
 
 // Short jobs for the neighbours, 5–10 minutes each, between the houses of the career (the owner, 2026-12-22: «параллельно гаражи, ещё что-то»):
@@ -13,7 +14,7 @@ import { clientHouse } from './clientHouse.js';
 // off the pay. The stages, the rules, the estimates — the foreman's. Each kind has a bigger one next time (lv 1, 2, 3; then the third again).
 const M = 1 / MODEL_SCALE;
 export const JOB_SLOT = 'j1', JOB_KINDS = ['fence', 'blind', 'garage'];
-const FILL = { prof: [['профлист', 'profiled sheet'], 12], picket: [['евроштакетник', 'metal pickets'], 28] };
+const FILL = { prof: [['профлист', 'profiled sheet'], PRICE.fence.fill.prof], picket: [['евроштакетник', 'metal pickets'], PRICE.fence.fill.picket] };
 export const FRONT = -(TRAY.innerZ / 2) + 1.2 * M;   // the client's front line (the street's side)
 
 const T = {
@@ -24,7 +25,7 @@ const T = {
 };
 // the materials at the game's prices (USD)
 function cost(kind, q) {
-  if (kind === 'fence') { const n = (q.len - 1 - (q.drive ? 3.5 : 0)) / 2.5; return 450 + (q.drive ? 1430 : 0) + (n + 2) * 29.5 + n * (22.5 + 4.5 * FILL[q.fill][1]); }
+  if (kind === 'fence') { const n = (q.len - 1 - (q.drive ? 3.5 : 0)) / 2.5; return PRICE.fence.gate.wicket + (q.drive ? PRICE.fence.gate.swing + 30 : 0) + (n + 2) * 29.5 + n * (22.5 + 4.5 * FILL[q.fill][1]); }
   const [a, b] = q.size; if (kind === 'blind') return (2 * (a + b + 0.1) + 4) * 32.5;
   return 1600 + 530 + (a + b) * 32 + (a + 1) * (b + 1) * 49.5 + 24 * Math.sqrt((a + 1) * (b + 1)) * 2;
 }

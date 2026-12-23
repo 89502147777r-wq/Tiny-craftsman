@@ -102,7 +102,8 @@ const tapeM = () => M('tape', () => std({ color: 0xff5a1f, roughness: 0.6 }));
 // the string and the pegs not yet pulled for their holes; `hide`: the peg being pulled now
 export function stringAndPegs(r, hide = -1) {
   const G = new THREE.Group(), y = r.g + MM(120);
-  G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(r.pts.map(([x, z]) => new THREE.Vector3(x, y, z))), M('line', () => new THREE.LineBasicMaterial({ color: 0xfff3c4 }))));
+  // (the string: until every post is in its concrete)
+  if (!r.pegs?.length || !r.pegs.every((q) => q.pillar || (q.post && (q.fill >= 1 || q.hole === 'anchor')))) G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(r.pts.map(([x, z]) => new THREE.Vector3(x, y, z))), M('line', () => new THREE.LineBasicMaterial({ color: 0xfff3c4 }))));
   // a peg: a 40 × 40 stake 500 long, 380 out of the ground, pointed, an orange tape at its top
   const peg = new THREE.BoxGeometry(MM(36), MM(400), MM(36)); peg.translate(0, MM(180), 0);
   const tip = new THREE.ConeGeometry(MM(25), MM(90), 4); tip.rotateX(Math.PI); tip.rotateY(Math.PI / 4); tip.translate(0, MM(-55), 0);

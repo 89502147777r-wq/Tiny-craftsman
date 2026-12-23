@@ -308,7 +308,7 @@ export class GardenView {
   // and the welds, the filled bays, the gates
   _buildFence2(r, e, app) {
     const a = this.anim['F' + r.id] || {}, P = r.pegs || [], base = JSON.stringify([r.pts, r.g]);
-    this._part(e, 'string', base + JSON.stringify([P.map((q) => [q.s, q.hole ? 1 : 0, q.pillar ? 1 : 0]), a.hidePeg ?? -1]), () => stringAndPegs(r, a.hidePeg ?? -1));
+    this._part(e, 'string', base + JSON.stringify([P.map((q) => [q.s, q.hole ? 1 : 0, q.pillar ? 1 : 0]), P.every((q) => q.pillar || (q.post && (q.fill >= 1 || q.hole === 'anchor'))), a.hidePeg ?? -1]), () => stringAndPegs(r, a.hidePeg ?? -1));
     const pour = a.pour ? [a.pour.i, Math.round(a.pour.f * 60)] : 0;
     this._part(e, 'posts', P.some((q) => q.post || q.fill) || a.pour ? base + JSON.stringify([P.map((q) => [q.s, q.post, q.fill, q.pourT != null, q.g, q.hole]), pour]) : null, () => postsAndConcrete(r, a.pour));
     this._part(e, 'rails', (r.rails || []).length ? base + JSON.stringify([r.rails, postA(r), P.map((q) => [q.s, q.post?.a])]) : null, () => railsAndWelds(r));
@@ -354,7 +354,7 @@ export class GardenView {
     // (by hand: the pegs and the string until the grass is on; the grass over the ground as it is — the
     // black topsoil in the ground itself)
     this._part(e, 'line', !d.grass ? geo : null, () => lawnPegs(app, r));
-    const near = this.objects.all('path').length + ':' + this.objects.all('pool').length + ':' + Math.round((app.terrain.version || 0) / 50);
+    const near = this.objects.all('path').length + ':' + this.objects.all('pool').map((q) => (q.base ? 'b' : 'p')).join('') + ':' + Math.round((app.terrain.version || 0) / 50);
     this._part(e, 'body', r.id != null && (d.grass || a.lay != null || a.grow != null) ? geo + '|' + (r.how || 'turf') + '|' + near : null, () => buildLawn(app, r, e.U));
     if (!e.gear) { e.gear = { roll: turfRoll(), roller: roller(), spr: sprinkler() }; for (const o of Object.values(e.gear)) { o.visible = false; e.g.add(o); } }
   }

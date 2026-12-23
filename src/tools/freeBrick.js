@@ -248,21 +248,25 @@ export function placeUnit(app, kind, p, screen, finger, turn, opts = {}) {
   // slab under it + the usual bed.
   // (the units of the first course: found once for each state of the plot and the ground)
   const gk = D.grp + '|' + (app.terrain.version || 0);
-  if (!_bx.gc || _bx.gc.k !== gk) _bx.gc = { k: gk, list: boxes.filter((b) => b.kind === D.grp && b.u.free && (() => { const g = groundUnder(t, b.x, b.z, b); return g > -Infinity && b.bot - g < Math.max(B0 * 2.6, BEDMAX + 1e-6) && !around(b).some((o) => o !== b && o.top <= b.bot + 1e-5 && o.top > g + 1e-4 && overlap2(o, b)); })()) };
+  if (!_bx.gc || _bx.gc.k !== gk) _bx.gc = { k: gk, list: boxes.filter((b) => b.kind === D.grp && b.u.free && (() => { const g = groundUnder(t, b.x, b.z, b); return g > -Infinity && b.bot - g >= -CHIP - 1e-6 && b.bot - g < Math.max(B0 * 2.6, BEDMAX + 1e-6) && !around(b).some((o) => o !== b && o.top <= b.bot + 1e-5 && o.top > g + 1e-4 && overlap2(o, b)); })()) };
   const groundCourse = _bx.gc.list;
+  // the course keeps its level over the slab's rises too (the owner, 2026-12-23: «почему блоки встают не вровень» — where the slab came up to
+  // the course the next block was set on its own spot, a step of 25–36 mm): the bed thins to nothing, a knob up to CHIP is knocked off
+  const fits = (b) => b >= -CHIP && b <= Math.max(B0 * 2.5, BEDMAX), bedAt = (b) => Math.max(b, 2 * S);
   for (const c of cands) {
     if (c.how === 'top' || c.how === 'fit' || c.gone) continue;
     const g = groundUnder(t, c.x, c.z, c);
     if (g === -Infinity || around(c).some((o) => o.top <= c.bot + 1e-5 && o.top > g + 1e-4 && overlap2(o, c))) continue;   // (not on the ground)
     if (c.how === 'ground' && !c.snap) {
       let lv = null, dl = 0.2;
-      for (const b of groundCourse) { const d = Math.hypot(b.x - c.x, b.z - c.z); if (d < dl && Math.abs(b.bot - c.bot) < Math.max(0.35 * H, BEDMAX)) { dl = d; lv = b.bot; } }
+      for (const b of groundCourse) { const d = Math.hypot(b.x - c.x, b.z - c.z); if (d < dl && fits(b.bot - g)) { dl = d; lv = b.bot; } }
+      // (none near: the course begun anywhere on this slab — one level all round the house, however far the next wall starts)
+      if (lv == null) { const on = slabOf(app, c.x, c.z); if (on) { dl = Infinity; for (const b of groundCourse) { const d = Math.hypot(b.x - c.x, b.z - c.z); if (d < dl && fits(b.bot - g) && on[t.index(b.x, b.z)]) { dl = d; lv = b.bot; } } } }
       // (the first unit on a slab: its level from the slab's highest point)
       if (lv == null) { const top = slabTop(app, c.x, c.z); if (top != null && top + B0 - g <= BEDMAX) lv = Math.max(g + B0 * 0.4, top + B0); }
-      if (lv != null && lv - g >= B0 * 0.4 && lv - g <= Math.max(B0 * 2.5, BEDMAX)) { c.bot = lv; c.top = lv + H; }
+      if (lv != null && fits(lv - g)) { c.bot = lv; c.top = lv + H; }
     }
-    const bed = c.bot - g;
-    if (bed >= B0 * 0.4 && bed <= Math.max(B0 * 2.5, BEDMAX)) c.bed = bed;
+    if (fits(c.bot - g)) c.bed = bedAt(c.bot - g);
   }
   // score: on the screen (the top centre of it), else in the plot
   // a magnet: a place on the top or on the ground near a unit of the same course is set
@@ -301,7 +305,7 @@ export function placeUnit(app, kind, p, screen, finger, turn, opts = {}) {
           if (Math.abs(n.bot - c.bot) > 0.0006) {
             if (c.how === 'ground') {
               const g = groundUnder(t, x, z, c);
-              if (n.bot - g >= B0 * 0.4 && n.bot - g <= Math.max(B0 * 2.5, BEDMAX)) bed = n.bot - g;   // (a low spot: a thicker bed)
+              if (fits(n.bot - g)) bed = bedAt(n.bot - g);   // (a low spot: a thicker bed)
               else { bot = g + B0; bed = B0; }
             } else { bot = c.bot; bed = c.bed; }
           }
@@ -404,27 +408,31 @@ function alignToBelow(t, boxes, c, D) {
 // the highest point of the slab / the foundation (the cast concrete joined to the point):
 // the first course is set to it, as on site — the level line from the top of the highest
 // bump; everywhere lower the bed of mortar is thicker (null: not on concrete)
-const _slab = { v: -1, seen: null, max: 0, start: -1 };
+// (not the concrete spilt beside it: over the slab's top it made the level unreachable, and every unit was set on its own spot; a narrow
+// knob — less than 1 % of the slab — is partly knocked off, one too high for any bed does not set the level)
+const _slab = { v: -1, seen: null, max: 0 };
+function slabOf(app, x, z) { return slabTop(app, x, z) == null ? null : _slab.seen; }
 function slabTop(app, x, z) {
   const t = app.terrain;
   if (!t.inside(x, z)) return null;
-  const i0 = t.index(x, z);
-  if (!(t.conc[i0] > 1e-6)) return null;
+  const i0 = t.index(x, z), is = (i) => t.conc[i] > 1e-6 && !t.cSpill?.[i];
+  if (!is(i0)) return null;
   if (_slab.v === t.version && _slab.seen && _slab.seen[i0]) return _slab.max;
-  const seen = (_slab.seen && _slab.seen.length === t.conc.length) ? _slab.seen.fill(0) : new Uint8Array(t.conc.length), n = t.nx, st = [i0];
-  let max = -Infinity, k = 0;
+  const seen = (_slab.seen && _slab.seen.length === t.conc.length) ? _slab.seen.fill(0) : new Uint8Array(t.conc.length), n = t.nx, st = [i0], hs = [];
   seen[i0] = 1;
-  while (st.length && k++ < 600000) {
-    const i = st.pop(), h = t.hAt(i);
-    if (h > max) max = h;
+  while (st.length && hs.length < 600000) {
+    const i = st.pop(); hs.push(t.hAt(i));
     const ix = i % n;
-    for (const j of [ix > 0 ? i - 1 : -1, ix < n - 1 ? i + 1 : -1, i - n, i + n]) if (j >= 0 && j < seen.length && !seen[j] && t.conc[j] > 1e-6) { seen[j] = 1; st.push(j); }
+    for (const j of [ix > 0 ? i - 1 : -1, ix < n - 1 ? i + 1 : -1, i - n, i + n]) if (j >= 0 && j < seen.length && !seen[j] && is(j)) { seen[j] = 1; st.push(j); }
   }
-  Object.assign(_slab, { v: t.version, seen, max });
-  return max;
+  const h = Float64Array.from(hs).sort(), top = h[h.length - 1], most = h[Math.floor((h.length - 1) * 0.99)];
+  Object.assign(_slab, { v: t.version, seen, max: top - most > BEDMAX ? most : Math.max(most, top - CHIP / 2) });
+  return _slab.max;
 }
 // the thickest a bed of mortar under the first course may be
 const BEDMAX = 0.12 / MODEL_SCALE;
+// the highest knob of the slab knocked off under a unit of the first course
+const CHIP = 0.03 / MODEL_SCALE;
 
 function groundUnder(t, x, z, c) {
   let g = -Infinity;
@@ -440,7 +448,7 @@ function groundUnder(t, x, z, c) {
 function supported(t, boxes, c, lenient = false) {
   const bed = c.bot - (c.bed ?? 0);
   // on a top at its bed (a joint between two is bridged), or on the ground
-  const on = (x, z) => boxes.some((u) => Math.abs(u.top - bed) < 0.0015 && inside(u, x, z, KINDS.brick.head * S)) || (t.inside(x, z) && t.heightAt(x, z) > bed - 0.004 && t.heightAt(x, z) < bed + 0.0015);
+  const on = (x, z) => boxes.some((u) => Math.abs(u.top - bed) < 0.0015 && inside(u, x, z, KINDS.brick.head * S)) || (t.inside(x, z) && t.heightAt(x, z) > bed - 0.004 && t.heightAt(x, z) < bed + CHIP + 2 * S);
   if (!lenient && !on(c.x, c.z)) return false;   // (set true into a corner: a third under it is enough)
   let n = 0;
   for (const a of [-0.8, 0, 0.8]) for (const b of [-0.8, 0, 0.8]) if (on(c.x + c.ux * c.hl * a - c.uz * c.hw * b, c.z + c.uz * c.hl * a + c.ux * c.hw * b)) n++;

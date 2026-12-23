@@ -321,7 +321,13 @@ export function kerbsOf(r) {
     }
   }
   out.sort((a, b) => a.ord - b.ord);
-  return out;
+  return r.seam?.length ? out.flatMap((k) => cutKerb(k, r.seam)) : out;
+}
+// (r.seam — boxes [x0, z0, x1, z1] of the pavings that join this one: no kerb where they meet, a kerb there cut to its part outside)
+function cutKerb(k, seam) {
+  const xs = k.p.map((q) => q[0]), zs = k.p.map((q) => q[1]); let L = [[Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]], hit = false; const e = MM(2);
+  for (const [a, b, c, d] of seam) L = L.flatMap((q) => { if (q[0] >= c - e || q[2] <= a + e || q[1] >= d - e || q[3] <= b + e) return [q]; hit = true; return [[q[0], q[1], a, q[3]], [c, q[1], q[2], q[3]], [Math.max(q[0], a), q[1], Math.min(q[2], c), b], [Math.max(q[0], a), d, Math.min(q[2], c), q[3]]].filter((v) => v[2] - v[0] > MM(30) && v[3] - v[1] > MM(30)); });
+  return hit ? L.map(([a, b, c, d]) => ({ ...k, p: [[a, b], [c, b], [c, d], [a, d]] })) : [k];
 }
 // the colour of a paver's surface (a swatch for the chips)
 export const paveRGB = (col) => (PAVE_COLS[col]?.[1] || MIX[0]);

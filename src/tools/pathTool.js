@@ -295,8 +295,10 @@ export class PathWork {
       },
     });
   }
-  _backfill(r) {
-    const t = this.app.terrain, all = this.land._cells(r, digQuads(r)), ko = kerbOuter(r);
+  // (whole: once the paving is in — the strip under the kerbs too: before it the soil behind them had run down into the empty trough)
+  _backfill(r, whole = false) {
+    if (whole) { const t = this.app.terrain, all = this.land._cells(r, digQuads(r)), pv = this.app.objects.all('path').filter((q) => q.v === 2).flatMap((q) => paveQuads(q)); for (const c of all) { if (inQuads(pv, c[2], c[3])) continue; const h = t.hAt(c[0]); if (h < r.g && !(t.conc[c[0]] > 1e-6)) t._push(c[0], r.g - h, M_SOIL); } t._touch(...all.box); return; }
+    const t = this.app.terrain, all = this.land._cells(r, digQuads(r)), ko = [...kerbOuter(r), ...this.app.objects.all('path').filter((q) => q.id !== r.id && q.v === 2).flatMap((q) => kerbOuter(q))];   // (not into the trough of a paving that joins it)
     for (const c of all) { if (inQuads(ko, c[2], c[3])) continue; const h = t.hAt(c[0]); if (h < r.g) t._push(c[0], r.g - h, M_SOIL); }
     t._touch(...all.box);
   }
