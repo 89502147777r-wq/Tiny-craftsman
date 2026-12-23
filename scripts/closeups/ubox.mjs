@@ -12,11 +12,11 @@ export async function setup() {
   tc.simulate(0.05);
   const f = castRec(SL.findPileSlab(tc, new V(X[0] * S, g + 500 * S, Z[0] * S), null, null, undefined, 600).rec), fy = f.top + f.H;
   // (the U: the back wall along x at Z[0], the side walls along z at X, open at the front Z[1]; blocks 600 × 250 × 300, bond by halves)
-  const blk = (x, z, r, qq, L = 600) => ({ type: 'unit', free: true, kind: 'block', p: [x * S, fy + (10 + r * 250 + 125) * S, z * S], q: qq, s: [L * S, 248 * S, 300 * S], bedT: 10 * S });
+  const blk = (x, z, r, qq, L = 600) => ({ type: 'unit', free: true, kind: 'block', p: [x * S, fy + (10 + r * 250 + 125) * S, z * S], q: qq, s: [L * S, 248 * S, 300 * S], bedT: (r ? 2 : 10) * S });
   for (let r = 0; r < 11; r++) {
-    const o = (r % 2) * 300;
-    for (let a = X[0] - 150 + o; a < X[1] + 150; a += 600) { const a1 = Math.min(a + 600, X[1] + 150), a0 = Math.max(a, X[0] - 150); if (a1 - a0 > 50) tc.objects.add(blk((a0 + a1) / 2, Z[0], r, q, a1 - a0 - 2)); }
-    for (const x of X) for (let a = Z[0] + 150 + o; a < Z[1]; a += 600) { const a1 = Math.min(a + 600, Z[1]), a0 = Math.max(a, Z[0] + 150); if (a1 - a0 > 50) tc.objects.add(blk(x, (a0 + a1) / 2, r, qz, a1 - a0 - 2)); }
+    const o = (r % 2) * 300;   // (every other course begins with a half: it began 300 in — a hole at each corner, and since 409 no boards over a hole)
+    for (let a = X[0] - 150 - o; a < X[1] + 150; a += 600) { const a1 = Math.min(a + 600, X[1] + 150), a0 = Math.max(a, X[0] - 150); if (a1 - a0 > 50) tc.objects.add(blk((a0 + a1) / 2, Z[0], r, q, a1 - a0 - 2)); }
+    for (const x of X) for (let a = Z[0] + 150 - o; a < Z[1]; a += 600) { const a1 = Math.min(a + 600, Z[1]), a0 = Math.max(a, Z[0] + 150); if (a1 - a0 > 50) tc.objects.add(blk(x, (a0 + a1) / 2, r, qz, a1 - a0 - 2)); }
   }
   for (let i = 0; i < 5; i++) tc.simulate(1 / 30);
   const top = fy + (10 + 11 * 250) * S, F2 = SL.findSlab(tc, new V(X[0] * S, top, (Z[0] + 600) * S), null, null, 0);
@@ -38,9 +38,10 @@ export async function setup() {
       const c = allCells(F); FT._save(F, { glue: c, mesh: [ext(F, OFF.loose)], emb: c, pl: { 'bark:white': c } }, 'cu');
     } }
   tc.wallView.dirty = true; for (let i = 0; i < 10; i++) tc.simulate(1 / 30);
-  return { rec: [1000 * S, fy + 2300 * S, 300 * S], ter: [X[1] * S, fy, 850 * S], foot: [1850 * S, fy + 200 * S, -100 * S], all: [0, fy + 1400 * S, -2000 * S], fl: [X[0] * S, fy + 1400 * S, Z[1] * S], fr: [X[1] * S, fy + 1400 * S, Z[1] * S], bl: [X[0] * S, fy + 1400 * S, Z[0] * S], lob: [X[1] * S, fy, Z[0] * S] };
+  return { top: [X[0] * S, fy + 2700 * S, Z[1] * S], rec: [1000 * S, fy + 2300 * S, 300 * S], ter: [X[1] * S, fy, 850 * S], foot: [1850 * S, fy + 200 * S, -100 * S], all: [0, fy + 1400 * S, -2000 * S], fl: [X[0] * S, fy + 1400 * S, Z[1] * S], fr: [X[1] * S, fy + 1400 * S, Z[1] * S], bl: [X[0] * S, fy + 1400 * S, Z[0] * S], lob: [X[1] * S, fy, Z[0] * S] };
 }
 export const views = [
+  { name: 'front left top corner', at: 'top', yaw: 0.6, pitch: 0.35, dist: 1.9 },
   { name: 'all', at: 'all', yaw: 0.6, pitch: 0.25, dist: 11 },
   { name: 'front left corner', at: 'fl', yaw: 0.6, pitch: 0.15, dist: 2.2 },
   { name: 'front left from the side', at: 'fl', yaw: -0.9, pitch: 0.15, dist: 2.2 },

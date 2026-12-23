@@ -529,6 +529,12 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .lv-buy { position: fixed; z-index: 40; left: calc(var(--safe-l) + 12px); right: calc(var(--safe-r) + 12px); bottom: calc(var(--safe-b) + 14px); max-width: 420px; margin: 0 auto; padding: 16px 16px 8px; border-radius: 18px; border: 1px solid var(--line); background: var(--glass-strong); color: var(--ink); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
 .lv-buy > b { font-size: 19px; }
 .lv-buy p { margin: 2px 0 12px; color: var(--ink-dim); }
+.lv-plots { display: grid; gap: 6px; max-height: 32vh; margin: 8px 0 12px; overflow-y: auto; }
+.lv-plots button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 7px 12px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; }
+.lv-plots button.on { border-color: var(--accent); }
+.lv-plots button:disabled { color: var(--ink-dim); border-style: dashed; }
+.lv-plots b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lv-plots i { display: block; font-style: normal; font-size: 12px; }
 .lv-sum { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .lv-sum span { color: var(--ink-dim); }
 .lv-sum b { text-align: right; font-weight: 600; }

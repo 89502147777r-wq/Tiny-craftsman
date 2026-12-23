@@ -33,7 +33,8 @@ console.log('targets', Object.keys(targets).join(', '));
 console.log('scene', JSON.stringify(await page.evaluate(() => window.__ubox || null)));
 const shots = [];
 if (process.env.NOSHOT) { await br.close(); srv.close(); process.exit(0); }   // (the scene's log only: numbers before pictures)
-for (const v of S.views) {
+const only = process.env.VIEWS?.split(',').map(Number);   // (VIEWS=4,5 — these of the scene's views only: a frame takes minutes)
+for (const v of S.views.filter((_, i) => !only || only.includes(i))) {
   const t = targets[v.at];
   if (!t) { console.log('no target', v.at); continue; }
   await page.evaluate(async ({ t, v }) => {
