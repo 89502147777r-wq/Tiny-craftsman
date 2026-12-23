@@ -17,7 +17,7 @@ def put(x,t,db=0,rate=1,ln=None,fi=.01,fo=.05,ss=0,peak=True):
   a=min(int(fi*SR),len(x)//2);b=min(int(fo*SR),len(x)//2);x[:a]*=np.linspace(0,1,a);x[-b:]*=np.linspace(1,0,b);i=int(t*SR);x=x[:len(fx)-i];fx[i:i+len(x)]+=x*10**(db/20)
 g=rd;r=np.random.RandomState(3)
 # the same times as in film.js
-P0=at(3,'pastes');N9=at(3,'nine');P9=[P0+.1]+[P0+.42+(N9+.62-P0-.42)*(i/8)**.8 for i in range(1,9)];PP=at(5,'pastes');PT=[PP-.05+(L[6][0]-.15-PP)*((i-1)/8) for i in range(1,9)]
+P0=at(3,'pastes');N9=at(3,'nine');P9=[at(2,'bored')-.14]+[P0+.42+(N9+.62-P0-.42)*(i/8)**.8 for i in range(1,9)];PP=at(5,'pastes');PT=[PP-.05+(L[6][0]-.15-PP)*((i-1)/8) for i in range(1,9)]
 EX=[at(11,'another')+.25,at(11,'paste')+.08,at(11,'paste',1)+.08,at(11,'now')+.1];SK=[(at(10,'sinks')-.45,at(10,'mud')+.15),(at(11,'top')+.12,at(11,'top')+.42),(at(11,'sink'),at(11,'sink')+.45),(at(11,'sink',1),at(11,'sink',1)+.45)];DR=at(8,'drops')+.34;CR=DR+.02;RN=at(10,'rains');U=[at(12,'undo',k) for k in range(3)]
 key=lambda t,db=-13:(put(g('tap-0'),t,db,rate=1.5,ln=.09),put(g('gate_latch-1'),t+.01,db-8,rate=2.4,ln=.06))
 def pop(t,f=520,db=-19):   # a pasted copy: a short rising blip
@@ -28,7 +28,7 @@ put(g('rain-0'),RN-.1,-17,ln=L[12][0]-RN,fi=.4,fo=.6);put(g('rain-0'),L[12][0]-.
 # the office wall goes, the helmet comes down
 put(g('plank-0'),at(1,'build')-.05,-11);put(g('sheet-0'),at(1,'build')+.05,-15,ln=.7,fo=.4);put(g('lid-0'),at(1,'house'),-8,rate=.8,ln=.35,fo=.2)
 put(g('paper-0'),at(2,'skips')+.05,-13,ln=.5,fo=.2);put(g('thud-0'),at(2,'plans')+.28,-13,rate=1.5)
-put(g('block-0'),at(2,'two'),-7);put(g('block-1'),at(2,'blocks')+.12,-7)
+[put(g('block-%d'%(i%3)),at(2,'builds')-.05+.2*i,-8+i*.4) for i in range(5)]
 key(at(3,'copies')+.02);key(P0+.02)
 for i,t in enumerate(P9):pop(t,380+45*i,-17);put(g('block-%d'%(i%5)),t+.14,-10,rate=.8);put(g('thud-0'),t+.14,-13,rate=.85)
 put(g('door-0'),at(4,'finds')-.4,-12);put(g('creak-0'),at(4,'finds')-.35,-17,ln=.7,fo=.3);put(g('debris-3'),at(4,'sixth')+.05,-19,ln=.6,fo=.3)

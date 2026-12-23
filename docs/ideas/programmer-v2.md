@@ -7,7 +7,7 @@
 Хозяин 2026-12-23: в начале акцент — строит не по проекту, поэтому и не увидел, какой нужен фундамент. Про один этаж голос до последней фразы молчит.
 
 - What if a programmer had to build your house?
-- He skips the plans, lays two blocks, gets bored.
+- He skips the plans, builds one floor, gets bored.
 - So he copies and pastes. Nine floors!
 - But he copied the front door, too. Now there's one on every floor. He finds out on the sixth.
 - Easy! He copies the concrete porch and pastes it under every door.
