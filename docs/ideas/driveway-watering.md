@@ -4,13 +4,16 @@
 Факты: до половины прочности без влаги (NRMCA CIP 11, Penn State); воду — после схватывания (FHWA 05038); мокрая ткань или плёнка, 7 дней.
 Бетон заново не заливает: жижу снял, подложил свежего, загладил.
 
+Железнение (хозяин 2026-12-23): сухой цемент через сито тонким слоем на свежий бетон и загладить до блеска. В кадре — ПОСЛЕ того как ушла вода с поверхности
+(след ноги 3–5 мм, Sika): по стоячей воде нельзя, верх потом покрывается сеткой трещин (NRMCA CIP 3). Укрепляет верхний слой, а не всю толщину; поливать всё равно надо.
+
 ## Голос
 - This man is watering his driveway. Like a garden. And his neighbor can't stop laughing.
 - They both poured concrete this morning. It's a hot day, so the neighbor just lets the sun dry his.
 - But this guy grabs a hose. Too early! It's still soft, and the water turns the top into soup.
-- So he scrapes off the soup, smooths it out again, and waits until it's hard. Then he waters it.
-- But one hour later, it's dry. So he waters it every hour. At noon. At midnight. He even sleeps with the hose.
-- Easy! He covers it with wet blankets. Now it stays wet.
+- So he scrapes off the soup, and sifts dry cement on top. Like sugar on a cake. He rubs it in until it shines.
+- It gets hard, and he waters it again. But one hour later, it's dry. So he waters it every hour. At noon. At midnight. He even sleeps with the hose.
+- Easy! He covers it with wet blankets.
 - But the wind takes the blankets, and drops them right on his neighbor.
 - Easy! A plastic sheet, with heavy boards on the edges. No wind. No sun. The water stays inside.
 - Next door, the concrete has been dry for days. The neighbor is grilling steaks on it. "It has to dry, buddy!"
