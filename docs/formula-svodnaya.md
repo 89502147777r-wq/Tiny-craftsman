@@ -154,21 +154,7 @@
 6. Есть факт, о котором заспорят?
 7. Поиск по YouTube: в 3D темы ещё нет или она слабая?
 
-## 9. ПЕРВЫЙ РОЛИК: «Дом без мышей» — СНЯТ 2026-12-22 (v2 — 2026-12-23, 38,5 с, одна мышь; секунды ниже после 10,8 — на 1,6 меньше)
-Почему тема: дом + животное + защита + вода. На 22.12 мышь в 3D — два ролика по 8 тыс.; дырки в кирпиче сняты (245 и 246 тыс.), поэтому у нас они только поворот.
-Код — `src/shorts/mouse/` (`shorts.html`), сборка — `scripts/shorts/README.md`. Факты проверены поиском: пену мышь прогрызает за ночь; щель ей нужна около 6 мм; щели внизу облицовки закрывать нельзя, ставят нержавеющую сетку.
-Отступление от паспорта: 40 с вместо 68–72. На 10 млн ни один ролик короче 60 с не попал, поэтому следующий делать 65–75 с.
-
-| Секунды | Голос | Кадр |
-|---|---|---|
-| 0–4,5 | If you fill the hole in your wall with foam, you technically have a mouse-proof house. | разрез стены, Тини пенит, мышь в гнезде |
-| 4,8–7,4 | But by morning, the mouse has chewed right through it. | ночь → утро, мышь прогрызает пену |
-| 7,6–10,8 | So you get a cat. But the mouse just hides inside the wall. | кот идёт к мыши, она ныряет в норку |
-| 12,5–16,9 | So you seal every gap outside, even the little slots at the bottom of the brick wall. | облёт угла, герметик в щели |
-| 17–18,7 | Finally! Nothing gets in. | весь дом |
-| 19–23,6 | But then it rains. Brick soaks up water like a sponge, and those slots were its only way out. | ливень, вода встаёт в зазоре |
-| 23,7–25,5 | Now the wall is rotting from the inside. | плесень |
-| 25,8–32 | So you open the slots, and push in steel mesh. Water gets out. Mice can't get in. | струя, сетка, мышь носом в сетку |
-| 32,1–35 | That's why brick houses have holes at the bottom. Never plug them. | вдоль стены |
-| 35,2–37,4 | Congratulations! Your house is mouse-proof. | весь дом, солнце |
-| 37,7–40 | Too bad the mouse is still inside. | кот и мышь у сыра |
+## 9. ПЕРВЫЙ РОЛИК: «Дом без мышей» v3 (2026-12-23, 71 с, 222 слова, без воды)
+Сценарий и факты — `docs/ideas/mouse-v3.md`, код — `src/shorts/mouse/`, сборка — `scripts/shorts/README.md`. Хозяин отменил v1–v2: вода была чужой темой, кот приносил вторую мышь.
+Одна мышь, каждая беда — от прошлой починки: пена → прогрызла → стальная вата → щель под дверью → планка → стена и свес → чердак, провода, темнота → кот спит → заделал весь дом → запер её внутри с шестью мышатами → дверца в одну сторону → семья ушла → сосед заделал дыру пеной (петля).
+По паспорту: 71 с, 5 бед, камера едет всё время, переходы сквозь стену, поворот «запер внутри» на 51-й секунде, −14 LUFS.

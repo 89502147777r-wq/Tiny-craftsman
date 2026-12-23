@@ -136,7 +136,7 @@ Tiny Craftsman — браузерная 3D-игра-стройка на Three.js
   СЛЕДУЮЩЕЕ: загадка 2 «из какой дырки струя дальше» (Торричелли; набор моделей тот же) — схема в 3 кадра + расчёт → хозяину; без слов, номера 1/2/3.
 - Герой роликов Тини (2026-12-22, ветка `docs-formula-3d-shorts`, не в main): модель `assets/models/hero/tiny.glb`, управление `src/hero/tiny.js`,
   сборка `scripts/hero/rig.py` (Blender bpy), всё про него — `docs/ideas/hero-formats.md` (раздел «Модель героя»); **СВОДНАЯ ФОРМУЛА (главнее всех, 26 роликов по кадрам) — `docs/formula-svodnaya.md`**, журнал — `docs/razbor-shorts/`; старые: `docs/formula-3d-shorts.md`, по mp4 точнее и главнее — `docs/formula-serega.md` (один кадр без склеек, дорожная карта); механизм без чужой темы, 26 каналов и пары сильный/слабый — `docs/formula-mehanizm.md` (хозяин: формулу брать, сюжеты не копировать).
-- Ролики с озвучкой: первый — «Дом без мышей» (2026-12-22, ветка `docs-formula-3d-shorts`): `src/shorts/mouse/`, `shorts.html`, порядок сборки — `scripts/shorts/README.md`.
+- Ролики с озвучкой: первый — «Дом без мышей» (v3 2026-12-23, 71 с, без воды; смотреть ВСЕ кадры 30 к/с до отправки; ветка `docs-formula-3d-shorts`): `src/shorts/mouse/`, `shorts.html`, порядок сборки — `scripts/shorts/README.md`.
 - Конвейер роликов — `docs/pipeline.md` (вирусные шаблоны × боль; конкуренты — 3D-объяснялки про ошибки и трещины, НЕ настоящая мини-стройка),
   разбор — `docs/video-breakdown.md` + `scripts/video-breakdown.py`; поиск свежих шортсов — `scripts/yt-api-scan.py` (YouTube Data API, ключ в
   переменной среды `YOUTUBE_API_KEY`), запасной — `scripts/niche-scan.py` (yt-dlp, без дат). vidIQ — не тратить (кредиты кончаются за минуту).
