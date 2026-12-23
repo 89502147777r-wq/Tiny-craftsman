@@ -546,7 +546,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/popcorn.glb` — ведро попкорна (ужато) | Popcorn bucket | itsbroccoletto | CC BY 4.0 | https://sketchfab.com/3d-models/popcorn-bucket-76276af669454d3585072a41056f1bcd |
 | `assets/models/shorts/container.glb` — морской контейнер (ужат, мнётся в коде) | Classic Shipping Container (Free/Gameready) | Sebastian Webster | CC BY 4.0 | https://sketchfab.com/3d-models/classic-shipping-container-freegameready-772f4be391a245f699c54e6cf157c58d |
 | `assets/models/shorts/kitchen.glb` — плита и кастрюли (вырезаны из набора, ужаты) | Kitchen props 001 | stylo0 | CC BY 4.0 | https://sketchfab.com/3d-models/kitchen-props-001-1130d0b35efc40efaf527e193e06decd |
-| `assets/models/shorts/sandwich.glb` — бутерброд (один из набора, ужат) | Sandwich assembly | Harry Charalambous | CC BY 4.0 | https://sketchfab.com/3d-models/sandwich-assembly-2ee0a6ea4b7547ad9ced7ec5aade37c9 |
+| `assets/models/shorts/sandwich.glb` — бутерброд (ужат) | Toasted Ham Sandwich for Lunchtime Cravings | Iffah Kashif | CC BY 4.0 | https://sketchfab.com/3d-models/toasted-ham-sandwich-for-lunchtime-cravings-8160d2d7c72142f7a498c65c0f4bfc8b |
 | `assets/models/shorts/pickles.glb` — банка солений (ужата) | Homemade Spicy Pickles | Citflo | CC BY 4.0 | https://sketchfab.com/3d-models/homemade-spicy-pickles-e48ebdba580941e2852e8e896e6158c4 |
 | `assets/sounds/shorts/march.mp3` — музыка ролика (первые 45 с) | Children's March Theme | Cleyton Kauffman | CC0 | https://opengameart.org/content/childrens-march-theme |
 | `assets/sounds/shorts/meow.mp3` — мяуканье | Meow | IgnasD | CC0 | https://opengameart.org/content/meow |
