@@ -87,6 +87,12 @@ export async function loadParts() {
   }
 }
 
+// The sold houses (homeBake.js), one record each: 'h:<which house it was>' — apart from the slots: a plot cleared leaves them standing
+export async function saveHome(n, v) { const db = await db1(); await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(v, `h:${n}`); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); }
+export async function loadHome(n) { const db = await db1(); return new Promise((res, rej) => { const r = db.transaction(STORE).objectStore(STORE).get(`h:${n}`); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }); }
+// (keep: the numbers of those still standing)
+export async function clearHomes(keep = []) { const db = await db1(), on = new Set(keep.map((n) => `h:${n}`)); await new Promise((res) => { const tx = db.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE), r = st.getAllKeys(IDBKeyRange.bound('h:', 'h:\uffff')); r.onsuccess = () => { for (const k of r.result) if (!on.has(k)) st.delete(k); }; tx.oncomplete = tx.onerror = tx.onabort = res; }); }
+
 // ---- JSON with typed arrays -------------------------------------------------------
 const TYPES = { Float32Array, Uint32Array, Int16Array, Uint8Array };
 

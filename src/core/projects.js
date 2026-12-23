@@ -59,8 +59,12 @@ export function materials(p) {
   const walls = Math.ceil(blocks / PALLETS.block.n) * PALLETS.block.usd + per * 0.35 * PRICE.dpc + p.ops.reduce((s, o) => s + (o.w + 500) / 1000 * PRICE.lintel, 0), over = (n - 1) * f * (PRICE.deck + 0.2 * PRICE.concrete + 21) + ((p.storeys || 1) - 1) * PRICE.stair;
   let roof; if (p.roof.style === 'flat') roof = (p.a - 0.6) * (p.b - 0.6) * (PRICE.flat.vap + PRICE.flat.xps + PRICE.flat.wedge + PRICE.flat.memS); else { const g = (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0) + (p.notch ? 5 : 0); roof = per * 24 + g * (R.joists + R.frame + R.memb + R.battens + 15) + R.ridge + R.trim + R.plate * Math.sqrt(g) * 4; }
   const wins = p.ops.reduce((s, o) => s + (!o.key ? 0 : o.key.startsWith('door') ? PRICE.door : o.w * o.h / 1e6 * (o.key === 'floor' ? PRICE.windowBig : PRICE.window)), 0);
+  const pit = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel); p._parts = { earth: pit, found: slab - pit, walls: walls + over, roof, open: wins };
   return (p._mat = Math.round((slab + walls + over + roof + wins) / 50) * 50);
 }
+
+// (stage by stage: what a house sold unfinished is worth, levels.js)
+export const materialParts = (p) => { materials(p); return p._parts; };
 
 // its facade (426): m² of the outside walls — the masonry, the lintels, the slabs' edges, the ring beam, the gables — and the materials of the
 // plastered insulation at the game's prices (the boards cut at the openings, the mesh lapped, the reveals: FAC_M2 a m², against the crew's own work, ± 10 %)

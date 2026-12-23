@@ -138,7 +138,7 @@ export class Backdrop {
     const day = mode !== 'workshop';
     // (the photo sheet is lit by the construction-site daylight)
     const isStreet = pano && !!PANOS[mode].street;
-    if (isStreet) this.street ||= new Street(app, this);
+    if (isStreet) { this.street ||= new Street(app, this); this.street.homes = app.homes; }
     const [P] = await Promise.all([day ? this._loadPano(pano ? mode : 'site') : null, isStreet ? this.street.load() : null]);
     if (this.mode !== mode) return; // changed while loading
     ws.table.visible = !pano;

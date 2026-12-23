@@ -29,7 +29,8 @@ function ground(app, o) {
   return n ? { o, strip, n, dug: dug / n, bed: bed / n, conc: conc / n, poured: vol / n > 20 * MM, comp: cn ? comp / cn : 0 } : null;
 }
 
-export function check(app, need) {
+// (final: the house is sold as it stands, unfinished — whatever is covered by the next work already counts, however little of that there is)
+export function check(app, need, final = false) {
   const O = app.objects, out = {}, q = {}, clampk = (v) => Math.max(0, Math.min(1, v));
   // 1 — set out: a closed outline of the house's size
   const outs = O.all('outline').filter((o) => ring(o) && area(o) >= need.area[0] * 0.95 && area(o) <= need.area[1] * 1.25);
@@ -73,7 +74,9 @@ export function check(app, need) {
     // the damp-proof course under the first course
     const low = B.filter((b) => b.bot < bot + 60 * MM), dpc = O.all('dpc').map((d) => { const dx = d.b[0] - d.a[0], dz = d.b[1] - d.a[1], l = Math.hypot(dx, dz) || 1e-9; return { a: d.a, u: [dx / l, dz / l], l, w: d.w * MM / 2 }; });
     const dry = low.filter((b) => dpc.some((d) => { const x = b.x - d.a[0], z = b.z - d.a[1], t = x * d.u[0] + z * d.u[1]; return t > -b.hl && t < d.l + b.hl && Math.abs(-x * d.u[1] + z * d.u[0]) < d.w; })).length / Math.max(1, low.length);
-    q.dpc = dry >= 0.85 ? true : low.length > 10 && high > 0.6 ? false : null;
+    q.dpc = dry >= 0.85 ? true : low.length > (final ? 0 : 10) && (final || high > 0.6) ? false : null;
+    // the walls on the bare ground (no concrete, no beam under them)
+    const t = app.terrain, held = low.filter((b) => t.inside(b.x, b.z) && (t.conc[t.index(b.x, b.z)] > 120 * MM || belts.some((c) => c.top + c.H < b.bot + 60 * MM && beltContains(c, b.x, b.z)))).length / Math.max(1, low.length); if (final && low.length) q.base = held >= 0.7 ? true : false;
     // the bond: no joint over a joint
     const rows = new Map(); for (const b of B) { const k = Math.round(b.bot / (20 * MM)); (rows.get(k) || rows.set(k, []).get(k)).push(b); }
     let j = 0, bad = 0; const ks = [...rows.keys()].sort((a, b) => a - b), ends = (b) => [-1, 1].map((s) => [b.x + b.ux * b.hl * s, b.z + b.uz * b.hl * s]);
@@ -85,7 +88,7 @@ export function check(app, need) {
         const both = nb.filter((d) => Math.abs(d.ux * b.ux + d.uz * b.uz) > 0.9 && Math.abs((x - d.x) * -d.uz + (z - d.z) * d.ux) < d.hw).length > 1; if (!both) continue;
         j++; if (on.some((d) => Math.abs(Math.abs((x - d.x) * d.ux + (z - d.z) * d.uz) - d.hl) < 75 * MM) && on.length > 1) bad++;
       } }
-    q.bond = j < 20 ? null : bad / j <= 0.12 ? (out.walls.ok ? true : null) : high > 1 ? false : null; out.bondBad = j ? +(bad / j).toFixed(3) : 0;
+    q.bond = j < 20 ? null : bad / j <= 0.12 ? (out.walls.ok ? true : null) : high > 1 || final ? false : null; out.bondBad = j ? +(bad / j).toFixed(3) : 0;
     // over every window and door: a lintel, a cast one, the ring beam or a slab right over it — or no masonry there at all
     const over = (w) => { const y = w.y + w.h * MM, x = w.x, z = w.z, near = (b0, b1) => b0 < y + 420 * MM && b1 > y - 60 * MM;
       if (units.some((u) => (u.lintel || u.kind === 'ublock') && (() => { const b = boxOf(u), s = (x - b.x) * b.ux + (z - b.z) * b.uz, t = -(x - b.x) * b.uz + (z - b.z) * b.ux; return near(b.bot, b.top) && Math.abs(s) < b.hl && Math.abs(t) < b.hw + 100 * MM; })())) return true;
@@ -99,5 +102,7 @@ export function check(app, need) {
   }
   // the facade — not one of the stages: a house is sold without it too, for less (levels.js); q.fmesh: the mesh under its plaster
   if (B.length && app.wallView) { let f = null; try { f = facadeState(app); } catch (e) { console.warn('facade check', e); } out.facade = f || { ok: false, k: 0, area: 0 }; if (f?.q != null) q.fmesh = f.q; } else out.facade = { ok: false, k: 0, area: 0 };
+  // (what is begun and not done — and may still be done: a stage another one has closed is not of it; what it lacks is a mistake)
+  out.poured = !!G?.poured || B.length > 0; const shut = { mark: out.poured, earth: out.poured, found: B.length > 10 }; out.todo = ['mark', 'earth', 'found', 'walls', 'roof', 'open'].filter((k) => !out[k].ok && !shut[k]);
   out.q = q; return out;
 }

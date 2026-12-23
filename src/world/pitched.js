@@ -64,6 +64,8 @@ export const FINGER = new Set(['joists', 'frame', 'memb', 'battens']);   // (lai
 // ---- the textures ----------------------------------------------------------------------------
 const TEX = {};
 let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+// (a slope's own covering, not its caps and trims — told apart by homeBake.js)
+const sheetOf = (m) => { m.userData.sheet = 1; return m; };
 function woodTex() {
   if (TEX.wood) return TEX.wood;
   const n = 256, c = canvas(n), g = c.getContext('2d');
@@ -525,7 +527,7 @@ export function buildPitched(roof, live = null, wins = []) {
         if (kind === 'metal') {
           const r = sheet(ctx, P, coff, 0, 0, mtileH, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs, { xs: gridOf(MM(MTILE.w), MT_U), ts: gridOf(MM(MTILE.s), MT_V) });
           if (!r) continue;
-          add(new THREE.Mesh(r.g, metalMat()));
+          add(sheetOf(new THREE.Mesh(r.g, metalMat())));
           // the roofing screws with their washers (in the colour): in every other wave's trough just over
           // each step — into the batten under it
           const sc = [], xs0 = Math.max(x0, Math.min(P.xa(0), P.xa(P.L))), xs1 = Math.min(x1, Math.max(P.xb(0), P.xb(P.L)));
@@ -543,7 +545,7 @@ export function buildPitched(roof, live = null, wins = []) {
           }
         } else if (kind === 'seam') {
           const r = sheet(ctx, P, coff, MM(100), MM(150), null, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs); if (!r) continue;
-          add(new THREE.Mesh(r.g, metalMat()));
+          add(sheetOf(new THREE.Mesh(r.g, metalMat())));
           const rib = new Beams(), rh = MM(25), xs0 = Math.max(x0, Math.min(P.xa(0), P.xa(P.L))), xs1 = Math.min(x1, Math.max(P.xb(0), P.xb(P.L)));
           for (let x = Math.ceil((xs0 - f.lo) / MM(500)) * MM(500) + f.lo; x < xs1; x += MM(500)) {
             let tt1 = Math.min(P.L, t1); while (tt1 > 0 && (x < P.xa(tt1) || x > P.xb(tt1))) tt1 -= MM(50);
@@ -555,7 +557,7 @@ export function buildPitched(roof, live = null, wins = []) {
           add(rib.mesh(metalMat()));
         } else {
           const r = sheet(ctx, P, coff, MM(250), MM(286), null, (x, t) => [x / MM(2000), t / MM(572)], x0, x1, t0, t1, hs);
-          if (r) add(new THREE.Mesh(r.g, coverShingle(roof)));
+          if (r) add(sheetOf(new THREE.Mesh(r.g, coverShingle(roof))));
         }
       }
       // the windows in this plane

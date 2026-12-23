@@ -40,6 +40,8 @@ const RISK = 0.5;   // (a cheap crew: how often it makes a mistake)
 // (the owner, 2026-12-22: a good crew costs 50–70 % more than a cheap one)
 // how much of each crew's work there is in a project: m² of slab, m³ of masonry (a floor over: its deck, bars, concrete — as 0,34 m³ a m²), m² of roof, windows
 export const sizeOf = (kind, p) => ({ concrete: p.a * p.b, mason: courses(p).reduce((s, q) => s + (q.b - q.a) / 1000 * 0.075, 0) + footOf(p) * (floorsOf(p).length - 1) * 0.34, roof: p.roof.style === 'flat' ? footOf(p) * 0.8 : (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0), window: p.ops.filter((o) => o.key).length }[kind]);
+// (by the stage of the house: the concrete crew's — a third for the pit)
+export const wageOf = (p, tier = 1) => { const w = (k) => CREWS[k].rate[tier] * sizeOf(k, p); return { earth: w('concrete') / 3, found: w('concrete') * 2 / 3, walls: w('mason'), roof: w('roof'), open: w('window') }; };
 export const wagesOf = (p, tier = 1) => ['concrete', 'mason', 'roof', 'window'].reduce((s, k) => s + CREWS[k].rate[tier] * sizeOf(k, p), 0);
 export const facadeWage = (p, tier = 1) => CREWS.facade.rate[tier] * facadeOf(p).area;
 export const RENTS = { loader: { name: ['Погрузчик', 'Loader'], usd: 140 }, truck: { name: ['Самосвал', 'Dump truck'], usd: 90 }, excavator: { name: ['Экскаватор', 'Excavator'], usd: 190 }, haul: { name: ['Погрузчик с самосвалом', 'Loader with a dump truck'], usd: 210 } };
