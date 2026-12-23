@@ -9,7 +9,7 @@ import { reaches } from './crewDig.js';
 // on ground not dug yet and backs away along it, strip by strip — two cuts of 0,9 m each across the whole width; the truck beside it, also on
 // undug ground (never at the edge of a pit that deep), takes the soil and goes away full, after every fourteen buckets.
 const M = 1 / MODEL_SCALE, MM = M / 1000, lerp = (a, b, u) => a + (b - a) * u, V = THREE.Vector3;
-const BACK = 3.1, SIDE = 2.95, TAIL = 2.5, STEP = 1.1, LOAD = 14;   // (m: the machine's middle to the strip's near edge; the truck beside it; its tail behind)
+const BACK = 3.1, SIDE = 2.95, TAIL = 2.7, AFT = 0.9, STEP = 1.1, LOAD = 14;   // (m: the machine's middle to the strip's near edge; the truck beside it; its tail behind; the truck's body behind the machine's middle: its nose a metre short of the edge)
 
 // how the machines can stand: { d — the way they back, n — the side the truck is on, out — how far it can drive off, box — the ground they need, m };
 // null — no room. props: false — the site's own things are not counted (a crew moves them aside)
@@ -36,7 +36,7 @@ export function digSteps(app, r, P) {
   const W = (a, c) => [(P.cx + a * dx + c * nx) * M, (P.cz + a * dz + c * nz) * M], yaw = Math.atan2(dz, -dx), v = new V(), { set, ik } = reaches(app, ...W(P.half + BACK, 0), yaw);
   T.place(t, ...W(P.half, SIDE), yaw); T.root.updateMatrixWorld(true); const bc = T.bodyBox.getCenter(new V()).applyMatrix4(T.root.matrixWorld), off0 = ((bc.x - T.x) * dx + (bc.z - T.z) * dz) / M;   // (the middle of its body from its own middle, along)
   const nS = Math.ceil(2 * P.half / STEP), st = 2 * P.half / nS, nA = 3, w = 2 * P.wide / nA, list = []; for (let k = 0; k < nS; k++) for (let l = 0; l < 2; l++) for (let i = 0; i < nA; i++) list.push({ k, l, a: -P.half + k * st, c: (i - (nA - 1) / 2) * w });
-  const per = Math.max(1.05, Math.min(1.45, 56 / list.length)), aE = (k) => -P.half + (k + 1) * st + BACK, park = (a, away = 0) => T.place(t, ...W(a - off0 + away, SIDE), yaw), away = Math.max(1, P.out);
+  const per = Math.max(1.05, Math.min(1.45, 56 / list.length)), aE = (k) => -P.half + (k + 1) * st + BACK, park = (a, away = 0) => T.place(t, ...W(a - off0 + AFT + away, SIDE), yaw), away = Math.max(1, P.out);
   const inPit = (x, z) => x >= pit[0] && x <= pit[2] && z >= pit[1] && z <= pit[3];
   // the ground cut: a scoop c0…c1 across, from a0 to where the teeth are (at); down to yL, its face sloped on ahead of it
   const cut = (q, at, yL) => { const reach = deep / M, A = [W(q.a - 0.02, q.c - w / 2), W(at + reach, q.c + w / 2)], X = A.map((p) => p[0]), Z = A.map((p) => p[1]), cl = (k, n) => Math.max(0, Math.min(n, Math.round(k))), ia = cl(t.toCellX(Math.min(...X)), t.rx), ib = cl(t.toCellX(Math.max(...X)), t.rx), ja = cl(t.toCellZ(Math.min(...Z)), t.rz), jb = cl(t.toCellZ(Math.max(...Z)), t.rz);
@@ -49,7 +49,7 @@ export function digSteps(app, r, P) {
     park(aa);
     if (!K) {
       const [X, Z] = W(a1, 0), to = (a, c, h, curl) => { const [x, z] = W(a, c), ex = x - X, ez = z - Z; return [Math.atan2(-ez, ex) - yaw, ...ik(Math.hypot(ex, ez), h, curl), curl]; }, y = yL - E.y, H = 2.5 * M, A0 = Math.max(q.a, a1 - 4.3), over = q.l ? 0.4 * M : 0.7 * M;
-      K = [[0, to(A0, q.c, over, 0.2)], [0.16, to(A0 + 0.1, q.c, y, 0.2)], [0.42, to(q.a + st, q.c, y, 0.75)], [0.54, to(q.a + st, q.c, 0.95 * M, 1.45)], [0.74, to(a1, SIDE, H, 1.45)], [0.86, to(a1, SIDE, H, -0.7)], [1, to(Math.max((nxq || q).a, a1 - 4.3), (nxq || q).c, 0.7 * M, 0.2)]];
+      K = [[0, to(A0, q.c, over, 0.2)], [0.16, to(A0 + 0.1, q.c, y, 0.2)], [0.42, to(q.a + st, q.c, y, 0.75)], [0.54, to(q.a + st, q.c, 0.95 * M, 1.45)], [0.74, to(a1 + AFT, SIDE, H, 1.45)], [0.86, to(a1 + AFT, SIDE, H, -0.7)], [1, to(Math.max((nxq || q).a, a1 - 4.3), (nxq || q).c, 0.7 * M, 0.2)]];
     }
     let k = 1; while (k < K.length - 1 && u > K[k][0]) k++; const [ua, A] = K[k - 1], [ub, B] = K[k], e = ease(Math.max(0, Math.min(1, (u - ua) / (ub - ua)))); set(A.map((a, i) => { let b = B[i]; if (i === 0) b = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)); return lerp(a, b, e); }));
     if (u > 0.15) cut(q, lerp(q.a, q.a + st, Math.min(1, (u - 0.15) / 0.27)), yL);
