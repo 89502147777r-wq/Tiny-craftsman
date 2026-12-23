@@ -39,7 +39,7 @@ export const CREWS = {
   pool: { name: ['Бассейнщики', 'Pool builders'], job: ['Бассейн под ключ: котлован, чаша, гидроизоляция, мозаика, вода, терраса', 'The whole pool: the pit, the bowl, the waterproofing, the mosaic, the water, the terrace'], rate: [68, 110], bad: ['coat'], pic: 'pool' },
   garden: { name: ['Ландшафтники', 'Landscapers'], job: ['Дорожка к двери, стоянка, газон, деревья, светильники', 'The path to the door, the car\'s stand, the lawn, the trees, the lamps'], rate: [17, 27], bad: ['geo'], pic: 'garden' },
 };
-const RISK = 0.5;   // (a cheap crew: how often it makes a mistake)
+const RISK = 1 / 3;   // (a cheap crew: how often it makes a mistake — the owner, 434; a half before)
 // (the owner, 2026-12-22: a good crew costs 50–70 % more than a cheap one)
 // how much of each crew's work there is in a project: m² of slab, m³ of masonry (a floor over: its deck, bars, concrete — as 0,34 m³ a m²), m² of roof, windows
 export const sizeOf = (kind, p) => ({ concrete: p.a * p.b, mason: courses(p).reduce((s, q) => s + (q.b - q.a) / 1000 * 0.075, 0) + footOf(p) * (floorsOf(p).length - 1) * 0.34, roof: p.roof.style === 'flat' ? footOf(p) * 0.8 : (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0), window: p.ops.filter((o) => o.key).length }[kind]);
