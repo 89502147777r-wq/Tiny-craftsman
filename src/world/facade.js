@@ -8,7 +8,7 @@ import { secOf, fillOf, colTop } from './columns.js';
 import { gableWalls, GROUND } from './pitched.js';
 import { houseOutside } from '../tools/pitchedTool.js';
 import { printLogo } from './brandPrint.js';
-import { coatFaces } from './coatRegion.js';
+import { coatFaces, tallRegion } from './coatRegion.js';
 import { unitBoxes } from '../tools/freeBrick.js';
 
 // The facade (мокрый фасад / навесные панели), laid piece by piece as on site:
@@ -1010,7 +1010,7 @@ export function cutPiece(F, r, off) {
   const plain = !F.coatOnly && !F.frame && !F.cheek && F.overOpen == null && !F.ceil && !F.M && F.region?.length;
   if ((F.coatOnly || plain) && F.region?.length) {
     // (a wall's masonry ending within 300 of its face's end: on to the end — the corner's plane — and its run-on)
-    const R = F.region.map((g) => plain ? [g[0] - F.a0 < MM(300) ? F.a0 - off : g[0] - (g.e0 ? off : 0), g[1] - MM(1), F.a1 - g[2] < MM(300) ? F.a1 + off : g[2] + (g.e1 ? off : 0), g[3] + MM(1)] : [g[0] - (g.e0 ? off : 0), g[1], g[2] + (g.e1 ? off : 0), g[3]]);
+    const R = tallRegion(F.region).map((g) => plain ? [g[0] - F.a0 < MM(300) ? F.a0 - off : g[0] - (g.e0 ? off : 0), g[1] - MM(1), F.a1 - g[2] < MM(300) ? F.a1 + off : g[2] + (g.e1 ? off : 0), g[3] + MM(1)] : [g[0] - (g.e0 ? off : 0), g[1], g[2] + (g.e1 ? off : 0), g[3]]);
     if (F.topAt) { const top = Math.max(...F.region.map((g) => g[3])); R.push([F.a0 - off, top - MM(1), F.a1 + off, Infinity]); }
     out = out.flatMap((p) => R.map((g) => clip(p, g)).filter(Boolean));
   }
@@ -1101,6 +1101,13 @@ function pieces(lo, hi, first, B, avoid = []) {
   }
   return out;
 }
+const isSlim = (F) => F.a1 - F.a0 + 2 * OFF.eps <= MM(FACADE.epsW) + MM(1);
+// is a short piece at the top of this face cut in two halves with the one under it: a wide face — always; a slim one — with a neighbour of the
+// same top that is
+function topCut(F, seen = new Set()) {
+  if (!isSlim(F)) return true; seen.add(F);
+  return [F.cn0, F.cn1].some((c) => c && !seen.has(c.G) && Math.abs(c.G.y1 - F.y1) < MM(20) && topCut(c.G, seen));
+}
 export function epsRows(F) {
   // (a recess's ceiling: its boards to the slab's edge only — its coats on under the front's boards: F.epsY; the splash zone: XPS rows
   // under F.xps, ≤ 600 each, the EPS's from its top — 380)
@@ -1111,13 +1118,15 @@ export function epsRows(F) {
   // (a face narrower than a board's height — a wall's end, a cheek: the short piece and the one next to it one board stood on end, ≤ 1000 —
   // not two halves with a joint of their own off the walls' rows)
   // (not round a corner: there its rows go on the neighbour's line, the joints with its — the realist, 2026-12-15)
-  const narrow = F.a1 - F.a0 + 2 * OFF.eps <= H + MM(1) && !F.cn0 && !F.cn1;
+  // (but its top where the walls round the corner go on higher: they have no cut there, two halves put a joint 175 off theirs — one board on
+  // end again, 434)
+  const slim = isSlim(F), narrow = slim && !F.cn0 && !F.cn1;
   if (rows.length >= 2) {
     for (const end of [1, 0]) {
       const i = end ? rows.length - 1 : 0, j = end ? i - 1 : 1, p = rows[i], q = rows[j];
       if (!p || !q || p[1] - p[0] >= MINP - 1e-9) continue;
       const a = Math.min(p[0], q[0]), b = Math.max(p[1], q[1]), m = (a + b) / 2;
-      if (narrow && b - a <= MM(FACADE.epsL) + MM(1)) rows.splice(Math.min(i, j), 2, [a, b, Math.min(p[2], q[2])]);
+      if ((narrow || (end && slim && !topCut(F))) && b - a <= MM(FACADE.epsL) + MM(1)) rows.splice(Math.min(i, j), 2, [a, b, Math.min(p[2], q[2])]);
       else rows.splice(Math.min(i, j), 2, [a, m, Math.min(p[2], q[2])], [m, b, Math.max(p[2], q[2])]);
     }
   }

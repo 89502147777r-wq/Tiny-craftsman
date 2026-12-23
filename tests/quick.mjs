@@ -2759,6 +2759,7 @@ if (want('2fc')) {
     const tc = window.__tc, U = await import('/scripts/closeups/ubox.mjs'); await U.setup();
     const S = 1 / 1000 / 10.4651, mm = (v) => Math.round(v / S), FT = tc.wallTool.facade, FC = await import('/src/world/facade.js'), { ext, OFF, CELL, cutPiece, ck, epsDowels, epsOn } = FC;
     const faces = FT.faces(), out = { faces: [], corners: [], small: [], dowels: 0, dowelsBad: [], glue: 0, ends: [], dField: { n: 0, a: 0 }, dNear: { n: 0, a: 0 }, seams: [], model: null, plinth: [] }, recFor = (G) => FT._rec(G);
+    const boxes = (await import('/src/tools/freeBrick.js')).unitBoxes(tc), inWall = (F, a, y) => { const d = (F.P0 ?? F.P) + F.sg * 10 * S, x = F.ux * a + F.nx * d, z = F.uz * a + F.nz * d; return F.coatOnly && boxes.some((b) => y > b.bot - 12 * S && y < b.top + 1 * S && Math.abs((x - b.x) * b.ux + (z - b.z) * b.uz) < b.hl && Math.abs(-(x - b.x) * b.uz + (z - b.z) * b.ux) < b.hw); };
     for (const F of faces) {
       const rec = FT._rec(F), rects = epsOn(F, rec, recFor), e = ext(F, 0), st = 25 * S;
       let n = 0, miss = 0;
@@ -2790,6 +2791,7 @@ if (want('2fc')) {
       for (let j = Math.floor(eg[1] / CELL); j * CELL < eg[3]; j++) for (let i = Math.floor(eg[0] / CELL); i * CELL < eg[2]; i++) {
         const a = (i + 0.5) * CELL, y = (j + 0.5) * CELL; if (a < eg[0] || a > eg[2] || y < eg[1] || y > eg[3]) continue;
         if (!cutPiece(F, [a - 1e-7, y - 1e-7, a + 1e-7, y + 1e-7], OFF.fin).length) continue;
+        if (inWall(F, a, y)) continue;   // (434: a room's corner — the coat's run-on past it is inside the next wall)
         if (!ok(ck(i, j))) { out.glue++; if ((out.glueAt ||= []).length < 6) out.glueAt.push([F.cheek || (F.ceil ? 'ceil' : F.overOpen != null ? 'over' : F.ledge ? 'ledge' : 'wall'), mm(a), mm(y)]); } }
       if (F.cheek === 'end') out.ends.push(mm(Math.abs(F.P)));   // (the walls' ends at z = 0: its plane on them)
     }

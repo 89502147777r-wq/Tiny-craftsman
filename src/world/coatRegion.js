@@ -106,22 +106,21 @@ export function wallPlanes(app) {
       const rects = [];
       for (const f of c.fs) {
         if (f.facing) continue;
-        let iv = [[f.a0, f.a1]];
-        const cuts = [];
+        let open = [[f.a0, f.y0, f.a1, f.y1]];
         for (const B of boxes) {
           if (B === f.box || B.top <= f.y0 + MM(1) || B.bot >= f.y1 - MM(1)) continue;
           const hn = Math.abs(B.hl * (B.ux * nx + B.uz * nz)) + Math.abs(B.hw * (-B.uz * nx + B.ux * nz)), cn = B.x * nx + B.z * nz;
           if (cn + hn <= f.d + MM(1) || cn - hn >= c.dmax + J) continue;
           const ht = Math.abs(B.hl * (B.ux * tx + B.uz * tz)) + Math.abs(B.hw * (-B.uz * tx + B.ux * tz)), ct = B.x * tx + B.z * tz;
           if (ct + ht <= f.a0 || ct - ht >= f.a1) continue;
-          // (one that covers this face over the full height of it: a cut along it; one over part of its height: the face split by heights)
-          if (B.bot - (B.u.bedT ?? 0) <= f.y0 + MM(2) && B.top >= f.y1 - MM(2)) cuts.push([ct - ht, ct + ht]);
-          else { const yb = Math.max(f.y0, B.bot - (B.u.bedT ?? 0)), yt = Math.min(f.y1, B.top); if (f.y0 < yb - MM(2)) rects.push({ a0: f.a0, a1: f.a1, y0: f.y0, y1: yb, kind: f.kind, f, part: [[ct - ht, ct + ht]] }); if (yt < f.y1 - MM(2)) rects.push({ a0: f.a0, a1: f.a1, y0: yt, y1: f.y1, kind: f.kind, f, part: [[ct - ht, ct + ht]] }); cuts.push([ct - ht, ct + ht]); }
+          // (what each unit in front covers taken off as a rectangle — 434: a unit over part of the height left the whole width of the rest open,
+          // whatever else stood before it: the joints between the blocks of a wall were free ends, boards of insulation laid out in them)
+          const y0 = B.bot - (B.u.bedT ?? 0) <= f.y0 + MM(2) ? f.y0 : B.bot - (B.u.bedT ?? 0), y1 = B.top >= f.y1 - MM(2) ? f.y1 : B.top, s0 = ct - ht, s1 = ct + ht;
+          open = open.flatMap(([a, y, b, t]) => { if (s0 >= b || s1 <= a || y0 >= t || y1 <= y) return [[a, y, b, t]]; const lo = Math.max(y, y0), hi = Math.min(t, y1); return [[a, y, b, lo], [a, hi, b, t], [a, lo, s0, hi], [s1, lo, b, hi]].filter((q) => q[2] - q[0] > 1e-7 && q[3] - q[1] > 1e-7); });
+          if (!open.length) break;
         }
-        iv = minus(iv, cuts);
-        for (const [a0, a1] of iv) if (a1 - a0 > MM(5)) rects.push({ a0, a1, y0: f.y0, y1: f.y1, kind: f.kind, f });
+        for (const [a0, y0, a1, y1] of open) if (a1 - a0 > MM(5) && (y1 - y0 > MM(2) || y1 - y0 > (f.y1 - f.y0) * 0.9)) rects.push({ a0, a1, y0, y1, kind: f.kind, f });
       }
-      // (the parts kept for the uncovered heights: their own cuts applied only where that unit was not)
       // (slivers of a course laid a little higher or lower than its neighbour are kept: they close the bands — only a plane of slivers alone
       // is dropped below)
       const R = rects;
@@ -176,10 +175,24 @@ function straighten(bands, g) {
 // plane, the coat is off the plane by under 1 mm over its whole length: a slab cast square to the axes under walls turned 0,73° (the owner's
 // house) was given to the wall's face and drawn in its plane — 23 mm off at the far end of a 3,5 m edge, the coat inside the concrete; the
 // edge under the open corner bare (the owner 2026-12-15). Such a plane gets a face of its own (coatFaces)
+// the planes for these faces: a concrete one that a face of concrete («Фасад»'s own: a slab's edge on piles, the front over a recess) takes only
+// at its own height — the edges of two floors in one plane are one plane, and the upper one's went to the face 3 m under it: no boards on it
+// ever (434). The rest is a plane apart (free: not for those faces)
+function planesFor(app, faces) {
+  return wallPlanes(app).flatMap((P) => {
+    if (!P.conc) return [P];
+    const own = faces.filter((F) => !F.coatOnly && owns(P, F)); if (!own.length) return [P];
+    const at = (b) => own.some((F) => b.y1 > F.y0 - MM(20) && b.y0 < F.y1 + MM(20)), far = P.bands.filter((b) => !at(b)); if (!far.length) return [P];
+    const part = (bands, x) => ({ ...P, ...x, bands, y0: Math.min(...bands.map((b) => b.y0)), y1: Math.max(...bands.map((b) => b.y1)), a0: Math.min(...bands.flatMap((b) => b.iv.map((v) => v[0]))), a1: Math.max(...bands.flatMap((b) => b.iv.map((v) => v[1]))) });
+    const near = P.bands.filter(at); return [...(near.length ? [part(near, {})] : []), part(far, { free: true })];
+  });
+}
+// (F.edge: a slab's edge on piles whose boards are set back into the walls' plane — its concrete is where it was; not known here, the edge got
+// a second face and a second set of boards — 434)
 function owns(P, F) {
-  if (F.M || F.ceil || (P.conc && !F.coatOnly && !F.frame && F.overOpen == null)) return false;   // (a slab's edge: only its own face — or a face made of concrete itself: a frame's, the front over a recess)
+  if (F.M || F.ceil || (P.free && !F.coatOnly) || (P.conc && !F.coatOnly && !F.frame && F.overOpen == null)) return false;   // (a slab's edge: only its own face — or a face made of concrete itself: a frame's, the front over a recess)
   const c = P.n[0] * F.sg * F.nx + P.n[1] * F.sg * F.nz;
-  return c > 0.999 && Math.abs(P.d - F.sg * (F.P0 ?? F.P)) < MM(40) && Math.sqrt(Math.max(0, 1 - c * c)) * (P.a1 - P.a0) < MM(1);
+  return c > 0.999 && Math.abs(P.d - F.sg * (F.P0 ?? F.edge ?? F.P)) < MM(40) && Math.sqrt(Math.max(0, 1 - c * c)) * (P.a1 - P.a0) < MM(1);
 }
 // the region of a face of «Фасад» (its frame: a = x·ux + z·uz, y) — the pieces of its plane nearest it
 // (cached with the faces: «Фасад» builds them anew when the masonry or a slab changes — not on every stroke of a coat)
@@ -193,7 +206,7 @@ export function faceRegion(app, F, faces) {
 // own thickness to close the corner)
 function assign(app, faces, map) {
   for (const F of faces) map.set(F, []);
-  for (const P of wallPlanes(app)) {
+  for (const P of planesFor(app, faces)) {
     const own = faces.filter((F) => owns(P, F));
     if (!own.length) continue;
     for (const b of P.bands) for (const [t0, t1] of b.iv) {
@@ -234,7 +247,7 @@ function assign(app, faces, map) {
 // сетка, штукатурка) и на стенах комнат; и посмотри, чтобы торцы тоже промазывались»): a face each of their own, for the coats
 export function coatFaces(app, faces) {
   const out = [];
-  for (const P of wallPlanes(app)) {
+  for (const P of planesFor(app, faces)) {
     if (faces.some((F) => owns(P, F))) continue;
     const nx = P.n[0], nz = P.n[1], ux = nz, uz = -nx, a = (t) => -t;
     // (its extent along by its masonry over 50 mm high — not a sliver of a bed joint 4 m off: a reveal 300 wide read as a wall 4,8 m long;
@@ -254,4 +267,16 @@ function cut(r, q) {
   if (q[0] > r[0]) out.push(mk([r[0], y0, q[0], y1], r.e0, false));
   if (q[2] < r[2]) out.push(mk([q[2], y0, r[2], y1], false, r.e1));
   return out;
+}
+// the region's pieces one over another of one width as one: the courses are bands of it — a board is not cut at every bed joint (its dowels 20 mm
+// off a cut that is not there, a board in two — 434)
+const _tall = new WeakMap();
+export function tallRegion(R) {
+  let t = _tall.get(R); if (t && t.n === R.length) return t.L;
+  const L = [];
+  for (const r of [...R].sort((p, q) => p[1] - q[1])) {
+    const p = L.find((q) => Math.abs(q[3] - r[1]) < MM(1) && Math.abs(q[0] - r[0]) < MM(1.5) && Math.abs(q[2] - r[2]) < MM(1.5) && !!q.e0 === !!r.e0 && !!q.e1 === !!r.e1);
+    if (p) { p[3] = r[3]; p[0] = Math.min(p[0], r[0]); p[2] = Math.max(p[2], r[2]); } else { const q = [...r]; q.e0 = r.e0; q.e1 = r.e1; L.push(q); }
+  }
+  _tall.set(R, { n: R.length, L }); return L;
 }

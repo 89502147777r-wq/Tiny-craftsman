@@ -12,7 +12,7 @@ export async function setup() {
   tc.simulate(0.05);
   const f = castRec(SL.findPileSlab(tc, new V(X[0] * S, g + 500 * S, Z[0] * S), null, null, undefined, 600).rec), fy = f.top + f.H;
   // (the U: the back wall along x at Z[0], the side walls along z at X, open at the front Z[1]; blocks 600 × 250 × 300, bond by halves)
-  const blk = (x, z, r, qq, L = 600) => ({ type: 'unit', free: true, kind: 'block', p: [x * S, fy + (10 + r * 250 + 125) * S, z * S], q: qq, s: [L * S, 248 * S, 300 * S], bedT: 10 * S });
+  const blk = (x, z, r, qq, L = 600) => ({ type: 'unit', free: true, kind: 'block', p: [x * S, fy + (10 + r * 250 + 125) * S, z * S], q: qq, s: [L * S, 248 * S, 300 * S], bedT: (r ? 2 : 10) * S });
   for (let r = 0; r < 11; r++) {
     const o = (r % 2) * 300;   // (every other course begins with a half: it began 300 in — a hole at each corner, and since 409 no boards over a hole)
     for (let a = X[0] - 150 - o; a < X[1] + 150; a += 600) { const a1 = Math.min(a + 600, X[1] + 150), a0 = Math.max(a, X[0] - 150); if (a1 - a0 > 50) tc.objects.add(blk((a0 + a1) / 2, Z[0], r, q, a1 - a0 - 2)); }
