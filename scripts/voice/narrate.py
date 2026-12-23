@@ -1,6 +1,8 @@
 # The narrator: a native English voice reads the line, then only the owner's timbre is laid over it (no Russian accent; cloning
 # straight from his Russian recording kept the accent - the owner refused it). Everything is free and runs on the CPU, ~3 s per second of speech.
-# The owner's recording is NOT in the repository: ask for it in a new session, keep it in the scratchpad.
+# The owner's recording is NOT in the repository: it is in his private artifact "Голос диктора", slug b9fcb17f-fd9e-4be6-b642-095f50090f78
+# (claude-artifacts read_file, paths: ["original.mp3"]); copy it to the scratchpad, never commit it.
+# ref.wav of the programmer film: -ss 1.1 -to 14.2 of the recording. If Hugging Face answers 429, curl .../resolve/main/<file> works.
 #   1 read (venv q: torch torchaudio from the cpu index, qwen-tts; model Qwen3-TTS-12Hz-0.6B-CustomVoice, Apache 2.0):
 #     q/bin/python narrate.py read <model dir> <lines.txt> <dir> [Ryan|Aiden]          -> <dir>/01.wav ...
 #   2 timbre (venv c: torch==2.6.0 torchaudio==2.6.0 from the cpu index, "setuptools<80", chatterbox-tts, MIT; dir cb holds s3gen.safetensors):
