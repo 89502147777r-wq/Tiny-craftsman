@@ -37,3 +37,17 @@ v1 (контейнер → бетон → нечем дышать → труба
 - And next on the news: zombies, on Monday.
 
 Расчёт: труба внутри 2,4 м, стенка 0,2 м: вес 3,9 т/м, вода выталкивает 6,2 т/м. С 0,5 м мокрой земли сверху (≈1,3 т/м в воде) всплывает, с 1,5 м (≈3,8 т/м) держит. Норму про второй выход прочитать не удалось: фраза — совет, не ссылка на норму.
+
+## УТВЕРЖДЁННЫЙ текст v4 (после реалиста, прораба и аналитика; первая беда ≈ 5 с)
+- The news says the world ends on Friday! So he buries a steel box. By morning, it's crushed like a soda can.
+- Easy! Tuesday, he buries a concrete pipe. Round is strong! But it rains all night. And an empty pipe weighs less than the water it pushes away. So up it comes, like a submarine!
+- Easy! Wednesday, he piles a mountain of dirt on top. Now it can't float. But his secret bunker is the best slide on the street.
+- Thursday, he shuts the hatch. All that dirt, and no fresh air! So he adds two pipes. Fresh air comes in. And the smell of his dinner goes out, to the whole street.
+- Friday. The sky turns black. Easy! He locks the hatch.
+- Then a tree falls right on top of it. He's trapped! He yells. But the dirt that keeps him safe keeps him quiet, too.
+- But the neighbors smell dinner. They follow the smell, and pull the tree away.
+- That's why a good shelter has two ways out.
+- And the end of the world? It's a movie! It's on TV tonight.
+- The storm knocked out the power on the whole street. But his bunker runs on a battery. So everyone watches it there.
+- Congratulations! Your secret bunker is now a movie theater.
+- And next on the news: zombies, on Monday.

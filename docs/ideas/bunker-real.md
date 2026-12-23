@@ -12,3 +12,20 @@
 8. Finally, he shuts the door and lights a candle. The candle goes out. He's next! → two pipes: one low, one high. Fresh air falls in, stale air climbs out.
 9. Congratulations! You have the safest room on the street. The end of the world never came. But it's 55 degrees down there all year. So now it's full of the neighbor's pickles.
 Парадокс: строил убежище от конца света, а чуть не погиб трижды, пока строил; вышел погреб для соленьев.
+
+
+## УТВЕРЖДЁННЫЙ текст v2 (FILM=shelter; два бутерброда: первый спас жизнь, второй испортил стену)
+Убрано как чужое или неправда: просевшая крыша, свеча, «55 градусов». Щиты держат стяжки. Засыпка — после крыши.
+- This bunker is supposed to save his life. But today, a sandwich did. He climbed out for lunch, and the hole caved in.
+- Easy! He digs it wider, with sloped sides, like a bowl. Then it rains. And bowls fill up.
+- So he adds gravel, and a pump. Dry! He lays the steel, and pours the floor.
+- More rain is coming, so he pours the walls all at once. But wet concrete pushes harder than water. The form explodes!
+- Easy! Steel ties hold both sides together. Now he pours slowly. So slowly, he stops for a sandwich.
+- The walls look perfect. So he pushes the dirt back. And the dirt pushes the wall in! Because the roof is what holds the walls apart.
+- He rebuilds the wall, pours the roof, and waits four weeks. Now the dirt goes back, and nothing moves.
+- Then it rains. And water comes in along one straight line. It's his lunch break! The concrete got hard while he ate, so the next layer never stuck.
+- Easy! He digs it all out, and wraps the bunker in rubber. Not one drop gets in.
+- But air can't get in, either. He locks himself in for the weekend. By Sunday, his head is pounding, and he can't catch his breath.
+- So he adds two pipes, and a fan. Fresh air in. Stale air out.
+- Congratulations! The world never ended. The only thing that tried to kill you was your bunker.
+- And your neighbor loves it. For his pickles.
