@@ -87,19 +87,42 @@ export function membraneTex() {
 // ---- the insulation: a white EPS board 1000 × 500 (the beads, the stamp, the edges) ------------
 export function epsTex() {
   if (TEX.eps) return TEX.eps;
-  const n = 512, m = 256, c = canvas(n, m), g = c.getContext('2d'), hc = canvas(n, m), h = hc.getContext('2d');
-  g.fillStyle = '#efefe9'; g.fillRect(0, 0, n, m); h.fillStyle = '#808080'; h.fillRect(0, 0, n, m);
-  // the beads: rings of 3–5 mm
-  for (let i = 0; i < 5200; i++) {
-    const x = rnd() * n, y = rnd() * m, r = 1 + rnd() * 1.4;
-    g.strokeStyle = `rgba(150,150,140,${0.12 + rnd() * 0.12})`; g.lineWidth = 0.6; g.beginPath(); g.arc(x, y, r, 0, 6.28); g.stroke();
-    h.fillStyle = grey(0.5 + rnd() * 0.08); h.beginPath(); h.arc(x, y, r * 0.9, 0, 6.28); h.fill();
+  // (1 mm a pixel; the beads 3–5 mm packed side by side, pressed almost flat at the face: rings thrown at random ran together into lumps of
+  // 10–30 mm, a face as if splashed — the realist, 435)
+  const n = 1024, m = 512, c = canvas(n, m), g = c.getContext('2d'), hc = canvas(n, m), h = hc.getContext('2d');
+  const P = 4, R = P * 0.866, cols = n / P, rows = Math.round(m / R), RY = m / rows, bx = new Float32Array(cols * rows), by = new Float32Array(cols * rows), bv = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const k = r * cols + q; bx[k] = (q + (r % 2) / 2 + 0.25 + rnd() * 0.5) * P; by[k] = (r + 0.25 + rnd() * 0.5) * RY; bv[k] = rnd(); }
+  const A = g.createImageData(n, m), B = h.createImageData(n, m);
+  for (let y = 0; y < m; y++) for (let x = 0; x < n; x++) {
+    let d1 = 1e9, d2 = 1e9, k1 = 0; const r0 = Math.floor(y / RY), q0 = Math.floor(x / P);
+    for (let dr = -1; dr <= 1; dr++) for (let dq = -1; dq <= 1; dq++) {
+      const k = ((r0 + dr + rows) % rows) * cols + (q0 + dq + cols) % cols; let dx = Math.abs(bx[k] - x), dy = Math.abs(by[k] - y); if (dx > n / 2) dx = n - dx; if (dy > m / 2) dy = m - dy;
+      const d = dx * dx + dy * dy; if (d < d1) { d2 = d1; d1 = d; k1 = k; } else if (d < d2) d2 = d;
+    }
+    const e = Math.min(1, Math.sqrt(d2) - Math.sqrt(d1)), i = (y * n + x) * 4, v = -9 * (1 - e) + (bv[k1] - 0.5) * 7;   // (e: 0 on the line between two beads)
+    A.data[i] = 240 + v; A.data[i + 1] = 240 + v; A.data[i + 2] = 234 + v; A.data[i + 3] = 255; B.data[i] = B.data[i + 1] = B.data[i + 2] = 124 + 6 * e; B.data[i + 3] = 255;
   }
-  g.fillStyle = 'rgba(30,90,170,0.6)'; g.font = '13px sans-serif'; g.fillText('1000×500×100', 26, 66);
-  g.fillStyle = 'rgba(120,120,110,0.35)'; for (const [x, y, w, hh] of [[0, 0, n, 3], [0, m - 3, n, 3], [0, 0, 3, m], [n - 3, 0, 3, m]]) g.fillRect(x, y, w, hh);
-  h.fillStyle = '#505050'; for (const [x, y, w, hh] of [[0, 0, n, 2], [0, m - 2, n, 2], [0, 0, 2, m], [n - 2, 0, 2, m]]) h.fillRect(x, y, w, hh);
-  const te = asTex(c); printLogo(c, te, { alpha: 0.6, tint: 'rgb(30,90,170)', w: 150, dx: 2000, dy: 2000, y0: 40 });
-  return (TEX.eps = { map: te, normalMap: normalOf(hc, 2), roughness: 0.9 });
+  g.putImageData(A, 0, 0); h.putImageData(B, 0, 0);
+  g.fillStyle = 'rgba(30,90,170,0.6)'; g.font = '26px sans-serif'; g.fillText('1000×500×100', 52, 132);
+  g.fillStyle = 'rgba(120,120,110,0.35)'; for (const [x, y, w, hh] of [[0, 0, n, 6], [0, m - 6, n, 6], [0, 0, 6, m], [n - 6, 0, 6, m]]) g.fillRect(x, y, w, hh);
+  h.fillStyle = '#505050'; for (const [x, y, w, hh] of [[0, 0, n, 4], [0, m - 4, n, 4], [0, 0, 4, m], [n - 4, 0, 4, m]]) h.fillRect(x, y, w, hh);
+  return (TEX.eps = { map: asTex(c), normalMap: normalOf(hc, 2), roughness: 0.9 });
+}
+// a facade dowel's plate, Ø 60 (the realist, 435: it was a bare grey disc): the nail's head Ø 9 in its seat, two rings of holes for the glue, the rim
+export function dowelTex() {
+  if (TEX.dowel) return TEX.dowel;
+  const n = 128, c = canvas(n), g = c.getContext('2d'), o = n / 2, mm = n / 60, disc = (x, y, r, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r * mm, 0, 6.2832); g.fill(); };
+  g.fillStyle = '#d8d8d2'; g.fillRect(0, 0, n, n);
+  g.strokeStyle = '#bcbcb5'; g.lineWidth = 1.2 * mm; g.beginPath(); g.arc(o, o, 28.6 * mm, 0, 6.2832); g.stroke();
+  for (const [k, r, d, a0] of [[8, 21.5, 3, 0], [8, 13, 2.2, Math.PI / 8]]) for (let i = 0; i < k; i++) { const a = a0 + i * 2 * Math.PI / k; disc(o + Math.cos(a) * r * mm, o + Math.sin(a) * r * mm, d, '#96968e'); }
+  disc(o, o, 7.5, '#b4b4ac'); disc(o, o, 6.4, '#cbcbc4'); disc(o, o, 4.6, '#8b8b85'); disc(o, o, 4, '#e2e2dc');
+  return (TEX.dowel = { map: asTex(c) });
+}
+// its geometry: the picture on the plate's face, the rim and the back plain (one point of the picture)
+export function dowelGeo(h) {
+  const G = new THREE.CylinderGeometry(MM(30), MM(32), h, 16), N = G.attributes.normal, U = G.attributes.uv;
+  for (let i = 0; i < U.count; i++) if (N.getY(i) < 0.9) U.setXY(i, 0.5, 0.79);
+  return G;
 }
 
 // XPS (380): light green, a waffle embossed every 20 mm (1 mm, matt), a neutral print; a 1200 × 600 tile
@@ -880,6 +903,17 @@ export function facadeFaces(objects) {
 function splashAndCaps(objects, faces) {
   const isOut = houseOutside({ objects });
   const slabs = objects.all('belt').filter((b) => b.fill > 0.3 && !b.lform && b.kind !== 'upstand');
+  const boxes = unitBoxes({ objects }).filter((b) => b.u.kind !== 'prop'), belts = objects.all('belt').filter((b) => b.fill > 0.3);
+  const solid = (x, y, z) => boxes.some((q) => y > q.bot - (q.u.bedT ?? 0) && y < q.top && Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) < q.hl && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) < q.hw) || belts.some((b) => y >= b.top && y <= b.top + b.H && beltContains(b, x, z));
+  const at = (F, a, c) => [F.ux * a + F.nx * c, F.uz * a + F.nz * c];
+  // (a room's wall: masonry across the room in front of it — five rays out over the half-space in front at two heights, most of them on masonry
+  // within 8 m: a room, its doors open or not)
+  const _room = new Map(), walled = (F) => { if (_room.has(F)) return _room.get(F); let hits = 0, n = 0;
+    for (const t of [-0.6, -0.3, 0, 0.3, 0.6]) for (const y of [F.y0 + (F.y1 - F.y0) * 0.3, F.y0 + (F.y1 - F.y0) * 0.7]) {
+      n++; const am = (F.a0 + F.a1) / 2, c0 = F.P + F.sg * MM(300);
+      for (let d = 0; d < MM(8000); d += MM(150)) { const a = am + t * d, c = c0 + F.sg * d; const [x, z] = at(F, a, c); if (solid(x, y, z)) { hits++; break; } }
+    }
+    _room.set(F, hits >= n / 2); return hits >= n / 2; };
   const level = (x, z, below) => { let h = GROUND.at ? GROUND.at(x, z) ?? -Infinity : -Infinity; for (const b of slabs) { const t = b.top + b.H; if (t <= below && t > h && beltContains(b, x, z)) h = t; } return h; };
   for (const F of faces) {
     if (F.ceil || F.overOpen) continue;
@@ -891,6 +925,12 @@ function splashAndCaps(objects, faces) {
       fl = Math.max(fl, h); if (isOut && isOut(x, z) === true) { any = true; fo = Math.max(fo, h); }
     }
     if (any) fl = fo;
+    // (a wall's side toward a room: nothing splashes it — plain EPS to the floor, 435: a green foot stood round the rooms. Inside the house; or, the
+    // house open somewhere, a slab under and a slab over in front and walls round it — not a terrace in the nook of two walls)
+    if (F.coatOnly && !F.isRev && !F.conc && F.a1 - F.a0 > MM(600)) {
+      const p = at(F, (F.a0 + F.a1) / 2, F.P + F.sg * MM(600)), floor = slabs.some((b) => Math.abs(b.top + b.H - F.y0) < MM(150) && beltContains(b, p[0], p[1]));
+      if ((isOut && !any && isOut(p[0], p[1]) === false) || (floor && slabs.some((b) => b.top > F.y0 + MM(1800) && b.top < F.y0 + MM(4500) && beltContains(b, p[0], p[1])) && walled(F))) { F.room = true; continue; }
+    }
     const top = fl + (F.cheek ? MM(325) : MM(300));
     if (Number.isFinite(top) && top > F.y0 + MM(50)) F.xps = Math.min(F.y1, top);
   }
@@ -899,11 +939,11 @@ function splashAndCaps(objects, faces) {
   // (one line round a corner: the faces that meet round corners take the highest zone among them — the XPS course goes round the corner,
   // the rows above it one line and the boards round it in turn (379); a slab's edge on piles keeps its own)
   { const par = faces.map((_, i) => i), root = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, ix = new Map(faces.map((F, i) => [F, i]));
-    faces.forEach((F, i) => { for (const c of [F.cn0, F.cn1, F.nb && { G: F.nb }]) if (c && ix.has(c.G) && !F.ledge && !c.G.ledge) par[root(i)] = root(ix.get(c.G)); });
+    faces.forEach((F, i) => { for (const c of [F.cn0, F.cn1, F.nb && { G: F.nb }]) if (c && ix.has(c.G) && !F.ledge && !c.G.ledge && !F.room && !c.G.room) par[root(i)] = root(ix.get(c.G)); });
     // (of those that start at one level: a balcony's zone on the first floor is not the ground floor's — through the corners it went down the
     // whole of it, a house green to the slab, 426)
     const top = new Map(); faces.forEach((F, i) => { if (F.xps != null && !F.ledge) (top.get(root(i)) || top.set(root(i), []).get(root(i))).push([F.y0, F.xps]); });
-    faces.forEach((F, i) => { const t = (top.get(root(i)) || []).reduce((m, [y, v]) => (Math.abs(y - F.y0) < MM(600) ? Math.max(m, v) : m), -Infinity); if (!F.ledge && !F.ceil && F.overOpen == null && t > F.y0 + MM(50)) F.xps = Math.min(F.y1, t); }); }
+    faces.forEach((F, i) => { const t = (top.get(root(i)) || []).reduce((m, [y, v]) => (Math.abs(y - F.y0) < MM(600) ? Math.max(m, v) : m), -Infinity); if (!F.ledge && !F.ceil && !F.room && F.overOpen == null && t > F.y0 + MM(50)) F.xps = Math.min(F.y1, t); }); }
   for (const F of faces) {
     if (!F.ledge) continue;
     let free = [[F.a0 - (F.cn0 ? OFF.fin : 0), F.a1 + (F.cn1 ? OFF.fin : 0)]];
@@ -921,21 +961,11 @@ function splashAndCaps(objects, faces) {
   // (the realist, 2026-12-15) the free top of a face of its own outside — a pier's, a wall end's, a slab's edge with nothing over it: no
   // masonry, slab or beam on it (just behind its face, 40 over), no face of the walls going on up in its plane — a drip flashing over it too;
   // its boards stop flush with the masonry's top (the rows to F.y1). Mitred where the face round the corner has one as well
-  const boxes = unitBoxes({ objects }).filter((b) => b.u.kind !== 'prop'), belts = objects.all('belt').filter((b) => b.fill > 0.3);
-  const solid = (x, y, z) => boxes.some((q) => y > q.bot - (q.u.bedT ?? 0) && y < q.top && Math.abs((x - q.x) * q.ux + (z - q.z) * q.uz) < q.hl && Math.abs(-(x - q.x) * q.uz + (z - q.z) * q.ux) < q.hw) || belts.some((b) => y >= b.top && y <= b.top + b.H && beltContains(b, x, z));
-  const at = (F, a, c) => [F.ux * a + F.nx * c, F.uz * a + F.nz * c];
   for (const F of faces) {
     if ((!F.coatOnly && F.overOpen == null) || F.flash || F.topAt || !isOut || F.a1 - F.a0 < MM(50)) continue;   // (a gable — topAt — has the roof over it: its flashing stood out through the sheets by the ridge)
     const mid = at(F, (F.a0 + F.a1) / 2, F.P + F.sg * MM(300)), ym = (F.y0 + F.y1) / 2;
     if (isOut(mid[0], mid[1]) !== true) continue;
-    // (a room's wall: masonry across the room in front of it — not outside, no flashing)
-    // (five rays out over the half-space in front at two heights: most of them on masonry within 8 m — a room, its doors open or not)
-    let hits = 0, n = 0;
-    for (const t of [-0.6, -0.3, 0, 0.3, 0.6]) for (const y of [F.y0 + (F.y1 - F.y0) * 0.3, F.y0 + (F.y1 - F.y0) * 0.7]) {
-      n++; const am = (F.a0 + F.a1) / 2, c0 = F.P + F.sg * MM(300);
-      for (let d = 0; d < MM(8000); d += MM(150)) { const a = am + t * d, c = c0 + F.sg * d; const [x, z] = at(F, a, c); if (solid(x, y, z)) { hits++; break; } }
-    }
-    if (hits >= n / 2) continue;
+    if (walled(F)) continue;   // (a room's wall — not outside, no flashing)
     const back = F.P - F.sg * MM(30), y = F.y1 + MM(40);
     if ([0.1, 0.5, 0.9].some((f) => { const [x, z] = at(F, F.a0 + (F.a1 - F.a0) * f, back); return solid(x, y, z); })) continue;
     let free = [[F.a0 - (F.cn0 ? OFF.fin : 0), F.a1 + (F.cn1 ? OFF.fin : 0)]];
@@ -1418,6 +1448,9 @@ const along = (R, q, i) => {   // is the side i (0: low a, 1: bottom, 2: high a,
   for (const p of R) if (p !== q && Math.abs(p[o] - x) < e) { const a = v ? p[1] : p[0], b = v ? p[3] : p[2]; if (b > lo && a < hi) iv.push([a, b]); }
   iv.sort((a, b) => a[0] - b[0]); let c = lo; for (const [a, b] of iv) { if (a > c + e) return false; c = Math.max(c, b); } return c >= hi - e;
 };
+// where a board's tile begins: its own corner; a strip sawn along a sheet of XPS on a slab's edge — from between the sheet's two prints (the realist,
+// 435: «1200×600×100» stood on a strip 200 high)
+const tileAt = (F, s) => [F.ru > 0 ? s[0] : s[2], s[1] - (F.ledge && s[3] - s[1] <= MM(260) ? MM(FACADE.xpsW * 0.33) : 0)];
 function board(geo, F, rects, off0, off1, tile, o = [0, 0], met = null) {
   sheet(geo, F, rects, off1, tile, o);
   const u = [F.ux, 0, F.uz];
@@ -1658,11 +1691,11 @@ export function buildFacade(F, rec, live, recG = null) {
   // the insulation: the boards, the dowels (until the glue covers them)
   const ge = new Geo(), gx = new Geo(), gd = [];
   const come = live?.come || [], bare = rec.nd ?? Infinity, near = (a, y) => gdA.some(([p, r]) => Math.hypot(p - a, r - y) < MM(150)), gdA = [];   // (nd: the crew's boards from this one on — glued, their dowels not in yet; come: [slot, how far it is off the wall yet])
-  for (const [s, d] of come) board(isXps(F, s) ? gx : ge, F, cutPiece(F, s, OFF.eps), d, OFF.eps + d, isXps(F, s) ? [FACADE.xpsL, FACADE.xpsW] : [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0], s[1]] : [s[2], s[1]]);
+  for (const [s, d] of come) board(isXps(F, s) ? gx : ge, F, cutPiece(F, s, OFF.eps), d, OFF.eps + d, isXps(F, s) ? [FACADE.xpsL, FACADE.xpsW] : [FACADE.epsL, FACADE.epsW], tileAt(F, s));
   const cuts = eps.map((s) => cutPiece(F, s, OFF.eps)), met = cuts.flat();
   for (const [n, s] of eps.entries()) {
     const X = isXps(F, s);
-    board(X ? gx : ge, F, cuts[n], 0, OFF.eps, X ? [FACADE.xpsL, FACADE.xpsW] : [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0], s[1]] : [s[2], s[1]], met);
+    board(X ? gx : ge, F, cuts[n], 0, OFF.eps, X ? [FACADE.xpsL, FACADE.xpsW] : [FACADE.epsL, FACADE.epsW], tileAt(F, s), met);
     for (const [q, d] of deepOf(F, cutPiece(F, s, OFF.eps))) board(ge, F, [q], -d, 0, [FACADE.epsL, FACADE.epsW], F.ru > 0 ? [s[0] + MM(250), s[1] + MM(250)] : [s[2] - MM(250), s[1] + MM(250)]);   // (the first layer, its joints off the second's)
     if (n < bare || (live?.layer === 'dow' && n - bare < live.dow * (eps.length - bare))) for (const [a, y] of epsDowels(F, s)) {
       if (near(a, y)) continue; gdA.push([a, y]);   // (≥ 150 between the plates all over the face)
@@ -1694,7 +1727,7 @@ export function buildFacade(F, rec, live, recG = null) {
     m.position.set(...W(F, (F.a0 + F.a1) / 2, F.drip, OFF.fin + MM(4.5))); m.rotation.y = Math.atan2(-F.uz, F.ux); group.add(m);
   }
   if (gd.length) {
-    const dm = new THREE.InstancedMesh(new THREE.CylinderGeometry(MM(30), MM(32), MM(1), 16), mat('dowel', () => new THREE.MeshStandardMaterial({ color: '#d8d8d2', roughness: 0.55 })), gd.length);
+    const dm = new THREE.InstancedMesh(dowelGeo(MM(1)), mat('dowel', () => new THREE.MeshStandardMaterial({ map: dowelTex().map, roughness: 0.55 })), gd.length);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(F.sg * F.nx, 0, F.sg * F.nz)), m4 = new THREE.Matrix4();
     gd.forEach((p, i) => dm.setMatrixAt(i, m4.compose(new THREE.Vector3(...p), q, new THREE.Vector3(1, 1, 1))));
     dm.castShadow = true; group.add(dm);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
+import { dowelGeo, dowelTex } from '../world/facade.js';
 
 // Fitting a piece as it is done on site, played out before it is put in the records: the
 // piece (a stand-in drawn like the real one) comes to its place, the hand tools do their
@@ -97,7 +98,7 @@ const pm = (k, c, r = 0.55, m = 0) => _mats[k] || (_mats[k] = new THREE.MeshStan
 export function part(kind) {
   const g = new THREE.Group(), add = (geo, m, z) => { const o = new THREE.Mesh(geo, m); o.rotation.x = Math.PI / 2; o.position.z = z; o.castShadow = true; g.add(o); return o; };
   if (kind === 'dowel') {   // a facade dowel (грибок): a head Ø 60, its sleeve going in
-    add(new THREE.CylinderGeometry(M(30), M(32), M(4), 16), pm('dw', 0xd8d8d2), M(2));
+    add(dowelGeo(M(4)), _mats.dwf ||= new THREE.MeshStandardMaterial({ map: dowelTex().map, roughness: 0.55 }), M(2));
     add(new THREE.CylinderGeometry(M(5), M(5), M(120), 8), pm('dw', 0xd8d8d2), M(-60));
   } else if (kind === 'plate') {   // a plate dowel for the wool: Ø 90
     add(new THREE.CylinderGeometry(M(45), M(45), M(3), 18), pm('pd', 0xd9d9d4), M(1.5));
