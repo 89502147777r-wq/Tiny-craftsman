@@ -8,6 +8,8 @@ import { WORK } from './yardValue.js';
 import { PRICE } from './budget.js';
 import { GATE, HX, HZ } from '../world/street.js';
 import { newPool, poolFits, pitOutline, pitBox, deckRing, worldBox, faces, cellsOf as coatCells, sheetsOf, copeLayout, waterMax, MOSAICS, PW, PF, floorTopY, POOL } from '../world/pool.js';
+import { eqBox, eqPlace, fitLadder } from '../world/poolKit.js';
+import { digPlace, machinesHere } from './poolDig.js';
 import { uStrength } from '../tools/lintels.js';
 import { filletLine, lineWhy, kerbsOf, paversOf, lengthOf, kerbOuter, inQuads } from '../world/garden.js';
 import { areaOf, mainDir } from '../world/lawn.js';
@@ -97,7 +99,7 @@ export function gardenPlan(app, opt) {
   const xm = (out.paths[0].line[0][0]); out.lawns.push(rect(-s, FZ + 0.35, xm, H[1] - 2.05), rect(xm, FZ + 0.35, s, H[1] - 2.05));   // (short of the bed along the front of the house)
   if (opt === 'all') { out.lawns.push(rect(-s, H[1] - 2.05, H[0] - 1.45, HZ - 0.35), rect(H[2] + 1.45, H[1] - 2.05, s, HZ - 0.35), rect(H[0] - 1.45, H[3] + 1.15, H[2] + 1.45, HZ - 0.35)); }
   // (a tree ≥ 3 m off the walls, 1,8 off the fences; the shrubs along the front; nothing on a path, in a pool)
-  const boxes = [...pathBoxes(app), ...(O.all('path').length ? [] : out.paths.flatMap((q) => q.line.slice(1).map(([x, z], i) => { const [a, b] = q.line[i], h = q.W / 2000 + 0.1; return [Math.min(a, x) - h, Math.min(b, z) - h, Math.max(a, x) + h, Math.max(b, z) + h]; }))), ...O.all('pool').map((r) => deckBox(r))];
+  const boxes = [...pathBoxes(app), ...(O.all('path').length ? [] : out.paths.flatMap((q) => q.line.slice(1).map(([x, z], i) => { const [a, b] = q.line[i], h = q.W / 2000 + 0.1; return [Math.min(a, x) - h, Math.min(b, z) - h, Math.max(a, x) + h, Math.max(b, z) + h]; }))), ...O.all('pool').flatMap((r) => (r.eq ? [deckBox(r), toM(eqBox(r))] : [deckBox(r)]))];
   const free = (x, z, r) => Math.abs(x) < HX - 0.4 && Math.abs(z) < HZ - 0.4 && !boxes.some((b) => over([x, z, x, z], b, r)), put = (kind, x, z, r) => { if (free(x, z, r)) out.plants.push({ kind, x, z }); };
   const mid = (FZ + H[1]) / 2; put('tree', -13, mid, 1.2); put('wide', 13, mid - 0.4, 1.2); put('tree', -7.6, FZ + 2.6, 1.2); if (opt === 'all') { put('wide', -14, HZ - 2.4, 1.2); put('tree', 14.2, HZ - 2.4, 1.2); }
   for (const x of [H[0] + 0.5, H[0] + 1.6, H[2] - 1.6, H[2] - 0.5]) if (Math.abs(x - D[0]) > 1.1) put('ball', x, H[1] - 1.6, 0.45);
@@ -128,7 +130,7 @@ export function yardWork(app, kind, opt) {
   if (kind === 'pool') {
     const r = O.all('pool').at(-1), unit = ['м²', 'm²']; if (!st.poured || !houseBox(app)) return { left: 1, size: 18, unit, wage: 0, why: 'slab' };
     if (!r && !poolPlan(app, opt)) return { left: 1, size: 18, unit, wage: 0, why: 'space' };
-    const [l, w] = r ? [r.L, r.W] : POOLS[opt], A = l * w / 1e6, deck = ((l + 3600) * (w + 3600) - (l + 600) * (w + 600)) / 1e6, wage = WORK.pool * A + WORK.deck * deck, S = ['dig', 'bed', 'form1', 'cage1', 'floor', 'cage2', 'form2', 'walls', 'strip', 'proof', 'tile', 'cope', 'water', 'fill', 'base', 'deck', 'light'], at = r ? S.indexOf(poolNext(app, r)) : 0;
+    const [l, w] = r ? [r.L, r.W] : POOLS[opt], A = l * w / 1e6, deck = ((l + 3600) * (w + 3600) - (l + 600) * (w + 600)) / 1e6, wage = WORK.pool * A + WORK.deck * deck, S = ['dig', 'bed', 'form1', 'cage1', 'floor', 'cage2', 'form2', 'walls', 'strip', 'proof', 'tile', 'cope', 'ladder', 'eq', 'water', 'fill', 'base', 'deck', 'light'], at = r ? S.indexOf(poolNext(app, r)) : 0;
     return { left: at < 0 ? 0 : 1 - at / S.length, size: A, unit, wage };
   }
   if (kind === 'garden') {
@@ -159,9 +161,12 @@ function poolNext(app, r) {
   const F = app.wallTool.pool, O = app.objects, bad = app.crews?.rec?.kind === 'pool' ? app.crews.rec.bad : [], all = (arr, n, ok) => { const s = (arr || []).join(''); return s.length >= n && [...s].every(ok); };
   let [k] = F.next(r); if (k === 'concrete') k = r.wall != null && O.get(r.wall) ? 'walls' : 'floor';
   // (one coat only: a careless crew calls it done; under a mosaic already laid it is too late)
-  if (k === 'proof' && all(r.proof, faces(r).reduce((s, f) => { const [a, b] = coatCells(f); return s + a * b; }, 0), (c) => c >= (bad.includes('coat') || (r.tile || []).join('').replace(/0/g, '') ? '1' : '2'))) { const n = (L2) => { const m = F._progress(r, L2); return !!m && !/\d+ %|из \d/.test(m); }; k = !n('tile') ? 'tile' : !n('cope') ? 'cope' : (r.water || 0) < waterMax(r) - 1 ? 'water' : !r.filled ? 'fill' : !r.base ? 'base' : !r.deck ? 'deck' : !r.light ? 'light' : null; }
+  if (k === 'proof' && all(r.proof, faces(r).reduce((s, f) => { const [a, b] = coatCells(f); return s + a * b; }, 0), (c) => c >= (bad.includes('coat') || (r.tile || []).join('').replace(/0/g, '') ? '1' : '2'))) { const n = (L2) => { const m = F._progress(r, L2); return !!m && !/\d+ %|из \d/.test(m); }; k = !n('tile') ? 'tile' : !n('cope') ? 'cope' : !r.ladder ? 'ladder' : !r.eq && !r.noEq ? 'eq' : (r.water || 0) < waterMax(r) - 1 ? 'water' : !r.filled ? 'fill' : !r.base ? 'base' : !r.deck ? 'deck' : !r.light ? 'light' : null; }
   return k;
 }
+const eqPad = (r, e) => toM(eqBox({ ...r, eq: e }));
+// (the ladder: at the short side nearer the house, by the corner; where that one cannot take it — the other)
+function crewLadder(app, r) { const H = houseBox(app), c = H ? PF(r, (H[0] + H[2]) / 2 * M, (H[1] + H[3]) / 2 * M) : [0, 0], side = c[0] > r.L / 2 ? 1 : 3; return fitLadder(r, side, (c[1] < r.W / 2) === (side === 1) ? 750 : r.W - 750) || fitLadder(r, 4 - side, r.W / 2); }
 function poolStep(app, C, rec) {
   const O = app.objects, F = app.wallTool.pool, s = app.settings; let r = O.all('pool').at(-1);
   if (!r) {
@@ -169,7 +174,7 @@ function poolStep(app, C, rec) {
     return [L('Размечают бассейн', 'Setting the pool out'), () => new FitJob(app, { steps: [[1.4, (u) => { app.poolView.setLive({ ...p }); if (u < 1) app.sfx?.play?.('stake', { gap: 0.3, vol: 0.5 }); }]], cleanup: () => app.poolView.setLive(null), commit: () => app.journal.act('pool-set-out', {}, app.clock, () => { const o = O.add(pitOutline(p)), q = O.add({ ...p, pit: o.id }); F.sel = q.id; O.update(o.id, { poolId: q.id }); }) })];
   }
   F.sel = r.id; const k = poolNext(app, r), fb = r.floor != null ? O.get(r.floor) : null, wb = r.wall != null ? O.get(r.wall) : null, strong = (b, v) => uStrength(b, app.clock) >= v;
-  if (k === 'dig') { const c = clear(app, [deckBox(r)], 0.4, true); return c || [L('Копают котлован 1,85 м', 'Digging the pit, 1.85 m'), () => F._dig(r, fb)]; }
+  if (k === 'dig') { const m = machinesHere(app); if (m === false) return [L('Едет экскаватор', 'The excavator is on its way'), () => {}]; const P = digPlace(app, r) || digPlace(app, r, false), c = clear(app, [deckBox(r), ...(P?.boxes || [])], 0.4, true); return c || [L('Копают котлован 1,85 м', 'Digging the pit, 1.85 m'), () => F._dig(r, fb)]; }
   if (k === 'bed') return [L('Щебень и подбетонка', 'Crushed stone and lean concrete'), () => F._bed(r, fb)];
   if (k === 'form1') return [L('Опалубка днища', 'Edge boards of the bottom slab'), () => F._form1(r, fb)];
   if (k === 'cage1') return [L('Вяжут арматуру днища', 'Tying the bars of the bottom'), () => F._cage1(r, fb)];
@@ -181,6 +186,8 @@ function poolStep(app, C, rec) {
   if (k === 'proof') return coat(app, r);
   if (k === 'tile') return [L('Клеят мозаику', 'Laying the mosaic'), () => { if (!(r.tile || []).join('').replace(/0/g, '')) C.wait(3, L('Прошло три дня: гидроизоляция набрала прочность', 'Three days later: the waterproofing has cured')); const ch = MOSAICS[F.mos][3], q = { ...r, tile: faces(r).map((f) => { const [a, b] = sheetsOf(f), old = r.tile?.[f.k] || ''; return Array.from({ length: a * b }, (_, i) => (old[i] && old[i] !== '0' ? old[i] : ch)).join(''); }) }; F._fitSheets(q, r, () => F._save('pool-tile', () => O.update(r.id, { tile: q.tile }))); }, 0.5];
   if (k === 'cope') return [L('Кладут бортовой камень', 'Setting the coping'), () => { const q = { ...r, copeCol: r.copeCol || F.copeCol, cope: [] }; for (const sd of copeLayout(r)) q.cope[sd.side] = '1'.repeat(sd.n); F._fitStones(q, r, () => F._save('pool-cope', () => O.update(r.id, { cope: q.cope, copeCol: q.copeCol }))); }, 0.6];
+  if (k === 'ladder') return [L('Ставят лесенку', 'Setting the ladder'), () => F._ladder(r, crewLadder(app, r))];
+  if (k === 'eq') { const e = eqPlace(app, r, 1500, null, deckExt(app, r, 1500)); if (!e) { F._save('pool-eq', () => O.update(r.id, { noEq: true })); return poolStep(app, C, rec); } const b = eqPad(r, e), c = clear(app, [b], 0.1, true); return c || [L('Трубы, насос и фильтр', 'The pipes, the pump, the filter'), () => F._eq(r, e)]; }
   if (k === 'water') return [L('Наполняют водой', 'Filling it with water'), () => { if (!(r.water > 0)) C.wait(7, L('Прошла неделя: клей и затирка окрепли', 'A week later: the glue and the grout are hard')); const w0 = r.water || 0, w1 = waterMax(r), end = () => { app.poolView.fillAt = null; app.poolView.setLive(null); }; app.poolView.fillAt = { id: r.id, on: true, show: true }; new FitJob(app, { steps: [[7, (u) => { app.poolView.setLive({ ...r, water: w0 + (w1 - w0) * u }); app.sfx?.loop?.('pool-water', 'water', u < 1 ? 0.6 : 0, 1, null, true); }]], cleanup: end, commit: () => F._save('pool-water', () => O.update(r.id, { water: Math.round(w1) })) }); }];
   if (k === 'fill') return [L('Засыпают пазухи песком', 'Filling the gap back with sand'), () => F._fill(r, fb, wb), 1.4];
   if (k === 'base') return [L('Лаги под террасу', 'The joists of the terrace'), () => { const w = [s.poolDeckW, s.poolDeck]; s.poolDeckW = 1500; if (!String(F.deckKey).match(/^(wpc|thermo)/)) s.poolDeck = 'wpc:teak'; F._base(r); [s.poolDeckW, s.poolDeck] = w; }];
@@ -252,7 +259,7 @@ export function yardLook(app, kind, opt) {
 export function yardMat(app, kind, opt) {
   const w = yardWork(app, kind, opt), o = optOf(kind, opt), P = PRICE; if (!w || w.why) return 0;
   if (kind === 'fence') { const n = Math.ceil(w.size / 2.4) + 1; return n * (24.3 + 5.2) + (w.size - 4.5) * (9 + 1.8 * P.fence.fill[o]) + P.fence.gate[gateOf(app)] + P.fence.gate.wicket + 40; }
-  if (kind === 'pool') { const r = app.objects.all('pool').at(-1), [l, b] = (r ? [r.L, r.W] : POOLS[o]).map((v) => v / 1000), pit = (l + 1.7) * (b + 1.7), per = 2 * (l + b) + 1, wall = per * 1.55; return pit * (1.85 * P.haul + 0.2 * P.gravel + 0.1 * P.concrete) + ((l + 0.7) * (b + 0.7) + wall) * 0.25 * P.concrete + POOL_BARS * ((l + 0.7) * (b + 0.7) + wall) + wall * 2 * P.board + (l * b + per * 1.55) * (2 * P.pool.coat + P.pool.mosaic) + per * 2 * P.pool.stone + P.pool.embeds + l * b * 1.45 * P.pool.water + ((l + 3.6) * (b + 3.6) - (l + 0.6) * (b + 0.6)) * (18 + P.pool.joists) + per * 0.6 * 1.7 * P.sand; }
+  if (kind === 'pool') { const r = app.objects.all('pool').at(-1), [l, b] = (r ? [r.L, r.W] : POOLS[o]).map((v) => v / 1000), pit = (l + 1.7) * (b + 1.7), per = 2 * (l + b) + 1, wall = per * 1.55; return pit * (1.85 * P.haul + 0.2 * P.gravel + 0.1 * P.concrete) + ((l + 0.7) * (b + 0.7) + wall) * 0.25 * P.concrete + POOL_BARS * ((l + 0.7) * (b + 0.7) + wall) + wall * 2 * P.board + (l * b + per * 1.55) * (2 * P.pool.coat + P.pool.mosaic) + per * 2 * P.pool.stone + P.pool.embeds + P.pool.ladder + P.pool.eq + l * b * 1.45 * P.pool.water + ((l + 3.6) * (b + 3.6) - (l + 0.6) * (b + 0.6)) * (18 + P.pool.joists) + per * 0.6 * 1.7 * P.sand; }
   const G = gardenPlan(app, o); return w.paved * 66 + (w.size - w.paved) * 9.5 + [...G.plants, ...G.lamps].reduce((v, q) => v + PLANTS[q.kind].usd + 6, 0);
 }
 const POOL_BARS = 22;   // (USD of bars in a m² of the bowl: two mats Ø12 every 200)

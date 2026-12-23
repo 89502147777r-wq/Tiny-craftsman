@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { MODEL_SCALE, TRAY, M_G20, M_SAND } from '../config.js';
 import { uStrength } from './lintels.js';
-import { FitJob, hammer, part, at, M as MMf } from './fitJob.js';
+import { FitJob, drill, hammer, part, at, M as MMf } from './fitJob.js';
 import { buildMosaic, buildCoping } from '../world/poolView.js';
 import {
   POOL, POOL_LAYERS, MOSAICS, COPES, DECKS, DECK_WIDTHS, deckRing, fillBand, worldBox, newPool, poolFits, pitOutline, pitBox, floorBelt, wallBelt, floorCage, wallCage, faces, cellsOf, sheetsOf, sheetRect, faceStr,
   copeLayout, hitInner, hitRim, hitGround, slabRect, pitRect, PW, PF, wallTopY, waterMax, isPoolBelt, floorTopY, rimY,
 } from '../world/pool.js';
+import { ladderNear, ladderFeet, eqPlace, eqRect } from '../world/poolKit.js';
+import { digPlace, digSteps, machinesHere, machinesCome } from '../core/poolDig.js';
 
 // The pool done by the finger (pool.js): «Бассейн» → its stages one after the other. The pit,
 // the crushed stone, the lean concrete and the concrete are done with the tools of the house
@@ -85,6 +87,13 @@ export class PoolWork {
     if (L === 'cage2') return this._cage2(r, fb), true;
     if (L === 'form2') return this._form2(r, fb, wb), true;
     if (L === 'strip') return this._strip(r, fb, wb), true;
+    if (L === 'ladder' || L === 'eq') {
+      if (!wb?.stripped || !this._done(r, 'cope')) { this.toast('Сначала чаша с мозаикой и бортовым камнем'); return true; }
+      const [s, t2] = PF(r, p.x, p.z);
+      if (L === 'ladder') { const q = ladderNear(r, s, t2); if (q) this._ladder(r, q); else this.toast('Здесь лесенка не встанет: мешают скиммер, форсунка или прожектор'); return true; }
+      const e = eqPlace(app, r, r.base?.w || this.deckW, [p.x, p.z]); if (e) this._eq(r, e); else this.toast('Для насоса и фильтра нет места: нужна свободная площадка 1,5 × 0,8 м за террасой');
+      return true;
+    }
     if (L === 'fill') return this._fill(r, fb, wb), true;
     if (L === 'base') return this._base(r), true;
     if (L === 'deck') return this._deck(r), true;
@@ -185,7 +194,11 @@ export class PoolWork {
     if (fb) { this.toast('Котлован уже готов — днище стоит'); return; }
     const [s0, t0, s1, t1] = pitRect(r), y = r.g - MM(POOL.pitDepth), layers = 3, steps = [];
     const inPit = (x, z) => { const [s, tt] = PF(r, x, z); return s >= s0 && s <= s1 && tt >= t0 && tt <= t1; };
-    const box = pitBox(r), before = t.totalVolume(), dir = new THREE.Vector2(r.u[0], r.u[1]);
+    const box = pitBox(r), before = t.totalVolume(), fresh = Math.abs(t.heightAt(...PW(r, r.L / 2, r.W / 2)) - r.g) < MM(400);
+    // (the excavator and the truck, where they have room beside it — poolDig.js; else, and in a pit begun already, bite after bite)
+    const here = fresh ? machinesHere(app) : null;
+    if (here === false) { this.toast('Едет экскаватор с самосвалом'); machinesCome().then(() => { if (app.objects.get(r.id) && !app.physJob) this._dig(app.objects.get(r.id), null); }); return; }
+    const P = here && digPlace(app, r), D = P && digSteps(app, r, P);
     app.journal.begin('pool-dig', {}, app.clock);
     // (dug as on site: layer by layer, bite after bite — each a rounded hollow with a ragged rim, the
     // bites overlapping, back and forth over the pit; the walls cut straight and the floor trimmed
@@ -204,7 +217,7 @@ export class PoolWork {
       }
     }
     const step = 0.045, life = 0.3, T = bites.length * step + life;
-    steps.push([0, () => { sh.root.visible = false; }]);
+    if (D) steps.push(...D.steps); else { steps.push([0, () => { sh.root.visible = false; }]);
     steps.push([T, (u) => {
       const now = u * T;
       for (let k = 0; k < bites.length; k++) {
@@ -218,7 +231,7 @@ export class PoolWork {
       }
       if (rr() < 0.15) app.sfx?.play?.('shovel_dig');
     }]);
-    steps.push([0, () => { sh.root.visible = vis; }]);
+    steps.push([0, () => { sh.root.visible = vis; }]); }
     // (the loose topsoil round the edge taken off with it: it would slide in off the walls)
     steps.push([0.1, (u) => {
       if (u < 1) return;
@@ -232,7 +245,7 @@ export class PoolWork {
       t._touch(ix0, iz0, ix1, iz1);
       t.levelTo((x, z) => { const [ss, tt] = PF(r, x, z); return ss >= s0 && ss <= s1 && tt >= t0 && tt <= t1; }, y, box);
     }]);
-    new FitJob(app, { steps, parts: [], onAbort: () => app.journal.cancel(), commit: () => {
+    new FitJob(app, { steps, parts: [], cleanup: () => D?.off(), onAbort: () => app.journal.cancel(), commit: () => {
       app.journal.commit(app.clock);
       const out = Math.max(0, before - t.totalVolume()) * MODEL_SCALE ** 3;
       this.toast(`Котлован ${((s1 - s0) / 1000).toFixed(1)} × ${((t1 - t0) / 1000).toFixed(1)} м, глубина 1,85 м — вынуто ${out.toFixed(1)} м³ (вывезено самосвалом). Стенки зачищены лопатой отвесно. Дальше «3 · Щебень и подбетонка»`.replace(/(\d)\.(\d)/g, '$1,$2'));
@@ -367,7 +380,7 @@ export class PoolWork {
   _fill(r, fb, wb) {
     const app = this.app, t = app.terrain;
     if (!wb || !wb.stripped || !fb?.stripped) { this.toast('Засыпают, когда стены залиты и опалубка снята — бетон держит грунт'); return; }
-    if (r.filled) { this.toast('Пазухи уже засыпаны — дальше «14 · Основание площадки»'); return; }
+    if (r.filled) { this.toast('Пазухи уже засыпаны — дальше «17 · Основание площадки»'); return; }
     const [bi, bo] = fillBand(), box = worldBox(r, [-bo, -bo, r.L + bo, r.W + bo]);
     const inBand = (x, z) => { const [s2, t2] = PF(r, x, z); const inO = s2 >= -bo && s2 <= r.L + bo && t2 >= -bo && t2 <= r.W + bo, inI = s2 > -bi && s2 < r.L + bi && t2 > -bi && t2 < r.W + bi; return inO && !inI; };
     const ix0 = Math.max(0, Math.floor(t.toCellX(box[0]))), ix1 = Math.min(t.rx, Math.ceil(t.toCellX(box[2]))), iz0 = Math.max(0, Math.floor(t.toCellZ(box[1]))), iz1 = Math.min(t.rz, Math.ceil(t.toCellZ(box[3])));
@@ -412,7 +425,7 @@ export class PoolWork {
     new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); app.concreteGear.set(null); }, commit: () => {
       app.objects.update(r.id, { filled: true });
       app.journal.commit(app.clock);
-      this.toast(`Пазухи засыпаны песком слоями по 300 мм, каждый утрамбован виброплитой (${layers} слоя). Дальше «14 · Основание площадки»: выберите покрытие и ширину`);
+      this.toast(`Пазухи засыпаны песком слоями по 300 мм, каждый утрамбован виброплитой (${layers} слоя). Дальше «17 · Основание площадки»: выберите покрытие и ширину`);
     } });
   }
   // the deck's base, for the chosen covering: boards — concrete pads on the ground and joists 50 × 100
@@ -420,8 +433,10 @@ export class PoolWork {
   // slab of concrete with a mesh, its top 30 under the coping (the glue and the tile)
   _base(r) {
     const app = this.app, t = app.terrain, key = this.deckKey, W = this.deckW, D = DECKS[key];
-    if (!r.filled) { this.toast('Сначала «13 · Обратная засыпка»'); return; }
-    if (r.base) { this.toast(r.deck ? 'Площадка готова' : 'Основание уже готово — дальше «15 · Покрытие площадки»'); return; }
+    if (!r.filled) { this.toast('Сначала «16 · Обратная засыпка»'); return; }
+    if (r.base) { this.toast(r.deck ? 'Площадка готова' : 'Основание уже готово — дальше «18 · Покрытие площадки»'); return; }
+    // (a wider terrace than the pump's pad left room for: the pad moves out before it)
+    if (r.eq) { const k = eqRect(r.eq); if (deckRing(r, W).some(([a, b, c, d]) => k[0] < c + 50 && k[2] > a - 50 && k[1] < d + 50 && k[3] > b - 50)) { const e = eqPlace(app, { ...r, eq: null }, W, PW(r, r.eq.s, r.eq.t)); if (!e) { this.toast('Терраса такой ширины упирается в насос с фильтром — выберите у́же'); return; } this._save('pool-eq', () => app.objects.update(r.id, { eq: e })); r = app.objects.get(r.id); } }
     const base = { key, w: W }, ring = deckRing(r, W), steps = [];
     app.journal.begin('pool-base', { key }, app.clock);
     if (D.base === 'slab') {
@@ -442,13 +457,13 @@ export class PoolWork {
     new FitJob(app, { steps, parts: [], cleanup, onAbort: () => { app.journal.cancel(); cleanup(); }, commit: () => {
       app.journal.commit(app.clock);
       const A = ring.reduce((a, q) => a + (q[2] - q[0]) * (q[3] - q[1]), 0) / 1e6;
-      this.toast(D.base === 'slab' ? `Основание: щебень с трамбовкой, бетонная плита 100 мм с сеткой, уклон 1 % от бассейна — ${A.toFixed(1)} м² под «${D.name}». Дальше «15 · Покрытие площадки»` : `Основание: бетонные опоры через 600 мм, лаги 50 × 100 через 400 мм — ${A.toFixed(1)} м² под «${D.name}». Дальше «15 · Покрытие площадки»`);
+      this.toast(D.base === 'slab' ? `Основание: щебень с трамбовкой, бетонная плита 100 мм с сеткой, уклон 1 % от бассейна — ${A.toFixed(1)} м² под «${D.name}». Дальше «18 · Покрытие площадки»` : `Основание: бетонные опоры через 600 мм, лаги 50 × 100 через 400 мм — ${A.toFixed(1)} м² под «${D.name}». Дальше «18 · Покрытие площадки»`);
     } });
   }
   // the covering: side after side, board by board (tile by tile)
   _deck(r) {
     const app = this.app;
-    if (!r.base) { this.toast('Сначала «14 · Основание площадки»'); return; }
+    if (!r.base) { this.toast('Сначала «17 · Основание площадки»'); return; }
     if (r.deck) { this.toast('Площадка уже уложена'); return; }
     const D = DECKS[r.base.key], steps = [], cleanup = () => { app.poolView.deckLive = null; app.poolView.dirty = true; };
     steps.push([3.6, (u) => { app.poolView.deckLive = { id: r.id, sides: +(4 * u).toFixed(3), base: 1 }; app.poolView.dirty = true; if (Math.random() < 0.12) app.sfx?.play?.('screwdriver', { vol: 0.5, gap: 0.6 }); }]);
@@ -605,6 +620,21 @@ export class PoolWork {
     new FitJob(app, { steps, parts, commit: save });
   }
 
+  // the ladder: let down over the coping onto its flanges, each drilled and bolted down
+  _ladder(r, q) {
+    const app = this.app, moved = !!r.ladder, up = new THREE.Vector3(0, 1, 0), live = { ...r, ladder: q }, feet = ladderFeet(live), G = () => app.poolView.parts.get(r.id)?.sub.ladder, steps = [];
+    this._live(live);
+    steps.push([0.9, (u) => { const g = G(); if (g) { g.userData.y0 ??= g.position.y; g.position.y = g.userData.y0 + MM(900) * (1 - u) ** 2; } }]);
+    for (const f of feet) steps.push(drill(app, f, up, 0.6, 80), hammer(app, f, up, 2, 0.35));
+    new FitJob(app, { steps, cleanup: () => this._live(null), commit: () => { this._save('pool-ladder', () => app.objects.update(r.id, { ladder: q })); this.toast(moved ? 'Лесенка переставлена' : 'Лесенка из нержавейки стоит: фланцы на анкерах в бортовом камне, упоры на стенке. Дальше «13 · Трубы, насос и фильтр»'); } });
+  }
+  // the pipes round the bowl, the pad, the sand filter, the pump, what joins them (poolKit.js)
+  _eq(r, e) {
+    const app = this.app, view = app.poolView, moved = !!r.eq; let hit = 0;
+    this._live({ ...r, eq: e }); view.eqLive = { id: r.id, u: 0 };
+    new FitJob(app, { steps: [[6, (u) => { view.eqLive = { id: r.id, u }; view.dirty = true; const k = u < 0.4 ? Math.floor(u * 25) : 10 + (u > 0.42) + (u > 0.63) + (u > 0.77) + (u > 0.9); if (k !== hit) { hit = k; app.sfx?.play?.('plank', { gap: 0.15, vol: 0.4 }); } }]], cleanup: () => { view.eqLive = null; this._live(null); }, commit: () => { this._save('pool-eq', () => app.objects.update(r.id, { eq: e })); this.toast(moved ? 'Насос и фильтр переставлены' : 'Насос и песочный фильтр подключены: вода из скиммеров — через фильтр обратно в форсунки. Дальше «14 · Вода»'); } });
+  }
+
   // what is left of a layer (a toast after a stroke)
   _progress(r, L) {
     if (!r) return null;
@@ -622,16 +652,18 @@ export class PoolWork {
     if (L === 'cope') {
       let n = 0, k = 0;
       for (const sd of copeLayout(r)) { const s = faceStr(r.cope, sd.side, sd.n); n += sd.n; for (const ch of s) if (ch === '1') k++; }
-      return k >= n ? 'Бортовой камень уложен — наполняйте: «12 · Вода»' : `Бортовой камень: ${k} из ${n}`;
+      return k >= n ? 'Бортовой камень уложен — дальше «12 · Лесенка»' : `Бортовой камень: ${k} из ${n}`;
     }
     return null;
   }
+
+  _done(r, L) { const m = this._progress(r, L); return !!m && !/\d+ %|из \d/.test(m); }
 
   // what is next on the pool (from what is done): [stage, what to do] — the menu shows it as a chip
   next(r = this.rec) {
     if (!r) return ['pit', 'Разметьте бассейн: коснитесь участка'];
     const app = this.app, t = app.terrain, { fb, wb } = this._belts(r);
-    const done = (L) => { const m = this._progress(r, L); return !!m && !/\d+ %|из \d/.test(m); };
+    const done = (L) => this._done(r, L);
     if (!fb) {
       const [cx, cz] = PW(r, r.L / 2, r.W / 2), have = (r.g - t.nat[t.index(cx, cz)]) / S;
       if (have < POOL.pitDepth - 150) return ['dig', 'Выкопайте котлован'];
@@ -647,6 +679,8 @@ export class PoolWork {
     if (!done('proof')) return ['proof', 'Гидроизоляция в 2 слоя'];
     if (!done('tile')) return ['tile', 'Мозаика'];
     if (!done('cope')) return ['cope', 'Бортовой камень'];
+    if (!r.ladder) return ['ladder', 'Поставьте лесенку'];
+    if (!r.eq && !r.noEq) return ['eq', 'Трубы, насос и фильтр'];
     if ((r.water || 0) < waterMax(r) - 1) return ['water', 'Наполните водой'];
     if (!r.filled) return ['fill', 'Засыпьте пазухи вокруг чаши'];
     if (!r.base) return ['base', 'Основание площадки вокруг'];
@@ -670,6 +704,8 @@ export class PoolWork {
       proof: 'Ведите пальцем по стенам и дну — обмазочная гидроизоляция; второй слой — новыми проходами',
       tile: 'Ведите пальцем по чаше — листы мозаики 316 × 316 ложатся на клей',
       cope: 'Ведите пальцем по краю чаши — бортовой камень ложится на клей',
+      ladder: 'Коснитесь края чаши — там встанет лесенка из нержавейки (ещё раз — переставить)',
+      eq: 'Коснитесь места за террасой — встанут насос и песочный фильтр, трубы лягут вокруг чаши до засыпки',
       water: 'Держите палец — шланг наполняет чашу (или насос сливает)',
       light: 'Коснитесь чаши — включить / выключить подсветку',
       fill: 'Коснитесь бассейна — пазухи засыпаются песком слоями с трамбовкой',

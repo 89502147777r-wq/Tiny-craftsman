@@ -51,7 +51,7 @@ export const PRICE = {
   // the pool: the coating per m² per coat, the glass mosaic per m² (with its glue), a coping stone,
   // the embeds (2 skimmers, 3 inlets, 2 lights, the main drain), water per m³
   // (431, the owner: «почему бассейн стоит так же как домик» — the plot's things come down to the measure of the house's own prices)
-  pool: { coat: 2.5, mosaic: 14, stone: 8, embeds: 400, water: 2, joists: 6 },
+  pool: { coat: 2.5, mosaic: 14, stone: 8, embeds: 400, water: 2, joists: 6, ladder: 200, eq: 750 },
   // the fence: m² of each infill, a gate each;
   fence: { fill: { slat: 20, picket: 15, louvre: 22, mesh: 13, chain: 5, prof: 10 }, gate: { swing: 700, swingArch: 850, slide: 1200, wicket: 250, wicketArch: 300, wicketIntercom: 500 } },
   haul: 18,          // m³ of soil taken off the plot by the dump truck
@@ -250,6 +250,8 @@ export class Budget {
       if (dt > 0) add(P.pool.mosaic * dt * 0.1, `Мозаика · ${dt} листов (${(dt * 0.1).toFixed(1)} м²)`);
       if (ds > 0) add(P.pool.stone * ds, `Бортовой камень · ${ds} шт`);
       if (a && a.wall != null && b?.wall == null) add(P.pool.embeds, 'Закладные: 2 скиммера, 3 форсунки, 2 прожектора, слив');
+      if (a?.ladder && !b?.ladder) add(P.pool.ladder, 'Лесенка из нержавейки · 3 ступени');
+      if (a?.eq && !b?.eq) add(P.pool.eq, 'Насос, песочный фильтр, трубы ПВХ 50 мм');
       const dw = ((a?.water || 0) - (b?.water || 0)) / 1000 * (a?.L || 0) / 1000 * (a?.W || 0) / 1000;
       if (dw > 0.05) add(P.pool.water * dw, `Вода · ${dw.toFixed(1)} м³`);
       // the deck round it: its base (pads and joists — the slab is in the ground's concrete), the covering

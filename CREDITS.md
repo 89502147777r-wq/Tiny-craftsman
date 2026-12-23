@@ -20,6 +20,8 @@
 | `assets/textures/gravel_floor_02/` (diff, nor_gl 1k) — щебень 5–20 и 20–40 (одно фото в двух масштабах, затемнено до серого гранита) | Gravel Floor 02 | Dimitrios Savva (фото), Jenelle van Heerden (обработка) | CC0 | https://polyhaven.com/a/gravel_floor_02 |
 | `assets/textures/coast_sand_01/` (diff, nor_gl 1k) — песок вокруг участка на фонах «У моря», «У озера» | Coast Sand 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/coast_sand_01 |
 | `assets/textures/leafy_grass/` (diff, nor_gl 1k) — трава вокруг участка на фонах «Луг», «Горы» | Leafy Grass | Charlotte Baglioni | CC0 | https://polyhaven.com/a/leafy_grass |
+| `assets/models/garden/pool_ladder.glb` — лесенка бассейна (к высоте 1,75 м, meshopt) | Pool ladder | Conception3D | CC BY 4.0 | https://sketchfab.com/3d-models/pool-ladder-a040fbd9aaef4b3391ce6edbf04f7eb0 |
+| `assets/models/garden/pool_pump.glb` — насос бассейна (без шлангов, к длине 0,46 м, текстуры 256 webp, meshopt) | Water Pump | Visthétique | CC BY 4.0 | https://sketchfab.com/3d-models/water-pump-8216938e5fb54e5db4879949dd6de124 |
 | `assets/models/site/office.glb` — бытовка (к 6,0×2,55×2,8 м, текстуры 512 webp, meshopt) | Building | Container | Metal | YadroGames | CC BY 4.0 | https://sketchfab.com/3d-models/building-container-metal-36380c606bae46848237e9bbe073fa3b |
 | `assets/models/site/gasbottle.glb` — баллон пропана у горелки гидроизоляции (красный, к высоте 0,58 м, текстуры 512 webp, meshopt) | Gas Bottles Set | step | CC BY 4.0 | https://sketchfab.com/3d-models/gas-bottles-set-d671d93577b546b3bc8eda586ee75b31 |
 | `assets/models/site/toilet.glb` — обстановка площадки (вырезано, к реальному размеру, текстуры 512 webp, meshopt) | Porta Potty | Porta Loo | CC BY 4.0 | CC Attribution |

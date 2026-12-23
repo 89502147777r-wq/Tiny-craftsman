@@ -354,7 +354,7 @@ export class GardenView {
     // (by hand: the pegs and the string until the grass is on; the grass over the ground as it is — the
     // black topsoil in the ground itself)
     this._part(e, 'line', !d.grass ? geo : null, () => lawnPegs(app, r));
-    const near = this.objects.all('path').length + ':' + this.objects.all('pool').map((q) => (q.base ? 'b' : 'p')).join('') + ':' + Math.round((app.terrain.version || 0) / 50);
+    const near = this.objects.all('path').length + ':' + this.objects.all('pool').map((q) => (q.base ? 'b' : 'p') + (q.eq ? [q.eq.s, q.eq.t] : '')).join('') + ':' + Math.round((app.terrain.version || 0) / 50);
     this._part(e, 'body', r.id != null && (d.grass || a.lay != null || a.grow != null) ? geo + '|' + (r.how || 'turf') + '|' + near : null, () => buildLawn(app, r, e.U));
     if (!e.gear) { e.gear = { roll: turfRoll(), roller: roller(), spr: sprinkler() }; for (const o of Object.values(e.gear)) { o.visible = false; e.g.add(o); } }
   }

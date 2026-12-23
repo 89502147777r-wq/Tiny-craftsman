@@ -8,15 +8,19 @@ import { gradeY } from '../world/outlines.js';
 // the lane (the realist, 424: the soil went away by itself in dimples). The pose of the boom and the stick for a point — found on the
 // machine itself (a table of its reaches, then a few steps nearer).
 const M = 1 / MODEL_SCALE, MM = M / 1000, lerp = (a, b, u) => a + (b - a) * u;
-export function crewDig(app, o) {
-  const mt = app.machineTool, E = mt.exc, T = mt.truck, t = app.terrain; if (!E?.loaded || !T?.loaded) return false;
-  const yF = gradeY(o), x0 = o.x0, x1 = o.x1, z0 = o.z0, z1 = o.z1, g0 = t.heightAt((x0 + x1) / 2, z0 - 0.5 * M), deep = g0 - yF, STEP = 1.35 * M, back = 3.1 * M, yaw = -Math.PI / 2, LIM = E.lim || E.constructor.LIM;
-  const was = { x: E.x, z: E.z, yaw: E.yaw, pose: E.pose(), load: E.load, vis: E.root.visible, tv: T.root.visible, tx: T.x, tz: T.z, tyaw: T.yaw, tl: T.load };
-  // the reaches: [r, h] of the teeth over the machine's foot for a boom and a stick, the bucket's curl given
-  const set = (p) => { [E.swing, E.boom, E.stick, E.curl] = p; [E.swingGoal, E.boomGoal, E.stickGoal, E.curlGoal] = p; E.heave = 0; E._apply(); };
-  E.place(t, (x0 + x1) / 2, z0 - 3 * M, yaw); const v = new THREE.Vector3(), of = (b, s, c) => { set([0, b, s, c]); E.teethWorld(v); return [Math.hypot(v.x - E.x, v.z - E.z), v.y - E.y]; };
+// the reaches: [r, h] of the teeth over the machine's foot for a boom and a stick, the bucket's curl given; ik(r, h, curl) → [boom, stick]
+export function reaches(app, x, z, yaw) {
+  const E = app.machineTool.exc, LIM = E.lim || E.constructor.LIM, set = (p) => { [E.swing, E.boom, E.stick, E.curl] = p; [E.swingGoal, E.boomGoal, E.stickGoal, E.curlGoal] = p; E.heave = 0; E._apply(); };
+  E.place(app.terrain, x, z, yaw); const v = new THREE.Vector3(), of = (b, s, c) => { set([0, b, s, c]); E.teethWorld(v); return [Math.hypot(v.x - E.x, v.z - E.z), v.y - E.y]; };
   const tables = new Map(), table = (c) => { if (tables.has(c)) return tables.get(c); const out = []; for (let i = 0; i <= 11; i++) for (let j = 0; j <= 11; j++) { const b = lerp(LIM.boom[0], LIM.boom[1], i / 11), s = lerp(LIM.stick[0], LIM.stick[1], j / 11); out.push([b, s, ...of(b, s, c)]); } tables.set(c, out); return out; };
   const memo = new Map(), ik = (r, h, c) => { const key = [Math.round(r / M * 20), Math.round(h / M * 20), c].join(); if (memo.has(key)) return memo.get(key); let q = null, bd = 1e9; for (const e of table(c)) { const d = Math.hypot(e[2] - r, e[3] - h); if (d < bd) { bd = d; q = e; } } let [b, s] = q, dl = 0.05; for (let n = 0; n < 9; n++) { let best = null; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const B = Math.max(LIM.boom[0], Math.min(LIM.boom[1], b + i * dl)), S = Math.max(LIM.stick[0], Math.min(LIM.stick[1], s + j * dl)), [rr, hh] = of(B, S, c), d = Math.hypot(rr - r, hh - h); if (d < bd - 1e-7) { bd = d; best = [B, S]; } } if (best) [b, s] = best; else dl /= 2; } memo.set(key, [b, s]); return [b, s]; };
+  return { set, ik };
+}
+export function crewDig(app, o) {
+  const mt = app.machineTool, E = mt.exc, T = mt.truck, t = app.terrain; if (!E?.loaded || !T?.loaded) return false;
+  const yF = gradeY(o), x0 = o.x0, x1 = o.x1, z0 = o.z0, z1 = o.z1, g0 = t.heightAt((x0 + x1) / 2, z0 - 0.5 * M), deep = g0 - yF, STEP = 1.35 * M, back = 3.1 * M, yaw = -Math.PI / 2;
+  const was = { x: E.x, z: E.z, yaw: E.yaw, pose: E.pose(), load: E.load, vis: E.root.visible, tv: T.root.visible, tx: T.x, tz: T.z, tyaw: T.yaw, tl: T.load };
+  const { set, ik } = reaches(app, (x0 + x1) / 2, z0 - 3 * M, yaw), v = new THREE.Vector3();
   // the scoops: lane by lane, from the far side to the street
   const lanes = 2, lw = (x1 - x0) / lanes, nA = Math.max(2, Math.round(lw / (1.45 * M))), nS = Math.max(2, Math.ceil((z1 - z0) / STEP)), st = (z1 - z0) / nS, list = [];
   for (let l = 0; l < lanes; l++) for (let k = 0; k < nS; k++) for (let i = 0; i < nA; i++) list.push({ l, k, x: x0 + l * lw + lw * (i + 0.5) / nA, w: lw / nA, z: z1 - k * st, first: k === 0 && i === 0 });
