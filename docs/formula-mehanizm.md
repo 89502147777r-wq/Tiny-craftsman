@@ -155,6 +155,14 @@
 | [@badream112](https://youtube.com/@badream112/shorts) | «ты случайно изобрёл…», длинные 2,5–3 мин | 28 тыс. | 7 | 333 тыс. | [7,4 млн](https://youtube.com/shorts/ZDhDxu5eNig) How You Accidentally Invented the Mechanical Typewriter⌨️<br>[3,3 млн](https://youtube.com/shorts/xdL7tgYiVTQ) How You Accidentally Invented the Railway Locomotive🚂<br>[563 тыс.](https://youtube.com/shorts/-j__0dx1nsk) How You Accidentally Invented the Piano🎹 | [117 тыс.](https://youtube.com/shorts/KaARGPoCBZo) How You Accidentally Invented the Steam Engine💨<br>[59 тыс.](https://youtube.com/shorts/n4sXqAAHZ8w) How You Accidentally Invented the Mechanical Clock🕰️<br>[2,7 тыс.](https://youtube.com/shorts/ctARYpxxWk8) How sand is turned into a GPU! 🖥️ |
 | [@sedmoy_sloy](https://youtube.com/@sedmoy_sloy/shorts) | русский; природа и двор в разрезе | 17 тыс. | 42 | 51 тыс. | [2,4 млн](https://youtube.com/shorts/7nGfMQwZWV0) Зачем в океане строят каменные круги?<br>[1,6 млн](https://youtube.com/shorts/bawRHgyEWmw) Как забор соседа становится мотоциклом<br>[1,5 млн](https://youtube.com/shorts/3tc7tq6uB0s) Если бы ты зимовал как хомяк: нора на 2 метра | [9,5 тыс.](https://youtube.com/shorts/4rsVxGZZdVE) Если накрыла лавина — друг нужнее спасателей<br>[6,2 тыс.](https://youtube.com/shorts/EzLiqccneeU) Если провалился под лёд — у тебя есть 1 минута<br>[5,8 тыс.](https://youtube.com/shorts/B9iVC0d8NuE) 6 дней в лесу с одной пачкой чипсов. Часть 1 |
 
+### Молодые каналы, найдены 2026-12-23 (API; просмотры на эту дату)
+| Канал | Первый ролик | Подп. | Роликов / больше 1 млн | Медиана (последние 50) | Лучший |
+|---|---|---|---|---|---|
+| @desmontandoomundo (португальский, стройка и устройство вещей, 105–180 с) | 21.10.2026 | 630 тыс. | 38 / 31 | 3,2 млн | стадион 14,1 млн; стена 8,2 млн |
+| @easyexplainer-q5n (дом и двор, 48–68 с) | 16.12.2026 | 7,5 тыс. | 14 / 5 | 237 тыс. | аквариум с акулами вокруг дома 3,8 млн |
+| @itskarl3d (ловушки и укрытия у дома, 50 с) | 25.11.2026 | 35 тыс. | 36 / 11 | 344 тыс. | ров вокруг дома 8,0 млн |
+| @brickbyblunder (двор, ошибки) | окт. 2026 | 5,8 тыс. | 35 / 1 | 20 тыс. | подпорная стена 2,7 млн |
+
 ## Наши темы под этот механизм (стройка, дом; идеи, ещё не утверждены)
 1. **Программист строит дом** (пилот, текст и голос готовы): скопировал этажи → трещина → вставил стены → накренился → выпрямил → тонет → отменить нельзя → потому и нужен фундамент. Цепочка «починка рождает беду» уже есть.
 2. **Зачем в кирпичной стене оставляют дырки внизу?** Заделал, чтобы мыши не лезли → вода не выходит → плесень → просверлил где попало → … Видит каждый, ответа не знает почти никто.
