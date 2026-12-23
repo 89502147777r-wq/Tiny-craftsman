@@ -113,12 +113,32 @@ export function lumpAt(app, x, z, pad = 0) {
 
 // a crowbar's lever under its edge (the realist, 386): one piece 0,2–0,36 m comes off where the bar is, along a crack across the lump (a
 // little wavering), the rest stays one lump (or as many as it falls into); the broken faces marked as `breakLump` marks them → new ids
-export function leverOff(app, id, at, rnd = Math.random) {
+// (o.R: how far from the bar it breaks, mm; o.pick(x, z): which of it comes off, given by the caller — a bucket's mouth; o.flat: what comes off
+// is not left askew). `leverOff.off` — what came off (the whole of a small lump: itself), the rest of the ids stay where they lay
+export function leverOff(app, id, at, rnd = Math.random, o = {}) {
+  leverOff.off = []; leverOff.on = true; try { return _lever(app, id, at, rnd, o); } finally { leverOff.on = false; }
+}
+function _lever(app, id, at, rnd, o) {
   const O = app.objects, r = O.get(id); if (!r) return [];
   const C = r.cell || 30, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0), dx = at.x - r.x, dz = at.z - r.z, H = [(dx * cs - dz * sn) / S, (dx * sn + dz * cs) / S];
-  const R = 100 + rnd() * 80, wob = rnd() * 10, X0 = r.cells[0][0], Z0 = r.cells[0][1], key = (c) => Math.round((c[0] - X0) / C) + ',' + Math.round((c[1] - Z0) / C);
-  const near = new Set(); for (const c of r.cells) { const d = Math.hypot(c[0] - H[0], c[1] - H[1]); if (d <= R + Math.sin(Math.atan2(c[1] - H[1], c[0] - H[0]) * 3 + wob) * 25) near.add(key(c)); }
-  if (!near.size || near.size === r.cells.length) return [];
+  const X0 = r.cells[0][0], Z0 = r.cells[0][1], key = (c) => Math.round((c[0] - X0) / C) + ',' + Math.round((c[1] - Z0) / C);
+  const near = new Set(); if (o.pick) { for (const c of r.cells) if (o.pick(r.x + MM(c[0]) * cs + MM(c[1]) * sn, r.z - MM(c[0]) * sn + MM(c[1]) * cs)) near.add(key(c)); }
+  else {
+    // (it breaks across, along a broken line of 2–4 nearly straight runs, its two sides aslant — not round the bar's point like a bitten biscuit;
+    // no piece over 10 l (25 kg): what one man lifts — the realist, 427)
+    let mx = 0, mz = 0, n = 0, h = 0; for (const c of r.cells) if (Math.hypot(c[0] - H[0], c[1] - H[1]) < 400) { mx += c[0]; mz += c[1]; h += c[2]; n++; }
+    mx = mx / Math.max(1, n) - H[0]; mz = mz / Math.max(1, n) - H[1]; h = h / Math.max(1, n) || 60; let l = Math.hypot(mx, mz); if (l < 5) { mx = 1; mz = 0; l = 1; } mx /= l; mz /= l;
+    const deep = o.R ? o.R * 1.5 : 200 + rnd() * (h > 100 ? 100 : 160); let wide = o.R ? o.R * 2 : 250 + rnd() * 200; wide = Math.max(150, Math.min(wide, 9.5e6 / (deep * h)));
+    const runs = 2 + Math.floor(rnd() * 3), kn = Array.from({ length: runs + 1 }, () => (rnd() - 0.5) * Math.min(60, wide * 0.2)), sl = [Math.tan(0.1 + rnd() * 0.2), Math.tan(0.1 + rnd() * 0.2)];
+    for (const c of r.cells) { const x = c[0] - H[0], z = c[1] - H[1], s = x * mx + z * mz, a = -x * mz + z * mx, k = Math.max(0, Math.min(runs - 1e-6, (a / wide + 0.5) * runs)), i = Math.floor(k), line = kn[i] + (kn[i + 1] - kn[i]) * (k - i);
+      if (s > -deep * 0.6 && s <= deep + line && a >= -wide / 2 + Math.max(0, s) * sl[0] * 0.5 && a <= wide / 2 - Math.max(0, s) * sl[1] * 0.5) near.add(key(c)); }
+    { let v = 0; for (const c of r.cells) if (near.has(key(c))) v += c[2]; v *= C * C / 1e6; if (v > 10.5) { const L = r.cells.filter((c) => near.has(key(c))).sort((p, q) => (q[0] - H[0]) * mx + (q[1] - H[1]) * mz - (p[0] - H[0]) * mx - (p[1] - H[1]) * mz); for (const c of L) { if (v <= 10.5) break; near.delete(key(c)); v -= c[2] * C * C / 1e6; } } }
+  }
+  // (no crumbs of a cell or two along the line: they stay on the side they are nearer to)
+  { const by = new Map(r.cells.map((c) => [key(c), c])), seen = new Set(), parts = []; for (const k0 of by.keys()) { if (seen.has(k0)) continue; const side = near.has(k0), list = [], st = [k0]; seen.add(k0); while (st.length) { const k = st.pop(), [a, b] = k.split(',').map(Number); list.push(k); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = (a + u) + ',' + (b + v); if (by.has(q) && !seen.has(q) && near.has(q) === side) { seen.add(q); st.push(q); } } } parts.push([side, list]); }
+    if (parts.length > 2) for (const [side, list] of parts) if (list.length < 6 && list.length < r.cells.length / 3) for (const k of list) side ? near.delete(k) : near.add(k); }
+  if (!near.size) return [];
+  if (near.size === r.cells.length) { leverOff.off = [id]; return [id]; }
   const byKey = new Map(r.cells.map((c) => [key(c), c])), seen = new Set(), comps = [];
   for (const c of r.cells) { const k0 = key(c); if (seen.has(k0)) continue; const inA = near.has(k0), list = [], st = [c]; seen.add(k0);
     while (st.length) { const q = st.pop(); list.push(q); const [a, b] = key(q).split(',').map(Number); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const kk = (a + u) + ',' + (b + v), n = byKey.get(kk); if (n && !seen.has(kk) && near.has(kk) === inA) { seen.add(kk); st.push(n); } } }
@@ -130,13 +150,29 @@ export function leverOff(app, id, at, rnd = Math.random) {
     const cells = list.map((c) => { const [a, b] = key(c).split(',').map(Number); let m = c[4] === 1 ? 15 : (c[4] || 0) & 15; for (const [u, v, bit] of bits) { const kk = (a + u) + ',' + (b + v); if (byKey.has(kk) && !inL.has(kk)) m |= bit; } return [Math.round(c[0] - mx), Math.round(c[1] - mz), c[2], c[3] || 0, m ? m | 16 : 0]; });
     const wx = r.x + MM(mx) * cs + MM(mz) * sn, wz = r.z - MM(mx) * sn + MM(mz) * cs, rec = { type: 'lump', x: +wx.toFixed(6), z: +wz.toFixed(6), y: r.y, yaw: r.yaw || 0, cells, cell: C, at: 'ground' };
     if (r.poured != null) rec.poured = r.poured;
-    if (near.has(key(list[0]))) rec.tilt = [+((rnd() - 0.5) * 0.06).toFixed(4), +((rnd() - 0.5) * 0.06).toFixed(4)];   // (the piece levered up and dropped: a little askew)
-    ids.push(O.add(rec).id);
+    const off = near.has(key(list[0])) || list.length * C * C < 4000;   // (and a crumb of the rest, under 0,004 m²: with it)
+    if (off && !o.flat) rec.tilt = [+((rnd() - 0.5) * 0.06).toFixed(4), +((rnd() - 0.5) * 0.06).toFixed(4)];   // (the piece levered up and dropped: a little askew)
+    const nid = O.add(rec).id; ids.push(nid); if (off) leverOff.off.push(nid);
   }
   return ids;
 }
+// the point of its edge nearest (x, z) — where a bar or a blade gets under it (not in its middle: it rings there)
+// `free(x, z)` — is a point 80 mm out from it open ground: such an edge first (a bar goes in there), any other only when none is near
+export function edgeNear(r, x, z, free = null) {
+  const C = r.cell || 30, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0), X0 = r.cells[0][0], Z0 = r.cells[0][1], kk = (a, b) => a * 8192 + b, set = new Set(r.cells.map((c) => kk(Math.round((c[0] - X0) / C), Math.round((c[1] - Z0) / C))));
+  let best = null, bd = Infinity;
+  for (const c of r.cells) { const a = Math.round((c[0] - X0) / C), b = Math.round((c[1] - Z0) / C); if (set.has(kk(a + 1, b)) && set.has(kk(a - 1, b)) && set.has(kk(a, b + 1)) && set.has(kk(a, b - 1))) continue;
+    const wx = r.x + MM(c[0]) * cs + MM(c[1]) * sn, wz = r.z - MM(c[0]) * sn + MM(c[1]) * cs, d = Math.hypot(wx - x, wz - z); if (d >= bd) continue;
+    let ok = true, ox = 0, oz = 0;
+    if (free) { ok = false; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (set.has(kk(a + u, b + v))) continue; const gx = u * cs + v * sn, gz = -u * sn + v * cs; if (free(wx + gx * MM(C / 2 + 80), wz + gz * MM(C / 2 + 80))) { ok = true; ox = gx; oz = gz; break; } } }
+    const e = d + (ok ? 0 : MM(600)); if (e < bd) { bd = e; best = { x: wx + ox * MM(C / 2), z: wz + oz * MM(C / 2), d, h: c[2], free: ok }; } }
+  return best;
+}
 
 // its size: r — the farthest of it from its middle (model units), h — its thickest, vol (m³), area (m²)
+// how high its underside is over its origin (it lay on uneven ground, its cells' undersides follow it): laid on steel or a blade, that is what
+// rests on it, not the origin (it hung 70 mm over the shovel — 427)
+export function lumpBase(r) { let b = Infinity; for (const c of r.cells) b = Math.min(b, c[3] || 0); return Number.isFinite(b) ? MM(b) : 0; }
 export function lumpSize(r) {
   const c = MM(r.cell || 30) / 2, a = Math.pow((r.cell || 30) / 1000, 2); let r2 = 0, h = 0, v = 0;
   for (const [dx, dz, hh] of r.cells) { r2 = Math.max(r2, Math.hypot(MM(dx), MM(dz)) + c); h = Math.max(h, MM(hh)); v += hh / 1000 * a; }
@@ -296,8 +332,58 @@ const mat = () => {
 export class LumpView {
   constructor(app) {
     this.app = app; this.group = new THREE.Group(); this.group.name = 'lumps'; app.scene.add(this.group);
-    this.meshes = new Map(); this.fall = new Map(); this.slide = new Map(); this.shoved = new Set(); this.holds = []; this.dirty = true;
-    app.objects.on((id, rec) => { if (!rec || rec.type === 'lump' || this.meshes.has(id)) this.dirty = true; });
+    this.meshes = new Map(); this.fall = new Map(); this.slide = new Map(); this.shoved = new Set(); this.holds = []; this.gone = []; this.tips = new Map(); this.chute = new Map(); this.dirty = true;
+    { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); const m = new THREE.Mesh(g, this._fades()[0]); m.visible = false; app.scene.add(m); }   // (its see-through material compiled with the rest at the start, not at the first piece carried off)
+    app.objects.on((id, rec) => { if (rec?.type === 'lump' && !leverOff.on && !this._staining && !this.meshes.has(id)) for (const g of [...this.gone]) this._goneEnd(g);   /* (undone while it is carried off: it lies there again) */ if (!rec || rec.type === 'lump' || this.meshes.has(id)) this.dirty = true; });
+  }
+  // carried off to the waste (`ids` — what came off in one go, together): the edge the bar is under (`e`, world) comes up 60–120 mm in 0,35 s,
+  // turned on the opposite one; then taken by hand and lifted toward `to` (world), ≤ 2 m/s, slower the heavier it is (1,3 s — 5 kg, 1,8 s —
+  // 25 kg), and it dissolves, its size kept (the realist, 427). Its records are gone at once
+  takeOff(ids, to, e = null) {
+    const O = this.app.objects, rs = [].concat(ids).map((id) => O.get(id)).filter(Boolean); if (!rs.length) return 0;
+    let vol = 0; const ms = []; let big = null;
+    for (const r of rs) {
+      let m = this.meshes.get(r.id); const sz = lumpSize(r); vol += sz.vol;
+      if (!m) { m = new THREE.Mesh(this._geo(r), mat()); m.castShadow = m.receiveShadow = true; const P = this.pose(r); m.position.set(r.x, Math.max(P.y, Math.min(r.y ?? P.y, P.y + MM(60))), r.z); m.quaternion.copy(P.q); this.group.add(m); this.meshes.set(r.id, m); }
+      if (!big || sz.vol > big.vol) big = { r, m, vol: sz.vol };
+      this._staining = true; try { this.stain(r); } finally { this._staining = false; }
+      this.meshes.delete(r.id); this.fall.delete(r.id); this.slide.delete(r.id); this.tips?.delete(r.id); ms.push({ m, p: m.position.clone(), q: m.quaternion.clone() });
+    }
+    const c = big.m.position, view = new THREE.Vector3(to.x - c.x, 0, to.z - c.z).normalize(), a = e ? new THREE.Vector3(e.x - c.x, 0, e.z - c.z) : view.clone(); if (a.length() < MM(10)) a.copy(view); a.normalize();
+    // (how far it reaches along that line: to the edge that comes up, to the one it turns on)
+    let lo = Infinity, hi = -Infinity; const C = MM(big.r.cell || 30) / 2, cs = Math.cos(big.r.yaw || 0), sn = Math.sin(big.r.yaw || 0);
+    for (const q of big.r.cells) { const s = (MM(q[0]) * cs + MM(q[1]) * sn) * a.x + (-MM(q[0]) * sn + MM(q[1]) * cs) * a.z; lo = Math.min(lo, s - C); hi = Math.max(hi, s + C); }
+    const piv = c.clone().addScaledVector(a, lo), up = Math.max(0.21, Math.min(0.4, Math.asin(Math.min(0.9, MM(90) / (hi - lo))))), kg = vol * 2300;
+    const T = 1.3 + 0.5 * Math.max(0, Math.min(1, (kg - 5) / 20));
+    const free = this._fades().find((f) => !this.gone.some((g) => g.fade === f)); if (!free) { const old = this.gone[0]; this._goneEnd(old); }   // (two in the air at the most)
+    this.gone.push({ ids: rs.map((r) => r.id), ms, t: 0, T, up, view, piv, ax: new THREE.Vector3(-a.z, 0, a.x), kg, e, fade: free || this._fades().find((f) => !this.gone.some((g) => g.fade === f)) });
+    for (const r of rs) O.remove(r.id);
+    return vol;
+  }
+  // (two see-through twins of its material: one a piece in the air — made at the start, compiled with the rest)
+  _fades() {
+    return this._fade ||= [0, 1].map(() => { const b = mat(), f = b.clone(); f.onBeforeCompile = b.onBeforeCompile; f.customProgramCacheKey = b.customProgramCacheKey; f.transparent = true; return f; });
+  }
+  _goneEnd(g) { for (const { m } of g.ms) { this.group.remove(m); m.geometry.dispose(); } const k = this.gone.indexOf(g); if (k >= 0) this.gone.splice(k, 1); }
+  _gone(dt) {
+    const s3 = (u) => u * u * (3 - 2 * u);
+    for (const g of [...this.gone]) {
+      g.t += dt; if (g.t >= g.T) { this._goneEnd(g); continue; }
+      const a = s3(Math.min(1, g.t / 0.35)), b = s3(Math.max(0, Math.min(1, (g.t - 0.35) / (g.T - 0.35)))), q = new THREE.Quaternion().setFromAxisAngle(g.ax, g.up * a + 0.12 * b), out = Math.max(0, (g.t - (g.T - 0.28)) / 0.28);
+      for (const { m, p, q: q0 } of g.ms) {
+        m.quaternion.copy(q0).premultiply(q); m.position.copy(p).sub(g.piv).applyQuaternion(q).add(g.piv).addScaledVector(g.view, MM(450) * b); m.position.y += MM(600) * b;
+        if (out > 0) { m.material = g.fade; m.castShadow = false; }
+      }
+      if (out > 0) g.fade.opacity = 1 - out;
+    }
+  }
+  // the ground under the lumps that lie open on it: a blade skims over them, it does not cut the soil from under them (terrain.lid: cell → the
+  // height of the lump's underside there); a buried one covers nothing, and a cut well under one (> 120 mm) takes the soil with it
+  lid() {
+    const t = this.app.terrain, L = new Map();
+    for (const r of this.app.objects.all('lump')) { if ((r.at && r.at !== 'ground') || this.isHeld(r.id)) continue; const m = this.meshes.get(r.id), y0 = m ? m.position.y : r.y ?? 0, x0 = m ? m.position.x : r.x, z0 = m ? m.position.z : r.z, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0);
+      for (const c of r.cells) { const x = x0 + MM(c[0]) * cs + MM(c[1]) * sn, z = z0 - MM(c[0]) * sn + MM(c[1]) * cs; if (!t.inside(x, z)) continue; const i = t.index(x, z), b = y0 + MM(c[3] || 0), g = t.nat[i] + t.loose[i]; if (b + MM(c[2]) < g - MM(15) || b > g + MM(80)) continue; L.set(i, Math.min(L.get(i) ?? Infinity, Math.min(b, g))); } }
+    t.lid = L.size ? L : null; return t.lid;
   }
   get held() { return this.holds[0] || null; }
   isHeld(id) { return this.holds.some((h) => h.id === id); }
@@ -374,12 +460,15 @@ export class LumpView {
     return { y, q, steep };
   }
   update(dt = 1 / 60) {
+    if (this.gone.length) this._gone(dt);
+    if ((this._lidT = (this._lidT || 0) + dt) > 0.15) { this._lidT = 0; this.lid(); }
     const O = this.app.objects, seen = new Set(), T = this.app.machineTool?.truck, t = this.app.terrain;
     for (const r of O.all('lump')) {
       seen.add(r.id);
       let m = this.meshes.get(r.id);
       if (!m) { m = new THREE.Mesh(this._geo(r), mat()); m.castShadow = m.receiveShadow = true; m.userData.lumpId = r.id; this.group.add(m); this.meshes.set(r.id, m); }
-      if (this.isHeld(r.id)) continue;   // (in a bucket: machineTool moves it)
+      if (this.isHeld(r.id)) { this.tips.delete(r.id); continue; }   // (in a bucket: machineTool moves it)
+      if (this.chute.has(r.id) && this._chute(r, m, dt)) continue;
       if (r.at === 'truck' && T?.bed && T.root.visible) {
         // (in the body; tipped, it slides with the load to the tailgate — the one nearest it first — and off it, flying 0,5–1,5 m)
         if (T.tip > 0.35) {
@@ -424,9 +513,28 @@ export class LumpView {
       if (y >= P.y - MM(10)) m.quaternion.slerp(P.q, m.userData.placed ? Math.min(1, dt * 8) : 1);   // (lying: along what is under it; buried: as it was)
       m.userData.placed = true;
     }
-    for (const [id, m] of this.meshes) if (!seen.has(id)) { this.group.remove(m); m.geometry.dispose(); this.meshes.delete(id); this.fall.delete(id); }
+    // (lifted at an edge by a bucket: turned on its far end over how it lies)
+    for (const [id, k] of [...this.tips]) { const m = this.meshes.get(id), r = O.get(id); if (!m || !r || this.isHeld(id)) { this.tips.delete(id); continue; }
+      k.hold -= dt; const g = k.hold > 0 ? k.goal : 0; k.a = g > k.a ? Math.min(g, k.a + k.v * dt) : Math.max(g, k.a - k.v * dt); if (k.hold <= 0 && k.a <= 1e-5) { this.tips.delete(id); m.position.y = k.y ?? m.position.y; continue; }
+      k.y = m.position.y; const q = new THREE.Quaternion().setFromAxisAngle(k.ax, k.a), P = this.pose(r), piv = new THREE.Vector3(k.p[0], m.position.y, k.p[1]);
+      m.quaternion.copy(P.q).premultiply(q); m.position.sub(piv).applyQuaternion(q).add(piv); k.up = m.position.y - k.y; }
+    for (const [id, m] of this.meshes) if (!seen.has(id)) { this.group.remove(m); m.geometry.dispose(); this.meshes.delete(id); this.fall.delete(id); this.chute.delete(id); }
     this.holds = this.holds.filter((h) => O.get(h.id));
     this.shoved.clear();
+  }
+  // off a tipped blade: one after another they slide down it (0,3–0,8 m/s), off its lip and down to where they lie. `follow(k)` — its place on the
+  // blade while it waits (world position and turn), `lip` — where it leaves it
+  slideOff(id, wait, follow, lip, end) { this.chute.set(id, { t: -wait, follow, lip, end }); }
+  _chute(r, m, dt) {
+    const c = this.chute.get(r.id); c.t += dt;
+    if (c.t < 0) { const f = c.follow?.(); if (f) { m.position.copy(f.p); m.quaternion.copy(f.q); } return true; }
+    if (!c.a) { c.a = m.position.clone(); c.qa = m.quaternion.clone(); c.b = c.lip(); c.d1 = Math.max(MM(20), c.a.distanceTo(c.b)); c.v = MM(300); c.s = 0; }
+    if (c.s < c.d1) { c.v = Math.min(MM(800), c.v + G * 0.25 * dt); c.s = Math.min(c.d1, c.s + c.v * dt); m.position.lerpVectors(c.a, c.b, c.s / c.d1); return true; }
+    if (!c.T) { c.e = c.end(r); c.h = Math.max(0, c.b.y - c.e.p.y); c.T = Math.max(0.12, Math.hypot(c.b.x - c.e.p.x, c.b.z - c.e.p.z) / MM(1500), Math.sqrt(2 * c.h / G)); c.f = 0; }
+    c.f = Math.min(1, c.f + dt / c.T); { const e = c.end(r); c.e.p.lerp(e.p, 0.3); c.e.q = e.q; }   // (the soil tipped with it heaps up where it comes down)
+    m.position.lerpVectors(c.b, c.e.p, c.f); m.position.y = c.b.y - (c.b.y - c.e.p.y) * c.f * c.f; m.quaternion.copy(c.qa).slerp(c.e.q, c.f);
+    if (c.f < 1) return true;
+    this.chute.delete(r.id); m.userData.placed = true; this.app.sfx?.play?.('stone', { at: m.position, vol: 0.45 }); return false;
   }
   // how deep a point (world) is in a lump lying on the ground — one big enough to bear on (≥ 0,2 m²), not held; the bucket is held by it
   // like by firm ground (the realist: the teeth bear on it, the machine's front comes up, then it cracks). The lowest 35 % of its

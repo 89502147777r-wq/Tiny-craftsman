@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { KT as K } from '../config.js';
+import { KT as K, MODEL_SCALE } from '../config.js';
+import { lumpAt, lumpSize, lumpBase, lumpExtent, leverOff, edgeNear } from '../world/lumps.js';
 import { materialTint } from '../world/soilColor.js';
 
 // crumb size and how many stay visible on top, per material (soil, sand, 5–20, 20–40)
@@ -51,7 +52,7 @@ export class ScoopTool {
     app.terrain.resetTake(); this._loadShown = null;   // remember which layer the blade cuts (colour of the load)
     this.snap = app.journal.pending.snap;
     this.load = 0;
-    this.path = [];
+    this.path = []; this.bits = []; this.hard = 0; this._edgeN = null; app.lumpView?.lid();
     this.state = 'dig';
     this.last = p.clone();
     // the blade scrapes level: one cut height for the whole stroke
@@ -128,6 +129,7 @@ export class ScoopTool {
   _stamp(p) {
     const app = this.app, t = app.terrain;
     if (!t.inside(p.x, p.z)) return 0;
+    this._bit(p);
     const cutY = this._cutAt(p);
     const got = t.carve(p.x, p.z, this.dir.x, this.dir.y, this.spec, cutY, this.capacity - this.load, t.take.c > 0);
     if (got > 0) {
@@ -149,6 +151,66 @@ export class ScoopTool {
     return got;
   }
 
+  // set concrete spilt on the ground (world/lumps.js; the owner, 2026-12-22: «лопата тоже не убирает»): a piece ≤ 300 mm across is slid onto
+  // the blade — up to 12 kg, four of them; the thin edge of a bigger dab (≤ 40 mm) is prised off in pieces 100–200 mm; the rest rings under it
+  _bit(p) {
+    const app = this.app, LV = app.lumpView; if (!LV || this.imp.name !== 'shovel' || this.bits.length >= 4) return;
+    const mm = 1 / 1000 / MODEL_SCALE, kg = (r) => lumpSize(r).vol * 2300, on = this.bits.reduce((a, b) => a + b.kg, 0), r = lumpAt(app, p.x, p.z, 40 * mm);
+    if (!r || LV.isHeld(r.id)) return;
+    const m0 = LV.meshes.get(r.id); if (m0 && m0.position.y + lumpSize(r).h < app.terrain.heightAt(p.x, p.z) - 15 * mm) return;   // (buried: not there yet)
+    const fits = (q) => Math.min(lumpExtent(q, this.dir.x, this.dir.y), lumpExtent(q, -this.dir.y, this.dir.x)) <= 300 * mm && lumpSize(q).r <= 230 * mm;
+    let id = null;
+    if (fits(r)) { if (kg(r) > 12) { this._ring(p); return; } if (on + kg(r) > 12) return; id = r.id; }
+    else {
+      const e = edgeNear(r, p.x, p.z); if (!e || e.d > 60 * mm) return;
+      if (e.h > 40) { this._ring(p); return; }
+      // (one prising a hand's breadth on: the blade has gone 60 mm since the last)
+      if (this._edgeN && Math.hypot(this._edgeN.x - p.x, this._edgeN.z - p.z) < 60 * mm) return; this._edgeN = { x: p.x, z: p.z };
+      leverOff(app, r.id, e, Math.random, { R: 60 + Math.random() * 50 }); app.sfx.play('debris', { vol: 0.3, gap: 0.2 });
+      const c = leverOff.off.map((k) => app.objects.get(k)).filter((q) => q && fits(q) && on + kg(q) <= 12).sort((a, b) => kg(b) - kg(a))[0]; if (!c) return; id = c.id;
+      LV.update(1e-6);
+    }
+    const q = app.objects.get(id), m = LV.meshes.get(id); if (!m) return;
+    // (its place: clear of the others — two of 200–300 mm, four small ones; else on one of them; no room — it is left lying)
+    const wide = lumpSize(q).r, W = (u, v) => this.imp.bladePoint(u, v, new THREE.Vector3()), at = [[0, 0.45], [-0.5, 0.25], [0.5, 0.25], [0.5, 0.75], [-0.5, 0.75], [0, 0.9]], over = ([u, v]) => { const p = W(u, v); return this.bits.filter((b) => p.distanceTo(W(b.u, b.v)) < 0.8 * (b.r + wide)); };
+    if (wide > 100 * mm && this.bits.filter((b) => b.r > 100 * mm).length >= 2) return;
+    let k = 0, pl = at.find((a) => !over(a).length), under = []; if (!pl) { pl = at.map((a) => [a, over(a)]).sort((a, b) => a[1].length - b[1].length || a[1][0].lv - b[1][0].lv)[0]; under = pl[1]; pl = pl[0]; k = 1 + Math.max(...under.map((b) => b.lv)); if (k > 2) return; }
+    this.bits.push({ id, kg: kg(q), u: pl[0], v: pl[1], r: wide, lv: k, on: under.map((b) => b.id), lean: k ? 0.09 + Math.random() * 0.05 : 0, t: 0, p: m.position.clone(), q: m.quaternion.clone() });
+    LV.holds.push({ id, by: 'shovel', st: 'blade' }); LV.stain(q); LV.lid();
+    app.sfx.play('stone', { at: m.position, vol: 0.4, gap: 0.1 });
+  }
+  _ring(p) { this.hard++; this.app.sfx.play('metal_hit', { vol: 0.35, at: p, gap: 0.35 }); }
+  // the pieces on the blade: slid on in 0,2 s, then with it
+  _bitsPose(dt) {
+    const LV = this.app.lumpView; if (!this.bits?.length || !LV) return;
+    const n = this.imp.bladeNormal(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0);
+    for (const b of this.bits) { const m = LV.meshes.get(b.id), r = this.app.objects.get(b.id); if (!m || !r) continue; b.t = Math.min(0.2, b.t + dt);
+      const u = b.t / 0.2, P = this.imp.bladePoint(b.u, b.v, new THREE.Vector3()), rc = (this._rc ||= new THREE.Raycaster());
+      { const h = this.imp.load; if (h?.visible) { h.updateWorldMatrix(true, false); rc.set(P.clone().addScaledVector(n, 0.25 / MODEL_SCALE), n.clone().negate()); const q = rc.intersectObject(h, false)[0]; if (q) P.copy(q.point); } }   // (on the soil on the blade)
+      // (over what it lies on: its underside clear of their tops)
+      for (const id of b.on) { const o = LV.meshes.get(id); if (!o) continue; o.updateMatrixWorld(true); rc.set(P.clone().addScaledVector(n, 0.3 / MODEL_SCALE), n.clone().negate()); const q = rc.intersectObject(o, false)[0]; if (q && q.distance < 0.3 / MODEL_SCALE) P.copy(q.point); }   // (on the highest of them)
+      P.addScaledVector(n, (b.on.length ? 0.002 : -0.004) / MODEL_SCALE - lumpBase(r) + Math.sin(b.lean) * b.r * 0.15); m.position.lerpVectors(b.p, P, u);
+      m.quaternion.copy(b.q).slerp(new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromAxisAngle(up, (r.yaw || 0) + b.id)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), b.lean)), u); }
+  }
+  // off the blade: into the truck's body under it, else onto the ground where it is tipped, side by side
+  _dropBits(landed = false) {
+    const app = this.app, LV = app.lumpView, T = app.machineTool?.truck, t = app.terrain; if (!this.bits?.length) return;
+    for (const [k, b] of this.bits.entries()) {
+      LV.holds = LV.holds.filter((h) => h.id !== b.id); const r = app.objects.get(b.id), m = LV.meshes.get(b.id); if (!r || !m) continue;
+      const a = k * 2.4 + b.id, d = k ? 0.13 / MODEL_SCALE : 0, x = t.clampX(this.lastP.x + Math.cos(a) * d), z = t.clampZ(this.lastP.z + Math.sin(a) * d), sz = lumpSize(r);
+      const q = T?.bed && T.root.visible && T.tip < 0.05 ? T.bed.worldToLocal(new THREE.Vector3(x, this.lastP.y, z)) : null;
+      if (q && q.x > T.x0 && q.x < T.x0 + T.hx && Math.abs(q.z) < T.hz / 2) {
+        app.objects.update(b.id, { at: 'truck', tx: +q.x.toFixed(6), ty: +(T.floor + Math.max(0, (T._hAt?.(q.x, q.z) || 0) - sz.h * 0.35)).toFixed(6), tz: +q.z.toFixed(6), yaw: 0, tilt: undefined });
+        T.load = (T.load || 0) + sz.vol / MODEL_SCALE ** 3 / (T.cap || 1); app.sfx.play('stone', { at: m.position, vol: 0.5 });
+      } else { const y = +t.heightAt(x, z).toFixed(6); app.objects.update(b.id, { at: 'ground', x: +x.toFixed(6), z: +z.toFixed(6), y, tilt: undefined }); if (landed) { m.position.set(x, y, z); LV.fall.delete(b.id); } }
+      // (one by one down the blade and off its lip — not all at once, with no jump: the realist, 427)
+      if (!landed) { const imp = this.imp, mw = m.position.clone().sub(imp.bladePoint(b.u, b.v, new THREE.Vector3())), q0 = m.quaternion.clone(), n0 = imp.bladeNormal(new THREE.Vector3());
+        LV.slideOff(b.id, k * 0.11, () => { const dq = new THREE.Quaternion().setFromUnitVectors(n0, imp.bladeNormal(new THREE.Vector3())); return { p: imp.bladePoint(b.u, b.v, new THREE.Vector3()).add(mw.clone().applyQuaternion(dq)), q: dq.multiply(q0) }; },
+          () => { const e = [-1.2, 1.2].map((u) => imp.bladePoint(u, b.v, new THREE.Vector3())).sort((p1, p2) => p1.y - p2.y)[0]; return e.addScaledVector(imp.bladeNormal(new THREE.Vector3()), mw.length()); }, (r1) => (r1.at === 'truck' && T?.bed ? { p: T.bed.localToWorld(new THREE.Vector3(r1.tx, r1.ty, r1.tz)), q: T.root.quaternion.clone() } : (() => { const P = LV.pose(r1); return { p: new THREE.Vector3(r1.x, P.y, r1.z), q: P.q }; })())); }
+    }
+    this.bits = []; LV.lid();
+  }
+
   _pose(p, first = false) {
     const t = this.app.terrain;
     const cutY = t.inside(p.x, p.z) ? Math.min(this._cutAt(p), this._snapHeight(p.x, p.z)) : 0;
@@ -158,7 +220,8 @@ export class ScoopTool {
   _lift() {
     const app = this.app;
     app.sfx.scrapeStop();
-    if (this.load <= 1e-9) {
+    if (this.hard && !this.bits.length) app.ui?.toast('Застывший бетон лопатой не взять: крупный кусок отбивают ломом или снимают ковшом');
+    if (this.load <= 1e-9 && !this.bits.length) {
       // nothing cut (e.g. touched the tray floor): drop the empty action
       app.journal.cancel();
       this.state = 'idle';
@@ -188,7 +251,7 @@ export class ScoopTool {
     this.state = 'dump';
     this.dumpT = 0;
     this.emitted = 0;
-    this.total = Math.round(70 + 170 * Math.min(1, this.load / this.capacity));
+    this.total = this.load <= 1e-9 ? 1 : Math.round(70 + 170 * Math.min(1, this.load / this.capacity));
     const app = this.app;
     this.imp.poseDump(this.dir, this.lastP);
     app.sfx.pour(Math.min(1, this.load / this.capacity), 'soil_dump');
@@ -218,11 +281,15 @@ export class ScoopTool {
 
   update(dt) {
     const app = this.app;
+    this._bitsPose(dt);
     if (this.state === 'dump') {
       this.dumpT += dt;
       const s = this.imp;
+      // (pieces of concrete on it: held at ~50° till the last has slid off, then right over)
+      if (s.name === 'shovel' && s.target) { const wait = this.bits.length || [...(app.lumpView?.chute.values() || [])].some((c) => c.t < 0); if (wait) { s.target.roll = 0.9; this._held = true; } else if (this._held) { s.target.roll = 1.75; this._held = false; } }
       if (this.dumpT > (s.dumpDelay ?? 0.12)) {
         const want = Math.min(this.total, Math.floor((this.dumpT - (s.dumpDelay ?? 0.12)) / (s.dumpTime ?? 0.38) * this.total));
+        if (this.bits.length && (this.dumpT > 0.35 || Math.acos(Math.max(-1, Math.min(1, s.bladeNormal(new THREE.Vector3()).y))) > 0.55)) this._dropBits();   // (they go when it is tipped past 30°)
         const per = this.load / this.total;
         const n = new THREE.Vector3();
         s.bladeNormal(n);
@@ -245,7 +312,7 @@ export class ScoopTool {
         s.fill = Math.max(0, 1 - this.emitted / this.total) * (this.load / this.capacity);
         this._dropConc();
       }
-      if (this.emitted >= this.total) {
+      if (this.emitted >= this.total && !this.bits.length && ![...(app.lumpView?.chute.values() || [])].some((c) => c.t < 0)) {
         this.state = 'settle';
         this.settleT = 0;
         s.fill = 0;
@@ -264,6 +331,7 @@ export class ScoopTool {
   finish(quick = false) {
     const app = this.app;
     if (this.state === 'dump') {
+      this._dropBits(true);
       // emit what is left instantly
       // pour the rest straight onto the chosen spot (the model may still be on its way)
       const rest = this.load * (this.total - this.emitted) / this.total;
@@ -294,13 +362,15 @@ export class ScoopTool {
     }
   }
 
+  _letGo() { const LV = this.app.lumpView, ids = new Set((this.bits || []).map((b) => b.id)); if (ids.size) LV.holds = LV.holds.filter((h) => !ids.has(h.id)); this.bits = []; }
+
   // undo while the scoop is still in progress
   abort() {
     if (this.state === 'dump' || this.state === 'settle') { this.finish(); return false; }
     if (this.state === 'aim' && this.app.gestures?.mode === 'tool') { this.state = 'loaded'; this.aim(this.lastP); return true; }
     if (this.state !== 'idle') {
       this.app.sfx.scrapeStop();
-      this.app.journal.cancel();
+      this._letGo(); this.app.journal.cancel();
       this.state = 'idle';
       this.load = 0;
       this.imp.fill = 0;

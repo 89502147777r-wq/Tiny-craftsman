@@ -330,10 +330,10 @@ export class ConcreteGear {
       this.brush.position.copy(this.pos);
       this.brush.rotation.set(0, this.yaw, 0);
     } else if (w === 'breaker') {
-      // leaning ~18° back towards the person; jabbing: lifted and driven down 6 cm, 7 times a second
+      // leaning ~18° back towards the person; its blows and its levering — BreakerTool.work (`barPose`)
       this._bt += dt;
-      const lift = this.barOn ? (0.5 + 0.5 * Math.sin(this._bt * Math.PI * 2 * 7)) * 0.06 / MODEL_SCALE : 0.02 / MODEL_SCALE;
-      this.bar.rotation.set(0.32, this.yaw, 0, 'YXZ');
+      const P = this.barPose, lift = P ? P.lift : 0.02 / MODEL_SCALE; this._lean = (this._lean || 0) + ((P?.lean || 0) - (this._lean || 0)) * (1 - Math.exp(-dt * 25));
+      this.bar.rotation.set(0.32 + this._lean, this.yaw, 0, 'YXZ');
       this.bar.position.copy(this.pos);
       this.bar.updateMatrixWorld();
       const ax = new THREE.Vector3(0, 1, 0).applyQuaternion(this.bar.quaternion);

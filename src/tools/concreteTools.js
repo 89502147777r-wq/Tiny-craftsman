@@ -1,6 +1,6 @@
 import { stairNums, stairProfile, stairPoint, stairClip } from '../world/stair.js';
 import * as THREE from 'three';
-import { lumpAt, lumpThick, leverOff } from '../world/lumps.js';
+import { lumpAt, lumpThick, leverOff, edgeNear } from '../world/lumps.js';
 import { PUMP, MODEL_SCALE, CONCRETE } from '../config.js';
 import { Channel } from './uPour.js';
 import { BeltChannel, beltContains } from './belt.js';
@@ -884,7 +884,7 @@ export class BreakerTool extends ConcreteTool {
     if (this.state !== 'idle') return true;
     if (!this.app.terrain.inside(p.x, p.z)) return false;
     this.begin('break', {}, p);
-    this.got = 0; this.thick = 0; this.jab = 0; this.big = false; this.lev = null;
+    this.got = 0; this.thick = 0; this.jab = 0; this.lev = null; this.prise = 0; this.tip = null; this.gear.barPose = null;
     // (what is a spill: on the ground as it was dug (not down in a trench), outside the house —
     // right up to the face of the wall, but not under its masonry)
     const t = this.app.terrain, out = houseOutside(this.app), e = MM(5);
@@ -894,27 +894,53 @@ export class BreakerTool extends ConcreteTool {
     this.gear.set('breaker', this._at(p), this._yaw(p), true);
     return true;
   }
+  // (is a point open ground to put the bar in: no concrete, no other lump, no board)
+  _open(x, z, lump) {
+    const t = this.app.terrain; if (!t.inside(x, z) || t.conc[t.index(x, z)] > MM(5) || lumpAt(this.app, x, z, MM(20))) return false;
+    for (const f of this.app.objects.all('form')) { const dx = f.b[0] - f.a[0], dz = f.b[1] - f.a[1], l2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - f.a[0]) * dx + (z - f.a[1]) * dz) / l2)); if (Math.hypot(f.a[0] + dx * u - x, f.a[1] + dz * u - z) < MM(80)) return false; }
+    return true;
+  }
+  // (the bar leans out from the piece — so its top goes down and back as it levers — and toward the person)
+  _out(r, e) { const y = this._yaw(e), ox = e.x - r.x, oz = e.z - r.z, l = Math.hypot(ox, oz) || 1; return Math.atan2(ox / l * 0.6 + Math.sin(y), oz / l * 0.6 + Math.cos(y)); }
   move(p) { if (this.state === 'work') { this.p.copy(p); this.last.copy(p); } }
   work(dt) {
     const app = this.app, t = app.terrain, p = this.p;
+    // (a hand bar: a blow every 0,28 s — lifted 160 mm, driven down; its sound at the moment it lands. The realist, 427: seven a second with
+    // a jackhammer's motor was a machine, not a crowbar)
+    let lump = this.lev && app.objects.get(this.lev.id) ? app.objects.get(this.lev.id) : null;
+    if (this.prise > 0) {   // (levering: the bar's top goes back 30°, the piece's edge up with it — then the next blow)
+      this.prise = Math.max(0, this.prise - dt); this.gear.barPose = { lift: 0, lean: 0.55 * Math.min(1, (0.35 - this.prise) / 0.3) }; return;
+    }
+    // (the same edge till it breaks, while the finger stays by it)
+    if (!lump || Math.hypot(this.lev.x - p.x, this.lev.z - p.z) > MM(200)) { const l = lumpAt(app, p.x, p.z, MM(60)); if (l !== lump) this.lev = null; lump = l; }
+    if (lump && (!this.lev || Math.hypot(this.lev.x - p.x, this.lev.z - p.z) > MM(200))) {
+      const e = edgeNear(lump, p.x, p.z, (x, z) => this._open(x, z, lump)), d = this.tip ? Math.hypot(e.x - this.tip.x, e.z - this.tip.z) : 0;
+      this.lev = { id: lump.id, x: p.x, z: p.z, e, n: this.lev?.n || 0 }; this.jab = -Math.min(0.15, d / MM(3500)); this.tip = e; this.edges = (this.edges || 0) + 1; this.freeN = (this.freeN || 0) + (e.free ? 1 : 0);
+    }
     this.jab += dt;
     this.gear.barOn = true;
-    this.gear.set('breaker', this._at(p), this._yaw(p));
-    if (this.jab < 0.14) return;   // (a jab every 0.14 s)
-    this.jab = 0;
-    // (a set spill lying as a lump: the bar under its edge, two or three jabs — a piece 0,15–0,4 m comes off along the line it was levered on
-    // and stays a lump on the ground (the realist, 386); thicker than 150 mm — for a breaker, not the bar)
-    const lump = lumpAt(app, p.x, p.z, MM(60));
+    { const at = lump ? this.lev.e : p, u = Math.max(0, this.jab) / 0.28; this.gear.set('breaker', this._at(at), lump ? this._out(lump, at) : this._yaw(p)); this.gear.barPose = { lift: MM(160) * (u < 0.65 ? Math.sin(u / 0.65 * Math.PI / 2) : Math.max(0, 1 - ((u - 0.65) / 0.35) ** 2)), lean: 0 }; }
+    if (this.jab < 0.28) return;
+    this.jab = 0; this.blows = (this.blows || 0) + 1;
+    app.sfx.play('chisel', { vol: 0.6, at: this._at(lump ? this.lev.e : p) });
+    // (a set spill lying as a lump: the bar under its free edge nearest the finger, two or three blows (more on a thick one) — a piece 0,2–0,36 m
+    // breaks off, is levered up and carried off to the waste; a small lump — whole (the owner, 2026-12-22: «лом не убирает бетон»: the
+    // pieces were left lying, a small one was not touched at all, one over 150 mm refused))
     if (lump) {
-      app.sfx.engine('breaker', 0.8);
-      if (lumpThick(lump) > MM(150)) { this.big = true; return; }
-      this.lev = (this.lev?.id === lump.id ? this.lev : { id: lump.id, n: 0 }); this.lev.n++;
-      if (this.lev.n >= 2 + (lump.id % 2)) { this.lev = null; const ids = leverOff(app, lump.id, p.clone()); this.got += lumpThick(lump) * MM(250) * MM(250); if (ids.length) app.sfx.play('debris', { vol: 0.35, gap: 0.3 }); }
+      const e = this.lev.e, h = lumpThick(lump) / MM(1); this.lev.n++;
+      if (this.lev.n >= 2 + (lump.id % 2) + Math.min(6, Math.round(Math.max(0, h - 80) / 30))) {
+        this.lev = null; leverOff(app, lump.id, e); const off = [...leverOff.off];
+        this.got += (app.lumpView?.takeOff(off, app.camera.position, e) || 0) / MODEL_SCALE ** 3;
+        if (off.length) {
+          this.prise = 0.35; app.sfx.play('stone', { vol: 0.5, at: this._at(e) }); app.sfx.play('debris', { vol: 0.35, gap: 0.3 });
+          const q = this._at(e), V = THREE.Vector3, R = Math.random;
+          for (let k = 0, n = 6 + Math.floor(R() * 7); k < n; k++) app.particles.emit(q.clone().add(new V((R() - 0.5) * MM(160), MM(15), (R() - 0.5) * MM(160))), new V((R() - 0.5) * 0.3, 0.12 + R() * 0.18, (R() - 0.5) * 0.3), 0, MM(4 + R() * 9), 0, 0, 3);   // (crumbs 5–20 mm: they stay no record)
+        }
+      }
       return;
     }
-    const r = t.chipConc(p.x, p.z, MM(170), MM(25), MM(400), this.ok);
-    this.got += r.got; this.thick += r.thick;
-    app.sfx.engine('breaker', 0.8);
+    const r = t.chipConc(p.x, p.z, MM(170), MM(50), MM(400), this.ok);   // (a cast-on spill: 50 mm a blow — as much a second as before)
+    this.got += r.got; this.thick += r.thick; this.tip = { x: p.x, z: p.z };
     if (r.got > 0) {
       if (Math.random() < 0.3) app.sfx.play('debris', { vol: 0.25, gap: 0.8 });
       const q = this._at(p), V = THREE.Vector3;
@@ -923,10 +949,9 @@ export class BreakerTool extends ConcreteTool {
   }
   up() {
     if (this.state !== 'work') return;
-    this.gear.barOn = false;
-    const app = this.app, got = this.got, thick = this.thick, big = this.big;
+    this.gear.barOn = false; this.gear.barPose = null;
+    const app = this.app, got = this.got, thick = this.thick;
     this.finish();
-    if (big && !got) { app.ui?.toast('Застывший наплыв толще 15 см — ломом долго: его колет ковш экскаватора'); return; }
     if (got > 0) app.ui?.toast(`Наплыв бетона отбили ломом (${(got * MODEL_SCALE ** 3 * 1000).toFixed(0)} л в мусор) — ведите по нему дальше, пока не откроется земля`);
     else app.ui?.toast(thick ? 'Это фундамент или плита (бетон в траншее, внутри дома или под кладкой) — ломом их не отбивают' : 'Здесь нет застывшего бетона — ведите лом по наплывам у фундамента и опалубок');
   }
