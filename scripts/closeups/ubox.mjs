@@ -14,9 +14,9 @@ export async function setup() {
   // (the U: the back wall along x at Z[0], the side walls along z at X, open at the front Z[1]; blocks 600 × 250 × 300, bond by halves)
   const blk = (x, z, r, qq, L = 600) => ({ type: 'unit', free: true, kind: 'block', p: [x * S, fy + (10 + r * 250 + 125) * S, z * S], q: qq, s: [L * S, 248 * S, 300 * S], bedT: 10 * S });
   for (let r = 0; r < 11; r++) {
-    const o = (r % 2) * 300;
-    for (let a = X[0] - 150 + o; a < X[1] + 150; a += 600) { const a1 = Math.min(a + 600, X[1] + 150), a0 = Math.max(a, X[0] - 150); if (a1 - a0 > 50) tc.objects.add(blk((a0 + a1) / 2, Z[0], r, q, a1 - a0 - 2)); }
-    for (const x of X) for (let a = Z[0] + 150 + o; a < Z[1]; a += 600) { const a1 = Math.min(a + 600, Z[1]), a0 = Math.max(a, Z[0] + 150); if (a1 - a0 > 50) tc.objects.add(blk(x, (a0 + a1) / 2, r, qz, a1 - a0 - 2)); }
+    const o = (r % 2) * 300;   // (every other course begins with a half: it began 300 in — a hole at each corner, and since 409 no boards over a hole)
+    for (let a = X[0] - 150 - o; a < X[1] + 150; a += 600) { const a1 = Math.min(a + 600, X[1] + 150), a0 = Math.max(a, X[0] - 150); if (a1 - a0 > 50) tc.objects.add(blk((a0 + a1) / 2, Z[0], r, q, a1 - a0 - 2)); }
+    for (const x of X) for (let a = Z[0] + 150 - o; a < Z[1]; a += 600) { const a1 = Math.min(a + 600, Z[1]), a0 = Math.max(a, Z[0] + 150); if (a1 - a0 > 50) tc.objects.add(blk(x, (a0 + a1) / 2, r, qz, a1 - a0 - 2)); }
   }
   for (let i = 0; i < 5; i++) tc.simulate(1 / 30);
   const top = fy + (10 + 11 * 250) * S, F2 = SL.findSlab(tc, new V(X[0] * S, top, (Z[0] + 600) * S), null, null, 0);

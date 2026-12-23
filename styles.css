@@ -535,7 +535,6 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .lv-plots button:disabled { color: var(--ink-dim); border-style: dashed; }
 .lv-plots b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .lv-plots i { display: block; font-style: normal; font-size: 12px; }
-.lv-buy .lv-lack, .lv-lack { margin: 10px 0; color: #ffb27a; font-size: 14px; }
 .lv-sum { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .lv-sum span { color: var(--ink-dim); }
 .lv-sum b { text-align: right; font-weight: 600; }
