@@ -63,7 +63,7 @@ export class Grader {
       if (!t.inside(px, pz)) continue;
       const i = t.index(px, pz);
       if (seen.has(i)) continue; seen.add(i);
-      if (!this.free(i, px, pz)) continue;
+      if (!this.free(i, px, pz) || (this.lidY != null && t.lid && t.lidded(i, this.lidY))) continue;   // (lidY: the bucket's edge — a lump of concrete lying there keeps it off the soil under it)
       const s = t.nat[i] + t.loose[i], tg = this.target(px, pz);
       if (s > tg + 1e-7) { const h = Math.min(s - tg, Math.max(0, cap - this.load)); if (h <= 0) continue; this.cut(i, h); }
       else if (s < tg - 1e-7 && this.load > 0 && !keep) this.fill(i, tg - s);

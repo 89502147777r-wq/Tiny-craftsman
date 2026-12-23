@@ -335,6 +335,9 @@ export class Terrain {
 
   _addLoose(i, add, depth, mat = M_SOIL) { this._push(i, add, mat, depth); }
 
+  // a lump of set concrete lying on cell i keeps a cut at height y off the soil under it (unless it goes well under it)
+  lidded(i, y) { const l = this.lid?.get(i); return l !== undefined && y > l - 0.12 / MODEL_SCALE; }
+
   // One shovel bite. The blade (width w, length len, centred at cx,cz, facing
   // dirx,dirz) cuts everything above cutY. Returns removed volume (m³).
   carve(cx, cz, dirx, dirz, blade, cutY, maxVol, wet = false) {   // wet: this stroke already scoops fresh concrete
@@ -364,6 +367,7 @@ export class Terrain {
         if (out > cell * 1.6) continue;
         const allowed = cutY + out * 3.2; // steep but not perfectly vertical cut
         const i = iz * n + ix;
+        if (this.lid && this.lidded(i, cutY)) continue;   // (a lump of set concrete lies there: world/lumps.js)
         if (this.top[i] > 0) {
           // sand / stone lying on concrete: the blade takes it first
           const h = this.hAt(i);
