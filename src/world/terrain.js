@@ -1104,7 +1104,7 @@ export class Terrain {
       mats[i * 4] = f1 * 500; mats[i * 4 + 1] = f2 * 500; mats[i * 4 + 2] = f3 * 500; mats[i * 4 + 3] = f4 * 500;
       // under a cover of sand / stone the concrete fades out (gone at ~1.3 mm of the model)
       const cover = top[i] > 0 ? Math.pow(Math.max(0, 1 - top[i] / 0.0013), 3) : 1;
-      cc[i * 4] = conc[i] * cover; cc[i * 4 + 1] = cTime[i]; cc[i * 4 + 2] = cSm[i]; cc[i * 4 + 3] = conc[i] > 1e-6 ? nat[i] + loose[i] : -1000;
+      cc[i * 4] = conc[i] * cover; cc[i * 4 + 1] = cTime[i]; cc[i * 4 + 2] = cSm[i]; cc[i * 4 + 3] = conc[i] > 1e-6 ? nat[i] + loose[i] : h + 0.0012;   // (bare ground: the concrete ends at it — −1000 let a face's colour run on over the soil a cell out, a pale toothed skirt round a slab, 438)
       ex[i * 2] = bit[i]; ex[i * 2 + 1] = conc[i] > 1e-6 ? 0 : comp[i];
       // the foot of a concrete face (e.g. after the boards are stripped): the face
       // belongs to the concrete, not to the soil below it
@@ -1115,7 +1115,8 @@ export class Terrain {
       else if (conc[i] <= 1e-6 && ix > 0 && ix < rx && iz > 0 && iz < rz) {
         let j = -1, hj = h + 0.002;
         for (const k of [i - 1, i + 1, i - n, i + n]) { const hk = nat[k] + loose[k] + conc[k] + top[k]; if (conc[k] > 1e-5 && hk > hj) { hj = hk; j = k; } }
-        if (j >= 0) { cc[i * 4] = conc[j]; cc[i * 4 + 1] = cTime[j]; cc[i * 4 + 2] = cSm[j]; cc[i * 4 + 3] = nat[j] + loose[j]; ex[i * 2] = Math.max(bit[i], bit[j]); }
+        if (j < 0) for (const k of [i - n - 1, i - n + 1, i + n - 1, i + n + 1]) { const hk = nat[k] + loose[k] + conc[k] + top[k]; if (conc[k] > 1e-5 && hk > hj) { hj = hk; j = k; } }   // (off a slab's corner: a pale wedge there else)
+        if (j >= 0) { cc[i * 4] = conc[j]; cc[i * 4 + 1] = cTime[j]; cc[i * 4 + 2] = cSm[j]; cc[i * 4 + 3] = Math.max(nat[j] + loose[j], h + 0.00005); ex[i * 2] = Math.max(bit[i], bit[j]); }   // (down to the ground there, not over it)
       }
       // (what of the layers' materials and the coats changed: flowing concrete changes neither — they are not sent to the GPU then)
       if (m0 !== mats[i * 4] || m1 !== mats[i * 4 + 1] || m2 !== mats[i * 4 + 2] || m3 !== mats[i * 4 + 3]) this._sendMat = true;

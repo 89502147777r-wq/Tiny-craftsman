@@ -1,4 +1,5 @@
 import './ui/netLoad.js';   // (first: it watches every file the game loads from here on)
+import { mendSlots } from './world/slabSide.js';
 import { Pace, shadowDue } from './core/pace.js';
 import { upgrade } from './core/upgrade.js';
 import { Mirrors } from './render/mirrors.js';
@@ -765,6 +766,7 @@ function applyProject(p) {
     const items = (p.objects?.items || []).filter(keep);
     app.objects.load({ nextId: p.objects?.nextId || 1, items });
   } else app.objects.load(p.objects);
+  mendSlots(app);   // (the slot by the slabs cast before 438 — world/slabSide.js)
   app._mendLumps = true;   // (lumps cut out of a slab in its boards by an older build — back into the slab on the next scan: world/lumps.js)
   // the cages of floor slabs are laid out again by the current rules (BUILD 79: round an
   // opening, not across it; nothing sticking out of the edge)

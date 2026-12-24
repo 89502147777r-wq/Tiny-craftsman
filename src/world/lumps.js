@@ -297,7 +297,7 @@ export function breakLump(app, id, maxR, rnd = Math.random, at = null) {
 }
 
 let _mat = null;
-// (a fresh break shows its aggregate: broken stones 5–20 mm, darker and warmer than the cement, 25–35 % of it, and the pits of those
+// (a fresh break shows its aggregate: broken stones 5–20 mm, darker and warmer than the cement, 35–45 % of it, and the pits of those
 // that fell out — drawn in the shader on the broken faces (their vertex colour over 1,1 marks them), not in the mesh: the realist)
 const mat = () => {
   if (_mat) return _mat;
@@ -305,26 +305,82 @@ const mat = () => {
   const base = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     base(sh, r);
-    sh.fragmentShader = sh.fragmentShader
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFace;\nvarying vec2 vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = aFace;');
+    // (on a break the photo's own light and relief are held down: there its stones show)
+    sh.fragmentShader = sh.fragmentShader.replace('mix(1.0, d, uMortK)', 'mix(1.0, d, uMortK * (vColor.r > 1.1 ? 0.35 : 1.0))').replace('vec4(wp, 0.0)).xyz * 0.9', 'vec4(wp, 0.0)).xyz * (vColor.r > 1.1 ? 0.3 : 0.9)')
       .replace('#include <common>', `#include <common>
+        varying vec2 vFace;
         vec2 lhash(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
         // (the stones on a break: x — inside one (0…1 to its middle), y — a pit of one that fell out)
         vec2 lStones(vec2 p) { vec2 ip = floor(p), fp = fract(p); float st = 0.0, pit = 0.0;
           for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), h = lhash(ip + g), c = g + 0.2 + 0.6 * h - fp;
             float rad = 0.22 + 0.22 * fract(h.x * 7.3), d = length(c * vec2(1.0, 0.8 + 0.4 * h.y)), in_ = 1.0 - smoothstep(rad * 0.85, rad, d);
-            if (h.y < 0.62) st = max(st, in_ * (1.0 - d / rad)); else if (h.y > 0.9) pit = max(pit, in_); }
+            if (h.y < 0.8) st = max(st, in_ * (1.0 - d / rad)); else if (h.y > 0.94) pit = max(pit, in_); }
           return vec2(st, pit); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         #ifdef USE_COLOR
-        if (vColor.r > 1.1) { vec2 q = vec2(vMWPos.x + vMWPos.z, vMWPos.y) * ${(MODEL_SCALE / 0.016).toFixed(1)};   // (a cell ~16 mm: stones 5–20 mm)
+        if (vColor.r > 1.1) { vec2 q = vFace * ${(MODEL_SCALE / 0.016).toFixed(1)};   // (a cell ~16 mm: stones 5–20 mm)
           vec2 s = lStones(q) + 0.5 * lStones(q * 2.3 + 7.1);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.66, 0.6, 0.52), clamp(s.x * 3.0, 0.0, 1.0));
           diffuseColor.rgb *= 1.0 - 0.35 * clamp(s.y, 0.0, 1.0); }
         #endif`);
   };
-  m.customProgramCacheKey = () => 'lumpBreak';
+  m.customProgramCacheKey = () => 'lumpBreak2';
   return (_mat = m);
 };
+
+// a lump's outline in plan (the owner, 438: «край ступенчатый, пиксельный»). Its record stays cells of 31 mm — what the bucket, the bar and the
+// volume go by; only the line drawn round them is another: the stairs run into a line (Taubin's smoothing: they go, the lump does not shrink),
+// then the edge's own unevenness — a poured rim rounded, in shallow tongues ± 4 mm; a broken one nearly straight, with bits 1–5 mm chipped off it
+// (inward only: two pieces of one slab do not run into each other). cells: Map 'a,b' → [h, b, broken sides]; V: its corners — each gets ox, oz (in
+// cells). → (v0, v1) => the points between two corners of the rim, [[x, z], …] in cells
+const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
+const SUB = 3, REACH = 0.7, NB4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+function outline(cells, V, C, corners) {
+  const L = [], all = [], K = (a, b) => a + ',' + b, XZ = new Map(), xz = (k) => { let q = XZ.get(k); if (!q) XZ.set(k, q = k.split(',').map(Number)); return q; };
+  for (const v of V.values()) { v.ox = v.oz = 0; v.to = v.from = null; v.neck = false; v.long = null; }
+  // (the rim walked round: from each corner to the next)
+  for (const k of cells.keys()) { const [a, b] = xz(k), brk = cells.get(k)[2], bits = brk === 1 ? 15 : brk & 15, c = corners.get(k).map((q) => V.get(q)); c.open = [false, false, false, false]; all.push(c);
+    SIDES.forEach(([u, w], e) => { if (cells.has(K(a + u, b + w))) return; c.open[e] = true; const p = c[e], n = c[(e + 1) % 4]; if (p.to) p.neck = true; if (n.from) n.neck = true; p.to = n; n.from = p; p.toB = !!(bits & [1, 2, 4, 8][e]); L.push(p); }); }
+  for (const [k, v] of V) { const [a, b] = xz(k); v.a = a; v.c = b; }
+  const edge = all.filter((c) => c.some((v) => v.to));
+  const R = L.filter((v) => !v.neck), X = (v) => v.a + v.ox, Z = (v) => v.c + v.oz, lim = (v) => Math.max(-REACH, Math.min(REACH, v));
+  const pass = (list, l) => { const m = list.map((v) => [v, v.ox + l * ((X(v.from) + X(v.to)) / 2 - X(v)), v.oz + l * ((Z(v.from) + Z(v.to)) / 2 - Z(v))]); for (const [v, x, z] of m) { v.ox = lim(x); v.oz = lim(z); } };
+  // (a rim of a cell or two, 12 corners at most: twice — more of it draws it in to a point)
+  for (const v of R) if (v.long == null) { let q = v, n = 0; do { q = q.to; n++; } while (q !== v && n < 13); const long = n > 12; q = v; n = 0; do { q.long = long; q = q.to; n++; } while (q !== v && n < 13); }
+  { const big = R.filter((v) => v.long); for (let p = 0; p < 40; p++) { const l = p < 2 ? R : big; pass(l, 0.55); pass(l, -0.58); } }
+  // (a small piece would draw in to a point: each rim's own area given back to it, about its middle)
+  { const seen = new Set(); for (const v of R) { if (seen.has(v)) continue; const l = []; let q = v, neck = false; do { l.push(q); seen.add(q); neck ||= q.neck; q = q.to; } while (q !== v && !neck && l.length < 80); if (neck || q !== v) continue;
+      const ar = (x, z) => Math.abs(l.reduce((a, w) => a + x(w) * z(w.to) - x(w.to) * z(w), 0)) / 2, k = Math.sqrt(ar((w) => w.a, (w) => w.c) / Math.max(0.05, ar(X, Z))), cx = l.reduce((a, w) => a + X(w), 0) / l.length, cz = l.reduce((a, w) => a + Z(w), 0) / l.length; for (const w of l) { w.ox = lim(cx + (X(w) - cx) * k - w.a); w.oz = lim(cz + (Z(w) - cz) * k - w.c); } } }
+  // (its unevenness, out along the edge's normal; x, z in cells)
+  const rough = (x, z, br) => { const X1 = x * C, Z1 = z * C; return br ? -5 * Math.pow(Math.abs(noise(X1 / 13, Z1 / 13) * 2 - 1), 1.3) / C : ((noise(X1 / 46 + 9, Z1 / 46) - 0.5) * 9 + (noise(X1 / 15, Z1 / 15 + 5) - 0.5) * 3) / C; };
+  for (const [v, x, z] of R.map((v) => { const dx = X(v.to) - X(v.from), dz = Z(v.to) - Z(v.from), l = Math.hypot(dx, dz) || 1, r = rough(X(v), Z(v), v.toB && v.from.toB); return [v, dz / l * r, -dx / l * r]; })) { v.ox = lim(v.ox + x); v.oz = lim(v.oz + z); }
+  const between = (p, n) => {
+    const P = [X(p), Z(p)], N = [X(n), Z(n)], br = p.toB, dx = N[0] - P[0], dz = N[1] - P[1], l = Math.hypot(dx, dz) || 1, out = [];
+    // (a poured rim bends round through its corners — Catmull–Rom; a broken one goes straight from one to the next)
+    const A = p.neck || br || p.from.neck ? null : [X(p.from), Z(p.from)], D = n.neck || br || n.to.neck ? null : [X(n.to), Z(n.to)], cr = (i, t) => { const a = A ? A[i] : 2 * P[i] - N[i], d = D ? D[i] : 2 * N[i] - P[i]; return 0.5 * (2 * P[i] + (N[i] - a) * t + (2 * a - 5 * P[i] + 4 * N[i] - d) * t * t + (3 * P[i] - a - 3 * N[i] + d) * t * t * t); };
+    for (let j = 1; j < SUB; j++) { const t = j / SUB, x = br ? P[0] + dx * t : cr(0, t), z = br ? P[1] + dz * t : cr(1, t), r = rough(x, z, br) * (br ? 0.8 : 0.4) * Math.sin(Math.PI * t); out.push([x + dz / l * r, z - dx / l * r]); }
+    return out;
+  };
+  // (the corners inside it follow the rim — three passes; and no cell turned over by it: where one would be, its corners come back toward their places)
+  // (only near the rim: three corners in — the middle of a big one is as it was)
+  const near = new Map(); { let front = L; for (let p = 0; p < 3; p++) { const next = []; for (const v of front) for (const [u, w] of NB4) { const q = V.get(K(v.a + u, v.c + w)); if (q && !q.to && !near.has(q)) { near.set(q, null); next.push(q); } } front = next; }
+    for (const v of near.keys()) near.set(v, NB4.map(([u, w]) => V.get(K(v.a + u, v.c + w)) || V.get(K(v.a + u, v.c + w) + ',1'))); for (let p = 0; p < 3; p++) { const m = []; for (const [v, n] of near) m.push(v, (n[0].ox + n[1].ox + n[2].ox + n[3].ox) / 4, (n[0].oz + n[1].oz + n[2].oz + n[3].oz) / 4); for (let i = 0; i < m.length; i += 3) { m[i].ox = m[i + 1]; m[i].oz = m[i + 2]; } } }
+  let todo = edge; for (let p = 0; p < 8 && todo.length; p++) { const bad = todo.filter((q) => { const mx = (X(q[0]) + X(q[1]) + X(q[2]) + X(q[3])) / 4, mz = (Z(q[0]) + Z(q[1]) + Z(q[2]) + Z(q[3])) / 4, turn = (x, z, u, w) => (x - mx) * (w - mz) - (z - mz) * (u - mx) <= 0.004;
+      for (let e = 0; e < 4; e++) { const m = q[e], n = q[(e + 1) % 4]; let x = X(m), z = Z(m); if (q.open[e]) for (const [u, w] of between(m, n)) { if (turn(x, z, u, w)) return true; x = u; z = w; } if (turn(x, z, X(n), Z(n))) return true; } return false; });
+    if (!bad.length) break; for (const q of bad) for (const v of q) { v.ox *= 0.85; v.oz *= 0.85; } }   // (those beside it looked at again too: they share its corners)
+  // (its underside there too: the cells' at the place the corner has come to, then run into a line along the rim — or the stairs come back as a saw
+  // up and down where it hangs over a pit's crest; ≤ 20 mm, the corners inside following)
+  const under = (x, z) => { const i = Math.floor(x - 0.5), j = Math.floor(z - 0.5), f = x - 0.5 - i, g = z - 0.5 - j; let s = 0, n = 0; for (const [u, w, q] of [[0, 0, (1 - f) * (1 - g)], [1, 0, f * (1 - g)], [0, 1, (1 - f) * g], [1, 1, f * g]]) { const c = cells.get(K(i + u, j + w)); if (c && q > 1e-6) { s += c[1] * q; n += q; } } return n > 0.02 ? s / n : null; };
+  for (const v of V.values()) { v.b0 = v.b; v.db = 0; } for (const v of R) v.b = under(X(v), Z(v)) ?? v.b; for (const v of R) v.b1 = v.b;
+  for (let p = 0; p < 20; p++) for (const l of [0.5, -0.53]) { const m = R.map((v) => v.b + l * ((v.from.b + v.to.b) / 2 - v.b)); R.forEach((v, i) => { v.b = Math.max(v.b1 - 20, Math.min(v.b1 + 20, m[i])); }); }
+  for (let p = 0; p < 7; p++) { const m = R.map((v) => (v.b + (v.from.b + v.to.b) / 2) / 2); R.forEach((v, i) => { v.b = m[i]; }); }   // (the bends the limit left)
+  for (const v of R) v.db = v.b - v.b0; for (let p = 0; p < 3; p++) { const m = [...near].map(([v, n]) => [v, (n[0].db + n[1].db + n[2].db + n[3].db) / 4]); for (const [v, d] of m) v.db = d; } for (const v of near.keys()) v.b = v.b0 + v.db;
+  // (how far along its rim each corner lies, in cells — counted from where a break begins, if one does)
+  { const seen = new Set(), S = (q) => { let l = 0, a = X(q), b = Z(q); for (const [x, z] of [...between(q, q.to), [X(q.to), Z(q.to)]]) { l += Math.hypot(x - a, z - b); a = x; b = z; } return l; }; for (const pass of [0, 1]) for (const v of R) { if (seen.has(v) || (!pass && !(v.toB && !v.from.toB))) continue; let q = v, s = 0; do { if (seen.has(q)) break; seen.add(q); q.s = s; s += S(q); q = q.to; } while (q !== v); } }
+  return between;
+}
 
 // the view: each lump a smooth dab — its top the cells' heights over its underside (the imprint), smoothed, its rim thinning out to
 // 5–10 mm, its underside and rim soiled; lying in its imprint along the slope, falling, sliding; in a bucket (machineTool's `holds`);
@@ -390,54 +446,52 @@ export class LumpView {
   _geo(r) {
     const C = r.cell || 30, cs = MM(C), key = (a, b) => a + ',' + b, cells = new Map(), X0 = r.cells[0][0], Z0 = r.cells[0][1];   // (keyed from its first cell — see breakLump)
     for (const [dx, dz, h, b, br] of r.cells) cells.set(key(Math.round((dx - X0) / C), Math.round((dz - Z0) / C)), [h, b || 0, br || 0]);
-    // (corner vertices: the mean of the cells about them; on the rim, thin)
-    const V = new Map();
-    for (const k of cells.keys()) { const [a, b] = k.split(',').map(Number); for (const [u, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (!V.has(key(a + u, b + w))) V.set(key(a + u, b + w), null); }
-    for (const k of V.keys()) {
-      const [a, b] = k.split(',').map(Number); let hs = 0, bs = 0, n = 0, br = 0;
-      for (const [u, w] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const c = cells.get(key(a + u, b + w)); if (c) { hs += c[0]; bs += c[1]; n++; br = Math.max(br, c[2]); } }
-      // (its poured rim thins out to a skin; a broken edge stands its full height — a face, not a dab: the realist)
-      V.set(k, { h: hs / n, b: bs / n, rim: n < 4, br: false, n });
+    // (each cell's corners; where two cells touch by a corner only it is two corners, one a cell's — a point holds nothing: a gap 8–20 mm there)
+    const corners = new Map(), V = new Map();
+    for (const [k, cell] of cells) {
+      const [a, b] = k.split(',').map(Number), c = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]].map(([x, z]) => { const nw = cells.has(key(x - 1, z - 1)), ne = cells.has(key(x, z - 1)), sw = cells.has(key(x - 1, z)), se = cells.has(key(x, z)); return key(x, z) + (x === a && ((nw && se && !ne && !sw) || (ne && sw && !nw && !se)) ? ',1' : ''); }); corners.set(k, c);
+      for (const q of c) { let v = V.get(q); if (!v) V.set(q, v = { h: 0, b: 0, n: 0, br: false, rim: true }); v.h += cell[0]; v.b += cell[1]; v.n++; }
     }
-    // (a vertex on a broken side: full height; the poured rim thins out to a skin)
-    for (const [k, c] of cells) { if (!c[2]) continue; const [a, b] = k.split(',').map(Number), cb = c[2] === 1 ? 15 : c[2] & 15;
-      for (const [e, [u0, w0, u1, w1]] of [[1, [0, 0, 1, 0]], [2, [1, 0, 1, 1]], [4, [0, 1, 1, 1]], [8, [0, 0, 0, 1]]]) if (cb & e) { V.get(key(a + u0, b + w0)).br = true; V.get(key(a + u1, b + w1)).br = true; } }
+    // (its poured rim thins out to a skin; a broken edge stands its full height — a face, not a dab: the realist)
+    for (const v of V.values()) { v.h /= v.n; v.b /= v.n; v.rim = v.n < 4; }
+    for (const [k, c] of cells) { if (!c[2]) continue; const cb = c[2] === 1 ? 15 : c[2] & 15, q = corners.get(k); for (let e = 0; e < 4; e++) if (cb & [1, 2, 4, 8][e]) V.get(q[e]).br = V.get(q[(e + 1) % 4]).br = true; }
     for (const v of V.values()) if (v.rim && !v.br) v.h = Math.max(6, v.h * 0.18);
-    // (a broken edge in plan: not the cells' 31 mm stairs — a crack runs nearly straight: its rim corners eased toward their rim
-    // neighbours, three passes; the poured rim keeps its own outline)
-    for (const v of V.values()) { v.ox = 0; v.oz = 0; }
-    const rimN = (k) => { const [a, b] = k.split(',').map(Number), out = []; for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = V.get(key(a + u, b + w)); if (q && q.rim) out.push([u, w, q]); } return out; };
-    for (let p = 0; p < 4; p++) {
-      const moves = [];
-      for (const [k, v] of V) { if (!v.br) continue; const nb = rimN(k); if (nb.length !== 2) continue; let sx = 0, sz = 0; for (const [u, w, q] of nb) { sx += u + q.ox; sz += w + q.oz; } moves.push([v, 0.5 * v.ox + 0.5 * (sx / nb.length), 0.5 * v.oz + 0.5 * (sz / nb.length)]); }   // (only along an edge: a vertex where more rims meet is a narrow neck — left)
-      for (const [v, x, z] of moves) { v.ox = Math.max(-0.7, Math.min(0.7, x)); v.oz = Math.max(-0.7, Math.min(0.7, z)); }
-    }
+    // (its outline in plan: a line, not the cells' 31 mm stairs — `outline` below: where each rim corner goes, and the points between two of them)
+    const rim = outline(cells, V, C, corners);
+    // (a break's top runs smooth along it too, down to the poured skin where it comes out to the rim: left as they were, a lone corner over a thick
+    // spot by the boards stood up between a skin and a thin one — a spike of 57 mm)
+    { const F = [...V.values()].filter((v) => v.br && v.to && v.from && !v.neck); for (const v of F) if (!v.toB || !v.from.toB) v.h *= 0.5; for (let p = 0; p < 3; p++) { const m = F.map((v) => (v.h * 2 + v.from.h + v.to.h) / 4); F.forEach((v, i) => { v.h = m[i]; }); } }
     for (let p = 0; p < 2; p++) {   // (the top smoothed: a poured skin, not steps)
       const nh = new Map();
       for (const [k, v] of V) { if (v.rim) { nh.set(k, v.h); continue; } const [a, b] = k.split(',').map(Number); let s = v.h * 2, n = 2; for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = V.get(key(a + u, b + w)); if (q && !q.rim) { s += q.h; n++; } } nh.set(k, s / n); }
       for (const [k, h] of nh) V.get(k).h = h;
     }
-    const pos = [], col = [], idx = [], ti = new Map(), bi = new Map(), fi = new Map(), flat = [];
-    const Pt = (k, top) => { const m = top ? ti : bi; if (m.has(k)) return m.get(k); const [a, b] = k.split(',').map(Number), v = V.get(k), y = MM(v.b) + (top ? MM(v.h) : 0);
-      pos.push(MM(X0) + (a - 0.5 + (v.ox || 0)) * cs, y, MM(Z0) + (b - 0.5 + (v.oz || 0)) * cs); const dirt = top ? (v.rim && !v.br ? 0.72 : 1) : 0.55; col.push(dirt, dirt * 0.97, dirt * 0.93); m.set(k, pos.length / 3 - 1); return pos.length / 3 - 1; };
+    const pos = [], col = [], idx = [], face = [], ti = new Map(), bi = new Map(), fi = new Map(), flat = [];
+    const put = (x, y, z, r, g, b, s = 0) => { pos.push(x, y, z); col.push(r, g, b); face.push(s, y); return pos.length / 3 - 1; };
+    const add = (k, q, top) => { const m = top ? ti : bi; if (m.has(k)) return m.get(k); const L = top ? 1 - 0.28 * q.d : 0.55, i = put(MM(X0) + (q.x - 0.5) * cs, MM(q.b) + (top ? MM(q.h) : 0), MM(Z0) + (q.z - 0.5) * cs, L, L * 0.97, L * 0.93); m.set(k, i); return i; };
+    const at = (k) => { const v = V.get(k); if (!v.q) { const [a, b] = k.split(',').map(Number); v.q = { x: a + v.ox, z: b + v.oz, h: v.h, b: v.b, d: v.rim && !v.br ? 1 : 0 }; } return v.q; };
     for (const k of cells.keys()) {
-      const [a, b] = k.split(',').map(Number), c = [key(a, b), key(a + 1, b), key(a + 1, b + 1), key(a, b + 1)];
-      const t = c.map((q) => Pt(q, true)), u = c.map((q) => Pt(q, false));
-      idx.push(t[0], t[2], t[1], t[0], t[3], t[2], u[0], u[1], u[2], u[0], u[2], u[3]);
-      const brk = cells.get(key(a, b))[2], bits = brk === 1 ? 15 : brk & 15;   // (an old record: 1 — all its open sides)
-      for (const [e, [da, db]] of [[0, [0, -1]], [1, [1, 0]], [2, [0, 1]], [3, [-1, 0]]]) if (!cells.has(key(a + da, b + db))) {
-        const i0 = e, i1 = (e + 1) % 4;
-        if (!(bits & [1, 2, 4, 8][e])) { idx.push(t[i0], t[i1], u[i1], t[i0], u[i1], u[i0]); continue; }   // (its rim: the top down to the underside)
-        // (a broken face: its own vertices — a sharp edge, fresh and lighter than the weathered top (sRGB +20–40), rough ±3 mm across)
-        // (its vertices shared along the crack — one smooth face, not a strip a cell — and level-normalled after; fresh: lighter than
-        // a poured edge facing the same way by 20–40 sRGB, down to its foot)
-        const ck = [c[i0], c[i1], c[i1], c[i0]];
-        const q = [t[i0], t[i1], u[i1], u[i0]].map((vi, n) => { const fk = ck[n] + (n < 2 ? 't' : 'b'); if (fi.has(fk)) return fi.get(fk);
-          pos.push(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]); const L = n < 2 ? 1.6 : 1.3; col.push(L, L * 0.98, L * 0.95); const id = pos.length / 3 - 1; fi.set(fk, id); flat.push(id); return id; });
+      const [a, b] = k.split(',').map(Number), c = corners.get(k);
+      const brk = cells.get(k)[2], bits = brk === 1 ? 15 : brk & 15, open = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([da, db]) => !cells.has(key(a + da, b + db)));   // (an old record: 1 — all its open sides)
+      if (!open.some(Boolean)) { const t = c.map((q) => add(q, at(q), true)), u = c.map((q) => add(q, at(q), false)); idx.push(t[0], t[2], t[1], t[0], t[3], t[2], u[0], u[1], u[2], u[0], u[2], u[3]); continue; }
+      // (a cell on the rim: a fan from its middle to its corners and to the points of the outline between them)
+      const ring = []; for (let e = 0; e < 4; e++) { const p = at(c[e]), n = at(c[(e + 1) % 4]); ring.push([c[e], p, e]); if (open[e]) rim(V.get(c[e]), V.get(c[(e + 1) % 4])).forEach(([x, z], j, l) => { const f = (j + 1) / (l.length + 1), m = (i) => p[i] + (n[i] - p[i]) * f; ring.push([k + '|' + e + '|' + j, { x, z, h: m('h'), b: m('b'), d: m('d') }, e]); }); }
+      let run = 0;
+      const T = ring.map(([q, v]) => add(q, v, true)), U = ring.map(([q, v]) => add(q, v, false)), N = ring.length, mid = { x: 0, z: 0, h: 0, b: 0, d: 0 };
+      for (const q of c) { const v = at(q); mid.x += v.x / 4; mid.z += v.z / 4; mid.h += v.h / 4; mid.b += v.b / 4; mid.d += v.d / 4; }
+      const t0 = add(k + '|m', mid, true), u0 = add(k + '|m', mid, false);
+      for (let j = 0; j < N; j++) {
+        const j1 = (j + 1) % N, e = ring[j][2]; idx.push(t0, T[j1], T[j], u0, U[j], U[j1]); if (!open[e]) continue;
+        if (!(bits & [1, 2, 4, 8][e])) { idx.push(T[j], T[j1], U[j1], T[j], U[j1], U[j]); continue; }   // (its rim: the top down to the underside)
+        // (a broken face: its own vertices — a sharp edge, fresh: lighter than a poured edge facing the same way by 20–40 sRGB, down to its
+        // foot; shared along the crack — one face, not a strip a cell — and level-normalled after)
+        // (how far along the edge it is: its stones are drawn by that and the height, on a face lying any way — by x + z they ran into stripes at 45°)
+        if (ring[j][0] === c[e]) run = V.get(c[e]).s; const s0 = run, s1 = run += Math.hypot(ring[j1][1].x - ring[j][1].x, ring[j1][1].z - ring[j][1].z), seam = ring[j1][0] === c[(e + 1) % 4] && Math.abs(V.get(c[(e + 1) % 4]).s - s1) > 1e-3 ? 'w' : '';
+        const q = [[T[j], ring[j][0], 1.6, s0], [T[j1], ring[j1][0] + seam, 1.6, s1], [U[j1], ring[j1][0] + seam, 1.3, s1], [U[j], ring[j][0], 1.3, s0]].map(([i, w, L, S0], n) => { const fk = w + (n < 2 ? 't' : 'b'); if (fi.has(fk)) return fi.get(fk); const id = put(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], L, L * 0.98, L * 0.95, S0 * cs); fi.set(fk, id); flat.push(id); return id; });
         idx.push(q[0], q[1], q[2], q[0], q[2], q[3]);
       }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aFace', new THREE.Float32BufferAttribute(face, 2)); g.setIndex(idx); g.computeVertexNormals();
     { const N = g.attributes.normal; for (const i of flat) { const x = N.getX(i), z = N.getZ(i), l = Math.hypot(x, z) || 1; N.setXYZ(i, x / l, 0, z / l); } }   // (a broken face stands upright: its normals level)
     return g;
   }
