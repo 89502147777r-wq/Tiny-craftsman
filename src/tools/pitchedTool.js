@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { boxOf } from './freeBrick.js';
-import { FitJob, drive, hammer, staple } from './fitJob.js';
+import { FitJob, drive, hammer, staple, stapled } from './fitJob.js';
 import { plan as beltPlan, toWorld as beltWorld, beltContains } from './belt.js';
 import { RWIN_TYPES, rwinSpan } from '../world/roofWindows.js';
-import { wingShape, valleys, planes, planeSpans, frameOf, MEMB, coverPiece, coverSlot, coverSlotAt, coverSlots, coverRows, MTILE, roofTop, planeAt, rafterGrid, onRafter, STAGES, FINGER, PITCHED, PITCHES, PITCH_RANGE, ROOF_TYPES, COVERS, COVER_COLOURS, RWIN, GUTTERS, GUTTER_COLOURS } from '../world/pitched.js';
+import { wingShape, valleys, planes, planeSpans, frameOf, MEMB, coverPiece, coverSlot, coverSlotAt, coverSlots, coverRows, MTILE, roofTop, planeAt, rafterGrid, stapleSpots, stapleMesh, rollOff, STAGES, FINGER, PITCHED, PITCHES, PITCH_RANGE, ROOF_TYPES, COVERS, COVER_COLOURS, RWIN, GUTTERS, GUTTER_COLOURS } from '../world/pitched.js';
 
 // The pitched roof laid by hand (pitched.js):
 //   plate – carried from the tray onto the top of the walls: the house is found (its plan
@@ -549,7 +549,7 @@ export class PitchedWork {
     }
     return a1 - a0 > MM(50) ? [+a0.toFixed(6), +a1.toFixed(6)] : null;
   }
-  _liveOf(d, sp, cut = null) { return sp.length > 2 ? { stage: this.stage, w: d.wi, a0: sp[0], a1: cut?.x1 ?? sp[1], key: sp[2], t0: sp[3] ?? 0, t1: cut?.t1 ?? sp[4] ?? Infinity } : { stage: this.stage, w: d.wi, a0: sp[0], a1: cut?.x1 ?? sp[1] }; }
+  _liveOf(d, sp, cut = null) { return sp.length > 2 ? { bare: true, stage: this.stage, w: d.wi, a0: sp[0], a1: cut?.x1 ?? sp[1], key: sp[2], t0: sp[3] ?? 0, t1: cut?.t1 ?? sp[4] ?? Infinity } : { stage: this.stage, w: d.wi, a0: sp[0], a1: cut?.x1 ?? sp[1] }; }
   _show() {
     const d = this.drag, sp = d && this._span(d);
     this._live(sp ? this._liveOf(d, sp) : null);
@@ -589,19 +589,16 @@ export class PitchedWork {
   // the stretch laid as it is done, piece by piece: the joists one by one along the wing, a roll
   // of membrane unrolled along the eave and stapled, the battens nailed from the eave up
   _fitSpan(d, sp, L, save) {
-    const app = this.app, f = d.f, r = this.rec, steps = [], up = new THREE.Vector3(0, 1, 0);
+    const app = this.app, f = d.f, r = this.rec, steps = [], parts = [], up = new THREE.Vector3(0, 1, 0);
     const onP = (P, x, t, o = MM(30)) => { const [a, dd] = P.at(x, t); return new THREE.Vector3(...f.W(a, dd, f.top(a, dd) + o)); };
     if (sp.length > 2) {
       const P = d.P, n = frameOf(f, P).n, [x0, x1] = sp, t0 = sp[3] ?? 0, t1 = sp[4] ?? P.L;
       if (L === 'memb') {
         // unrolled along the eave in steps of 600, stapled along its top edge
         // (by the hand staple gun, into the rafter under it, in the lap the next roll covers — no hammer: the owner, 443)
-        const k = MM(600), m = Math.max(1, Math.ceil((x1 - x0) / k)), T = Math.min(1, 4.4 / (m * 0.3)), wg = r.wings[d.wi]; let was = null;
-        for (let i = 1; i <= m; i++) {
-          const xe = Math.min(x1, x0 + i * k), xm = xe - k / 2, tm = Math.min(t1 - MM(60), t0 + MM(MEMB.staple)), x = onRafter(wg, P, Math.max(P.xa(tm) + MM(50), Math.min(P.xb(tm) - MM(50), xm)), tm), p = onP(P, x, tm, MM(3));
-          steps.push([0.1 * T, (u) => { if (u >= 1) this._live(this._liveOf(d, sp, { x1: xe })); }]);
-          steps.push(staple(app, p, n, 0.2 * T, was, frameOf(f, P).et)); was = p;
-        }
+        const F = frameOf(f, P), wins = app.objects.all('rwin').filter((q) => q.host === r.id && !q.flat), spots = stapleSpots(r, d.wi, f, P, [x0, x1, t0, t1], wins), T = Math.min(1, 4.4 / (Math.max(1, spots.length) * 0.3)), mesh = stapleMesh(F, spots, t0), S = mesh && stapled(mesh, spots); let was = null;
+        if (mesh) parts.push(mesh); const roll = (xe, dur) => steps.push([dur, (u) => { if (u >= 1) this._live(this._liveOf(d, sp, { x1: xe })); }]);
+        spots.forEach(([x, t], i) => { roll(i === spots.length - 1 ? x1 : Math.min(x1, x + MM(200)), 0.1 * T); const p = F.pt(x, t, rollOff(t0) + MM(0.5)); steps.push(staple(app, p, F.n, 0.2 * T, was, F.et, () => S.shoot(i))); was = p; }); if (!spots.length) roll(x1, 0.4);
       } else {
         // up the slope a batten at a time (two to a step on the screen), nailed to the counter-battens
         const k = MM(L === 'battens' && r.cover?.kind === 'shingle' ? 1250 : 700), m = Math.max(1, Math.ceil((t1 - t0) / k)), T = Math.min(1, 4.5 / (m * 0.3)), xm = (x0 + x1) / 2;
@@ -620,7 +617,7 @@ export class PitchedWork {
         for (const sg of [-1, 1]) steps.push(hammer(app, new THREE.Vector3(...f.W(am, sg * (w.B - r.T / 2), yP)), up, 1, 0.1 * T));
       }
     }
-    new FitJob(app, { steps, parts: [], commit: save, cleanup: () => this._live(null) });
+    new FitJob(app, { steps, parts, commit: save, cleanup: () => this._live(null) });
   }
   left(r, L) {
     const cur = r.done?.[L]; if (cur === true) return 0;

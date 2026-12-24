@@ -132,7 +132,7 @@ export class HandTools {
     t.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
     t.g.position.copy(p);
     if (t.spin) t.spin.rotation.z = a;
-    if (t.lever) t.lever.rotation.x = 0.2 * a;
+    if (t.lever) t.lever.rotation.x = 0.48 * a;
     if (t.arm) {
       // (the swing turns the head out about the hand)
       t.arm.position.set(0, t.pivot, 0); t.arm.rotation.x = a;

@@ -8,7 +8,7 @@ export async function setup() {
   const r = O.all('proof')[0], w = r.wings[0], f = PT.wingShape(r, w), P = PT.planes(r, w, f)[0], F = PT.frameOf(f, P), x0 = P.xa(0), x1 = P.xb(0), xm = x0 + (x1 - x0) * 0.62;
   O.update(r.id, { done: { plate: true, joists: true, ridge: true, frame: true, memb: [[0, x0, x1, P.key, 0, PT.MEMB.roll * MM], [0, x0, xm, P.key, PT.MEMB.pitch * MM, (PT.MEMB.pitch + PT.MEMB.roll) * MM]] } });
   tc.wallView.dirty = true; tc.wallView.proofDirty = true; for (let i = 0; i < 10; i++) tc.simulate(1 / 30);
-  const t = (PT.MEMB.pitch + PT.MEMB.staple) * MM, p = F.pt(PT.onRafter(w, P, xm - 400 * MM, t), t, 3 * MM), low = F.pt(PT.onRafter(w, P, xm + 900 * MM, PT.MEMB.staple * MM), PT.MEMB.staple * MM, 0), HT = tc.handTools;
+  const near = (x, t0) => PT.stapleSpots(r, 0, f, P, [x0, x1, t0, t0 + PT.MEMB.roll * MM]).sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x))[0], p = F.pt(...near(xm - 400 * MM, PT.MEMB.pitch * MM), 2.3 * MM), low = F.pt(...near(xm + 900 * MM, 0), 0), HT = tc.handTools;
   for (let i = 0; i < 100 && !HT.tools.stapler.g.getObjectByName('body'); i++) await new Promise((q) => setTimeout(q, 200));
   window.__press = () => HT.set('stapler', p, F.n, F.et, 1); window.__up = () => HT.set('stapler', p.clone().addScaledVector(F.n, 45 * MM), F.n, F.et, 0); window.__off = () => HT.hide();
   const yaw = Math.atan2(F.n.x, F.n.z); window.__yawI = yaw; window.__yawS = yaw + Math.PI / 2; window.__yawO = yaw + 0.7; tc.setTool('orbit');
