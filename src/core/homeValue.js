@@ -105,7 +105,8 @@ export function buildingsOf(app) {
   for (const it of items) {
     const f = it.floors[0]?.area || 0; it.storeys = Math.max(1, it.floors.filter((q, i) => !i || q.area >= 0.4 * f).length); it.villa = it.storeys === 2 && f >= 90;
     it.lack = it.empty || !it.floors.length ? ['walls'] : []; if (!(it.roof >= 0.9)) it.lack.push('roof'); if (!it.door) it.lack.push('door'); if (it.holes || (!it.win && !it.gate && it.area > 30)) it.lack.push('open');
-    it.ok = !it.lack.length && it.area >= 2; it.kind = it.gate && it.area <= 70 && it.storeys === 1 ? 'garage' : it.area < 25 && it.storeys === 1 ? 'shed' : 'house';
+    it.ok = !it.lack.length && it.area >= 2; const plan = it.area || it.shut || it.slab || 0;   // (no roof yet: by its walls, no walls yet: by its slab — a house, not an outbuilding)
+    it.kind = it.gate && plan <= 70 && it.storeys === 1 ? 'garage' : plan < 25 && it.storeys === 1 ? 'shed' : 'house';
     it.sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); it.matSum = it.sum(it.mat); it.workSum = it.sum(it.work); it.cost = it.matSum + it.workSum; delete it.sum; it.wins = it.wins.length; for (const k of ['units', 'cols', 'slabs', 'cells']) delete it[k];
   }
   // (the biggest finished one first; what is only a hole in the ground is none)
