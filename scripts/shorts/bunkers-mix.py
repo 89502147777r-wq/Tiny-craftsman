@@ -35,7 +35,7 @@ if F=='bunker':
   put('thunder-1',at(5,'black')-.1,-5,ln=2.6,fo=1.2);span('rain-0',at(5,'sky'),L[7][0]-.2,-13);span('hurricane-0',at(5,'black'),fall,-17);put('metal_hit-0',lk+.2,-6,rate=.7);put('gate_latch-0',lk+.5,-7)
   put('thunder-0',at(6,'tree')-.2,-6,ln=1.5,fo=.8);put('wood_crack-0',at(6,'tree'),-4,rate=.8);put('wood_crack-1',fall-.45,-3,rate=.7);put('collapse-1',fall+.05,-1,ln=1.7,fo=.7);put('metal_hit-1',fall+.1,-4,rate=.5);debris(fall,fall+1,6,-9)
   for i in range(5): put('metal_hit-%d'%(i%2),at(6,'yells')-.1+.28*i,-12-(i>2)*5,rate=.6)
-  put('cord-0',pull-.2,-12);put('creak-1',pull,-8);span('rake_loop-0',pull,at(7,'away')+.4,-10);debris(pull+.1,at(7,'away')+.3,4,-15);put('metal_hit-0',at(8,'two')+.05,-8,rate=.9);put('gate_open-0',at(8,'two')-.1,-11)
+  put('cord-0',pull-.2,-12);put('creak-1',pull,-8);span('rake_loop-0',pull,at(7,'away')+.4,-10);debris(pull+.1,at(7,'away')+.3,4,-15);put('metal_hit-0',at(8,'two')+.05,-8,rate=.9);put('gate_open-0',at(7,'away')+.15,-10);put('thud-0',at(8,'two')-.02,-6,rate=.8);put('gate_open-0',at(8,'two')+.1,-12)
   tone((523,659,784),at(9,'movie')-.03,-13,.9,3);put('snap-0',at(10,'power')-.05,-5);u=np.arange(int(.9*SR))/SR;put(np.sin(2*np.pi*(130*u-55*u*u))*np.exp(-u*2),at(10,'power'),-13);span('crickets-0',at(10,'power')+.1,at(10,'bunker'),-17);tone((60,120,180),at(10,'battery')-.1,-14,1.0,2)
   put('applause-0',L[11][0]+.05,-15,ln=2.6,fi=.2,fo=.8);dig(at(12,'zombies')+.35,DUR,-10)
   quiet=[(cr-.3,L[2][0],.9),(up-.3,up+.5,.8),(fall-.5,L[7][0],.95),(at(10,'power')-.05,at(10,'bunker'),1)]
