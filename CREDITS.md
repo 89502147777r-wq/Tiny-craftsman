@@ -556,7 +556,11 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/tap.glb` — латунный кран (ужат) | Wall-Mounted Brass Faucet | Horrd | CC BY 4.0 | https://sketchfab.com/3d-models/8040479f6f534cc7bd35e3e84a0f6e3b |
 | `assets/models/shorts/honeyjar.glb` — банка мёда (ужата; мёд и этикетка свои) | Honey Jar | Kemo graphics | CC BY 4.0 | https://sketchfab.com/3d-models/68d62d88ab994fbc84188b69c6d0f241 |
 | `assets/models/shorts/ant.glb` — муравей (ужат) | Ant | Ergin ERYILDIR | CC BY 4.0 | https://sketchfab.com/3d-models/6ea6dfb45845443b9f99b2fe4456f9a3 |
+| `assets/models/shorts/dog.glb` — собака (цвета материалов переписаны, шесть окрасов и поза лёжа — в коде) | Shiba Inu Doggy | aaadragon | CC BY 4.0 | https://sketchfab.com/3d-models/shiba-inu-doggy-87a3ef91e9074ba996176d91f6863e6b |
 | `assets/sounds/shorts/march.mp3` — музыка ролика (первые 45 с) | Children's March Theme | Cleyton Kauffman | CC0 | https://opengameart.org/content/childrens-march-theme |
 | `assets/sounds/shorts/meow.mp3` — мяуканье | Meow | IgnasD | CC0 | https://opengameart.org/content/meow |
 | `assets/sounds/shorts/kitten.mp3` — мяуканье котёнка | Kitten Mew | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/kitten-mew |
 | `assets/sounds/shorts/mouse.mp3` — писк мыши | Mouse Imitation | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/mouse-imitation |
+| `assets/sounds/shorts/bark.mp3` — лай | Single Dog Bark | kwahmah_02 | CC0 | https://freesound.org/s/277058/ |
+| `assets/sounds/shorts/bark2.mp3` — двойной лай | Dog Double Bark | Jace | CC0 | https://freesound.org/s/155309/ |
+| `assets/sounds/shorts/whine.mp3` — скулёж | Dog Whine 5 | esperri | CC0 | https://freesound.org/s/118970/ |
