@@ -471,10 +471,10 @@ export class LumpView {
   // the ground under the lumps that lie open on it: a blade skims over them, it does not cut the soil from under them (terrain.lid: cell → the
   // height of the lump's underside there); a buried one covers nothing, and a cut well under one (> 120 mm) takes the soil with it
   lid() {
-    const t = this.app.terrain, L = new Map();
+    const t = this.app.terrain, L = new Map(), U = new Map();   // (U: a piece under the soil — its top: the shovel uncovers it, it does not go through it into the soil below, 441)
     for (const r of this.app.objects.all('lump')) { if ((r.at && r.at !== 'ground') || this.isHeld(r.id)) continue; const m = this.meshes.get(r.id), y0 = m ? m.position.y : r.y ?? 0, x0 = m ? m.position.x : r.x, z0 = m ? m.position.z : r.z, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0);
-      for (const c of r.cells) { const x = x0 + MM(c[0]) * cs + MM(c[1]) * sn, z = z0 - MM(c[0]) * sn + MM(c[1]) * cs; if (!t.inside(x, z)) continue; const i = t.index(x, z), b = y0 + MM(c[3] || 0), g = t.nat[i] + t.loose[i]; if (b + MM(c[2]) < g - MM(15) || b > g + MM(80)) continue; L.set(i, Math.min(L.get(i) ?? Infinity, Math.min(b, g))); } }
-    t.lid = L.size ? L : null; return t.lid;
+      for (const c of r.cells) { const x = x0 + MM(c[0]) * cs + MM(c[1]) * sn, z = z0 - MM(c[0]) * sn + MM(c[1]) * cs; if (!t.inside(x, z)) continue; const i = t.index(x, z), b = y0 + MM(c[3] || 0), g = t.nat[i] + t.loose[i]; if (b + MM(c[2]) < g - MM(15)) { U.set(i, Math.max(U.get(i) ?? -Infinity, b + MM(c[2]))); continue; } if (b > g + MM(80)) continue; L.set(i, Math.min(L.get(i) ?? Infinity, Math.min(b, g))); } }
+    t.lid = L.size ? L : null; t.lidU = U.size ? U : null; return t.lid;
   }
   // what of the lumps on the ground is highest at x, z → { id, p (world), n } or null. (By a grid of its top's triangles, made once a piece: a ray
   // through all of them for each of 600 grains was a stop of 72 ms)

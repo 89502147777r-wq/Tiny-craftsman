@@ -374,8 +374,8 @@ export class Terrain {
         const outU = Math.max(0, Math.abs(u) - hl), outV = Math.max(0, v - w);
         const out = Math.hypot(outU, outV);
         if (out > cell * 1.6) continue;
-        const allowed = cutY + out * 3.2; // steep but not perfectly vertical cut
         const i = iz * n + ix;
+        const allowed = Math.max(cutY + out * 3.2, this.lidU?.get(i) ?? -Infinity); // steep but not perfectly vertical cut; down to a buried lump, not through it
         if (this.lid && this.lidded(i, cutY)) continue;   // (a lump of set concrete lies there: world/lumps.js)
         if (this.top[i] > 0) {
           // sand / stone lying on concrete: the blade takes it first
