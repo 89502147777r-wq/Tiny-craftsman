@@ -51,3 +51,11 @@ v1 (контейнер → бетон → нечем дышать → труба
 - The storm knocked out the power on the whole street. But his bunker runs on a battery. So everyone watches it there.
 - Congratulations! Your secret bunker is now a movie theater.
 - And next on the news: zombies, on Monday.
+
+## Название и описание (к загрузке; 2026-12-24 по `docs/nazvaniya.md`)
+- Названия: 1) He Buried a Secret Bunker. By Morning, It Floated. (Закопал тайный бункер. К утру он всплыл.); 2) He Got Trapped in His Own Bunker. Only Dinner Could Save Him.; 3) He Had Five Days to Build a Doomsday Bunker
+- Описание: The news says the world ends on Friday. So he buries a steel box, and by morning it's crushed like a soda can. So he buries a concrete pipe, and it comes up out of the lawn like a submarine. So he piles a mountain of dirt on top, and locks the hatch. Who is going to hear him now? (Fictional news.)
+- Credits (CC BY 4.0): Classic Shipping Container (Free/Gameready) — Sebastian Webster; Retro Television — Tom Seddon; Kitchen props 001 — stylo0; Popcorn bucket — itsbroccoletto; Garden Shovel — ivankov.danila; Metal Door collection — PremModel; Residential Window — AleixoAlonso; Tiny (hero) — generated with image-to-3d.ai.
+- Sounds (Freesound): rocks1 и rocks2 — mystiscool, Tractor Dumping Cobblestones – Stone Drop 02 — ReflektWave (CC BY 4.0); gravel-01 — jakobthiesen, 09-Bakken_HydraulicSwing — JorgenJak, Crickets Close and Distant Night — Clearwavsound (CC BY 3.0).
+- Хэштеги: #bunker #survival #construction #diy #shorts
+- Поле «Теги»: bunker, underground bunker, doomsday bunker, secret bunker, how to build a bunker, shipping container bunker, buried shipping container, concrete pipe bunker, backyard bunker, survival shelter, end of the world, funny bunker story, 3d animation, how it works

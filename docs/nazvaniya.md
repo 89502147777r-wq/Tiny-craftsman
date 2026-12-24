@@ -62,7 +62,7 @@
 5. Это правда есть в ролике и видно в первые секунды?
 6. Не начинается с «Why», «What If», «The», «I»?
 7. Есть животное или двор, если они есть в сюжете?
-8. Не чужое название слово в слово?
+8. Не чужое название слово в слово? И не похоже на соседний ролик нашего канала (два бункера: не «спас ужин» и «спас бутерброд» рядом)?
 
 **Описание:** 3–5 коротких фраз, пересказ цепочки бед до самого острого места, конец не рассказывать, последняя фраза — вопрос. Так устроены описания сильных I, J, K, O, P. Есть и у слабых, то есть это не секрет хита, а место для слов, по которым ролик находят. Раньше писали один вопрос (2026-12-23) — заменено.
 Дальше: авторы моделей (список брать из `const glb` в `scene.js` ролика и CREDITS.md, не по памяти; Тини — тоже CC BY: `Tiny (hero), generated with image-to-3d.ai`; звуки CC BY — по именам из `scripts/shorts/<ролик>-mix.py`) → 3–5 хэштегов.
@@ -76,8 +76,8 @@
 | Собаки | How Six Dogs Become a Heating System | **He Built His Dog a Mansion. Now He Sleeps in It.** (Построил собаке дворец. Теперь спит в нём сам.) |
 | Дятел | How Your Bedroom Legally Becomes a Woodpecker's Home | **He Slept in His Bathtub for a Month Because of a Woodpecker** (Месяц спал в ванне из-за дятла) |
 | Пчёлы | How a Hole in Your Wall Becomes a Honey Tap | **He Drilled a Hole for a Picture and Honey Came Out** (Сверлил дырку под картину, а потёк мёд) |
-| Бункер-сатира | — | **He Hid His Bunker So Well Only Dinner Could Save Him** (Спрятал бункер так, что спасти его мог только ужин) |
-| Бункер настоящий | — | **He Built a Doomsday Bunker and It Almost Killed Him First** (Строил бункер от конца света, и тот чуть не убил его раньше) |
+| Бункер-сатира | — | **He Buried a Secret Bunker. By Morning, It Floated.** (Закопал тайный бункер. К утру он всплыл.) |
+| Бункер настоящий | — | **A Sandwich Saved Him From His Own Bunker** (Бутерброд спас его от собственного бункера) — это первые 5 с ролика |
 | Въезд | He Watered His Driveway Like a Garden | оставить: уже по формуле |
 | Стена | How a Flat Yard Becomes a Swamp | **He Drilled Holes in His Brand-New Wall to Save His Yard** (Просверлил новую стену, чтобы спасти двор) |
 | Программист | How a Nine-Story House Becomes a Basement | **He Copy-Pasted One Floor Nine Times and Called It a House** (Скопировал один этаж девять раз и назвал это домом) |

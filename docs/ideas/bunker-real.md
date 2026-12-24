@@ -29,3 +29,11 @@
 - So he adds two pipes, and a fan. Fresh air in. Stale air out.
 - Congratulations! The world never ended. The only thing that tried to kill you was your bunker.
 - And your neighbor loves it. For his pickles.
+
+## Название и описание (к загрузке; 2026-12-24 по `docs/nazvaniya.md`)
+- Названия: 1) A Sandwich Saved Him From His Own Bunker (Бутерброд спас его от собственного бункера); 2) He Built a Bunker to Save His Life. It Almost Killed Him.; 3) His Lunch Break Ruined His Bunker
+- Описание: He climbs out for a sandwich, and the hole caves in behind him. So he digs it wider, and it fills up like a bowl. So he pours the walls all at once, and the form explodes. Then he stops for one more sandwich. What could one lunch break do to a concrete wall? Entertainment, not building advice.
+- Credits (CC BY 4.0): Toasted Ham Sandwich for Lunchtime Cravings — Iffah Kashif; Homemade Spicy Pickles — Citflo; Garden Shovel — ivankov.danila; Metal Door collection — PremModel; Residential Window — AleixoAlonso; Tiny (hero) — generated with image-to-3d.ai.
+- Sounds (Freesound): rocks1 и rocks2 — mystiscool, Tractor Dumping Cobblestones – Stone Drop 02 — ReflektWave (CC BY 4.0); gravel-01 — jakobthiesen, 09-Bakken_HydraulicSwing — JorgenJak, Crickets Close and Distant Night — Clearwavsound (CC BY 3.0).
+- Хэштеги: #bunker #concrete #construction #diy #shorts
+- Поле «Теги»: bunker, underground bunker, how to build a bunker, backyard bunker, concrete bunker, pouring concrete walls, concrete form blowout, cold joint concrete, basement waterproofing, excavation cave in, survival shelter, construction mistakes, 3d animation, how it works
