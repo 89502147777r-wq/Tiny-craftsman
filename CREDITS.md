@@ -548,6 +548,12 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/kitchen.glb` — плита и кастрюли (вырезаны из набора, ужаты) | Kitchen props 001 | stylo0 | CC BY 4.0 | https://sketchfab.com/3d-models/kitchen-props-001-1130d0b35efc40efaf527e193e06decd |
 | `assets/models/shorts/sandwich.glb` — бутерброд (ужат) | Toasted Ham Sandwich for Lunchtime Cravings | Iffah Kashif | CC BY 4.0 | https://sketchfab.com/3d-models/toasted-ham-sandwich-for-lunchtime-cravings-8160d2d7c72142f7a498c65c0f4bfc8b |
 | `assets/models/shorts/pickles.glb` — банка солений (ужата) | Homemade Spicy Pickles | Citflo | CC BY 4.0 | https://sketchfab.com/3d-models/homemade-spicy-pickles-e48ebdba580941e2852e8e896e6158c4 |
+| `assets/models/shorts/bee.glb` и `bee-far.glb` — пчела (ужата; дальняя — 700 треугольников; крылья машут в шейдере) | Honey Bee | Tony's Classics | CC BY 4.0 | https://sketchfab.com/3d-models/aaf957992c1142bb8e3ad52c457ab014 |
+| `assets/models/shorts/beekeeper.glb` — пчеловод (ужат; кости добавлены в коде) | NZ Beekeeper T-pose | Dakta.Grower.Nzl | CC BY 4.0 | https://sketchfab.com/3d-models/32bfe8dda3654aa1a76d93fc9273b735 |
+| `assets/models/shorts/beehive.glb` — улей (ужат, к реальному размеру) | Bee Hive | Lisiaasty | CC BY 4.0 | https://sketchfab.com/3d-models/5ac5d5a85d0d41d396565718c0ba7ac3 |
+| `assets/models/shorts/tap.glb` — латунный кран (ужат) | Wall-Mounted Brass Faucet | Horrd | CC BY 4.0 | https://sketchfab.com/3d-models/8040479f6f534cc7bd35e3e84a0f6e3b |
+| `assets/models/shorts/honeyjar.glb` — банка мёда (ужата; мёд и этикетка свои) | Honey Jar | Kemo graphics | CC BY 4.0 | https://sketchfab.com/3d-models/68d62d88ab994fbc84188b69c6d0f241 |
+| `assets/models/shorts/ant.glb` — муравей (ужат) | Ant | Ergin ERYILDIR | CC BY 4.0 | https://sketchfab.com/3d-models/6ea6dfb45845443b9f99b2fe4456f9a3 |
 | `assets/sounds/shorts/march.mp3` — музыка ролика (первые 45 с) | Children's March Theme | Cleyton Kauffman | CC0 | https://opengameart.org/content/childrens-march-theme |
 | `assets/sounds/shorts/meow.mp3` — мяуканье | Meow | IgnasD | CC0 | https://opengameart.org/content/meow |
 | `assets/sounds/shorts/kitten.mp3` — мяуканье котёнка | Kitten Mew | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/kitten-mew |
