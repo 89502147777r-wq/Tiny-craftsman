@@ -5211,6 +5211,76 @@ for (const LG of (process.env.TEST_LG || 'ru,en').split(',')) if (want("2ow")) {
   check(`own building (${LG}): the card, the panel, the sheet name it; the project put away and taken again`, o.p1 === 1 && o.p2[0] === 0 && !o.p2[1] && (ru ? /Своя постройка/ : /Your own building/).test(o.panel) && (ru ? /Дом, \d+ м².*\$/ : /House, \d+ m².*\$/).test(o.panel) && (ru ? /Не достроено: окна в проёмах/ : /Not finished: windows in the openings/).test(o.panel2) && (ru ? /Гараж, \d+/ : /Garage, \d+/).test(o.sheet) && (ru || ![html, o.card, o.sheet, o.panel2].some((x) => /[А-Яа-яЁё]/.test(x))), JSON.stringify([o.p1, o.p2, o.panel, o.panel2, o.card, o.sheet]));
   check(`own building (${LG}): no console errors`, !B.errors.length, B.errors.slice(0, 3).join(' | ')); await B.browser.close();
 }
+// 2te — a terrace under the house's own roof (the owner, 443: «сделал такой дом с террасой под одной крышей, а игра не пропускает, требует
+// поставить окна и дверь»): the gaps between its posts are no windows to be put in; an empty opening of the house is still one, onto the terrace too
+if (want("2te")) {
+  const B = await crewOpen(); await B.go(() => { localStorage.setItem('tc-career', JSON.stringify({ cash: 200000, n: 3, k: 2, top: 1, site: null, sold: [] })); localStorage.setItem('tc-slot', 'c3'); setTimeout(() => location.reload(), 30); });
+  const o = await B.page.evaluate(async () => {
+    const tc = window.__tc, l = tc.levels, O = tc.objects, CH = await import('/src/core/clientHouse.js'), out = {}, m = 1 / 10.4651; document.querySelector('.lv-buy .lv-main').click(); const zero = O.toJSON(), t = tc.terrain, T = ['nat', 'lN', 'lM', 'lH', 'loose', 'comp', 'conc', 'cTime', 'cSm'].map((k) => [k, t[k].slice()]);
+    const see = (name, { a = 10, b = 8, inner, ops, more = null }) => { O.load(zero); for (const [k, v] of T) t[k].set(v); O.add({ type: 'outline', kind: 'rect', x0: (-a / 2 - 0.05) * m, x1: (a / 2 + 0.05) * m, z0: (1 - b / 2 - 0.05) * m, z1: (1 + b / 2 + 0.05) * m, depth: 33 });
+      CH.clientHouse(tc, { cx: 0, cz: 1, a, b, courses: 11, inner, ops, belt: true, roof: { style: 'hip' } }); more?.(); tc.wallView.dirty = true; for (let i = 0; i < 3; i++) tc.simulate(1 / 30); l.refresh(true); const S = l.st, q = S.own.items[0]; let crew = null; try { const r = tc.crews.quote('window'); crew = r && !r.why ? r.left : null; } catch (e) { crew = String(e); }
+      out[name] = { ok: q.ok, open: S.open.ok, lack: q.lack.join('+'), holes: q.holes, area: Math.round(q.area), star: l.stars()[0], crew }; };
+    const D = (side, at) => ({ side, at, w: 1000, h: 2277, sill: 0, key: 'door1' }), W = (side, at) => ({ side, at, w: 1500, h: 1265, sill: 1012, key: 'pvc2' }), gap = (side, at, w) => ({ side, at, w, h: 2800, sill: 0, noLintel: true }), empty = (side, at, w = 1000) => ({ side, at, w, h: 2277, sill: 0 });
+    // a corner of the house on posts, its two walls behind with a door and a window onto the terrace
+    const corner = { inner: [{ id: 'i1', x: 1.5, from: -3.7, to: 0.3 }, { id: 'i2', z: 0.5, from: 1.65, to: 4.7 }], ops: [gap('n', 2.4, 1300), gap('n', 3.95, 1300), gap('e', -2.85, 1500), gap('e', -0.95, 1500), W('s', -2), W('w', 0), D('i1', -2.6), W('i2', 3.2)] };
+    see('corner', corner);
+    see('corner, a window short', { ...corner, ops: corner.ops.map((q) => (q.side === 'i2' ? { ...q, key: undefined } : q)) });
+    see('corner, no door', { ...corner, ops: corner.ops.map((q) => (q.side === 'i1' ? { ...q, key: undefined } : q)) });
+    see('corner, a window short at the back', { ...corner, ops: corner.ops.map((q) => (q.side === 'w' ? { ...q, key: undefined } : q)) });
+    // the whole width of the house, open on three sides; a loggia, open on one, a window looks into it
+    see('front', { inner: [{ id: 'i1', x: 2, from: -3.7, to: 3.7 }], ops: [gap('n', 3.4, 2300), gap('s', 3.4, 2300), gap('e', -2.45, 2300), gap('e', 0, 2000), gap('e', 2.45, 2300), D('i1', 0), W('i1', 2.2), W('w', 0)] });
+    see('loggia', { inner: [{ id: 'i1', x: 2.8, from: -3.7, to: 3.7 }], ops: [gap('e', -2.4, 2000), gap('e', 0, 2000), gap('e', 2.4, 2000), D('i1', 0), W('i1', 2.2), W('w', 0)] });
+    // the player glazes the gaps by the game's own fitting (any opening takes a window — the owner: «код установки окон не трогай»): one, three, all four
+    { const WF = await import('/src/tools/windowFit.js'), n0 = O.all('window').length; see('corner', corner); const gaps = WF.findOpenings(tc).filter((q) => (q.w > 50 ? q.w : q.w * 10465.1) > 1150 && (Math.abs(q.z - (-3) * m) < 0.4 * m || Math.abs(q.x - 5 * m) < 0.4 * m) && Math.abs(q.z) < 3.4 * m && q.x > 1.6 * m), glaze = (n) => () => { for (const q of gaps.slice(0, n)) O.add({ type: 'window', key: 'pano', x: q.x, y: q.y0, z: q.z, yaw: q.yaw || 0, w: Math.round(q.w > 50 ? q.w : q.w * 10465.1), h: 2700 }); };
+      out.gaps = gaps.length; for (const n of [1, 3, 4]) see(`glazed ${n}`, { ...corner, more: glaze(n) }); }
+    // no terrace: a garage with no gate, a hall with an empty front door and a door inside, a room with an empty wide opening
+    see('garage, no gate', { a: 4, b: 6, ops: [empty('n', 0, 2500), D('s', 0)] });
+    see('hall, no front door', { inner: [{ id: 'i1', x: 2, from: -3.7, to: 3.7 }], ops: [empty('e', 0, 1000), D('i1', 0), W('w', 0), W('s', -2)] });
+    see('room, a wide empty opening', { ops: [D('n', 0), W('w', 0), empty('s', 0, 3000)] });
+    return out; });
+  for (const [k, v] of Object.entries(o)) console.log('   terrace', k, JSON.stringify(v)); const good = (q) => q.ok && q.open && q.star && !q.lack && !q.holes && !q.crew, one = (q) => !q.ok && !q.open && q.holes === 1;
+  check('terrace: a house with a corner on posts, with a front on posts, with a loggia — finished, not a window asked for between the posts, none for the crew', ['corner', 'front', 'loggia'].every((k) => good(o[k])), JSON.stringify([o.corner, o.front, o.loggia]));
+  check('terrace: the window tool still finds every gap between the posts; one, three or all of them glazed — finished all the same', o.gaps === 4 && [1, 3, 4].every((n) => good(o[`glazed ${n}`])), JSON.stringify([o.gaps, o['glazed 1'], o['glazed 3'], o['glazed 4']]));
+  check('terrace: an empty opening of the house itself is still to be done — onto the terrace too, a door too', one(o['corner, a window short']) && one(o['corner, a window short at the back']) && one(o['corner, no door']) && /door/.test(o['corner, no door'].lack), JSON.stringify(o));
+  check('terrace: a garage with no gate, a hall with no front door, a wide empty opening — no terraces', ['garage, no gate', 'hall, no front door', 'room, a wide empty opening'].every((k) => one(o[k])), JSON.stringify(o));
+  check('terrace: no console errors', !B.errors.length, B.errors.slice(0, 3).join(' | ')); await B.browser.close();
+}
+// 2mt — the roof's membrane is stapled (the owner, 443: «почему кровельная мембрана прибивается молотком?»): the hand staple gun, by the crew and
+// by the player's finger; its nose on the membrane over a rafter, no hammer, no blow; the staples left in it; the battens are still nailed
+if (want("2mt")) {
+  const B = await crewOpen(); await crewSite(B, 'a3', true);
+  const o = await B.page.evaluate(async () => {
+    const tc = window.__tc, O = tc.objects, HT = tc.handTools, C = await import('/src/core/clientHouse.js'), P = await import('/src/core/projects.js'), PT = await import('/src/world/pitched.js'), THREE = await import('three'), CF = await import('/src/config.js'), MM = 1 / CF.MODEL_SCALE / 1000, out = {};
+    const p = P.projectOf(tc), house = () => { for (const u of ['unit', 'dpc', 'belt', 'cage', 'proof']) for (const r of O.all(u)) O.remove(r.id); C.clientHouse(tc, { ...p, ops: [], belt: true, roof: null }); tc.wallView.dirty = true; O.update(tc.budget.rec.id, { money: 400000 }); for (let i = 0; i < 3; i++) tc.simulate(1 / 30); };
+    const nail = [], tools = new Map(), pts = [], play = tc.sfx.play.bind(tc.sfx), snd = {}; let stage = null; tc.sfx.play = (n, q) => { const k = `${stage}:${n}`; snd[k] = (snd[k] || 0) + 1; return play(n, q); };
+    const set = HT.set.bind(HT); HT.set = (w, at, n, up, a) => { const k = `${stage}:${w}`; tools.set(k, (tools.get(k) || 0) + 1); if (w === 'stapler' && a > 0.99) pts.push(at.clone()); set(w, at, n, up, a); };
+    // how far the nose is from the membrane, from the nearest rafter's middle
+    const off = (list) => { const r = O.all('proof')[0]; let up = 0, side = 0; for (const q of list) { let b = null; r.wings.forEach((w) => { const f = PT.wingShape(r, w); for (const Q of PT.planes(r, w, f)) { const F = PT.frameOf(f, Q), o0 = F.pt(0, 0), x = q.clone().sub(o0).dot(F.pt(1, 0).sub(o0)), t = q.clone().sub(o0).dot(F.et), h = q.clone().sub(o0).dot(F.n); if (t < 0 || t > Q.L || x < Q.xa(t) - 0.01 || x > Q.xb(t) + 0.01) continue; const G = PT.rafterGrid(w, Q), d = Math.min(...[...Array(G.n + 1).keys()].map((k) => Math.abs(G.x0 + k * G.step - x))); if (!b || Math.abs(h) < Math.abs(b[0])) b = [h, d]; } }); if (!b) { up = 1e9; continue; } up = Math.max(up, Math.abs(b[0]) / MM); side = Math.max(side, b[1] / MM); } return [Math.round(up), Math.round(side)]; };
+    const staples = () => { let n = 0; tc.wallView.group?.traverse?.((q) => { if (q.name === 'staples') n += q.count; }); if (!n) tc.scene?.traverse((q) => { if (q.name === 'staples') n += q.count; }); return n; };
+    // the crew
+    house(); const watch = setInterval(() => {}, 1e9); const live = tc.crews.live.bind(tc.crews); tc.crews.live = (f, q) => { if (q?.done) stage = Object.keys(q.done).at(-1); return live(f, q); };
+    const r = await window.crewRun('roof', 1, null, () => { const d = O.all('proof')[0]?.done; if (d?.memb === true && !out.left) out.left = staples(); return d?.battens === true; }); clearInterval(watch); tc.crews.live = live; out.crew = { no: r.no?.why, done: Object.keys(O.all('proof')[0]?.done || {}).join(), shots: pts.length, off: off(pts) }; pts.length = 0;
+    // by the finger: the first roll on the first plane, as the player's tool lays it
+    if (tc.crews.rec) O.remove(tc.crews.rec.id); for (let i = 0; i < 200 && tc.physJob; i++) tc.simulate(0.5);
+    const f = O.all('proof')[0], T = tc.wallTool.proof, D = { ...f.done }; for (const k of ['memb', 'battens', 'cover', 'trim', 'gutter']) delete D[k]; O.update(f.id, { done: D }); stage = 'hand';
+    const w = f.wings[0], F = PT.wingShape(O.get(f.id), w), Q = PT.planes(O.get(f.id), w, F)[0]; T.id = f.id; try { T.rec; } catch { /* its own */ }
+    const d = { wi: 0, f: F, P: Q, key: Q.key }, sp = [Q.xa(0), Q.xb(0), Q.key, 0, PT.MEMB.roll * MM], self = Object.create(T); Object.defineProperty(self, 'rec', { get: () => O.get(f.id) }); Object.defineProperty(self, 'stage', { get: () => 'memb' }); let saved = false;
+    
+    { self._fitSpan(d, sp, 'memb', () => { saved = true; }); for (let i = 0; i < 900 && !saved; i++) tc.simulate(1 / 60); } out.hand = { saved, shots: pts.length, off: off(pts) };
+    out.model = !!HT.tools.stapler.lever.children.length && !!HT.tools.stapler.g.getObjectByName('body'); { const b = new THREE.Box3(), g = HT.tools.stapler.g; HT.set('stapler', new THREE.Vector3(), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), 0); g.updateMatrixWorld(true); b.setFromObject(g); out.size = [b.min, b.max].map((v) => v.toArray().map((q) => Math.round(q / MM))); const L = HT.tools.stapler.lever, tip = () => { const c = new THREE.Box3().setFromObject(L); return Math.round(c.min.z / MM); }; const z0 = tip(); HT.set('stapler', new THREE.Vector3(), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), 1); g.updateMatrixWorld(true); out.press = [z0, tip()]; HT.hide(); }
+    // the print on the membrane read from outside on every plane: u grows to the right of one standing before it, v up
+    { const r = O.all('proof')[0]; O.update(r.id, { done: { plate: true, joists: true, ridge: true, frame: true, memb: true } }); tc.wallView.proofDirty = true; for (let i = 0; i < 3; i++) tc.simulate(1 / 30); out.print = []; tc.scene.updateMatrixWorld(true);
+      tc.scene.traverse((q) => { if (!q.isMesh || q.isInstancedMesh || q.material?.map == null || q.material !== PT.membMat?.()) return; const g = q.geometry, p = g.attributes.position, uv = g.attributes.uv, I = g.index, v = (i) => new THREE.Vector3().fromBufferAttribute(p, i), i = I ? [0, 1, 2].map((k) => I.getX(k)) : [0, 1, 2], [a, b, c] = i.map(v), e1 = b.sub(a), e2 = c.sub(a), n = e1.clone().cross(e2), s = (uv.getX(i[1]) - uv.getX(i[0])) * (uv.getY(i[2]) - uv.getY(i[0])) - (uv.getX(i[2]) - uv.getX(i[0])) * (uv.getY(i[1]) - uv.getY(i[0])); out.print.push(Math.sign(s) * Math.sign(n.y)); }); }
+    out.tools = Object.fromEntries(tools); out.snd = snd; return out; });
+  console.log('   stapled', JSON.stringify(o)); const T = o.tools, S = o.snd;
+  check('membrane: the crew staples it — the staple gun, never a hammer; a shot heard for each', o.crew.shots > 10 && T['memb:stapler'] > 50 && !T['memb:hammer'] && S['memb:staple'] >= 8 && !S['memb:hammer_nail'], JSON.stringify([o.crew, T, S]));
+  check('membrane: by the player\'s finger too', o.hand.saved && o.hand.shots >= 5 && T['hand:stapler'] > 20 && !T['hand:hammer'] && !S['hand:hammer_nail'], JSON.stringify(o.hand));
+  check('membrane: its nose on the membrane (≤ 12 mm) over a rafter (≤ 25 mm of its middle), the staples left in it', [o.crew.off, o.hand.off].every(([u, s]) => u <= 12 && s <= 25) && o.left > 20, JSON.stringify([o.crew.off, o.hand.off, o.left]));
+  check('membrane: the battens over it are nailed with a hammer as before', T['battens:hammer'] > 20 && !T['battens:stapler'], JSON.stringify(T));
+  check('membrane: the staple gun\'s model has come, 170–190 mm long, its lever pressed home 15–60 mm', o.model && o.size[1][1] - o.size[0][1] >= 165 && o.size[1][1] - o.size[0][1] <= 195 && o.press[0] - o.press[1] >= 15 && o.press[0] - o.press[1] <= 60, JSON.stringify([o.size, o.press]));
+  check('membrane: the maker\'s print is not mirrored on any plane of the roof', o.print.length >= 2 && o.print.every((q) => q === 1), JSON.stringify(o.print));
+  check('membrane: no console errors', !B.errors.length, B.errors.slice(0, 3).join(' | ')); await B.browser.close();
+}
 if (want("2ct")) {
   const E = await crewOpen('en-US'); await crewSite(E, 'a3', true);
   const en = await E.page.evaluate(async () => { const tc = window.__tc, l = tc.levels, left = [], seen = [], scan = (n, el) => { const t = el ? el.outerHTML : ''; seen.push([n, (el?.textContent || '').length]); const m = t.match(/[А-Яа-яЁё][^<"]*/); if (m) left.push([n, m[0].slice(0, 60)]); }; const CR = await import('/src/core/crews.js'), P = await import('/src/core/projects.js'), out = {};

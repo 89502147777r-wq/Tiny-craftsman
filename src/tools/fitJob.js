@@ -91,6 +91,17 @@ export function hammer(app, p, n, taps = 2, per = 0.2, onTap = null, up = null, 
   }];
 }
 
+// a staple shot at p by the hand staple gun: brought over from the last one (from) with a low hop, its nose set down, the lever
+// pressed home (the shot, a small kick), lifted off — no swing, no blow
+export function staple(app, p, n, dur = 0.2, from = null, up = null, onShot = null) {
+  let shot = false; const a = from || p.clone().addScaledVector(n, M(90)), q = new THREE.Vector3(), sm = (v) => v * v * (3 - 2 * v);
+  return [dur, (u) => {
+    const go = sm(Math.min(1, u / 0.5)), pr = u < 0.5 ? 0 : u < 0.7 ? (u - 0.5) / 0.2 : u < 0.8 ? 1 : 1 - (u - 0.8) / 0.2, kick = u > 0.7 && u < 0.8 ? Math.sin((u - 0.7) / 0.1 * Math.PI) * 5 : 0;
+    app.handTools.set('stapler', q.copy(a).lerp(p, go).addScaledVector(n, M(from ? Math.sin(go * Math.PI) * 45 + kick : kick)), n, up, sm(pr));
+    if (u >= 0.7 && !shot) { shot = true; app.sfx?.play?.('staple', { at: p }); onShot?.(p); }
+  }];
+}
+
 // ---- small parts -----------------------------------------------------------------------------
 const _mats = {};
 const pm = (k, c, r = 0.55, m = 0) => _mats[k] || (_mats[k] = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }));

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { MODEL_SCALE, M_SAND, M_G5, M_G20 } from '../config.js';
 import { LANG } from '../i18n/i18n.js';
-import { FitJob, ease } from '../tools/fitJob.js';
+import { FitJob, ease, staple } from '../tools/fitJob.js';
 import { crewDig } from './crewDig.js';
 import { facadeWork } from './crewFacade.js';
 import { digPit, bedPit } from '../tools/pitJob.js';
 import { findBelt, beltCage, boardsOf, BeltChannel, toFrame, toWorld } from '../tools/belt.js';
 import { findHouse, buildingAt } from '../tools/pitchedTool.js';
 import { windowFits } from '../world/windows.js';
-import { wingShape, planes, frameOf, MEMB } from '../world/pitched.js';
+import { wingShape, planes, frameOf, onRafter, MEMB } from '../world/pitched.js';
 import { pegsFor, bays2, pegXZ, railRows } from '../world/fence2.js';
 import { aacTint, homeOf, glueOf } from '../world/aacLook.js';
 import { newBlind, planOf, cellList, runsOf, leftOf } from '../world/blind.js';
@@ -524,7 +524,9 @@ export class Crews {
         for (const s of [-1, 1]) { const q = new V(...(k === 'joists' ? sh.W(am, s * (w.B - f.T / 2), f.y0 + 250 * MM) : sh.W(am, s * w.B * 0.95, sh.top(am, s * w.B * 0.95)))); steps.push(ham(q, 0.17)); } } return; }
       for (const P of PL) {
         const F = frameOf(sh, P), xs = [P.xa(0), P.xa(P.L), P.xb(0), P.xb(P.L)], x0 = Math.min(...xs), x1 = Math.max(...xs), pt = (x, t) => F.pt(Math.max(P.xa(t), Math.min(P.xb(t), x)), t, 60 * MM);
-        if (k === 'memb') { const pitch = MEMB.pitch * MM; for (let t = 0, j = 0; t < P.L - 60 * MM; t += pitch, j++) { let id = -1; const m = 5; for (let i = 1; i <= m; i++) { const xe = x0 + (x1 - x0) * (j % 2 ? 1 : i / m); steps.push(show('fabric', () => { if (id < 0) id = list.push(null) - 1; list[id] = [wi, j % 2 ? x1 - (x1 - x0) * i / m : x0, j % 2 ? x1 : xe, P.key, t, Math.min(P.L, t + 1500 * MM)]; }), ham(pt(j % 2 ? x1 - (x1 - x0) * (i - 0.3) / m : x0 + (x1 - x0) * (i - 0.3) / m, Math.min(P.L - 0.1 * M, t + 1.3 * M)), 0.13, 'hammer', F.n)); } } }
+        // (the membrane: stapled to the rafters by the hand staple gun)
+        let was = null; const tack = (x, t) => { const p = F.pt(onRafter(w, P, Math.max(P.xa(t), Math.min(P.xb(t), x)), t), t, 4 * MM), s = staple(app, p, F.n, 0.17, was, F.et); was = p; return s; };
+        if (k === 'memb') { const pitch = MEMB.pitch * MM; for (let t = 0, j = 0; t < P.L - 60 * MM; t += pitch, j++) { let id = -1; const m = 5; for (let i = 1; i <= m; i++) { const xe = x0 + (x1 - x0) * (j % 2 ? 1 : i / m); steps.push(show('fabric', () => { if (id < 0) id = list.push(null) - 1; list[id] = [wi, j % 2 ? x1 - (x1 - x0) * i / m : x0, j % 2 ? x1 : xe, P.key, t, Math.min(P.L, t + 1500 * MM)]; }), tack(j % 2 ? x1 - (x1 - x0) * (i - 0.3) / m : x0 + (x1 - x0) * (i - 0.3) / m, Math.min(P.L - 60 * MM, t + MEMB.staple * MM))); } } }
         else if (k === 'battens') { const m = Math.max(3, Math.ceil(P.L / (0.7 * M))); let id = -1; for (let i = 1; i <= m; i++) { const te = P.L * i / m; steps.push(show('plank', () => { if (id < 0) id = list.push(null) - 1; list[id] = [wi, x0, x1, P.key, 0, i === m ? INF : te]; })); for (const s of [0.25, 0.75]) steps.push(ham(pt(P.xa(te) + (P.xb(te) - P.xa(te)) * s, te - 0.3 * M), 0.13, 'hammer', F.n)); } }
         else { const W1 = 1100 * MM, m = Math.max(2, Math.ceil((x1 - x0) / W1)); let id = -1; for (let i = 1; i <= m; i++) { const xe = Math.min(x1, x0 + i * W1), xm = xe - W1 / 2; steps.push(show('sheet', () => { if (id < 0) id = list.push(null) - 1; list[id] = [wi, x0, i === m ? x1 + M : xe, P.key, 0, INF]; }), ham(pt(xm, P.L * 0.15), 0.17, 'driver', F.n), ham(pt(xm, P.L * 0.55), 0.17, 'driver', F.n)); } }
       }

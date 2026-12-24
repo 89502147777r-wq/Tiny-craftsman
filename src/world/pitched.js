@@ -58,7 +58,7 @@ export const RWIN_COLOURS = { graphite: ['Графит', 0x3a3d41], grey: ['Се
 export const WATER = { rain: 0 };
 // the ground under what comes down to it (a downpipe, a chain): the blind area's top where it is
 export const GROUND = { at: null, normal: null };
-export const MEMB = { roll: 1500, lap: 150, pitch: 1350 };   // (the underlay: a roll 1.5 m wide, each row up over the last by 150)
+export const MEMB = { roll: 1500, lap: 150, pitch: 1350, staple: 1410 };   // (the underlay: a roll 1.5 m wide, each row up over the last by 150)
 export const FINGER = new Set(['joists', 'frame', 'memb', 'battens']);   // (laid along the wing by the finger; the covering carried from the tray piece by piece, the rest at one go)
 
 // ---- the textures ----------------------------------------------------------------------------
@@ -230,6 +230,7 @@ export function planeSpans(P, sp, f) {
 // the rafters of a plane: evenly, ≤ 600 apart, from wall to wall at a gable (the first and the last
 // over the gable walls — the verge overhang is carried by the battens, no rafter out in the air),
 // as far as the plane goes at a hip / where it joins another wing → { x0, step, n } (x0 + k·step)
+export const membMat = () => mat('memb', () => new THREE.MeshStandardMaterial({ map: membTex(), roughness: 0.75, side: THREE.DoubleSide }));
 export function rafterGrid(w, P) {
   const rw = MM(PITCHED.rafterW);
   let xs, xe;
@@ -238,6 +239,12 @@ export function rafterGrid(w, P) {
   else { xs = P.ea === 'gable' ? -w.A : P.xa(0); xe = P.eb === 'gable' ? w.A : P.xb(0); }
   const a = xs + rw / 2, b = xe - rw / 2, n = Math.max(1, Math.ceil((b - a) / MM(PITCHED.step) - 1e-6));
   return { x0: a, step: (b - a) / n, n };
+}
+// the rafter nearest to x that reaches t up the slope (where a staple holds)
+export function onRafter(w, P, x, t) {
+  const G = rafterGrid(w, P); let b = x, d = Infinity;
+  for (let k = 0; k <= G.n; k++) { const q = G.x0 + k * G.step; if (q > P.xa(t) && q < P.xb(t) && Math.abs(q - x) < d) { d = Math.abs(q - x); b = q; } }
+  return b;
 }
 export function frameOf(f, P) {
   const xm = (P.xa(0) + P.xb(0)) / 2, p = (x, t) => { const [a, d] = P.at(x, t); return new THREE.Vector3(...f.W(a, d, f.top(a, d))); };
@@ -504,7 +511,17 @@ export function buildPitched(roof, live = null, wins = []) {
     for (const P of PL) {
       const hs = holesOf(P), F = frameOf(f, P);
       // (the membrane in rolls 1.5 m wide along the eave, each over the one under it by 150)
-      for (const [x0, x1, t0, t1] of planeSpans(P, mb, f)) { const row = Math.round(t0 / MM(MEMB.pitch)), r = sheet(ctx, P, MM(1 + (row % 2) * 0.8), MM(150), MM(150), null, (x, t) => [x / MM(1500), (t - t0) / MM(1500)], x0, x1, t0, t1, hs); if (r) add(new THREE.Mesh(r.g, mat('memb', () => new THREE.MeshStandardMaterial({ map: membTex(), roughness: 0.75, side: THREE.DoubleSide })))); }
+      const rd = F.ex.clone().cross(F.et).dot(F.n) > 0 ? 1 : -1;   // (the maker's print read from outside on every plane — on some x runs the other way: it was mirrored)
+      for (const [x0, x1, t0, t1] of planeSpans(P, mb, f)) { const row = Math.round(t0 / MM(MEMB.pitch)), r = sheet(ctx, P, MM(1 + (row % 2) * 0.8), MM(150), MM(150), null, (x, t) => [rd * x / MM(1500), (t - t0) / MM(1500)], x0, x1, t0, t1, hs); if (r) add(new THREE.Mesh(r.g, membMat())); }
+      // (its staples: into every rafter in the lap over each row's top — the next roll covers them, the counter-battens the rest)
+      if (mb.length && done.battens !== true) {
+        const st = new Beams(), ex = new THREE.Vector3().crossVectors(F.et, F.n).normalize().multiplyScalar(MM(6));
+        for (const [x0, x1, t0, t1] of planeSpans(P, mb, f)) for (let r0 = t0; r0 < Math.min(t1, P.L) - MM(200); r0 += MM(MEMB.pitch)) {
+          const t = Math.min(Math.min(t1, P.L) - MM(60), r0 + MM(MEMB.staple));
+          for (const [x, q0, q1] of rafterLines(P, [[x0, x1, P.key, t0, t1]])) if (t > q0 && t < q1) { const p = F.pt(x, t, MM(3.4)); st.add(p.clone().sub(ex).toArray(), p.clone().add(ex).toArray(), MM(1.6), MM(1.4), F.n); }
+        }
+        const sm = st.mesh(mat('staple', () => new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: 0.35, metalness: 0.9 }))); if (sm) { sm.name = 'staples'; add(sm); }
+      }
       if (bt.length) {
         const cb = MM(PITCHED.cb);
         for (const [x, t0, t1] of rafterLines(P, bt)) beams.add(F.pt(x, t0, cb / 2).toArray(), F.pt(x, t1, cb / 2).toArray(), cb, cb, F.n);

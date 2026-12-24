@@ -118,6 +118,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 |---|---|---|---|---|
 | `assets/models/tools/drill_01/` — аккумуляторная дрель-шуруповёрт | Drill 01 | Fernando Quinn | CC0 | https://polyhaven.com/a/Drill_01 |
 | `assets/models/tools/cross_pein_hammer/` — слесарный молоток | Cross Pein Hammer | Tics | CC0 | https://polyhaven.com/a/cross_pein_hammer |
+| `assets/models/tools/staple_gun/` — строительный степлер | PBR Staple Gun | ivankurniawangg | CC BY 4.0 | https://sketchfab.com/3d-models/pbr-staple-gun-ef40061823a447f192414512dba0b965 |
 
 ## Текстуры площадки у бассейна (ambientCG, CC0 1.0)
 
@@ -534,6 +535,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/` — fabric | crumple plastic | florianreichelt | CC0 | https://freesound.org/people/florianreichelt/sounds/447396/ |
 | `assets/sounds/` — cord | Rope Tightening.wav | EugeneEverett | CC0 | https://freesound.org/people/EugeneEverett/sounds/596513/ |
 | `assets/sounds/` — water_pour | pouring water on grass - 1 | FOSSarts | CC0 | https://freesound.org/people/FOSSarts/sounds/763461/ |
+| `assets/sounds/` — staple | Staple Gun Into Wood 2.wav | shelbyshark | CC0 | https://freesound.org/people/shelbyshark/sounds/501178/ |
 
 ## Crews (assets/crews)
 - `mason-*`, `concrete-*`, `roof-*`: pictures generated for this game with Canva's image generator (no real people).

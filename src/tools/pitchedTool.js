@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { boxOf } from './freeBrick.js';
-import { FitJob, drive, hammer } from './fitJob.js';
+import { FitJob, drive, hammer, staple } from './fitJob.js';
 import { plan as beltPlan, toWorld as beltWorld, beltContains } from './belt.js';
 import { RWIN_TYPES, rwinSpan } from '../world/roofWindows.js';
-import { wingShape, valleys, planes, planeSpans, frameOf, MEMB, coverPiece, coverSlot, coverSlotAt, coverSlots, coverRows, MTILE, roofTop, planeAt, rafterGrid, STAGES, FINGER, PITCHED, PITCHES, PITCH_RANGE, ROOF_TYPES, COVERS, COVER_COLOURS, RWIN, GUTTERS, GUTTER_COLOURS } from '../world/pitched.js';
+import { wingShape, valleys, planes, planeSpans, frameOf, MEMB, coverPiece, coverSlot, coverSlotAt, coverSlots, coverRows, MTILE, roofTop, planeAt, rafterGrid, onRafter, STAGES, FINGER, PITCHED, PITCHES, PITCH_RANGE, ROOF_TYPES, COVERS, COVER_COLOURS, RWIN, GUTTERS, GUTTER_COLOURS } from '../world/pitched.js';
 
 // The pitched roof laid by hand (pitched.js):
 //   plate – carried from the tray onto the top of the walls: the house is found (its plan
@@ -595,11 +595,12 @@ export class PitchedWork {
       const P = d.P, n = frameOf(f, P).n, [x0, x1] = sp, t0 = sp[3] ?? 0, t1 = sp[4] ?? P.L;
       if (L === 'memb') {
         // unrolled along the eave in steps of 600, stapled along its top edge
-        const k = MM(600), m = Math.max(1, Math.ceil((x1 - x0) / k)), T = Math.min(1, 4 / (m * 0.25));
+        // (by the hand staple gun, into the rafter under it, in the lap the next roll covers — no hammer: the owner, 443)
+        const k = MM(600), m = Math.max(1, Math.ceil((x1 - x0) / k)), T = Math.min(1, 4.4 / (m * 0.3)), wg = r.wings[d.wi]; let was = null;
         for (let i = 1; i <= m; i++) {
-          const xe = Math.min(x1, x0 + i * k), xm = xe - k / 2, tm = Math.min(t1 - MM(100), t0 + MM(1350)), x = Math.max(P.xa(tm) + MM(50), Math.min(P.xb(tm) - MM(50), xm));
-          steps.push([0.12 * T, (u) => { if (u >= 1) this._live(this._liveOf(d, sp, { x1: xe })); }]);
-          steps.push(hammer(app, onP(P, x, tm), n, 1, 0.12 * T));
+          const xe = Math.min(x1, x0 + i * k), xm = xe - k / 2, tm = Math.min(t1 - MM(60), t0 + MM(MEMB.staple)), x = onRafter(wg, P, Math.max(P.xa(tm) + MM(50), Math.min(P.xb(tm) - MM(50), xm)), tm), p = onP(P, x, tm, MM(3));
+          steps.push([0.1 * T, (u) => { if (u >= 1) this._live(this._liveOf(d, sp, { x1: xe })); }]);
+          steps.push(staple(app, p, n, 0.2 * T, was, frameOf(f, P).et)); was = p;
         }
       } else {
         // up the slope a batten at a time (two to a step on the screen), nailed to the counter-battens
