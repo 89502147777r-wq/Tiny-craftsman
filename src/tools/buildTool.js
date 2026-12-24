@@ -127,7 +127,9 @@ export class BuildTool {
       let flat = 0;
       for (let k = 0; k <= M; k++) { const f = (k + 0.5) / (M + 1); let lo = Infinity, hi = -Infinity;
         // (under the whole board — its inner face, its middle, its outer face: on a pit's batter the inner half hung over the slope)
-        for (const d of [MM(2), T * 0.5, T - MM(2)]) { const x = a[0] + (b[0] - a[0]) * f + n[0] * d, z = a[1] + (b[1] - a[1]) * f + n[1] * d; if (t.inside(x, z)) { const h = t.heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); } }
+        // (a strip's trench is as wide as the strip: its edge falls anywhere in a cell of the ground — asked past that cell, else the boards of one
+        // side stood on the bank and of the other were sunk half a metre into the soil, 440)
+        for (const d of extra.strip ? [t.cell * 1.05, t.cell * 1.3, t.cell * 1.6] : [MM(2), T * 0.5, T - MM(2)]) { const x = a[0] + (b[0] - a[0]) * f + n[0] * d, z = a[1] + (b[1] - a[1]) * f + n[1] * d; if (t.inside(x, z)) { const h = t.heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); } }
         if (lo < Infinity) { sk.push(lo); if (hi - lo <= MM(15)) flat++; } }
       if (sk.length > 2) {
         const so = [...sk].sort((p, q) => p - q), bank = so[Math.floor(so.length * 0.2)];
@@ -158,13 +160,14 @@ export class BuildTool {
   formAround(o) {
     const { app } = this;
     if (app.objects.all('form').some((r) => r.outlineId === o.id)) { app.ui.toast('Опалубка по этому контуру уже стоит'); return; }
-    const y1 = this.topFor(o), E = edges(o), runs = E.map((e) => this.run(e.a, e.b, e.n, y1, { outlineId: o.id }));
+    const y1 = this.topFor(o), E = edges(o), of = { outlineId: o.id, ...(o.kind === 'trench' ? { strip: true } : {}) }, runs = E.map((e) => this.run(e.a, e.b, e.n, y1, of));
     // (one outline, one side of its line: some sides on the bank (outside) and one down against the pit's wall (inside) — their boards did not meet at
     // the corner, a gap concrete could get through; the inside ones put outside too, on the ground under them — the owner asked, 2026-12-08)
-    if (runs.some((r) => r.inside) && runs.some((r) => !r.inside)) runs.forEach((r, k) => { if (r.inside) runs[k] = this.run(E[k].a, E[k].b, E[k].n, y1, { outlineId: o.id }, true); });
+    if (runs.some((r) => r.inside) && runs.some((r) => !r.inside)) runs.forEach((r, k) => { if (r.inside) runs[k] = this.run(E[k].a, E[k].b, E[k].n, y1, of, true); });
     // (runs on a pit's crest: the top the slab's thickness over the bank — all the runs of the outline to it)
     const banks = runs.filter((r) => r.bank); for (const r of banks) r.onBank = true;
-    if (banks.length) { const top = Math.max(...banks.map((r) => r.y0)) + MM(app.settings.slab); for (const r of runs) { r.y1 = Math.max(r.y1, top); delete r.bank; } }
+    if (banks.length && o.kind === 'trench') for (const r of runs) delete r.bank;   // (a strip: its top as it is set — half its height over the ground)
+    else if (banks.length) { const top = Math.max(...banks.map((r) => r.y0)) + MM(app.settings.slab); for (const r of runs) { r.y1 = Math.max(r.y1, top); delete r.bank; } }
     this._fitRuns(runs, false, () => {
       const pack = runs.filter((r) => !r.inside); for (const r of runs) delete r.onBank;   // (every side: a gap under its boards packed — on a bank, on a batter, spanning a dip)
       app.journal.act('formwork', { outlineId: o.id }, app.clock, () => { for (const r of runs) app.objects.add(r); for (const r of pack) packBank(app, r); });

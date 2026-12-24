@@ -23,7 +23,16 @@ const BOARD_SHOW = 0.002 / MODEL_SCALE;
 const MM_FACE = 0.001 / MODEL_SCALE;   // (1 mm real)   // (a board's cell is shown 2 mm under the board's top: its top face stays clean, not in the concrete)
 const OVER_BOARD = 0.005 / MODEL_SCALE;   // (concrete higher than a board's top by this — 5 mm real, a meniscus — runs over it: the realist)
 const TAU_JOLT = 45;   // (Pa: the concrete round where the stream falls, shaken by the pump's strokes — П4 is 300–800 still, the realist)   // (a crust thinner than 0,5 mm: gone)
+const TRENCH_HOLD = 1.25 / MODEL_SCALE;   // (firm native ground stands upright in a trench so deep with no shoring; deeper, it crumbles as any wall does — 440)
 const TILE = 96;   // cells a side of a piece of the mesh (drawn or not as a whole)
+
+// (where two of these lines meet at a corner going in: the other goes off to this one's outer side. { list: [{ p, w, o }], end(w, 0 | 1) })
+function cornersIn(list) {
+  const near = (p, q) => Math.abs(p[0] - q[0]) < 1e-4 && Math.abs(p[1] - q[1]) < 1e-4, E = new Map(), out = [];
+  for (const w of list) for (const o of w.inside ? [] : list) for (const e of [0, 1]) for (const f of [0, 1]) { const p = e ? w.b : w.a, q = f ? o.a : o.b; if (o === w || o.inside || !near(p, f ? o.b : o.a) || Math.abs(w.n[0] * o.n[1] - w.n[1] * o.n[0]) < 1e-3) continue;
+    if ((q[0] - p[0]) * w.n[0] + (q[1] - p[1]) * w.n[1] > 0) { E.set(w, (E.get(w) || 0) | (1 << e)); if (list.indexOf(w) < list.indexOf(o)) out.push({ p, w, o }); } }
+  return { list: out, end: (w, e) => ((E.get(w) || 0) >> e) & 1 };
+}
 
 export class Terrain {
   constructor() {
@@ -663,7 +672,7 @@ export class Terrain {
   // blade). Over SPIKE above the higher side it falls: its loose first, then its native ground as loose soil, onto its lower side (never
   // into a bucket's footprint while there is another) — then it slumps as loose does. Done once a frame over what was touched.
   _despike(b) {
-    const { nx: n, nat, loose, conc, zone, rx, rz, stop } = this, T = SPIKE, T3 = SPIKE3, H = (i) => nat[i] + loose[i];
+    const { nx: n, nat, loose, conc, zone, rx, rz, stop } = this, tr = this._trenchMask(), T = SPIKE, T3 = SPIKE3, H = (i) => nat[i] + loose[i];
     const AX = [[1, 0], [0, 1], [1, 1], [1, -1]];
     let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1;
     const ok = (i) => conc[i] <= 1e-6 && this.top[i] <= 1e-6;
@@ -682,6 +691,7 @@ export class Terrain {
         for (const [ax, az] of AX) {
           const a = az * n + ax, lo = i - a, hi = i + a;
           if (!ok(lo) || !ok(hi) || zone[lo] !== zone[i] || zone[hi] !== zone[i]) continue;
+          if (tr && (tr[lo] !== tr[i] || tr[hi] !== tr[i])) continue;   // (a trench's own wall: upright, no fin — 440)
           // (one cell thick)
           let w = H(i) - Math.max(H(lo), H(hi));
           if (w > T) {
@@ -695,14 +705,14 @@ export class Terrain {
           w = Math.min(H(lo), H(hi)) - H(i);
           if (w > T && !stop[i]) { const e = w - T * 0.5; drop(lo, i, e * (H(lo) >= H(hi) ? 0.55 : 0.45)); drop(hi, i, e * (H(lo) >= H(hi) ? 0.45 : 0.55)); any = true; continue; }
           // (two cells thick: i and the next one along the axis)
-          const lo2 = i - a, hi2 = i + 2 * a; if (hi2 < 0 || hi2 >= nat.length || !ok(hi) || !ok(hi2) || zone[hi2] !== zone[i]) continue;
+          const lo2 = i - a, hi2 = i + 2 * a; if (hi2 < 0 || hi2 >= nat.length || !ok(hi) || !ok(hi2) || zone[hi2] !== zone[i] || (tr && tr[hi2] !== tr[i])) continue;
           w = Math.min(H(i), H(hi)) - Math.max(H(lo2), H(hi2));
           if (w > T) {
             const base = Math.max(H(lo2), H(hi2)) + T * 0.5;
             drop(i, lo2, H(i) - base); drop(hi, hi2, H(hi) - base); any = true; continue;
           }
           // (three cells thick — 9 cm: over 8 cm it is a blade too)
-          const m3 = i + a, hi3 = i + 3 * a; if (hi3 < 0 || hi3 >= nat.length || !ok(hi3) || !ok(i + 2 * a) || zone[hi3] !== zone[i]) continue;
+          const m3 = i + a, hi3 = i + 3 * a; if (hi3 < 0 || hi3 >= nat.length || !ok(hi3) || !ok(i + 2 * a) || zone[hi3] !== zone[i] || (tr && tr[hi3] !== tr[i])) continue;
           w = Math.min(H(i), H(m3), H(i + 2 * a)) - Math.max(H(lo2), H(hi3));
           if (w > T3) {
             const base = Math.max(H(lo2), H(hi3)) + T3 * 0.5;
@@ -728,7 +738,7 @@ export class Terrain {
     const D1 = cell, D2 = cell * Math.SQRT2;
     const x0 = a.x0, z0 = a.z0, x1 = a.x1, z1 = a.z1;
     let mx0 = 1e9, mz0 = 1e9, mx1 = -1, mz1 = -1;
-    const NB = fwd ? NB_FWD : NB_BWD, stop = this._stops.size ? this.stop : null;
+    const NB = fwd ? NB_FWD : NB_BWD, stop = this._stops.size ? this.stop : null, tr = this._trenchMask();
     for (let zz = z0; zz <= z1; zz++) {
       const iz = fwd ? zz : z1 - (zz - z0);
       for (let xx = x0; xx <= x1; xx++) {
@@ -782,7 +792,7 @@ export class Terrain {
           }
           if (zCap < Infinity) { if (mL > 1e-7) { const ax = ix < jx ? ix : jx, bx = ix < jx ? jx : ix, az = iz < jz ? iz : jz, bz = iz < jz ? jz : iz; if (ax < mx0) mx0 = ax; if (bx > mx1) mx1 = bx; if (az < mz0) mz0 = az; if (bz > mz1) mz1 = bz; } continue; }
           // an over-steep wall of native ground crumbles into loose soil
-          const limN = tN * dist, adN = ad - 2 * mL;
+          const limN = tr && !sandy && tr[i] !== tr[j] ? Math.max(tN * dist, TRENCH_HOLD) : tN * dist, adN = ad - 2 * mL;
           if (adN > limN) {
             const mN = Math.min((adN - limN) * 0.5, nat[src] - this.floorY);
             if (mN > 0) {
@@ -1043,7 +1053,7 @@ export class Terrain {
       return hb[(iz - hz0) * hw + ix - hx0];
     };
     const done = this._done, pass = this._pass, tiles = this.tiles, tnx = tiles ? Math.ceil(rx / TILE) : 0, tnz = tiles ? Math.ceil(rz / TILE) : 0;
-    const c4 = 4 * cell * cell;
+    const c4 = 4 * cell * cell, CF = this._castFaces();
     for (let iz = oz0; iz <= oz1; iz++) for (let ix = ox0; ix <= ox1; ix++) {
       const i = iz * n + ix;
       if (done && done[i] === pass) continue;
@@ -1067,8 +1077,16 @@ export class Terrain {
       // (under a board: the cell by the concrete on the board's inner face at the concrete's level, the rest just inside the face at
       // the ground's — the step from the one to the other is the board's face itself, never a slope out past the board)
       if (onFace && !edge) h = nat[i] + loose[i] + top[i];
+      // (a strip with its boards off: the first bare cell at the concrete's level on its face, the one behind it at the face's foot on the ground)
+      let side = -1, foot = -1;
+      if (CF && CF.wfOk[i] && !(this.wall[i] > 0) && conc[i] <= 1e-6 && ix > 1 && ix < rx - 1 && iz > 1 && iz < rz - 1) {
+        side = this._castBy(CF, i);
+        if (side >= 0) h = nat[side] + loose[side] + conc[side] + top[side];
+        else for (const k of [i - 1, i + 1, i - n, i + n, i - n - 1, i - n + 1, i + n - 1, i + n + 1]) { const j = this._castBy(CF, k); if (j >= 0) { foot = j; break; } }
+      }
       pos[i * 3 + 1] = h;
-      if (onFace) { const off = edge < 0 ? -0.6 * MM_FACE : edge > 0 ? this.wft[i] + 0.6 * MM_FACE : 0.6 * MM_FACE; pos[i * 3] = this.wfx[i] + this.wnx[i] * off; pos[i * 3 + 2] = this.wfz[i] + this.wnz[i] * off; }
+      if (side >= 0 || foot >= 0) { const off = side >= 0 ? 0 : 0.6 * MM_FACE; pos[i * 3] = CF.wfx[i] + CF.wnx[i] * off; pos[i * 3 + 2] = CF.wfz[i] + CF.wnz[i] * off; }
+      else if (onFace) { const off = edge < 0 ? -0.6 * MM_FACE : edge > 0 ? this.wft[i] + 0.6 * MM_FACE : 0.6 * MM_FACE; pos[i * 3] = this.wfx[i] + this.wnx[i] * off; pos[i * 3 + 2] = this.wfz[i] + this.wnz[i] * off; }
       else { pos[i * 3] = this.toWorldX(ix); pos[i * 3 + 2] = this.toWorldZ(iz); }
       if (tiles) {
         // (the height out of its piece's range: the range grows — the culling keeps seeing it)
@@ -1111,6 +1129,8 @@ export class Terrain {
       // (under a board, off the concrete's edge: the ground's look — the board hides it, but its triangles reach out under the board's
       // lower edge: concrete-coloured there it read as a grey strip of concrete under the boards — the realist)
       if (onFace && !edge) { cc[i * 4] = 0; cc[i * 4 + 3] = -1000; }
+      else if (side >= 0) { cc[i * 4] = conc[side]; cc[i * 4 + 1] = cTime[side]; cc[i * 4 + 2] = cSm[side]; cc[i * 4 + 3] = nat[side] + loose[side]; ex[i * 2] = bit[side]; soil[i * 4 + 1] = 0; mats[i * 4] = mats[i * 4 + 1] = mats[i * 4 + 2] = mats[i * 4 + 3] = 0; }
+      else if (foot >= 0) { cc[i * 4] = conc[foot]; cc[i * 4 + 1] = cTime[foot]; cc[i * 4 + 2] = cSm[foot]; cc[i * 4 + 3] = Math.max(nat[foot] + loose[foot], h + 0.00005); ex[i * 2] = Math.max(bit[i], bit[foot]); }
       else if (lift >= 0) { cc[i * 4] = conc[lift]; cc[i * 4 + 1] = cTime[lift]; cc[i * 4 + 2] = cSm[lift]; cc[i * 4 + 3] = nat[i] + loose[i]; ex[i * 2] = bit[lift]; soil[i * 4 + 1] = 0; mats[i * 4] = mats[i * 4 + 1] = mats[i * 4 + 2] = mats[i * 4 + 3] = 0; }
       else if (conc[i] <= 1e-6 && ix > 0 && ix < rx && iz > 0 && iz < rz) {
         let j = -1, hj = h + 0.002;
@@ -1129,14 +1149,14 @@ export class Terrain {
   // Formwork boards become walls the concrete cannot flow into. Each entry: a, b (the
   // line), n (direction from the line into the board), t (board thickness), top.
   setWalls(list) {
-    const { wall, nx: n, cell } = this;
+    const { wall, nx: n, cell } = this, was = wall.slice();
     wall.fill(0);
     // (for each board's cell: the point on the board's inner face it is drawn at, and the way into the board — the mesh's vertices
     // under a board are moved onto its face, so the step from the concrete down to the ground is the board's face itself; at 31 mm
     // a cell, wider than a 25 mm board, the slope between them came out past the board's outer face as a concrete wedge up the
     // boards' outside, growing as the form filled: the owner)
     const N = wall.length; if (!this.wfx || this.wfx.length !== N) { this.wfx = new Float32Array(N); this.wfz = new Float32Array(N); this.wnx = new Float32Array(N); this.wnz = new Float32Array(N); this.wft = new Float32Array(N); this.wfOk = new Uint8Array(N); } else this.wfOk.fill(0);
-    const pad = cell * 0.55;
+    const pad = cell * 0.55, meet = cornersIn(list);
     for (const w of list) {
       const [ax, az] = w.a, [bx, bz] = w.b, [nx, nz] = w.n;
       const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
@@ -1149,13 +1169,55 @@ export class Terrain {
       for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
         const rx = this.toWorldX(ix) - ax, rz = this.toWorldZ(iz) - az;
         const u = rx * ux + rz * uz, v = rx * nx + rz * nz;
-        if (u >= -over && u <= L + over && v >= -cell * 0.1 && v <= w.t + cell * 1.7) { const i = iz * n + ix; wall[i] = Math.max(wall[i], w.top); const ok = u >= 0 && u <= L ? 2 : 1; if (ok > this.wfOk[i]) { const uu = Math.max(0, Math.min(L, u)); this.wfx[i] = ax + ux * uu; this.wfz[i] = az + uz * uu; this.wnx[i] = nx; this.wnz[i] = nz; this.wft[i] = w.t; this.wfOk[i] = ok; } }   // (the concrete side up to the board's face — half a cell of margin there kept the concrete off the board, a grey strip by it: the owner; the margin is on the far side, at least two rows of cells under every board: the step down at its face stays inside it, nothing leaks)
+        // (at a corner going in the wall ends there: run on past it, it kept the concrete 78 mm off the corner — cut across, the realist, 440)
+        if (u >= (meet.end(w, 0) ? 0 : -over) && u <= L + (meet.end(w, 1) ? 0 : over) && v >= -cell * 0.1 && v <= w.t + cell * 1.7) { const i = iz * n + ix; wall[i] = Math.max(wall[i], w.top); const ok = u >= 0 && u <= L ? 2 : 1; if (ok > this.wfOk[i]) { const uu = Math.max(0, Math.min(L, u)); this.wfx[i] = ax + ux * uu; this.wfz[i] = az + uz * uu; this.wnx[i] = nx; this.wnz[i] = nz; this.wft[i] = w.t; this.wfOk[i] = ok; } }   // (the concrete side up to the board's face — half a cell of margin there kept the concrete off the board, a grey strip by it: the owner; the margin is on the far side, at least two rows of cells under every board: the step down at its face stays inside it, nothing leaks)
       }
     }
+    this._cornerFaces(meet, this, (w) => w.t + cell * 1.7);
+    // (what a board stood on or left is drawn anew: the last cells by a corner stayed as under the board, a corner of the cast strip cut off — 440)
+    { let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1; for (let i = 0; i < wall.length; i++) if (wall[i] !== was[i]) { const x = i % n, z = (i / n) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      if (x1 >= 0) { const m = this.meshDirty; this.meshDirty = m ? { x0: Math.min(m.x0, x0), z0: Math.min(m.z0, z0), x1: Math.max(m.x1, x1), z1: Math.max(m.z1, z1) } : { x0, z0, x1, z1 }; } }
     { const ww = (this.wasWall ||= new Uint8Array(wall.length)); for (let i = 0; i < wall.length; i++) if (wall[i] > 0) ww[i] = 1; }   // (where a board has stood: a spill does not run on through it into the slab it held — spreadSpill)
     this._outside = null; this._enc = null;   // (what the boards enclose: worked out again when it is asked)
   }
+  // (the cells in a corner going in: the two nearest the lines at the corner itself, the rest each on the line it is nearer to — the step down turns
+  // there square; F: { wfx, wfz, wnx, wnz, wfOk })
+  _cornerFaces(meet, F, band) {
+    const { nx: n, cell } = this;
+    for (const { p, w, o } of meet.list) { const bw = band(w), bo = band(o), ic = Math.round(this.toCellX(p[0])), kc = Math.round(this.toCellZ(p[1])), R = Math.ceil(Math.max(bw, bo) * 1.5 / cell) + 1;
+      for (let iz = Math.max(0, kc - R); iz <= Math.min(this.rz, kc + R); iz++) for (let ix = Math.max(0, ic - R); ix <= Math.min(this.rx, ic + R); ix++) {
+        const dx = this.toWorldX(ix) - p[0], dz = this.toWorldZ(iz) - p[1], v = dx * w.n[0] + dz * w.n[1], q = dx * o.n[0] + dz * o.n[1]; if (v < -cell * 0.1 || q < -cell * 0.1 || v > bw || q > bo) continue;
+        const i = iz * n + ix; if (!F.wfOk[i]) continue; const a = Math.floor(v / cell + 0.1), b = Math.floor(q / cell + 0.1), at = a < 2 && b < 2, near = a <= b ? w : o, h = a <= b ? v : q;
+        F.wfx[i] = at ? p[0] : p[0] + dx - near.n[0] * h; F.wfz[i] = at ? p[1] : p[1] + dz - near.n[1] * h; F.wnx[i] = at ? w.n[0] + o.n[0] : near.n[0]; F.wnz[i] = at ? w.n[1] + o.n[1] : near.n[1]; F.wfOk[i] = 2;
+      } }
+  }
+  // (the boards off a strip: its sides where the boards stood — the lines it was set out by, not a cell's slope 31 mm wide off them: the realist, 440)
+  _castFaces() {
+    if (this._castF !== undefined) return this._castF; const L = (this.setOuts || []).flatMap((z) => (z.trench ? z.faces || [] : [])); if (!L.length) return (this._castF = null);
+    const N = this.nat.length, { nx: n, cell } = this, F = { wfx: new Float32Array(N), wfz: new Float32Array(N), wnx: new Float32Array(N), wnz: new Float32Array(N), wfOk: new Uint8Array(N) }, band = cell * 2.1, meet = cornersIn(L);
+    for (const w of L) { const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], l = Math.hypot(dx, dz); if (l < 1e-6) continue; const ux = dx / l, uz = dz / l, X = [w.a[0], w.b[0]], Z = [w.a[1], w.b[1]], e = band * 1.5;
+      for (let iz = Math.max(0, Math.floor(this.toCellZ(Math.min(...Z) - e))); iz <= Math.min(this.rz, Math.ceil(this.toCellZ(Math.max(...Z) + e))); iz++) for (let ix = Math.max(0, Math.floor(this.toCellX(Math.min(...X) - e))); ix <= Math.min(this.rx, Math.ceil(this.toCellX(Math.max(...X) + e))); ix++) {
+        const rx = this.toWorldX(ix) - w.a[0], rz = this.toWorldZ(iz) - w.a[1], u = rx * ux + rz * uz, v = rx * w.n[0] + rz * w.n[1]; if (v < 0 || v > band || u < (meet.end(w, 0) ? 0 : -band) || u > l + (meet.end(w, 1) ? 0 : band)) continue;
+        const i = iz * n + ix, ok = u >= 0 && u <= l ? 2 : 1, uu = Math.max(0, Math.min(l, u)); if (ok > F.wfOk[i]) { F.wfOk[i] = ok; F.wfx[i] = w.a[0] + ux * uu; F.wfz[i] = w.a[1] + uz * uu; F.wnx[i] = w.n[0]; F.wnz[i] = w.n[1]; }
+      } }
+    this._cornerFaces(meet, F, () => band); return (this._castF = F);
+  }
+  // (a bare cell by a cast side, on its face: the concrete's cell beside it that stands over it, or −1)
+  _castBy(F, i) {
+    if (!F.wfOk[i] || this.wall[i] > 0 || this.conc[i] > 1e-6) return -1; const { nx: n, nat, loose, conc, top } = this, tr = this._trenchMask(), h = nat[i] + loose[i] + top[i]; let j = -1, hj = h + 2 * MM_FACE;
+    for (const k of [i - 1, i + 1, i - n, i + n]) { if (!(conc[k] > 60 * MM_FACE) || (this.cSpill?.[k] === 1 && !tr?.[k])) continue; const hk = nat[k] + loose[k] + conc[k] + top[k]; if (hk > hj) { hj = hk; j = k; } }
+    // (off a corner standing out: the cell across it is the corner itself)
+    if (j < 0 && F.wfOk[i] === 1) for (const k of [i - n - 1, i - n + 1, i + n - 1, i + n + 1]) { if (!(conc[k] > 60 * MM_FACE) || (this.cSpill?.[k] === 1 && !tr?.[k])) continue; const hk = nat[k] + loose[k] + conc[k] + top[k]; if (hk > hj) { hj = hk; j = k; } }
+    return j;
+  }
   // the cells not enclosed by formwork: reached from the plot's edge without crossing a board
+  // (the cells of the strips' trenches set out; made anew when the settings-out change — main.js; null when there is none)
+  _trenchMask() {
+    if (this._trench !== undefined) return this._trench; const zs = (this.setOuts || []).filter((z) => z.trench); if (!zs.length) return (this._trench = null);
+    const m = new Uint8Array(this.nat.length);
+    for (const z of zs) { const ix0 = Math.max(0, Math.floor(this.toCellX(z.x0))), ix1 = Math.min(this.rx, Math.ceil(this.toCellX(z.x1))), iz0 = Math.max(0, Math.floor(this.toCellZ(z.z0))), iz1 = Math.min(this.rz, Math.ceil(this.toCellZ(z.z1))); for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) if (z.in(this.toWorldX(ix), this.toWorldZ(iz))) m[iz * this.nx + ix] = 1; }
+    return (this._trench = m);
+  }
   _outsideMask() {
     if (this._outside) return this._outside;
     const { wall, nx: n, rx, rz } = this, N = wall.length, out = (this._outside = new Uint8Array(N)), st = [];

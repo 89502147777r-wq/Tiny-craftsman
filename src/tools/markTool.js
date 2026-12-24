@@ -1,5 +1,5 @@
 import { MODEL_SCALE, K, KT } from '../config.js';
-import { moveHandle, sizeText, isClosed } from '../world/outlines.js';
+import { moveHandle, sizeText, isClosed, joinOn } from '../world/outlines.js';
 import { PITS } from '../world/villa.js';
 
 const MM = (v) => v / 1000 / MODEL_SCALE;
@@ -172,7 +172,13 @@ export class MarkTool {
     // (the point the finger was dragging at the end is a corner only if it went somewhere — keepLast: the tap that closed or joined it)
     const pts = (o?.pts || []).filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.004 * K);
     void keepLast;
-    if (pts.length >= 2) { app.objects.update(t.id, { pts }); app.journal.commit(app.clock); }
+    if (pts.length >= 2) {
+      app.objects.update(t.id, { pts });
+      // (brought to the side of another trench, or across it: one foundation with it — else each had its boards across the other's concrete, 440)
+      const host = isClosed({ kind: 'trench', pts }) || o.more?.length ? null : app.objects.all('outline').find((q) => q.kind === 'trench' && q.id !== t.id && !this._built(q.id) && joinOn(q, pts, this.reach() * 0.6)), more = host && joinOn(host, pts, this.reach() * 0.6);
+      if (more) { app.objects.remove(t.id); app.objects.update(host.id, { more }); this.select(host.id); app.ui.toast?.('Лента примкнула — это один фундамент'); }
+      app.journal.commit(app.clock);
+    }
     else { app.journal.cancel(); this.select(null); }
     app.ui.refresh();
   }

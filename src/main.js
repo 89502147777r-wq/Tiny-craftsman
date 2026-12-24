@@ -12,7 +12,7 @@ import { SOIL } from './world/soilColor.js';
 import { makeTerrainMaterial, makeLightTerrainMaterial, makeFallbackTerrainMaterial } from './world/terrainMaterial.js';
 import { Grass } from './world/grass.js';
 import { SoilParticles } from './world/particles.js';
-import { OutlineView, contains, gradeY, bbox } from './world/outlines.js';
+import { OutlineView, contains, gradeY, bbox, edges } from './world/outlines.js';
 import { FormworkView } from './world/formwork.js';
 import { RebarView } from './world/rebar.js';
 import { SitePropView } from './world/siteProps.js';
@@ -146,7 +146,7 @@ async function main() {
   app.dpcView = new DpcView(app);   // (the damp-proof course on the foundations — world/dpc.js)
   app.rubbleView = new RubbleView(app);   // (units crushed by machines — world/rubble.js)
   // (the settings-out with formwork on them: concrete poured there is cast, not a spill — terrain._outsideMask)
-  { const zones = () => { const O = app.objects, withForm = new Set(O.all('form').map((f) => f.outlineId)); app.terrain.castZones = O.all('outline').filter((o) => withForm.has(o.id)).map((o) => ({ ...bbox(o, 0.002), in: (x, z) => contains(o, x, z) })); app.terrain.setOuts = O.all('outline').map((o) => ({ ...bbox(o, 0.002), in: (x, z) => contains(o, x, z) })); app.terrain._outside = null; };
+  { const zones = () => { const O = app.objects, withForm = new Set(O.all('form').map((f) => f.outlineId)); app.terrain.castZones = O.all('outline').filter((o) => withForm.has(o.id)).map((o) => ({ ...bbox(o, 0.002), in: (x, z) => contains(o, x, z) })); app.terrain.setOuts = O.all('outline').map((o) => ({ ...bbox(o, 0.002), trench: o.kind === 'trench', faces: o.kind === 'trench' ? edges(o) : null, in: (x, z) => contains(o, x, z) })); app.terrain._outside = null; app.terrain._trench = undefined; app.terrain._castF = undefined; { const k = app.terrain.setOuts.flatMap((z) => (z.faces || []).flatMap((e) => [...e.a, ...e.b])).map((v) => v.toFixed(5)).join(); if (k !== (app.terrain._castKey ?? '')) { app.terrain._castKey = k; app.terrain.markAll(); } } };   // (the strips' lines changed: their sides drawn anew)
     zones(); app.objects.on((id, rec) => { if (!rec || rec.type === 'outline' || rec.type === 'form') zones(); }); }
   app.lumpView = new LumpView(app);   // (lumps of set concrete spilt on the ground — world/lumps.js)
   app.siteProps = new SitePropView(app);   // (the site's things: the office, the mixer, the pallets … — world/siteProps.js)

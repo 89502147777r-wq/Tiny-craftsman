@@ -304,6 +304,7 @@ export default {
 "14 мм": "14 mm",
 "16 мм": "16 mm",
 "⛏ Выкопать": "⛏ Dig it",
+"Лента примкнула — это один фундамент": "The strip has joined on: one foundation now",
 "Подушка: песок 200": "Bed: sand 200",
 "Подушка: щебень 200": "Bed: gravel 200",
 "Песок слоем {0} мм утрамбован виброплитой — {1} м³": "Sand, {0} mm, rammed with the plate — {1} m³",

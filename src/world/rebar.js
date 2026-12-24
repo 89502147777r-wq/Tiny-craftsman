@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MAT, MODEL_SCALE, TRAY } from '../config.js';
-import { contains, bbox, gradeY, offsetPolyline } from './outlines.js';
+import { contains, bbox, gradeY, offsetPolyline, distToPolyline, linesOf } from './outlines.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MM = (v) => v / 1000 / MODEL_SCALE; // real millimetres → model metres
@@ -504,14 +504,36 @@ export function stirrupPts(W, H, ds, flip) {
   const p = [[-s + q, H - q], [-s, H], [W, H], [W, 0], [0, 0], [0, H + s], [q, H + s - q]];
   return flip ? p.map(([u, v]) => [W - u, v]) : p;
 }
+// (a foundation of several strips: the first one's cage, then each that joins it — it ends 50 mm short of the other's side; U-bars slid in from it under
+// the other's top bars to its far side, lapped 50 d with its own; where they meet the stirrups are ≤ 250 apart and none stands in the U-bars' way: the realist, 440)
 export function cageForTrench(o, terrain, st) {
+  if (!o.more?.length) return stripCage(o, terrain, st);
+  const floor = groundMax(terrain, bbox(o), (x, z) => contains(o, x, z)), d = MM(st.rebarD), ds = MM(8), cover = MM(st.cover), w = o.width, a = w / 2 - cover - ds / 2 - stirrupE(d, ds), L = linesOf(o);
+  // (where another strip ends on this line or crosses it)
+  const nodes = (i) => L.flatMap((q, k) => (k === i ? [] : q.slice(1).flatMap((b, n) => L[i].slice(1).flatMap((e, m) => { const [ax, az] = q[n], [cx, cz] = L[i][m], ux = b[0] - ax, uz = b[1] - az, vx = e[0] - cx, vz = e[1] - cz, D = ux * vz - uz * vx, T = MM(3); if (Math.abs(D) < 1e-9) return []; const u = ((cx - ax) * vz - (cz - az) * vx) / D, v = ((cx - ax) * uz - (cz - az) * ux) / D, lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz); return u * lu > -T && u * lu < lu + T && v * lv > w && v * lv < lv - w ? [[cx + vx * v, cz + vz * v]] : []; }))));
+  const all = stripCage({ ...o, more: null }, terrain, st, { floor, nodes: nodes(0) }), out = MM(10), before = [o.pts];
+  let sec = 1 + Math.max(-1, ...all.grp.bars);
+  o.more.forEach((line, n) => {
+    const pts = line.map((p) => p.slice()), ext = [0, 0];
+    for (const [i, j, e] of [[0, 1, 0], [pts.length - 1, pts.length - 2, 1]]) if (before.some((b) => distToPolyline(b, ...line[i]) < MM(2))) { const l = Math.hypot(line[i][0] - line[j][0], line[i][1] - line[j][1]) || 1, k = (w / 2 + out) / l; pts[i] = [line[i][0] - (line[i][0] - line[j][0]) * k, line[i][1] - (line[i][1] - line[j][1]) * k]; ext[e] = w / 2 + out + a - d; }
+    const c = stripCage({ ...o, more: null, pts }, terrain, st, { floor, in: 2 * d, ext, nodes: nodes(n + 1) }), G = c.grp;
+    for (const g of ['bars', 'chairs', 'ties', 'stars']) { all[g].push(...c[g]); all.grp[g].push(...G[g].map((v) => (v >= 0 ? v + sec : v))); }
+    for (const b of c.bents) all.bents.push(b.g >= 0 ? { ...b, g: b.g + sec } : b);
+    sec += 1 + Math.max(-1, ...G.bars); before.push(line);
+  });
+  // (a wheel keeps the steel off a wall: none where the other strip opens)
+  const keep = all.stars.map((q) => !contains(o, q[0] - Math.cos(q[3]) * (q[4] + MM(20)), q[2] + Math.sin(q[3]) * (q[4] + MM(20))));
+  all.grp.stars = all.grp.stars.filter((_, i) => keep[i]); all.stars = all.stars.filter((_, i) => keep[i]);
+  return all;
+}
+function stripCage(o, terrain, st, opt = {}) {
   const d = MM(st.rebarD), ds = MM(8), step = MM(st.rebarStep * 1.5), cover = MM(st.cover);
   const w = o.width, hw = w / 2 - cover - ds / 2, e = stirrupE(d, ds), a = hw - e;
   const bb = bbox(o);
-  const floor = groundMax(terrain, bb, (x, z) => contains(o, x, z));
+  const floor = opt.floor ?? groundMax(terrain, bb, (x, z) => contains(o, x, z)), inn = opt.in || 0;
   const top = TRAY.soil + MM(st.slab) * 0.5;  // a low plinth above ground
   // (the cover to the steel's face: the stirrup's axis ds / 2 in from it)
-  const yb = floor + cover + ds / 2, yt = Math.max(yb + 4 * d + 2 * e, top - cover - ds / 2), H = yt - yb;
+  const yb = floor + cover + ds / 2 + inn, yt = Math.max(yb + 4 * d + 2 * e, top - cover - ds / 2 - inn), H = yt - yb;
   const yLo = yb + e, yHi = yt - e, lap = STRIP.lapD * d, stag = MM(STRIP.stagger), crank = MM(STRIP.crank), secMax = MM(STRIP.sec);
   const R = 2.5 * ds, RL = 2.5 * d, gap = MM(STRIP.gap), edge = MM(STRIP.edge);
   const bars = [], chairs = [], ties = [], bents = [], stars = [], grp = { bars: [], chairs: [], ties: [], stars: [] };
@@ -546,13 +568,18 @@ export function cageForTrench(o, terrain, st) {
     if (Lr < MM(300)) continue;
     runSt = [];
     // sections: ≤ 6 m with their staggered top bars (S + stag) when more than one
-    const n = Lr <= secMax ? 1 : Math.ceil((Lr - lap) / (secMax - stag - lap)), L = (Lr + (n - 1) * lap) / n, s = (k) => t0 + k * (L - lap);
+    const n = Lr <= secMax ? 1 : Math.ceil((Lr - lap) / (secMax - stag - lap)), L = (Lr + (n - 1) * lap) / n;
+    // (the stirrups where another strip meets this one: by each its side, one in the middle; between them all none further than `step`)
+    const nd = (opt.nodes || []).map((p) => (p[0] - S.A[0]) * S.D[0] + (p[1] - S.A[1]) * S.D[1]).filter((t, k) => t > 0 && t < S.len && Math.abs((opt.nodes[k][0] - S.A[0]) * S.N[0] + (opt.nodes[k][1] - S.A[1]) * S.N[1]) < MM(5)), by = w / 2 + MM(50);
+    // (where each section ends: evenly — moved off another strip's joining, no crank and no lap within 300 mm of its side: the realist, 440)
+    const E = [], far = by + MM(250); for (let k = 0; k < n - 1; k++) { const e0 = t0 + k * (L - lap) + L, ok = (e) => nd.every((t) => t + far < e - lap - stag || t - far > e + crank) && e - (k ? E[k - 1] - lap : t0) <= secMax * 1.02; let e = e0; for (let q = 1; q < 80 && !ok(e); q++) e = e0 + (q % 2 ? -1 : 1) * Math.ceil(q / 2) * MM(50); E.push(ok(e) ? e : e0); }
+    const s = (k) => (k ? E[k - 1] - lap : t0);
     // the long bars: bottom [s_k, s_k + L], top shifted back by the stagger (the run's own ends kept); a later section's bars inward by d
     // over its lap, cranked back over 250 mm
     for (const sg of [1, -1]) for (const [y, sh] of [[yLo, 0], [yHi, stag]]) for (let k = 0; k < n; k++) {
-      const b0 = k > 0 ? s(k) - sh : t0, b1 = k < n - 1 ? s(k) + L - sh : t1;
+      const b0 = k > 0 ? s(k) - sh : t0, b1 = k < n - 1 ? E[k] - sh : t1;
       if (k > 0) {
-        const e0 = s(k - 1) + L - sh;   // (the earlier section's end on this level: the lap's end)
+        const e0 = E[k - 1] - sh;   // (the earlier section's end on this level: the lap's end)
         bar(P(S, b0, sg * (a - d)), P(S, e0, sg * (a - d)), y, secBase + k);
         bar(P(S, e0, sg * (a - d)), P(S, e0 + crank, sg * a), y, secBase + k);
         bar(P(S, e0 + crank, sg * a), P(S, b1, sg * a), y, secBase + k);
@@ -561,18 +588,21 @@ export function cageForTrench(o, terrain, st) {
     }
     // the runs without stirrups: the ends (an L's or U's legs), the laps between sections (top lap's start to the bottom one's end + crank)
     // (a U-bar's legs run d / 2 past the lap from their upright in the cover)
-    const zones = [[t0, t0 + lap + (prev ? 0 : d)]];
+    // (a strip that ends on another one: the U-bar is let down here and slid on from it — clear of stirrups as long as it is)
+    const eA = !prev && opt.ext?.[0] || 0, eB = !next && opt.ext?.[1] || 0, U0 = eA ? eA + cover + lap + 2 * d : 0, U1 = eB ? eB + cover + lap + 2 * d : 0;
+    const round = (pos, lo, hi) => { if (!nd.length) return pos; let q = pos; for (const t of nd) { if (t + by < lo - 1e-9 || t - by > hi + 1e-9) continue; q = q.filter((x) => Math.abs(x - t) > by + MM(90)); for (const x of [t - by, t, t + by]) if (x >= lo - 1e-9 && x <= hi + 1e-9) q.push(x); } q.sort((x, y) => x - y); return q.flatMap((x, k) => { const g = k ? x - q[k - 1] : 0, m = Math.ceil(g / (step * 1.02)); return m > 1 ? [...Array.from({ length: m - 1 }, (_, e) => q[k - 1] + g * (e + 1) / m), x] : [x]; }); };
+    const zones = [[t0, eA ? t0 + U0 : t0 + lap + (prev ? 0 : d)]];
     // (a lap's spares only over the lap itself — none on the crank, where the later bar is not yet in the bend)
-    for (let k = 1; k < n; k++) zones.push([s(k) - stag, s(k - 1) + L + crank, s(k - 1) + L]);
-    zones.push([t1 - lap - (next ? 0 : d), t1]);
+    for (let k = 1; k < n; k++) zones.push([s(k) - stag, E[k - 1] + crank, E[k - 1]]);
+    zones.push([eB ? t1 - U1 : t1 - lap - (next ? 0 : d), t1]);
     // spare stirrups in each zone (spaced ≤ step; one 50 mm off the bars' ends at a run's end) — hung on the section beside it, 10 mm apart
     const spares = zones.map(([z0, z1], j) => {
       const pos = [];
-      const a0 = j === 0 ? z0 + edge : z0, a1 = j === zones.length - 1 ? z1 - edge : zones[j][2] ?? z1;
+      const a0 = j === 0 ? z0 + (eA ? MM(10) : edge) : z0, a1 = j === zones.length - 1 ? z1 - (eB ? MM(10) : edge) : zones[j][2] ?? z1;
       const lo = j === 0 ? a0 : null, hi = j === zones.length - 1 ? a1 : null;
       const from = lo ?? a0, to = hi ?? a1, m = Math.max(1, Math.ceil((to - from) / step));
-      for (let q = 0; q <= m; q++) { const t = from + (to - from) * q / m; if ((q === 0 && lo == null) || (q === m && hi == null)) continue; pos.push(t); }
-      return pos;
+      for (let q = 0; q <= m; q++) pos.push(from + (to - from) * q / m);   // (the lap's own two ends too: left bare, with the crank beside it, they made a gap of 626 mm — the realist, 440)
+      return round(pos, from, to);
     });
     // who hangs which spares: a run's end zone — all on its one section; a zone between two — its left half on the left section, the rest
     // on the right; the one hung nearest the zone goes deepest into it (closed stirrups do not pass each other)
@@ -582,8 +612,9 @@ export function cageForTrench(o, terrain, st) {
       const cL = zl[1] + gap + onL.length * (ds + gap) + edge, cR = zr[0] - gap - onR.length * (ds + gap) - edge;
       if (cR >= cL) {
         const m = Math.max(1, Math.round((cR - cL) / step));
-        for (let q = 0; q <= m; q++) {
-          const t = cL + (cR - cL) * q / m, b = stirrup(S, t, secBase + k);
+        const at = round(Array.from({ length: m + 1 }, (_, q) => cL + (cR - cL) * q / m), cL, cR);
+        for (let q = 0; q < at.length; q++) {
+          const t = at[q], b = stirrup(S, t, secBase + k);
           for (const sg of [1, -1]) for (const y of [yLo, yHi]) ring(P(S, t, sg * a), y, secBase + k);
           // chairs under every other stirrup (two), wheels on the legs of each — at the leg's own place (its ends lie side by side)
           if (q % 2 === 0) for (const f of [0.6, -0.6]) {
@@ -623,12 +654,14 @@ export function cageForTrench(o, terrain, st) {
     });
     S.t0 = t0; S.t1 = t1;
     // a free end: two U-bars (one each side), upright in the cover at the end, legs along the bars, inward of them
-    for (const [free, t, dir] of [[!prev, cover + d / 2, 1], [!next, S.len - cover - d / 2, -1]]) {
+    for (const [free, t, dir, e] of [[!prev, cover + d / 2, 1, eA], [!next, S.len - cover - d / 2, -1, eB]]) {
       if (!free) continue;
+      const leg = e ? e + cover + lap : lap, t2 = e ? (dir > 0 ? -e : S.len + e) : t;
       for (const sg of [1, -1]) {
-        const O = P(S, t, sg * (a - d));
-        bents.push({ o: [O[0], yLo, O[1]], X: [S.D[0] * dir, 0, S.D[1] * dir], Y: [0, 1, 0], pts: [[lap, 0], [0, 0], [0, yHi - yLo], [lap, yHi - yLo]], d, R: RL, g: -1, kind: 'U' });
-        for (const y of [yLo, yHi]) lapTies(S, dir > 0 ? t : t - lap, dir > 0 ? t + lap : t, sg * a, y);
+        const O = P(S, t2, sg * (a - d)), b = { o: [O[0], yLo, O[1]], X: [S.D[0] * dir, 0, S.D[1] * dir], Y: [0, 1, 0], pts: [[leg, 0], [0, 0], [0, yHi - yLo], [leg, yHi - yLo]], d, R: RL, g: -1, kind: 'U' };
+        if (e) { const by = -dir * (e + cover + MM(6)); b.sl = [S.D[0] * by, S.D[1] * by]; }   // (from where it is let down, inside its own strip)
+        bents.push(b);
+        for (const y of [yLo, yHi]) lapTies(S, dir > 0 ? (e ? cover : t) : e ? S.len - cover - lap : t - lap, dir > 0 ? (e ? cover : t) + lap : e ? S.len - cover : t, sg * a, y);
       }
     }
   }

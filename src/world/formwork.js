@@ -122,7 +122,7 @@ export class FormworkView {
     // (the top of the boards as drawn: the boards go up from the ground, a strip of less than 15 % of a board at the top is not
     // added — the form's top line can be ~2 cm over the last board; the concrete stood level with that line, over the boards: the owner)
     const drawnTop = (r) => { let t0 = r.y0; for (const pc of runPieces(r, this.terrain, runs)) if (pc.k === 'board') t0 = Math.max(t0, pc.p.y + pc.s.y / 2); return t0; };   // (as the boards are drawn — runPieces)
-    this.terrain.setWalls(runs.map((r) => ({ a: r.a, b: r.b, n: r.inside ? [-r.n[0], -r.n[1]] : r.n, t: T, top: drawnTop(r) })));
+    this.terrain.setWalls(runs.map((r) => ({ a: r.a, b: r.b, n: r.inside ? [-r.n[0], -r.n[1]] : r.n, inside: !!r.inside, t: T, top: drawnTop(r) })));
     for (const im of [this.boards, this.stakes, this.braces]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
     aB.needsUpdate = aS.needsUpdate = aR.needsUpdate = true;
   }
@@ -156,11 +156,14 @@ export function runPieces(r, terrain, all = null) {
   // (a corner: the run meeting this one there; course by course one of the two takes the corner, the other butts against it — lapped,
   // and never both in the same place: two boards in one place drew their faces in turns, a flicker from every side — the owner, 2026-12-08)
   const ends = cornerRuns(r, all), joints = [];
+  // (a corner going in — the neighbour turns off to this run's outer side, as round the soil between two strips: the boards end at the corner and butt
+  // there; run on by their thickness they stood 25 mm in the concrete, and two in one place — the realist, 440)
+  const into = ends.map((o, q) => { if (!o || r.inside) return false; const P = q ? r.b : r.a, far = Math.hypot(o.a[0] - P[0], o.a[1] - P[1]) > Math.hypot(o.b[0] - P[0], o.b[1] - P[1]) ? o.a : o.b; return (far[0] - P[0]) * nx + (far[1] - P[1]) * nz > 0; });
   for (let k = 0; k < count; k++) {
     const jit = rnd() * 0.0006;
     const ext = (q) => { const o = ends[q]; if (!o) return r.inside ? 0 : T * 0.5 + jit;   // (a free end: as it was cut)
       const own = (k % 2 === 0) === (runKey(r) < runKey(o));
-      return r.inside ? (own ? 0 : -T) : (own ? T : 0); };
+      return r.inside || into[q] ? (own ? 0 : -T) : (own ? T : 0); };
     const eA = ext(0), eB = ext(1), bottom = y0 + k * (H + BOARD_GAP), h = Math.min(H, r.y1 - bottom);
     if (h < H * 0.15) break;
     rnd();   // (was a tilt along the board: its ends rose 5 mm into the boards above and below — the flicker)
@@ -198,7 +201,8 @@ export function runPieces(r, terrain, all = null) {
     const top = r.y1 + 0.0015 * K, bottom = Math.min(g, r.y0) - mm(400);
     out.push({ k: 'stake', p: new THREE.Vector3(x, bottom, z), q: new THREE.Quaternion().setFromEuler(e.set(0, yaw + (rnd() - 0.5) * 0.05, 0)), s: new THREE.Vector3(S, top - bottom, S), ground: g, u: rnd(), v: Math.floor(rnd() * BOARD_ROWS) / BOARD_ROWS + BOARD_IN });
     if (off > mm(5)) { const bx3 = ax + ux * t + nx * (face + off / 2), bz3 = az + uz * t + nz * (face + off / 2); out.push({ k: 'brace', p: new THREE.Vector3(bx3, (Math.max(g, r.y0) + r.y1) / 2, bz3), q: new THREE.Quaternion().setFromEuler(e.set(0, yaw, 0)), s: new THREE.Vector3(S, Math.min(mm(300), r.y1 - Math.max(g, r.y0)), off), block: true }); }
-    if (k % 2 === 0) {
+    // (at a corner going in the first brace is at the next stake: two by the corner went through each other)
+    if (into[0] || into[1] ? (k % 2 === (into[0] ? 1 : 0)) && !(into[1] && k === pos.length - 1) : k % 2 === 0) {
       const reach = (r.y1 - g) + 0.012 * K;
       const fx = x + nx * reach, fz = z + nz * reach;
       const fg = terrain.inside(fx, fz) ? terrain.heightAt(fx, fz) : g;

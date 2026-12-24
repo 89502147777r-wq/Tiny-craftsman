@@ -526,6 +526,7 @@ export class UI {
       ];
       // («Проект»: its sub-tabs off the menu for now)
       if (m.trench) out.push(C('✓ Готово', true, () => m.finishTrench()));
+      if (m.rec?.kind === 'trench' && !m.trench) out.push(C('⛏ Выкопать', false, () => { digPit(app, m.rec); }));
       if (m.rec?.kind === 'rect' && !m.trench) { out.push(C('⛏ Выкопать', false, () => { digPit(app, m.rec); })); out.push(C('Подушка: песок 200', false, () => { bedPit(app, m.rec, 200, 'sand'); })); out.push(C('Подушка: щебень 200', false, () => { bedPit(app, m.rec, 200, 'g20'); })); }
       if (m.selected && !m.trench) out.push(C('Удалить контур', false, () => m.deleteSelected(), 'warn'));
       return out;

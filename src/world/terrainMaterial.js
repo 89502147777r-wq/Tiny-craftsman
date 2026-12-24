@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRAY, LOAM_TILE, MATERIALS, CONCRETE, MODEL_SCALE, RESCALE } from '../config.js';
+import { TRAY, LOAM_TILE, MATERIALS, CONCRETE, MODEL_SCALE, RESCALE, SOIL_TILE } from '../config.js';
 import { STOCHASTIC_GLSL, stochasticChunks, stochasticUniforms, textureMean } from '../render/stochastic.js';
 import { innerCorner } from './plotShape.js';
 
@@ -147,6 +147,13 @@ const VERT_COMMON = `#include <common>
         varying vec2 vExtra;
         varying vec3 vWPos;
         varying vec3 vWNrm;`;
+// (the ground's photo by where a point is drawn, not by its cell: the cells under a board and by a cast side are moved onto its face, and with
+// their own picture they drew the ground beside it out in streaks, a fan at a corner — the realist, 440)
+const VERT_UV = `vec2 uvP = vec2(position.x, -position.z) / ${SOIL_TILE.toFixed(6)};
+#define uv uvP
+#include <uv_vertex>
+#undef uv
+`;
 const VERT_PROJECT = `#include <project_vertex>
         vSoil = aSoil;
         vMat = aMat;
@@ -172,7 +179,7 @@ const FRAG_DECL = `
         varying vec2 vExtra;
         uniform float uClock;
         uniform vec3 uBounce;
-        float tcSide = 0.0, tcFix = 0.0;
+        float tcSide = 0.0, tcFix = 0.0, tcCut = 0.0;   // (tcCut: an upright cut in the ground)
         uniform float uCure;
         uniform vec4 uWallMean;
         uniform vec4 uLoamMean;
@@ -203,6 +210,25 @@ const FRAG_SOIL = `
         // spoil: the same cut material, coloured like the layer it came from
         vec3 looseC = wallTopC * vec3(0.78, 0.70, 0.62) * 0.72 * tcStrata(vSoil.w, vWPos.xz, 0.0) * 1.08;
         soilC = mix(soilC, looseC, lse);
+        // an upright cut (a trench's wall): moist loam as the bucket left it — lumps of 10–40 mm, slanting smooth marks 100–250 mm wide, a stone here and
+        // there, the top 100–200 mm darker with a wavy edge; the photo's upright grain and level stripes read as plywood (the realist, 440)
+        {
+          vec3 gn = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+          tcCut = smoothstep(0.6, 0.88, 1.0 - abs(gn.y)) * (1.0 - lse) * step(0.00002, vSoil.x); float stp = tcCut * dig;
+          if (stp > 0.001) {
+            vec2 wp = vec2(abs(gn.x) > abs(gn.z) ? vWPos.z : vWPos.x, vWPos.y) * ${MODEL_SCALE.toFixed(5)};   // (metres along the wall and up)
+            float dp = uSoilY * ${MODEL_SCALE.toFixed(5)} - wp.y, n1 = tcSNoise(wp * 7.0), n2 = tcSNoise(wp * 26.0 + 5.0), n3 = tcSNoise(wp * 90.0 + 9.0);
+            float mk = tcSNoise(vec2((wp.x + wp.y * 0.6 + (n1 - 0.5) * 0.1) * 6.5, wp.y * 4.5 + 3.0));
+            vec3 lp = tcStones(wp * 42.0 + (n2 - 0.5) * 0.8);
+            vec2 pq = wp * 11.0 + 3.0, pc = floor(pq), pr = vec2(tcHash(pc + 5.0), tcHash(pc + 9.0)), pd = pq - pc - (0.3 + 0.4 * pr);   // (a stone of 20–45 mm in one 90 mm square of six)
+            vec3 cw = uWallMean.rgb * vec3(0.72, 0.72, 0.70) * 1.12;
+            cw *= (0.84 + 0.32 * mk) * (0.86 + 0.28 * n2) * (0.8 + 0.4 * n3) * (0.82 + 0.36 * tcSNoise(wp * 260.0)) * mix(1.0, 0.84 + 0.24 * lp.x, smoothstep(0.35, 0.7, n1));
+            float edgeT = 0.15 + (tcSNoise(vec2(wp.x * 2.6, 1.7)) - 0.5) * 0.11 + (n2 - 0.5) * 0.04;
+            cw *= mix(1.0, 0.7, 1.0 - smoothstep(-0.02, 0.025, dp - edgeT)) * mix(1.0, 0.8, smoothstep(0.7, 2.2, dp));
+            { float rs = 0.11 + 0.14 * pr.x, ds = length(pd * vec2(1.0, 1.25 + 0.4 * pr.y)) + (n3 - 0.5) * 0.12 + (n2 - 0.5) * 0.06; if (tcHash(pc) > 0.88) cw = mix(cw * (1.0 - 0.35 * (1.0 - smoothstep(rs, rs + 0.06, ds))), vec3(0.125, 0.105, 0.082) * (0.7 + 0.6 * n3 + 1.2 * pd.y), 0.85 * (1.0 - smoothstep(rs - 0.05, rs, ds))); }
+            soilC = mix(soilC, cw, stp);
+          }
+        }
         // loose sand and crushed stone on top (both stone sizes share one photo)
         {
           vec2 mq = vWPos.xz;
@@ -276,10 +302,11 @@ const FRAG_SOIL = `
           float cside = 1.0 - smoothstep(0.35, 0.7, wn.y);
           // (at a corner and along the foot the smoothed normal leans up over an upright face: a pale wedge, a white dotted line — by the
           // triangle itself there, all but its top edge)
-          { vec3 fn = normalize(cross(dFdx(vWPos), dFdy(vWPos))); float up = (vLY - vConcV.w) / max(1e-5, vConcV.x);
+          vec3 fn = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+          { float up = (vLY - vConcV.w) / max(1e-5, vConcV.x);
             tcFix = max(0.0, (1.0 - smoothstep(0.35, 0.7, abs(fn.y))) * (1.0 - smoothstep(0.6, 0.85, up)) - cside) * step(1e-5, vConcV.x); cside += tcFix; }
           if (cside > 0.001) {
-            float along = (abs(wn.x) > abs(wn.z) ? vWPos.z : vWPos.x) * ${RESCALE.toFixed(5)}, wy = vWPos.y * ${RESCALE.toFixed(5)};
+            float along = (abs(fn.x) > abs(fn.z) ? vWPos.z : vWPos.x) * ${RESCALE.toFixed(5)}, wy = vWPos.y * ${RESCALE.toFixed(5)};
             float by = fract(vWPos.y / ${(0.15 / MODEL_SCALE).toFixed(6)});
             float joint = 1.0 - smoothstep(0.0, 0.035, min(by, 1.0 - by));
             float grain = tcSNoise(vec2(along * 40.0, wy * 1400.0)) * 0.6 + tcSNoise(vec2(along * 9.0, wy * 300.0)) * 0.4;
@@ -304,7 +331,7 @@ const FRAG_SOIL = `
         vec2 q = vWPos.xz;
         vec4 mk = texture2D(tMask, (q - uPlot.xy) / uPlot.zw);
         float grain = tcHash(floor(q * 2400.0));
-        float chalk = smoothstep(0.25, 0.75, mk.r) * (1.0 - dig) * (1.0 - lse) * step(0.25, grain) * (1.0 - concW);   // chalk is on the ground, not on concrete
+        float chalk = smoothstep(0.25, 0.75, mk.r) * (1.0 - dig) * (1.0 - lse) * step(0.25, grain) * (1.0 - concW) * (1.0 - tcCut);   // chalk is on the ground, not on concrete
         soilC = mix(soilC, vec3(0.80, 0.79, 0.74), chalk * uChalk * 0.9);
         // levelling overlay inside the outlines
         if (uLevel > 0.5 && mk.g > 0.5) {
@@ -354,7 +381,7 @@ export function makeTerrainMaterial(tex) {
   const ch = stochasticChunks();
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', VERT_COMMON).replace('#include <project_vertex>', VERT_PROJECT);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', VERT_COMMON).replace('#include <uv_vertex>', VERT_UV).replace('#include <project_vertex>', VERT_PROJECT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${FRAG_DECL}\n        uniform highp sampler2DArray tMatN;${STOCHASTIC_GLSL}${STRATA_GLSL}`)
       .replace('void main() {', 'void main() {\n        vConc = vec3(vConcV.x * smoothstep(vConcV.w - 0.00025, vConcV.w + 0.00002, vLY), vConcV.yz);')
@@ -404,6 +431,7 @@ export function makeTerrainMaterial(tex) {
         float steepF = smoothstep(0.25, 0.75, 1.0 - normalize(vWNrm).y);
         normal = normalize(mix(normal, normalize(vNormal) * faceDirection, clamp(vExtra.y, 0.0, 1.0) * 0.85));   // compacted: pressed flat
         normal = normalize(mix(normal, normalize(vNormal) * faceDirection, max(steepF * 0.8, smoothstep(0.0, 0.0012, vSoil.y) * 0.45)));
+        if (tcCut > 0.0) normal = normalize(mix(normal, normalize(cross(dFdx(-vViewPosition), dFdy(-vViewPosition))), tcCut));   // (no top-view grain on it: it drew the wall in upright streaks)
         {
           float ms = clamp(vMat.x + vMat.y + vMat.z, 0.0, 1.0);
           vec3 n0 = texture(tMatN, vec3(vWPos.xz * uMatScale.x, 0.0)).xyz;
@@ -436,7 +464,7 @@ export function makeTerrainMaterial(tex) {
             if (tcFix > 0.0) normal = normalize(mix(normal, normalize(cross(dFdx(-vViewPosition), dFdy(-vViewPosition))), cw * tcFix));
           }
         }`)
-      .replace('#include <aomap_fragment>', ch.ao.replace('tcStoch( aoMap, vAoMapUv, tcMeanArm )', 'mix(tcStoch( aoMap, vAoMapUv, tcMeanArm ), vec4(1.0), smoothstep(0.00008, 0.0006, vConc.x))'))
+      .replace('#include <aomap_fragment>', ch.ao.replace('tcStoch( aoMap, vAoMapUv, tcMeanArm )', 'mix(tcStoch( aoMap, vAoMapUv, tcMeanArm ), vec4(1.0), max(tcCut, smoothstep(0.00008, 0.0006, vConc.x)))'))
       .replace('#include <roughnessmap_fragment>', `${ch.rough}${ROUGH_TAIL}`)
       // (a cast side in the shade: lit by the sunlit ground before it — grey, not the sky's black-blue; the realist, 439. Down a trench less)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -444,7 +472,7 @@ export function makeTerrainMaterial(tex) {
           reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * tcSide * shade * smoothstep(${(TRAY.soil - 0.029).toFixed(4)}, ${TRAY.soil.toFixed(4)}, vWPos.y); }`)
       .replace('#include <dithering_fragment>', FRAG_CORNER);
   };
-  mat.customProgramCacheKey = () => 'tc-terrain-24';
+  mat.customProgramCacheKey = () => 'tc-terrain-27';
   return mat;
 }
 
@@ -457,7 +485,7 @@ export function makeLightTerrainMaterial(tex) {
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', VERT_COMMON).replace('#include <project_vertex>', VERT_PROJECT);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', VERT_COMMON).replace('#include <uv_vertex>', VERT_UV).replace('#include <project_vertex>', VERT_PROJECT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${FRAG_DECL}${STRATA_GLSL}`)
       .replace('void main() {', 'void main() {\n        vConc = vec3(vConcV.x * smoothstep(vConcV.w - 0.00025, vConcV.w + 0.00002, vLY), vConcV.yz);')
