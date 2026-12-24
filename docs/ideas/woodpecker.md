@@ -50,3 +50,6 @@
 ## Название и описание (выбраны 2026-12-24)
 - **How Your Bedroom Legally Becomes a Woodpecker's Home** (Как твоя спальня по закону становится домом дятла).
 - Описание: «Why can't he sleep in his own bed for a month?» (Почему он целый месяц не может спать в своей кровати?) + авторы моделей.
+- Credits (CC BY 4.0): Hairy Woodpecker — oneillbeck; Bathtub — 3ddominator; Bed - v1 — MH...; Mario Floor Lamp — andriano82; Monstera — ChubbyPanda; Residential Window — AleixoAlonso.
+- Теги: #woodpecker #house #diy #homerepair #shorts
+- Урок сборки: комментарий `//`, вставленный в середину длинной строки, молча отключил её хвост (тело торчало из-под ванны); до чистовой смотреть кадр ванны и дупла. Перерисовка — планами от склейки до склейки: походка героя зависит от предыдущих кадров.
