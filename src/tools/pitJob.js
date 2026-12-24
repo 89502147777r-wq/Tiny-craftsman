@@ -88,7 +88,10 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0
   const nC = Math.max(1, Math.min(Math.floor((C1 - C0) / (2.2 * rH)), Math.ceil(Math.sqrt(nH * (C1 - C0) / (A1 - A0))))), nA = Math.ceil(nH / nC), tH = Math.max(0.05, Math.min(0.4, 3.2 / nH));
   // (edge: spread 13 % high, it goes down under the sole; not rammed — it stays loose and uneven, the realist, 442)
   const rough = (x, z) => (Math.sin(x * 61 + z * 23) + Math.sin(z * 83 - x * 37)) * MM(6), sat = new Map(), lay = (c, k) => { const [i, x, z] = c, h = t.loose[i], w = Math.max(0, yTop + soft * (1 - k) + (ram || !edge ? 0 : rough(x, z)) - t.nat[i]); if (Math.abs(h - w) > 1e-7) { if (h > w) t._pop(i, h - w); else t._push(i, w - h, M); } };
-  const press = (x, z, r) => { for (const c of cells) { const d = Math.hypot(c[1] - x, c[2] - z); if (d >= r) continue; const k = Math.min(1, (r - d) / (r * 0.25)); if (k > (sat.get(c[0]) || 0)) { sat.set(c[0], k); lay(c, k); t.comp[c[0]] = Math.max(t.comp[c[0]], k); } } t._touch(ix0, iz0, ix1, iz1); };
+  // (the ground told of what has changed alone — the cells laid since the last time — not of the whole pit: its mesh, its fins and its slumping
+  // reckoned for 60 m² at every frame heated the owner's phone, 444)
+  let bx = null; const mark = (i) => { const ix = i % t.nx, iz = (i / t.nx) | 0; if (!bx) bx = [ix, iz, ix, iz]; else { if (ix < bx[0]) bx[0] = ix; if (iz < bx[1]) bx[1] = iz; if (ix > bx[2]) bx[2] = ix; if (iz > bx[3]) bx[3] = iz; } }, tell = () => { if (bx) t._touch(...bx); bx = null; };
+  const press = (x, z, r) => { for (const c of cells) { const d = Math.hypot(c[1] - x, c[2] - z); if (d >= r) continue; const k = Math.min(1, (r - d) / (r * 0.25)); if (k > (sat.get(c[0]) || 0)) { sat.set(c[0], k); lay(c, k); mark(c[0]); t.comp[c[0]] = Math.max(t.comp[c[0]], k); } } tell(); };
   app.journal.begin('pit-bed', { id: o.id }, app.clock);
   for (let h = 0; h < nH; h++) {
     const [hx, hz] = W(A0 + (A1 - A0) * (Math.floor(h / nC) + 0.5) / nA, C0 + (C1 - C0) * (h % nC + 0.5) / nC);
@@ -101,8 +104,8 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0
   // (spread: a front going along the pit — behind it the layer lies level)
   steps.push([Math.max(0.6, (A1 - A0) / MM(1000) * 0.12), (u) => {
     const f = A0 + (A1 - A0) * u;
-    for (const c of cells) if ((long ? c[1] : c[2]) <= f) lay(c, 0);   // (level at its top: the hollows the digging left under it are filled — the slab over it is as thick everywhere)
-    t._touch(ix0, iz0, ix1, iz1);
+    for (const c of cells) if ((long ? c[1] : c[2]) <= f) { const h = t.loose[c[0]]; lay(c, 0); if (Math.abs(t.loose[c[0]] - h) > 1e-7) mark(c[0]); }   // (level at its top: the hollows the digging left under it are filled — the slab over it is as thick everywhere)
+    tell();
     if (Math.random() < 0.2) app.sfx?.play?.('rake', { vol: 0.4 });
   }]);
   // (edge: by a strip of concrete — a rammer along it first, 150 mm off: the plate is not brought so near; the realist, 441)
@@ -117,9 +120,9 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0
       const [a, l] = seg[k], f = l > 0 ? Math.min(1, (s - a) / l) : 0, x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, z = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f;
       app.sfx?.engine?.('compactor', u < 1 ? 0.7 : 0);
       G.plateOn = true; G.set('plate', new THREE.Vector3(x, yTop + soft * 0.3, z), Math.atan2(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]), u === 0);
-      if (edge) press(x, z, wide); else for (const [i, cx, cz] of cells) if (Math.hypot(cx - x, cz - z) < wide) t.comp[i] = 1;
-      t._touch(ix0, iz0, ix1, iz1);
-      if (u >= 1) { for (const c of cells) { if (edge) lay(c, 1); t.comp[c[0]] = 1; } G.plateOn = false; G.set(null); }
+      if (edge) press(x, z, wide); else for (const [i, cx, cz] of cells) if (t.comp[i] < 1 && Math.hypot(cx - x, cz - z) < wide) { t.comp[i] = 1; mark(i); }
+      if (!edge) tell();
+      if (u >= 1) { t._touch(ix0, iz0, ix1, iz1); for (const c of cells) { if (edge) lay(c, 1); t.comp[c[0]] = 1; } G.plateOn = false; G.set(null); }
     }]);
   }
   new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); app.concreteGear.set(null); app.sfx?.engine?.('compactor', 0); }, commit: () => {

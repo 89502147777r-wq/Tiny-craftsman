@@ -79,7 +79,8 @@ function membTex() {
   const n = 512, c = canvas(n), g = c.getContext('2d');
   g.fillStyle = '#c9ced3'; g.fillRect(0, 0, n, n);
   for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(255,255,255,${rnd() * 0.08})`; g.fillRect(rnd() * n, rnd() * n, 2, 2); }
-  g.fillStyle = 'rgba(30,80,150,0.4)'; g.fillRect(0, 8, n, 3);   // (the line for the overlap)
+  g.fillStyle = 'rgba(30,80,150,0.4)'; g.fillRect(0, 46, n, 4);   // (the line for the overlap, 140 under the top edge: the next roll is laid along it — the realist)
+  g.fillStyle = 'rgba(20,28,38,0.3)'; g.fillRect(0, n - 3, n, 3);   // (the lower edge: the shadow of its lap on the roll under it)
   const t = asTex(c); printLogo(c, t, { alpha: 0.6, tint: 'rgb(30,80,150)', w: 130, dy: 170, y0: 60 });   // (the maker's print: the game's logo — no real brand)
   return (TEX.memb = t);
 }
@@ -252,11 +253,22 @@ export function stapleSpots(roof, wi, f, P, [x0, x1, t0 = 0, t1 = Infinity], win
   }
   return out;
 }
-// (a staple 12 × 1,4 across its rafter, its back lying on the roll of that row; the rolls lie 0,8 apart in the lap)
-export const rollOff = (t0) => MM(1 + (Math.round(t0 / MM(MEMB.pitch)) % 2) * 0.8);
+// (a staple 12 × 1,4 across its rafter, its back lying on its roll; a roll's lower edge lies on the roll under it, 0,8 over it in the lap, every one — the water runs off it)
+export const rollOff = (t0, t = Infinity) => MM(1 + (t0 > MM(100) ? 0.8 * Math.max(0, Math.min(1, (t0 + MM(MEMB.lap + 40) - t) / MM(40))) : 0));
+// the rolls a stretch of the plane is laid of, from the eave up: [[t0, t1], …]
+// (what is left under the ridge no more than the lap is under the last roll already: no row of its own)
+export function membRows(P, t0 = 0, t1 = Infinity) { const T = Math.min(t1, P.L), out = []; if (T - t0 <= MM(MEMB.roll + 1)) return [[t0, T]]; for (let t = t0; t < T - MM(MEMB.lap) - 1e-6; t += MM(MEMB.pitch)) out.push([t, Math.min(T, t + MM(MEMB.roll))]); return out; }
+// one roll laid [x0, x1, t0, t1], as a mesh
+export function membSheet(roof, wi, f, P, [x0, x1, t0, t1], wins = [], shapes = roof.wings.map((q) => wingShape(roof, q))) {
+  const F = frameOf(f, P), rd = F.ex.clone().cross(F.et).dot(F.n) > 0 ? 1 : -1, W = MM(MEMB.roll);   // (rd: the maker's print read from outside on every plane)
+  const hs = wins.filter((q) => q.wi === wi && q.plane === P.key).map((q) => { const [, W1, H1] = RWIN[q.key] || RWIN.s2, [W2, H2] = rwinSpan(q.wtype, W1, H1); return [q.x - MM(W2 / 2 + 75), q.x + MM(W2 / 2 + 75), q.t - MM(H2 / 2 + 60), q.t + MM(H2 / 2 + 80)]; });
+  const even = (a, b, d) => { const n = Math.max(1, Math.ceil((b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); }, lap = [t0 + MM(MEMB.lap), t0 + MM(MEMB.lap + 40)];
+  const grid = { xs: (a, b) => even(a, b, MM(150)), ts: (a, b) => (b > lap[1] + MM(20) ? [a, ...lap, ...even(lap[1], b, MM(150)).slice(1)] : even(a, b, MM(75))) };
+  const r = sheet({ f, wi, roof, shapes }, P, 0, 0, 0, (x, t) => rollOff(t0, t), (x, t) => [rd * x / W, (t - t0) / W], x0, x1, t0, t1, hs, grid); return r && new THREE.Mesh(r.g, membMat());
+}
 export function stapleMesh(F, spots, t0) {
   const B = new Beams(), ex = new THREE.Vector3().crossVectors(F.et, F.n).normalize().multiplyScalar(MM(6));
-  for (const [x, t] of spots) { const p = F.pt(x, t, rollOff(t0) + MM(0.8)); B.add(p.clone().sub(ex).toArray(), p.clone().add(ex).toArray(), MM(1.6), MM(1.4), F.n); }
+  for (const [x, t] of spots) { const p = F.pt(x, t, rollOff(t0, t) + MM(0.8)); B.add(p.clone().sub(ex).toArray(), p.clone().add(ex).toArray(), MM(1.6), MM(1.4), F.n); }
   const m = B.mesh(mat('staple', () => new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: 0.35, metalness: 0.9 }))); if (m) m.name = 'staples'; return m;
 }
 export function frameOf(f, P) {
@@ -304,10 +316,12 @@ export function mtileH(x, t) {
 // its samples: the crests rounded, the step sharp
 const MT_U = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], MT_V = [0, 0.025, 0.055, 0.14, 0.34, 0.6, 0.82];
 const gridOf = (k, us) => (a0, a1) => { const out = [a0]; for (let i = Math.floor(a0 / k); i * k < a1; i++) for (const u of us) { const q = (i + u) * k; if (q > a0 + 1e-7 && q < a1 - 1e-7) out.push(q); } out.push(a1); return out; };
+export const EAVE = 36;   // (mm: the covering past the eave's line, down the slope)
 function sheet(ctx, P, off, dx, dt, prof, uv, x0 = -Infinity, x1 = Infinity, t0 = 0, t1 = Infinity, holes = [], grid = null) {
   const { f, wi, roof, shapes } = ctx;
-  const X0 = Math.max(x0, Math.min(P.xa(0), P.xa(P.L))), X1 = Math.min(x1, Math.max(P.xb(0), P.xb(P.L)));
-  const T0 = Math.max(0, t0), T1 = Math.min(P.L, t1);
+  // (ov: the bottom row goes past the eave's line by it — the covering over the drip edge, into the gutter; at a hip its corner with it)
+  const T0 = t0 <= 1e-6 ? -(ctx.ov || 0) : t0, T1 = Math.min(P.L, t1), lo = Math.min(P.xa(0), P.xa(P.L)), hi = Math.max(P.xb(0), P.xb(P.L));
+  const X0 = x0 <= lo + 1e-6 ? Math.min(lo, P.xa(T0)) : x0, X1 = x1 >= hi - 1e-6 ? Math.max(hi, P.xb(T0)) : x1;
   if (X1 - X0 < 1e-6 || T1 - T0 < 1e-6) return null;
   // (the samples along x and t: even, or where the profile asks for them — the steps, the crests)
   const XS = grid ? grid.xs(X0, X1) : null, TS = grid ? grid.ts(T0, T1) : null;
@@ -407,7 +421,7 @@ export function buildPitched(roof, live = null, wins = []) {
   const gab = live?.gable ?? roof.gable ?? null;   // (the gables built up to a height over the plate, model; null — whole)
   const has = (k) => (k === 'cover' && roof.sheets?.length > 0) || (!!done[k] && (done[k] === true || done[k].length));
   const shapes = roof.wings.map((w) => wingShape(roof, w));
-  const wood = mat('wood', () => new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.85 }));
+  const wood = mat('wood', () => new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));   // (the membrane lies 1 mm over the rafters: they flickered through it)
   const beams = new Beams(), tie = MM(PITCHED.rafterH), rw = MM(PITCHED.rafterW), step = MM(PITCHED.step);
   const kind = roof.cover?.kind || 'metal', cc = COVER_COLOURS[kind][roof.cover?.col] || Object.values(COVER_COLOURS[kind])[0];
   const coff = MM(PITCHED.cb + (kind === 'shingle' ? 22 : PITCHED.batten[0] + 2));
@@ -524,11 +538,10 @@ export function buildPitched(roof, live = null, wins = []) {
     for (const P of PL) {
       const hs = holesOf(P), F = frameOf(f, P);
       // (the membrane in rolls 1.5 m wide along the eave, each over the one under it by 150)
-      const rd = F.ex.clone().cross(F.et).dot(F.n) > 0 ? 1 : -1;   // (the maker's print read from outside on every plane — on some x runs the other way: it was mirrored)
-      for (const [x0, x1, t0, t1] of planeSpans(P, mb, f)) { const r = sheet(ctx, P, rollOff(t0), MM(150), MM(150), null, (x, t) => [rd * x / MM(1500), (t - t0) / MM(1500)], x0, x1, t0, t1, hs); if (r) add(new THREE.Mesh(r.g, membMat())); }
+      for (const [x0, x1, t0, t1] of planeSpans(P, mb, f)) for (const [u0, u1] of membRows(P, t0, t1)) add(membSheet(roof, wi, f, P, [x0, x1, u0, u1], wins, shapes));
       // (its staples, till the next roll covers them; the whole of it laid — the top row's, till the battens; those of a roll going on are its job's)
       if (done.battens !== true) for (const q of mb) {
-        if (q[5] || (q[2] != null && q[2] !== P.key)) continue; const on = q[2] == null ? planeSpans(P, [q], f).map(([a, b]) => [a, b, Math.max(0, Math.ceil((P.L - MM(60)) / MM(MEMB.pitch)) - 1) * MM(MEMB.pitch), P.L]) : [[q[0], q[1], q[3] ?? 0, q[4] ?? Infinity]];
+        if (q[5] || (q[2] != null && q[2] !== P.key)) continue; const on = q[2] == null ? planeSpans(P, [q], f).map(([a, b]) => [a, b, membRows(P).at(-1)[0], P.L]) : [[q[0], q[1], q[3] ?? 0, q[4] ?? Infinity]];
         for (const [a, b, t0, t1] of on) add(stapleMesh(F, stapleSpots(roof, wi, f, P, [a, b, t0, t1], wins, shapes).filter(([x, t]) => !mb.some((v) => v !== q && v[2] === P.key && v[3] > t0 && v[3] <= t && x >= v[0] && x <= v[1])), q[2] == null ? 0 : t0));
       }
       if (bt.length) {
@@ -548,10 +561,10 @@ export function buildPitched(roof, live = null, wins = []) {
         }
       }
       // (the stretches laid along the wing, and the pieces laid by hand on this plane)
-      const own = (roof.sheets || []).filter((q) => q[0] === wi && q[1] === P.key).map((q) => coverSlot(roof, P, q[2], q[3]));
+      const cx = { ...ctx, ov: MM(EAVE) }, own = (roof.sheets || []).filter((q) => q[0] === wi && q[1] === P.key).map((q) => coverSlot(roof, P, q[2], q[3]));
       for (const [x0, x1, t0, t1] of [...planeSpans(P, cv, f), ...own]) {
         if (kind === 'metal') {
-          const r = sheet(ctx, P, coff, 0, 0, mtileH, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs, { xs: gridOf(MM(MTILE.w), MT_U), ts: gridOf(MM(MTILE.s), MT_V) });
+          const r = sheet(cx, P, coff, 0, 0, mtileH, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs, { xs: gridOf(MM(MTILE.w), MT_U), ts: gridOf(MM(MTILE.s), MT_V) });
           if (!r) continue;
           add(sheetOf(new THREE.Mesh(r.g, metalMat())));
           // the roofing screws with their washers (in the colour): in every other wave's trough just over
@@ -570,25 +583,26 @@ export function buildPitched(roof, live = null, wins = []) {
             const im = new THREE.InstancedMesh(geo, metalMat(), sc.length); sc.forEach((p, i) => im.setMatrixAt(i, M.compose(p, q, one))); add(im);
           }
         } else if (kind === 'seam') {
-          const r = sheet(ctx, P, coff, MM(100), MM(150), null, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs); if (!r) continue;
+          const r = sheet(cx, P, coff, MM(100), MM(150), null, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs); if (!r) continue;
           add(sheetOf(new THREE.Mesh(r.g, metalMat())));
           const rib = new Beams(), rh = MM(25), xs0 = Math.max(x0, Math.min(P.xa(0), P.xa(P.L))), xs1 = Math.min(x1, Math.max(P.xb(0), P.xb(P.L)));
           for (let x = Math.ceil((xs0 - f.lo) / MM(500)) * MM(500) + f.lo; x < xs1; x += MM(500)) {
             let tt1 = Math.min(P.L, t1); while (tt1 > 0 && (x < P.xa(tt1) || x > P.xb(tt1))) tt1 -= MM(50);
-            for (const [q0, q1] of runs(Math.max(0, t0), tt1, (t) => { const [a, d] = P.at(x, t); return under(a, d) || hs.some((h) => x > h[0] && x < h[1] && t > h[2] && t < h[3]); })) {
+            for (const [q0, q1] of runs(t0 <= 1e-6 ? -MM(EAVE) : t0, tt1, (t) => { const [a, d] = P.at(x, t); return under(a, d) || hs.some((h) => x > h[0] && x < h[1] && t > h[2] && t < h[3]); })) {
               if (q1 - q0 <= MM(100) || x < P.xa(q0) || x > P.xb(q0)) continue;
               rib.add(F.pt(x, q0, coff + rh / 2).toArray(), F.pt(x, q1, coff + rh / 2).toArray(), MM(10), rh, F.n);
             }
           }
           add(rib.mesh(metalMat()));
         } else {
-          const r = sheet(ctx, P, coff, MM(250), MM(286), null, (x, t) => [x / MM(2000), t / MM(572)], x0, x1, t0, t1, hs);
+          const r = sheet(cx, P, coff, MM(250), MM(286), null, (x, t) => [x / MM(2000), t / MM(572)], x0, x1, t0, t1, hs);
           if (r) add(sheetOf(new THREE.Mesh(r.g, coverShingle(roof))));
         }
       }
       // the windows in this plane
       for (const q of wins.filter((q2) => q2.wi === wi && q2.plane === P.key)) G.add(slopeWindow(F, q, coff, has('cover'), kind));
     }
+    if (done.battens === true || has('cover') || has('trim')) drips(G, roof, f, wi, shapes, PL, kind, cc, coff);
     if (has('trim')) trims(G, roof, w, f, wi, shapes, PL, kind, cc, coff, metalMat);
     if (has('gutter')) gutters(G, roof, w, f, wi, shapes, PL, kind, cc, coff, metalMat);
   });
@@ -650,9 +664,10 @@ export function coverPiece(roof, wi, key, x0, x1, t0, t1, wins = []) {
   if (!P) return null;
   const kind = roof.cover?.kind || 'metal', coff = MM(PITCHED.cb + (kind === 'shingle' ? 22 : PITCHED.batten[0] + 2)), ctx = { f, wi, roof, shapes };
   const hs = wins.filter((q) => q.wi === wi && q.plane === P.key).map((q) => { const [, W1, H1] = RWIN[q.key] || RWIN.s2, [W2, H2] = rwinSpan(q.wtype, W1, H1); return [q.x - MM(W2 / 2 + 75), q.x + MM(W2 / 2 + 75), q.t - MM(H2 / 2 + 60), q.t + MM(H2 / 2 + 80)]; });
-  const r = kind === 'metal' ? sheet(ctx, P, coff, 0, 0, mtileH, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs, { xs: gridOf(MM(MTILE.w), MT_U), ts: gridOf(MM(MTILE.s), MT_V) })
-    : kind === 'seam' ? sheet(ctx, P, coff, MM(100), MM(150), null, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs)
-    : sheet(ctx, P, coff, MM(250), MM(143), null, (x, t) => [x / MM(2000), t / MM(572)], x0, x1, t0, t1, hs);
+  const cx = { ...ctx, ov: MM(EAVE) };
+  const r = kind === 'metal' ? sheet(cx, P, coff, 0, 0, mtileH, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs, { xs: gridOf(MM(MTILE.w), MT_U), ts: gridOf(MM(MTILE.s), MT_V) })
+    : kind === 'seam' ? sheet(cx, P, coff, MM(100), MM(150), null, (x, t) => [x / MM(1000), t / MM(1000)], x0, x1, t0, t1, hs)
+    : sheet(cx, P, coff, MM(250), MM(143), null, (x, t) => [x / MM(2000), t / MM(572)], x0, x1, t0, t1, hs);
   if (!r) return null;
   const m = new THREE.Mesh(r.g, kind === 'shingle' ? coverShingle(roof) : coverMetal(roof)); m.castShadow = m.receiveShadow = true;
   return { mesh: m, n: frameOf(f, P).n, P, f };
@@ -713,6 +728,26 @@ function boxEnd(F, xe, t, dIn, u0, u1, yb, yTop, m) {
   for (let i = 0; i < pos.count; i++) { const u = pos.getX(i), y = pos.getY(i), z = pos.getZ(i) - th / 2; pos.setXYZ(i, E.x + dIn.x * u + ex.x * z, y, E.z + dIn.z * u + ex.z * z); }
   g.computeVertexNormals();
   const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o;
+}
+// the drip edge (капельник) along every eave, nailed on the battens before the first sheet, its flange under the covering: down before the fascia
+// into the gutter, a lip out at its foot — the battens' ends and the membrane's edge not to be seen between the covering and the gutter (the owner's
+// picture, 443). The covering's edge stands 20 and more past it at any pitch (EAVE), short of the gutter's middle.
+export const dripOut = (f, coff) => Math.max(MM(31), coff * Math.sin(f.al) - MM(6));
+function drips(G, roof, f, wi, shapes, PL, kind, cc, coff) {
+  const sa = Math.sin(f.al), ca = Math.cos(f.al), pos = [], quad = (a, b, c, d) => { for (const q of [a, b, c, b, d, c]) pos.push(q.x, q.y, q.z); };
+  const vis = (a, d) => { const p = f.W(a, d, 0); return roofTop(roof, shapes, p[0], p[2], wi) <= f.top(a, d) + MM(5); };
+  for (const P of PL) {
+    const F = frameOf(f, P), hor = F.et.clone().setY(0).normalize().negate(), out = dripOut(f, coff), o0 = coff - MM(1), tE = (o0 * sa - out) / ca, yE = tE * sa + o0 * ca, yB = coff * ca - MM(67);
+    // (each point: how far out of the edge line, how high over it)
+    const prof = [[o0 * sa - MM(150) * ca, MM(150) * sa + o0 * ca], [out, yE], [out, yB], [out + MM(8), yB - MM(8)]];
+    for (const [x0, x1] of runs(P.xa(0), P.xb(0), (x) => { const [a, d] = P.at(x, 0); return !vis(a, d); })) {
+      if (x1 - x0 < MM(100)) continue; const e0 = x0 <= P.xa(0) + 1e-6, e1 = x1 >= P.xb(0) - 1e-6, xm = (x0 + x1) / 2, at = (x, [o, y]) => F.pt(xm, 0).addScaledVector(F.ex, x - xm).addScaledVector(hor, o).add(new THREE.Vector3(0, y, 0)), xl = (o) => (e0 ? P.xa(-o / ca) : x0), xr = (o) => (e1 ? P.xb(-o / ca) : x1);
+      for (let i = 0; i + 1 < prof.length; i++) quad(at(xl(prof[i][0]), prof[i]), at(xr(prof[i][0]), prof[i]), at(xl(prof[i + 1][0]), prof[i + 1]), at(xr(prof[i + 1][0]), prof[i + 1]));
+    }
+  }
+  if (!pos.length) return;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat('drip' + kind + roof.cover?.col, () => new THREE.MeshStandardMaterial({ color: kind === 'shingle' ? 0x6b4a33 : cc[1], roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }))); m.name = 'drip-edge'; m.castShadow = m.receiveShadow = true; G.add(m);
 }
 function trims(G, roof, w, f, wi, shapes, PL, kind, cc, coff, metalMat) {
   const tm = kind === 'shingle' ? mat('trimSh' + roof.cover.col, () => new THREE.MeshStandardMaterial({ color: new THREE.Color(cc[1][0]).multiplyScalar(0.8), roughness: 0.9 })) : metalMat();

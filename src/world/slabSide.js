@@ -58,3 +58,17 @@ export function mendSlots(app) {
   }
   return n;
 }
+
+// A slab's cage standing out of its concrete (the owner's picture, 444: a crew tied it for the slab set in the player's own settings — 300 — and cast
+// 250): its upper mesh let down to 40 mm under the top, its ties, the frogs and the U-bars with it. → how many were mended
+export function mendCages(app) {
+  const t = app.terrain, O = app.objects; let n = 0;
+  for (const c of O.all('cage')) {
+    const o = c.outlineId != null && O.get(c.outlineId); if (!o || o.kind !== 'rect' || !c.bars?.length) continue; const ys = c.bars.map((b) => b[1]), lo = Math.min(...ys), hi = Math.max(...ys), mid = (lo + hi) / 2, d = c.d || c.bars[0][6], S = []; if (hi - lo < 4 * d) continue;
+    for (let k = 1; k < 8; k++) for (let j = 1; j < 8; j++) { const i = t.index(o.x0 + (o.x1 - o.x0) * k / 8, o.z0 + (o.z1 - o.z0) * j / 8); if (t.conc[i] > 60 * MM) S.push(t.nat[i] + t.loose[i] + t.conc[i]); }
+    if (S.length < 45) continue; const top = S.sort((a, b) => a - b)[S.length >> 1]; if (hi + d / 2 < top - 15 * MM) continue;
+    const dy = Math.max(top - 40 * MM - d / 2, lo + 5 * d) - hi, down = (v, i) => v.map((q, k) => (i.includes(k) ? q + dy : q));
+    O.update(c.id, { bars: c.bars.map((b) => (b[1] > mid ? down(b, [1, 4]) : b)), ties: (c.ties || []).map((q) => (q[1] > mid ? down(q, [1]) : q)), frogs: (c.frogs || []).map((q) => down(q, [4])), ubars: (c.ubars || []).map((q) => down(q, [5])) }); n++;
+  }
+  return n;
+}

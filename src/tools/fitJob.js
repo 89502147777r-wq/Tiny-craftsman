@@ -96,9 +96,9 @@ export function hammer(app, p, n, taps = 2, per = 0.2, onTap = null, up = null, 
 export function staple(app, p, n, dur = 0.2, from = null, up = null, onShot = null) {
   let shot = false; const a = from || p.clone().addScaledVector(n, M(90)), q = new THREE.Vector3(), sm = (v) => v * v * (3 - 2 * v);
   return [dur, (u) => {
-    const go = sm(Math.min(1, u / 0.4)), pr = u < 0.4 ? 0 : u < 0.55 ? (u - 0.4) / 0.15 : u < 0.8 ? 1 : 1 - (u - 0.8) / 0.2, kick = u > 0.55 && u < 0.65 ? Math.sin((u - 0.55) / 0.1 * Math.PI) * 4 : 0;
+    const go = sm(Math.min(1, u / 0.35)), pr = u < 0.35 ? 0 : u < 0.5 ? (u - 0.35) / 0.15 : u < 0.8 ? 1 : 1 - (u - 0.8) / 0.2, kick = u > 0.5 && u < 0.6 ? Math.sin((u - 0.5) / 0.1 * Math.PI) * 4 : 0;
     app.handTools.set('stapler', q.copy(a).lerp(p, go).addScaledVector(n, M((from ? Math.sin(go * Math.PI) * 45 : 0) + kick)), n, up, sm(pr));
-    if (u >= 0.55 && !shot) { shot = true; app.sfx?.play?.('staple', { at: p }); onShot?.(); }
+    if (u >= 0.5 && !shot) { shot = true; app.sfx?.play?.('staple', { at: p }); onShot?.(); }
   }];
 }
 // the staples of a roll as it is stapled (mesh: all of them, pitched.js stapleMesh): none at first, each at its shot; covered(x0, x1) — gone

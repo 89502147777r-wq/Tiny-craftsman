@@ -6,6 +6,9 @@
 // the shadows drawn again: work going on — each frame; their box moved — now; a finger (the camera only) — 10 a
 // second; still — every 2 s (the sun, the curing)
 export const shadowDue = (since, { work, box, recent } = {}) => !!(work || box || since > (recent ? 0.1 : 2));
+// a hired crew at work and nobody's hand on the screen, the camera still: 30 pictures a second, the work reckoned with each picture and not
+// between them — at 60 the owner's phone got hot and the page was thrown out (444). A finger, a glide of the camera: 60 again.
+export const crewPace = ({ crew, recent, glide }) => (crew && !recent && !glide ? 2 : 1);
 export class Pace {
   constructor() { this.fi = 1000 / 60; this.last = null; this.lastDraw = -1e9; this.since = 0; }
   // the display's next frame came at now (ms): is it drawn? live — something moves

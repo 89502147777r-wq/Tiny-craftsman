@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { boxOf } from './freeBrick.js';
-import { FitJob, drive, hammer, staple, stapled } from './fitJob.js';
+import { FitJob, drive, hammer } from './fitJob.js';
+import { membRoll } from './membRoll.js';
 import { plan as beltPlan, toWorld as beltWorld, beltContains } from './belt.js';
 import { RWIN_TYPES, rwinSpan } from '../world/roofWindows.js';
-import { wingShape, valleys, planes, planeSpans, frameOf, MEMB, coverPiece, coverSlot, coverSlotAt, coverSlots, coverRows, MTILE, roofTop, planeAt, rafterGrid, stapleSpots, stapleMesh, rollOff, STAGES, FINGER, PITCHED, PITCHES, PITCH_RANGE, ROOF_TYPES, COVERS, COVER_COLOURS, RWIN, GUTTERS, GUTTER_COLOURS } from '../world/pitched.js';
+import { wingShape, valleys, planes, planeSpans, frameOf, MEMB, coverPiece, coverSlot, coverSlotAt, coverSlots, coverRows, MTILE, roofTop, planeAt, rafterGrid, membRows, STAGES, FINGER, PITCHED, PITCHES, PITCH_RANGE, ROOF_TYPES, COVERS, COVER_COLOURS, RWIN, GUTTERS, GUTTER_COLOURS } from '../world/pitched.js';
 
 // The pitched roof laid by hand (pitched.js):
 //   plate – carried from the tray onto the top of the walls: the house is found (its plan
@@ -521,10 +522,10 @@ export class PitchedWork {
       const xm = (x0 + x1) / 2;
       if (L === 'memb') {
         // (the next roll up: the lowest row not yet rolled out here — from the eave, each over the last)
-        const n = Math.max(1, Math.ceil((P.L - MM(MEMB.lap)) / MM(MEMB.pitch) - 1e-6));
+        const rows = membRows(P), n = rows.length;
         let j = 0; while (j < n && this._on(r.done?.memb, d.wi, f, P, xm, j * MM(MEMB.pitch) + MM(700))) j++;
         if (j >= n) return null;
-        const t0 = j * MM(MEMB.pitch), t1 = Math.min(P.L, t0 + MM(MEMB.roll));
+        const [t0, t1] = rows[j];
         if (prev !== true && !this._on(prev, d.wi, f, P, xm, (t0 + t1) / 2)) return null;
         return [+x0.toFixed(6), +x1.toFixed(6), P.key, +t0.toFixed(6), +t1.toFixed(6)];
       }
@@ -594,11 +595,10 @@ export class PitchedWork {
     if (sp.length > 2) {
       const P = d.P, n = frameOf(f, P).n, [x0, x1] = sp, t0 = sp[3] ?? 0, t1 = sp[4] ?? P.L;
       if (L === 'memb') {
-        // unrolled along the eave in steps of 600, stapled along its top edge
+        // unrolled along the eave, the roll running before, stapled along its top edge
         // (by the hand staple gun, into the rafter under it, in the lap the next roll covers — no hammer: the owner, 443)
-        const F = frameOf(f, P), wins = app.objects.all('rwin').filter((q) => q.host === r.id && !q.flat), spots = stapleSpots(r, d.wi, f, P, [x0, x1, t0, t1], wins), T = Math.min(1, 4.4 / (Math.max(1, spots.length) * 0.3)), mesh = stapleMesh(F, spots, t0), S = mesh && stapled(mesh, spots); let was = null;
-        if (mesh) parts.push(mesh); const roll = (xe, dur) => steps.push([dur, (u) => { if (u >= 1) this._live(this._liveOf(d, sp, { x1: xe })); }]);
-        spots.forEach(([x, t], i) => { roll(i === spots.length - 1 ? x1 : Math.min(x1, x + MM(200)), 0.1 * T); const p = F.pt(x, t, rollOff(t0) + MM(0.5)); steps.push(staple(app, p, F.n, 0.2 * T, was, F.et, () => S.shoot(i))); was = p; }); if (!spots.length) roll(x1, 0.4);
+        const R = membRoll(app, { roof: r, wi: d.wi, f, P, span: [x0, x1, t0, t1], wins: app.objects.all('rwin').filter((q) => q.host === r.id && !q.flat) });
+        this._live(null); parts.push(...R.parts); steps.push(R.step);
       } else {
         // up the slope a batten at a time (two to a step on the screen), nailed to the counter-battens
         const k = MM(L === 'battens' && r.cover?.kind === 'shingle' ? 1250 : 700), m = Math.max(1, Math.ceil((t1 - t0) / k)), T = Math.min(1, 4.5 / (m * 0.3)), xm = (x0 + x1) / 2;

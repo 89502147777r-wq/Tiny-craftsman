@@ -1,6 +1,6 @@
 import './ui/netLoad.js';   // (first: it watches every file the game loads from here on)
-import { mendSlots } from './world/slabSide.js';
-import { Pace, shadowDue } from './core/pace.js';
+import { mendSlots, mendCages } from './world/slabSide.js';
+import { Pace, shadowDue, crewPace } from './core/pace.js';
 import { upgrade } from './core/upgrade.js';
 import { Mirrors } from './render/mirrors.js';
 import * as THREE from 'three';
@@ -249,6 +249,8 @@ async function main() {
       || Object.values(app.concreteTools).some((t) => t.busy) || Object.values(app.materialTools).some((t) => t.busy) || app.machineTool.busy() || app.machineTool.driveActive() || app.wallView.liftBusy || app.disasterTool.running || (rain && app.sky?.busy)
       || Math.abs(r.dist - g.dist) > 1e-4 || r.target.distanceToSquared(g.target) > 1e-9 || Math.abs(r.yaw - g.yaw) > 1e-4 || Math.abs(r.pitch - g.pitch) > 1e-4 || Math.abs(r.focus - r.focusGoal) > 1e-3;
   };
+  const glide = () => { const r = app.rig, g = r.goal; return app.settings.orbit || Math.abs(r.dist - g.dist) > 1e-4 || r.target.distanceToSquared(g.target) > 1e-9 || Math.abs(r.yaw - g.yaw) > 1e-4 || Math.abs(r.pitch - g.pitch) > 1e-4; };
+  let owed = 0;   // (the time not yet reckoned: a crew's frames left out)
   app.moving = moving;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -256,7 +258,7 @@ async function main() {
     if (app.film) { if (!app.filmOffline) app.filmStep(dt, now / 1000); requestAnimationFrame(frame); return; }
     const recent = now - app.lastInput < 1500, mv = moving(), still = !recent && !moving(false);
     // (only the rain moves: half the display's rate — 30 a second, as the sky promises)
-    const due = pace.due(now, recent || mv ? (still ? 2 : 1) : 0);
+    const slow = crewPace({ crew: !!app.crews?.rec && !app.disasterTool.running, recent, glide: glide() }) === 2, due = pace.due(now, recent || mv ? (still || slow ? 2 : 1) : 0);
     // (the hand-held sway runs only while drawn smoothly; the shadows are drawn again only when
     // something but the rain moves — else twice a second, for the sun)
     app.rig.live = recent || mv;
@@ -279,7 +281,7 @@ async function main() {
         }
       }
     }
-    step(dt, now / 1000, due);
+    owed = Math.min(0.1, owed + dt); if (due || !slow || !mv) { step(owed, now / 1000, due); owed = 0; }
     requestAnimationFrame(frame);
   }
   // the shaders of what is hidden yet (the pump and its hose, the stream of concrete, the hand
@@ -768,7 +770,7 @@ function applyProject(p) {
     const items = (p.objects?.items || []).filter(keep);
     app.objects.load({ nextId: p.objects?.nextId || 1, items });
   } else app.objects.load(p.objects);
-  mendSlots(app);   // (the slot by the slabs cast before 438 — world/slabSide.js)
+  mendCages(app); mendSlots(app);   // (a cage out of its slab, before 444; and (the slot by the slabs cast before 438 — world/slabSide.js)
   app._mendLumps = true;   // (lumps cut out of a slab in its boards by an older build — back into the slab on the next scan: world/lumps.js)
   // the cages of floor slabs are laid out again by the current rules (BUILD 79: round an
   // opening, not across it; nothing sticking out of the edge)
