@@ -52,14 +52,23 @@ export const footOf = (p) => p.a * p.b - (p.notch ? p.notch.w * p.notch.d : 0), 
 export const wallVolume = (p) => { let v = 0; for (const q of courses(p)) v += (q.b - q.a) / 1000 * 0.25 * 0.3; return v; };
 // what has to stand for the checks (levelChecks.js)
 export const needOf = (p) => { const f = footOf(p); return { area: [f * 0.9, f * 1.12], high: 2.4 * (p.storeys || 1), masonry: wallVolume(p) * 0.92, windows: p.ops.filter((o) => o.key && !o.key.startsWith('door')).length - ((p.storeys || 1) > 1 ? 1 : 0), slabs: floorsOf(p).length - 1, stairs: (p.storeys || 1) - 1 }; };
+// strips and the floor between them (441, crewStrip.js): the trench 700 deep, 100 of gravel, 800 of concrete with its cage, the boards; the floor — 200 dug, sand, gravel,
+// the film, 100 of insulation, the mesh, 100 of concrete
+function stripCost(p) {
+  const w = 0.4, inner = (p.inner || []).reduce((s, v) => s + (v.x != null ? p.b : p.a) - 0.7, 0), l = 2 * (p.a + p.b + 0.2 - 2 * w) + inner, F = (p.a + 0.1) * (p.b + 0.1) - l * w, mesh = (2 / 0.15 + 1) * PRICE.rebar;
+  const earth = l * w * (0.7 * PRICE.haul + 0.1 * PRICE.gravel) + F * (0.2 * PRICE.haul + 0.1 * PRICE.sand + 0.1 * PRICE.gravel);
+  return { earth, all: earth + l * (w * 0.8 * PRICE.concrete + 0.45 * PRICE.board + STEEL_M) + F * (PRICE.floor.film + 2 * PRICE.floor.xps50 + mesh + 0.1 * PRICE.concrete) };
+}
+const STEEL_M = 6;   // (the cage of a metre of strip)
 // the materials at the game's prices (USD; against houses built whole by the test: ± 10 %)
 export function materials(p) {
   if (p._mat) return p._mat; const f = footOf(p), A = (p.a + 0.1) * (p.b + 0.1), per = 2 * (p.a + p.b), F = floorsOf(p), n = F.length, R = PRICE.roof, blocks = courses(p).length;
-  const slab = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel + 0.25 * PRICE.concrete + 22) + per * 0.5 * PRICE.board;
+  let slab = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel + 0.25 * PRICE.concrete + 22) + per * 0.5 * PRICE.board;
+  const st = p.base === 'strip' ? stripCost(p) : null;
   const walls = Math.ceil(blocks / PALLETS.block.n) * PALLETS.block.usd + per * 0.35 * PRICE.dpc + p.ops.reduce((s, o) => s + (o.w + 500) / 1000 * PRICE.lintel, 0), over = (n - 1) * f * (PRICE.deck + 0.2 * PRICE.concrete + 21) + ((p.storeys || 1) - 1) * PRICE.stair;
   let roof; if (p.roof.style === 'flat') roof = (p.a - 0.6) * (p.b - 0.6) * (PRICE.flat.vap + PRICE.flat.xps + PRICE.flat.wedge + PRICE.flat.memS); else { const g = (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0) + (p.notch ? 5 : 0); roof = per * 24 + g * (R.joists + R.frame + R.memb + R.battens + 15) + R.ridge + R.trim + R.plate * Math.sqrt(g) * 4; }
   const wins = p.ops.reduce((s, o) => s + (!o.key ? 0 : o.key.startsWith('door') ? PRICE.door : o.key.startsWith('gar') ? PRICE.garage : o.w * o.h / 1e6 * (o.key === 'floor' ? PRICE.windowBig : PRICE.window)), 0);
-  const pit = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel); p._parts = { earth: pit, found: slab - pit, walls: walls + over, roof, open: wins };
+  const pit = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel); if (st) slab = st.all; p._parts = { earth: st?.earth ?? pit, found: st ? st.all - st.earth : slab - pit, walls: walls + over, roof, open: wins };
   return (p._mat = Math.round((slab + walls + over + roof + wins) / 50) * 50);
 }
 

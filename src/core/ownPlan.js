@@ -1,12 +1,14 @@
 import { MODEL_SCALE, TRAY } from '../config.js';
 import { occupied } from '../world/yard.js';
 import { courses } from './clientHouse.js';
+import { contains } from '../world/outlines.js';
+import { squareStrip } from '../world/groundFloor.js';
 
 // A project of the player's own (437, the owner: «Давай делай и бригады» — the crews on a house of one's own): what he wants — a house or a garage, its size,
 // its storeys, its roof, its windows — made into the same drawing the ready projects are (projects.js: T), so every crew can build by it. Kept in the
 // record itself: { type: 'project', key: 'own', own: { kind, a, b, n, roof, glass }, x, z }; there may be several, one building each.
 const HX = TRAY.innerX / 2 * MODEL_SCALE, HZ = TRAY.innerZ / 2 * MODEL_SCALE;   // (half the plot, m)
-const M = 1 / MODEL_SCALE, r5 = (v) => +(Math.round(v / 0.05) * 0.05).toFixed(2);
+const M = 1 / MODEL_SCALE, MM = M / 1000, r5 = (v) => +(Math.round(v / 0.05) * 0.05).toFixed(2);
 // (a stair and its landing need 7 × 6,5 m inside; the slabs span no more than 6 m)
 export function limitsOf(q) {
   if (q.kind === 'garage') return { a: [3.5, 7.5], b: [5.5, 7], n: 1 };
@@ -15,7 +17,7 @@ export function limitsOf(q) {
 export const DEF = { kind: 'house', a: 9, b: 7, n: 1, roof: 'gable', glass: false };
 export function tidy(q) {
   const o = { ...DEF, ...q }; if (o.kind === 'garage') { o.n = 1; o.glass = false; } o.n = Math.max(1, Math.min(3, Math.round(o.n))); const l = limitsOf(o), fit = (v, [lo, hi]) => Math.max(lo, Math.min(hi, Math.floor(v * 10 + 0.01) / 10));
-  return { kind: o.kind, a: fit(o.a, l.a), b: fit(o.b, l.b), n: o.n, roof: o.roof, glass: !!o.glass };
+  return { kind: o.kind, a: fit(o.a, l.a), b: fit(o.b, l.b), n: o.n, roof: o.roof, glass: !!o.glass, ...(o.base === 'strip' ? { base: 'strip' } : {}) };   // (base: what it stands on — a slab unless told, 441)
 }
 // (where the gates stand: in the middle of their bays, or as little beside it as leaves no sliver of a block at a lintel's end — none under 150 mm)
 function gatesAt(a, b) {
@@ -44,9 +46,19 @@ export function ownPlan(q0) {
     floors = Array.from({ length: n }, (_, i) => ({ courses: 11, inner, ops: [...row('n', false, i === 0), ...row('s', q.glass && i === 0, false), ...ends('w'), ...ends('e'), ...pass] }));
   }
   const ops = floors.flatMap((f) => f.ops), many = n > 1 || flat;
-  const p = { key, own: q, name: kind === 'garage' ? ['Свой гараж', 'Your own garage'] : ['Свой проект', 'Your own project'], a, b, k: 1, courses: floors[0].courses, ops, ...(many ? { inner, floors: [...floors, ...(flat ? [{ courses: 2, ops: [], inner: [], parapet: true }] : [])] } : {}), ...(well ? { well } : {}), storeys: n, belt: !flat, roof: { style: roof, pitch: roof === 'gable' ? 30 : roof === 'hip' ? 25 : roof === 'mono' ? 12 : undefined }, villa: n === 2 && a * b >= 90, rooms: ['', ''], gate: kind === 'garage' };
+  const p = { key, own: q, name: kind === 'garage' ? ['Свой гараж', 'Your own garage'] : ['Свой проект', 'Your own project'], a, b, k: 1, courses: floors[0].courses, ops, ...(many ? { inner, floors: [...floors, ...(flat ? [{ courses: 2, ops: [], inner: [], parapet: true }] : [])] } : {}), ...(well ? { well } : {}), storeys: n, belt: !flat, roof: { style: roof, pitch: roof === 'gable' ? 30 : roof === 'hip' ? 25 : roof === 'mono' ? 12 : undefined }, villa: n === 2 && a * b >= 90, rooms: ['', ''], gate: kind === 'garage', ...(q.base ? { base: q.base } : {}) };
   memo.set(key, p); return p;
 }
+// the strips it stands on (441): round under the outer walls, 400 mm wide, 50 mm out past them as a slab's edge is; across under each bearing wall inside.
+// 700 mm deep: 100 of gravel, 600 of concrete in the ground, 200 over it
+export const STRIP = { w: 400, deep: 700 };
+export function stripOutline(p, cx, cz) {
+  const A = (p.a / 2 + 0.05 - STRIP.w / 2000) * M, B = (p.b / 2 + 0.05 - STRIP.w / 2000) * M, more = (p.inner || []).map((v) => { const end = (e, w, side) => (Math.abs(Math.abs(e) - (side / 2 - 0.3)) < 0.35 ? Math.sign(e) * w : e * M); return v.x != null ? [[cx + v.x * M, cz + end(v.from, B, p.b)], [cx + v.x * M, cz + end(v.to, B, p.b)]] : [[cx + end(v.from, A, p.a), cz + v.z * M], [cx + end(v.to, A, p.a), cz + v.z * M]]; });
+  return { type: 'outline', kind: 'trench', pts: [[cx - A, cz - B], [cx + A, cz - B], [cx + A, cz + B], [cx - A, cz + B], [cx - A, cz - B]], width: STRIP.w * MM, depth: +(STRIP.deep / MODEL_SCALE).toFixed(1), ...(more.length ? { more } : {}) };
+}
+// are its bearing walls inside over strips of this one?
+export const bears = (o, p, cx, cz) => stripOutline(p, cx, cz).more?.every((L) => [0.2, 0.5, 0.8].every((u) => contains(o, L[0][0] + (L[1][0] - L[0][0]) * u, L[0][1] + (L[1][1] - L[0][1]) * u))) ?? true;
+
 // the player's own projects on the plot, as projectOf gives a ready one
 export const plansOf = (app) => app.objects.all('project').filter((r) => r.key === 'own' && r.own).map((r) => ({ ...ownPlan(r.own), cx: r.x * MODEL_SCALE, cz: r.z * MODEL_SCALE, id: r.id }));
 
@@ -55,6 +67,9 @@ const side = (o) => (o.kind === 'rect' ? [o.x0, o.z0, o.x1, o.z1] : (() => { con
 const work = (app, [x0, z0, x1, z1]) => app.objects.all('unit').some((u) => u.p && u.p[0] > x0 * M && u.p[0] < x1 * M && u.p[2] > z0 * M && u.p[2] < z1 * M);
 // an outline marked and still without walls (the player's: the crew builds on it), its size to 0,3 m
 export const bareRects = (app) => { const P = plansOf(app); return app.objects.all('outline').filter((o) => o.kind === 'rect' && !o.pool && !work(app, side(o)) && !P.some((p) => p.cx * M > o.x0 && p.cx * M < o.x1 && p.cz * M > o.z0 && p.cz * M < o.z1)); };
+// (and the strips he has marked, closed round — 441)
+export const bareStrips = (app) => { const P = plansOf(app); return app.objects.all('outline').filter((o) => o.kind === 'trench' && squareStrip(o) && !work(app, side(o)) && !P.some((p) => { const [x0, z0, x1, z1] = side(o); return p.cx > x0 && p.cx < x1 && p.cz > z0 && p.cz < z1; })); };
+export const sizeOut = (o) => { const [x0, z0, x1, z1] = side(o); return { a: x1 - x0, b: z1 - z0, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2 }; };
 // → { x, z (model), outline } or { why: 'space' }. The gaps to what stands there: beside it the truck and the excavator's swing (3,6 m), else 1,5 m
 // the way out of a garage: before each gate, 250 mm wider than it each way, to the street — nothing is put there, neither before a garage nor by one after
 // ([x0, z0, x1, z1], m: the realist, 437 — on an empty plot the garage stood behind the house, its gate 1.5 m from the house's wall)
@@ -65,7 +80,7 @@ export function gateLanes(app, skip = null) {
   return L;
 }
 export function siteForOwn(app, p, skip = null) {
-  const fit = bareRects(app).find((o) => Math.abs((o.x1 - o.x0) - (p.a + 0.1) * M) < 0.3 * M && Math.abs((o.z1 - o.z0) - (p.b + 0.1) * M) < 0.3 * M); if (fit) return { x: (fit.x0 + fit.x1) / 2, z: (fit.z0 + fit.z1) / 2, outline: fit };
+  const fit = [...bareRects(app), ...bareStrips(app)].map((o) => [o, sizeOut(o)]).find(([, q]) => Math.abs(q.a - p.a - 0.1) < 0.3 && Math.abs(q.b - p.b - 0.1) < 0.3); if (fit) return { x: fit[1].cx * M, z: fit[1].cz * M, outline: fit[0] };
   const O = app.objects, box = O.all('outline').filter((o) => o.id !== skip && (o.kind === 'rect' || o.pts?.length)).map(side), dots = occupied(app).filter((q) => !q.what.startsWith('machine')).map((q) => [q.x / M, q.z / M, q.r / M]);
   for (const u of O.all('unit')) if (u.p && u.s && u.kind !== 'prop') { const x = u.p[0] / M, z = u.p[2] / M; if (!box.some((b) => x > b[0] - 0.4 && x < b[2] + 0.4 && z > b[1] - 0.4 && z < b[3] + 0.4)) box.push([x - 0.5, z - 0.5, x + 0.5, z + 0.5]); }
   for (const s of O.all('stock')) if (!s.lift) dots.push([s.x / M, s.z / M, 0.9]); for (const s of O.all('plant')) if (s.x != null) dots.push([s.x / M, s.z / M, 0.8]);

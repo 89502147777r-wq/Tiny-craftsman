@@ -126,8 +126,8 @@ export function dowelGeo(h) {
 }
 
 // XPS (380): light green, a waffle embossed every 20 mm (1 mm, matt), a neutral print; a 1200 × 600 tile
-export function xpsTex() {
-  if (TEX.xps) return TEX.xps;
+export function xpsTex(thick = 100) {
+  const key = thick === 100 ? 'xps' : 'xps' + thick; if (TEX[key]) return TEX[key];
   const n = 1024, m = 512, c = canvas(n, m), g = c.getContext('2d'), hc = canvas(n, m), h = hc.getContext('2d'), st = n / 60;   // (60 cells of 20 mm)
   g.fillStyle = '#a5cd96'; g.fillRect(0, 0, n, m); h.fillStyle = '#808080'; h.fillRect(0, 0, n, m);
   for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '120,160,110' : '200,230,190'},${0.05 + rnd() * 0.06})`; g.fillRect(rnd() * n, rnd() * m, 2 + rnd() * 6, 2 + rnd() * 6); }
@@ -135,9 +135,9 @@ export function xpsTex() {
   h.fillStyle = '#6c6c6c'; g.fillStyle = 'rgba(110,150,100,0.10)';
   for (let x = 0; x < n; x += st) { h.fillRect(x, 0, 2, m); g.fillRect(x, 0, 1.5, m); }
   for (let y = 0; y < m; y += st) { h.fillRect(0, y, n, 2); g.fillRect(0, y, n, 1.5); }
-  g.fillStyle = 'rgba(40,50,45,0.55)'; g.font = '22px sans-serif'; g.fillText('XPS 1200×600×100', 40, 110); g.fillText('XPS 1200×600×100', 560, 380);
+  g.fillStyle = 'rgba(40,50,45,0.55)'; g.font = '22px sans-serif'; g.fillText(`XPS 1200×600×${thick}`, 40, 110); g.fillText(`XPS 1200×600×${thick}`, 560, 380);
   g.fillStyle = 'rgba(90,120,80,0.35)'; for (const [x, y, w, hh] of [[0, 0, n, 3], [0, m - 3, n, 3], [0, 0, 3, m], [n - 3, 0, 3, m]]) g.fillRect(x, y, w, hh);
-  return (TEX.xps = { map: asTex(c), normalMap: normalOf(hc, 1.2), roughness: 0.85 });
+  return (TEX[key] = { map: asTex(c), normalMap: normalOf(hc, 1.2), roughness: 0.85 });
 }
 export const isXps = (F, s) => F.xps != null && s[3] <= F.xps + MM(1);
 // the glue on a board's back (its rects on the face, [a0, y0, a1, y1]): EPS — a strip 40 in from its edge and three dabs in the middle;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PumpHose } from './pumpHose.js';
 import { makePlateCompactor, shakePlateCompactor } from './plateCompactor.js';
+import { makeTampingRammer, jumpRammer } from './tampingRammer.js';
 import { MODEL_SCALE } from '../config.js';
 import { loadModel } from './machines/models.js';
 
@@ -233,8 +234,9 @@ export class ConcreteGear {
     // plate compactor: a detailed model in real sizes (plateCompactor.js)
     this.plate = makePlateCompactor();
     this.plateOn = false;
+    this.rammer = makeTampingRammer();   // (a trench is too narrow for the plate: tampingRammer.js)
     this._t = 0;
-    for (const o of [this.pump.group, this.rule, this.vib, this.cable, this.trowel, this.brush, this.plate, this.mallet, this.pail, this.ktrowel, this.bar, this.level]) {
+    for (const o of [this.pump.group, this.rule, this.vib, this.cable, this.trowel, this.brush, this.plate, this.rammer, this.mallet, this.pail, this.ktrowel, this.bar, this.level]) {
       o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
       o.visible = false;
       this.root.add(o);
@@ -304,7 +306,7 @@ export class ConcreteGear {
     this.vib.visible = this.cable.visible = w === 'vibro';
     this.trowel.visible = w === 'trowel';
     this.brush.visible = w === 'brush';
-    this.plate.visible = w === 'plate';
+    this.plate.visible = w === 'plate'; this.rammer.visible = w === 'rammer'; if (w === 'rammer') { this.rammer.position.copy(this.pos); this.rammer.rotation.set(0, this.yaw, 0); this._t += dt; jumpRammer(this.rammer, this.plateOn, this._t); }
     this.bar.visible = w === 'breaker';
     this.mallet.visible = w === 'mallet';
     this.pail.visible = w === 'pail';
@@ -315,7 +317,8 @@ export class ConcreteGear {
         // hung 0,3 m over the beam and its stream hid behind the boards — the owner: «no concrete seen flowing from the hose»)
       this.pump.aim(this.goal.clone().add(new THREE.Vector3(0, (0.85 + 0.15 * 1.35) / MODEL_SCALE, 0)), camPos, this._snapHose);
       this._snapHose = false;
-      this.pump.update(dt);
+      for (let k = 0; k < Math.max(1, Math.round(this.rate || 1)); k++) this.pump.update(dt);   // (rate: work watched at three times its pace — the hand on the hose as fast, or it falls behind its own concrete, 442)
+      { const q = this.pump, p0 = q._sp0; if (q.stream.visible && p0) q.stream.position.copy(q.spout()).sub(p0); }   // (the stream was made before the hose moved: kept at its spout, not a step behind)
     } else if (w === 'screed') {
       this.rule.position.copy(this.pos);
       this.rule.rotation.set(0, this.yaw, 0);
