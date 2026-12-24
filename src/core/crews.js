@@ -19,7 +19,10 @@ import { uStrength } from '../tools/lintels.js';
 import { roofArea, parapetLines, ROOF } from '../world/roof.js';
 import { PALLETS } from './budget.js';
 import { projectOf, footOf, facadeOf } from './projects.js';
-import { plansOf, bareRects, digRoom } from './ownPlan.js';
+import { plansOf, bareRects, bareStrips, digRoom } from './ownPlan.js';
+import { stripStep, stripSoil, stripLeft, STRIP_K } from './crewStrip.js';
+import { squareStrip } from '../world/groundFloor.js';
+import { bbox } from '../world/outlines.js';
 import { doorFits } from '../world/doors.js';
 import { siteOf, endsOf } from './jobs.js';
 import { GATE } from '../world/street.js';
@@ -51,7 +54,7 @@ const winFor = (o, q, B) => {
 const RISK = 1 / 3;   // (a cheap crew: how often it makes a mistake — the owner, 434; a half before)
 // (the owner, 2026-12-22: a good crew costs 50–70 % more than a cheap one)
 // how much of each crew's work there is in a project: m² of slab, m³ of masonry (a floor over: its deck, bars, concrete — as 0,34 m³ a m²), m² of roof, windows
-export const sizeOf = (kind, p) => ({ concrete: p.a * p.b, mason: courses(p).reduce((s, q) => s + (q.b - q.a) / 1000 * 0.075, 0) + footOf(p) * (floorsOf(p).length - 1) * 0.34, roof: p.roof.style === 'flat' ? footOf(p) * 0.8 : (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0), window: p.ops.filter((o) => o.key).length }[kind]);
+export const sizeOf = (kind, p) => ({ concrete: p.a * p.b * (p.base === 'strip' ? STRIP_K : 1), mason: courses(p).reduce((s, q) => s + (q.b - q.a) / 1000 * 0.075, 0) + footOf(p) * (floorsOf(p).length - 1) * 0.34, roof: p.roof.style === 'flat' ? footOf(p) * 0.8 : (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0), window: p.ops.filter((o) => o.key).length }[kind]);
 // (by the stage of the house: the concrete crew's — a third for the pit)
 export const wageOf = (p, tier = 1) => { const w = (k) => CREWS[k].rate[tier] * sizeOf(k, p); return { earth: w('concrete') / 3, found: w('concrete') * 2 / 3, walls: w('mason'), roof: w('roof'), open: w('window') }; };
 export const wagesOf = (p, tier = 1) => ['concrete', 'mason', 'roof', 'window'].reduce((s, k) => s + CREWS[k].rate[tier] * sizeOf(k, p), 0);
@@ -90,7 +93,8 @@ export class Crews {
   // what stands there by the player's own hands and a crew of this kind could go on with, as a drawing (kept in the crew's record when hired)
   byHand(kind, P) {
     const app = this.app, O = app.objects, l = app.levels, out = []; if (!l?.def || l.def.job) return out; const mine = (x, z) => P.some((p) => Math.abs(x * S - p.cx) < p.a / 2 + 0.3 && Math.abs(z * S - p.cz) < p.b / 2 + 0.3), r2 = (v) => +v.toFixed(3);
-    if (kind === 'concrete') { for (const o of bareRects(app)) { const x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2, a = (o.x1 - o.x0) * S, b = (o.z1 - o.z0) * S; if (a > 1.5 && b > 1.5 && !mine(x, z)) out.push({ hand: true, key: 'o' + o.id, cx: r2(x * S), cz: r2(z * S), a: r2(a), b: r2(b), ops: [], roof: {} }); } return out; }
+    if (kind === 'concrete') { for (const o of bareRects(app)) { const x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2, a = (o.x1 - o.x0) * S, b = (o.z1 - o.z0) * S; if (a > 1.5 && b > 1.5 && !mine(x, z)) out.push({ hand: true, key: 'o' + o.id, cx: r2(x * S), cz: r2(z * S), a: r2(a), b: r2(b), ops: [], roof: {} }); }
+      for (const o of bareStrips(app)) { const b = bbox(o), x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2; if (!mine(x, z)) out.push({ hand: true, key: 'o' + o.id, base: 'strip', cx: r2(x * S), cz: r2(z * S), a: r2((b.x1 - b.x0) * S), b: r2((b.z1 - b.z0) * S), ops: [], roof: {} }); } return out; }
     for (const q of l.st?.own?.items || []) {
       if (!q.floors?.length || mine(q.x, q.z)) continue; const B = buildingAt(app, new V(q.x, 0, q.z)); if (!B || B.length < 8 || !B.some((b) => Math.abs(b.x - q.x) * S < q.size[0] / 2 + 0.3 && Math.abs(b.z - q.z) * S < q.size[1] / 2 + 0.3)) continue;
       const p = { hand: true, key: 'h' + q.id, cx: r2(q.x * S), cz: r2(q.z * S), a: q.size[0], b: q.size[1], storeys: q.storeys, ops: [], roof: { style: 'gable' } };
@@ -102,7 +106,8 @@ export class Crews {
     }
     return out;
   }
-  outline(p) { const O = this.app.objects.all('outline').filter((o) => o.kind === 'rect'); return O.find((o) => p.cx * M > o.x0 && p.cx * M < o.x1 && p.cz * M > o.z0 && p.cz * M < o.z1) || null; }
+  // (a pit; or the trench of a strip foundation, closed round, its sides square: crewStrip.js)
+  outline(p) { const x = p.cx * M, z = p.cz * M, all = this.app.objects.all('outline'), O = all.filter((o) => o.kind === 'rect'); return (p.base === 'strip' ? all.find((o) => squareStrip(o) && ((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)(bbox(o))) : null) || O.find((o) => p.cx * M > o.x0 && p.cx * M < o.x1 && p.cz * M > o.z0 && p.cz * M < o.z1) || null; }
 
   // (on a client's job the pay to come is counted in: the crew and the materials may go on it)
   get credit() { return this.app.levels?.def?.job ? this.app.levels.def.pay : 0; }
@@ -125,13 +130,13 @@ export class Crews {
     return this._work(kind, p);
   }
   // (nothing to work by: what the player is told — a crew digs a rectangle; walls only by a project)
-  lacks(kind) { return kind === 'concrete' && this.app.objects.all('outline').some((o) => !o.pool && o.kind !== 'rect') ? 'rect' : (kind === 'roof' || kind === 'window') && this.app.objects.all('unit').length > 10 ? 'walls' : 'project'; }
+  lacks(kind) { return kind === 'concrete' && this.app.objects.all('outline').some((o) => !o.pool && o.kind !== 'rect' && !squareStrip(o)) ? 'rect' : (kind === 'roof' || kind === 'window') && this.app.objects.all('unit').length > 10 ? 'walls' : 'project'; }
   // the walls of a building of its own up to the last block, its slabs and its ring beam
   up(p) { if (p.hand) return !p.why && (p.belt === false || !!this.roofRec(p) || !!this.belt(p, p)?.stripped); if (!p.own) return !!this.app.levels.st?.walls?.ok; const w = this._work('mason', p); return !w.why && w.left < 0.001; }
   _work(kind, p) {
     const app = this.app, d = app.levels.def;
     if (p.hand && p.why) return { left: 1, size: 1, unit: ['м²', 'm²'], why: p.why };
-    if (kind === 'concrete') { if (d.job) return null; const G = this.soil(p); return { left: G.conc > 0.93 && !this.forms(p).length ? (p.gate && p.ops.some((g) => /^gar/.test(g.key || '') && !this.rampAt(p, this.outline(p), g).done) ? 0.03 : 0) : 1 - 0.35 * G.dug - 0.25 * G.bed - 0.35 * G.conc, size: p.a * p.b, unit: ['м²', 'm²'] }; }
+    if (kind === 'concrete') { if (d.job) return null; const so = this.outline(p), ramp = () => p.gate && p.ops.some((g) => /^gar/.test(g.key || '') && !this.rampAt(p, bbox(so), g).done); if (so?.kind === 'trench') { const k = stripLeft(app, so, this.forms(p)); return { left: k > 0.001 ? k : ramp() ? 0.03 : 0, size: sizeOf('concrete', p), unit: ['м²', 'm²'] }; } const G = this.soil(p); return { left: G.conc > 0.93 && !this.forms(p).length ? (ramp() ? 0.03 : 0) : 1 - 0.35 * G.dug - 0.25 * G.bed - 0.35 * G.conc, size: p.a * p.b, unit: ['м²', 'm²'] }; }
     if (kind === 'mason') {
       if (d.job) return { left: this.belt(p)?.stripped ? 0 : 1, size: 2 * (p.a + p.b) * 0.16, unit: ['м³', 'm³'] };
       if (p.hand) { const b = this.belt(p, p); return { left: b?.stripped ? 0 : b?.fill >= 0.95 ? 0.2 : 1, size: 2 * (p.a + p.b) * 0.16, unit: ['м³', 'm³'], hand: true }; }
@@ -201,7 +206,7 @@ export class Crews {
 
   // ---- the foundation -----------------------------------------------------------------------------------------
   soil(p) {
-    const t = this.app.terrain, o = this.outline(p), out = { n: 0, dug: 0, bed: 0, sand: 0, comp: 0, conc: 0 }; if (!o) return out; const K = t.lH.length / t.nat.length;
+    const t = this.app.terrain, o = this.outline(p), out = { n: 0, dug: 0, bed: 0, sand: 0, comp: 0, conc: 0 }; if (!o) return out; if (o.kind === 'trench') return stripSoil(this.app, o); const K = t.lH.length / t.nat.length;
     for (let z = o.z0 + 0.15 * M; z < o.z1 - 0.1 * M; z += 0.2 * M) for (let x = o.x0 + 0.15 * M; x < o.x1 - 0.1 * M; x += 0.2 * M) {
       const i = t.index(x, z); out.n++; if (t.orig[i] - t.nat[i] > 300 * MM) out.dug++; let s = 0, g = 0; for (let k = 0; k < t.lN[i]; k++) { const m = t.lM[i * K + k], h = t.lH[i * K + k]; if (m === M_SAND) s += h; if (m === M_G5 || m === M_G20) g += h; }
       if (s > 110 * MM) out.sand++; if (s + g > 210 * MM) out.bed++; if (t.comp[i] > 0.8) out.comp++; if (t.conc[i] > 180 * MM) out.conc++;
@@ -211,7 +216,8 @@ export class Crews {
   forms(p) { const o = this.outline(p); return o ? this.app.objects.all('form').filter((f) => f.outlineId === o.id) : []; }
   _concrete(r) {
     const app = this.app, d = app.levels.def; if (d.job === 'blind') return this._blindArea(r, d);
-    const p = this.spec(), o = p && this.outline(p); if (!o) return null; const G = this.soil(p), F = this.forms(p), cage = app.objects.all('cage').some((c) => c.outlineId === o.id);
+    const p = this.spec(), o = p && this.outline(p); if (!o) return null; const way = () => { if (p.gate) for (const g of p.ops) if (/^gar/.test(g.key || '') && !this.rampAt(p, bbox(o), g).done) return [L('Пандус из щебня к воротам', 'A gravel ramp up to the gate'), () => this.ramp(p, { ...bbox(o), id: o.id }, g)]; return null; };
+    if (o.kind === 'trench') return stripStep(this, r, o) || way(); const G = this.soil(p), F = this.forms(p), cage = app.objects.all('cage').some((c) => c.outlineId === o.id);
     if (G.conc < 0.93) {
       if (G.dug < 0.97 && G.bed < 0.5) {
         // (the excavator and the truck come first; no machine could be read — by hand)
@@ -225,8 +231,7 @@ export class Crews {
       return this.rain('pour') || [L('Льют бетон', 'Pouring the concrete'), () => this.pour(o)];
     }
     if (F.length) return [L('Снимают опалубку', 'Taking the boards off'), () => { if (app.formTool.softFor(F) > 0) this.days(); app.formTool.strip(new V((o.x0 + o.x1) / 2, 0, (o.z0 + o.z1) / 2), {}); }];
-    if (p.gate) for (const g of p.ops) if (/^gar/.test(g.key || '') && !this.rampAt(p, o, g).done) return [L('Пандус из щебня к воротам', 'A gravel ramp up to the gate'), () => this.ramp(p, o, g)];
-    return null;
+    return way();
   }
   // a garage's way in: gravel from the ground up to the slab before its gate, 9 %, rammed (a car takes no step of 15 cm); laid to the concrete itself — the
   // cell by it left empty was a groove 100 mm wide; its foot let into the ground, for gravel is nowhere thinner than 40 mm (the realist, 437)
@@ -266,11 +271,12 @@ export class Crews {
   // (d days gone by between two jobs: a concrete, a coat, a glue left to set — the realist 431)
   wait(d, say) { const app = this.app; app.clock += 220 / 3 * d; app.terrain.clock = app.clock; app.sky?.pass(220 / 3 * d); app.ui.toast(say); }
   // the slab: the hose going to and fro ahead of a sloping front, the concrete level behind it (12 m³ in 14 s)
-  pour(o) {
-    const app = this.app, t = app.terrain, G = app.concreteGear, long = o.x1 - o.x0 >= o.z1 - o.z0, A0 = long ? o.x0 : o.z0, A1 = long ? o.x1 : o.z1, C0 = long ? o.z0 : o.x0, C1 = long ? o.z1 : o.x1, T = 250 * MM, slope = 1.3 * M, len = A1 - A0 + slope, cells = [];
+  // (T: how thick, mm; top: the level it is cast to — a floor between strips, to theirs; done: told of in the same entry)
+  pour(o, { thick = 250, top: lvl = null, done = null } = {}) {
+    const app = this.app, t = app.terrain, G = app.concreteGear, long = o.x1 - o.x0 >= o.z1 - o.z0, A0 = long ? o.x0 : o.z0, A1 = long ? o.x1 : o.z1, C0 = long ? o.z0 : o.x0, C1 = long ? o.z1 : o.x1, T = thick * MM, slope = 1.3 * M, len = A1 - A0 + slope, cells = [];
     const ix0 = Math.max(0, Math.floor(t.toCellX(o.x0))), ix1 = Math.min(t.rx, Math.ceil(t.toCellX(o.x1))), iz0 = Math.max(0, Math.floor(t.toCellZ(o.z0))), iz1 = Math.min(t.rz, Math.ceil(t.toCellZ(o.z1)));
-    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) { const x = t.toWorldX(ix), z = t.toWorldZ(iz); if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1) cells.push([iz * t.nx + ix, long ? x : z, long ? z : x]); }
-    const base = cells.map(([i]) => t.nat[i] + t.loose[i]).sort((a, b) => a - b)[cells.length >> 1], top = base + T, off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('pump', 0); app.sfx?.engine?.('vibro', 0); };
+    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) { const x = t.toWorldX(ix), z = t.toWorldZ(iz); if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1 && !(lvl != null && t.conc[iz * t.nx + ix] > 1e-6)) cells.push([iz * t.nx + ix, long ? x : z, long ? z : x]); }
+    const base = cells.map(([i]) => t.nat[i] + t.loose[i]).sort((a, b) => a - b)[cells.length >> 1], top = lvl ?? base + T, off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('pump', 0); app.sfx?.engine?.('vibro', 0); };
     app.journal.begin('crew-pour', { id: o.id }, app.clock); let ph = 0, last = 0; const wide = C1 - C0, at = (a, b, y) => new V(long ? a : b, y, long ? b : a), bump = (a, b) => (Math.sin(a * 63 + b * 29) + Math.sin(b * 87 - a * 41)) * 6 * MM;
     const lay = (i, a, b, k, flat) => { const want = Math.max(0, (top - t.nat[i] - t.loose[i]) * (k >= 1 ? 1 : k * (2 - k)) + (k > 0.2 ? bump(a, b) * (1 - flat) : 0)); if (t.conc[i] <= 1e-6) { t.cBase[i] = 0; t.cY[i] = 0; t.cTime[i] = app.clock; } t.conc[i] = want; };
     const T1 = Math.max(9, (A1 - A0) * wide / M / M * 0.27), rows = Math.max(2, Math.ceil(wide / (1.9 * M)));
@@ -286,7 +292,7 @@ export class Crews {
       // (the poker, put in every half a metre; then the rule from end to end: flat to 3 mm)
       [3.4, (u) => { const f = u * 9.999, r2 = Math.floor(f), d = (r2 % 2 ? 1 - (f - r2) : f - r2), a = A0 + (A1 - A0) * (r2 + 0.5) / 10, dip = Math.abs(Math.sin(f * wide / (0.5 * M) * Math.PI)); G.set('vibro', at(a, C0 + wide * (0.06 + 0.88 * d), top - 60 * MM * dip), 0); app.sfx?.engine?.('vibro', 0.35); }],
       [Math.max(2.6, rows * 1.1), (u) => { const f = u * rows * 0.9999, w = Math.floor(f), g = f - w, a = A0 + (A1 - A0) * g; app.sfx?.engine?.('vibro', 0); G.set('screed', at(a, C0 + wide * (w + 0.5) / rows, top), long ? Math.PI / 2 : 0); for (const [i, p, b] of cells) { const l = Math.floor((b - C0) / wide * rows); if (l < w || (l === w && p <= a) || u >= 1) { if (t.cSm[i] < 0.7) { lay(i, p, b, 1, 1); t.cSm[i] = 0.75; } } } t._touch(ix0, iz0, ix1, iz1); app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
-      onAbort: () => { off(); app.journal.cancel(); }, commit: () => { off(); for (const [i, a, b] of cells) { lay(i, a, b, 1, 1); t.cSm[i] = 1; t.cY[i] = 0; } t.cActive = null; app.journal.commit(app.clock); },
+      onAbort: () => { off(); app.journal.cancel(); }, commit: () => { off(); for (const [i, a, b] of cells) { lay(i, a, b, 1, 1); t.cSm[i] = 1; t.cY[i] = 0; } t.cActive = null; done?.(); app.journal.commit(app.clock); },
     });
   }
 

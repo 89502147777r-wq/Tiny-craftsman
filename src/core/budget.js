@@ -3,6 +3,7 @@ import { MODEL_SCALE, M_SAND, M_G5, M_G20, M_BLACK } from '../config.js';
 import { pitBox, DECKS, deckRing } from '../world/pool.js';
 import { lengthOf, PAVERS } from '../world/garden.js';
 import { coverage } from '../world/roof.js';
+import { floorArea } from '../world/groundFloor.js';
 import { areaOf } from '../world/lawn.js';
 import { GATES, kindOf } from '../world/fence.js';
 import { PLANTS, spotsOf } from '../world/plants.js';
@@ -43,6 +44,7 @@ export const PRICE = {
   panel: { stone: 34, clinker: 30, wood: 38, porc: 46, fc: 36, hpl: 62, cas: 42 },
   roof: { joists: 10, frame: 18, memb: 2.5, battens: 5, cover: { metal: 14, seam: 26, shingle: 17 }, ridge: 150, trim: 380, gutter: 460, plate: 12 },
   flat: { vap: 3, xps: 26, wedge: 24, memS: 21, grav: 9, green: 48 },   // m² of each layer of a flat roof
+  floor: { film: 1, xps50: 9 },   // m² of a floor on the ground: the film, a layer of boards 50 mm with its tape
   stair: 1900,       // a ready stair, delivered and fixed
   dpc: 4.5,          // m² of the damp-proof roll
   blindM2: 9,        // m² per layer of the blind area (geotextile, mesh, tiles)
@@ -169,7 +171,7 @@ export class Budget {
     if (!this.on) return;
     const app = this.app, O = app.objects, tx = O.tx;
     if (!tx) return;
-    const items = [];
+    const items = []; this._boardV = 0;
     const add = (usd, what) => { if (usd > 0.5) items.push({ usd, what }); };
     for (const [id, before] of tx) {
       const after = O.get(id);
@@ -223,6 +225,8 @@ export class Budget {
     else if (type === 'facade') this._priceFacade(b || {}, a || {}, add);
     else if (type === 'proof') this._priceRoof(b, a, add);
     else if (type === 'stair' && isNew && a.kind === 'ready') add(P.stair, 'Лестница · 1 шт');
+    // (a floor on the ground between strips, 441: the film, the boards and their tape, layer by layer; the concrete the ground is told there is 100 mm of boards more than the slab — _priceGround)
+    else if (type === 'floor') { const A = floorArea((a || b).rects), x = (a?.xps || 0) - (b?.xps || 0); if (a?.film && !b?.film) add(P.floor.film * A, `Плёнка ${A.toFixed(0)} м²`); if (x > 0) add(P.floor.xps50 * x * A, `Утеплитель XPS 50 мм · ${(A * x).toFixed(0)} м²`); if ((a?.cast || 0) > (b?.cast || 0)) this._boardV = floorArea(a.rects.slice(b?.cast || 0, a.cast)) * 0.1; }
     else if (type === 'dpc' && isNew) add(P.dpc * len([...a.a, 0], [...a.b, 0]) * (a.w || 400) / 1000, 'Гидроизоляция: рулон');
     else if (type === 'roof') {
       // (each layer by the area newly covered)
@@ -341,7 +345,7 @@ export class Budget {
         for (let k = 0; k < L; k++) { const j = i * L + k; if (k < t.lN[i]) mats[t.lM[j]] += t.lH[j]; if (k < s.lN[i]) mats[s.lM[j]] -= s.lH[j]; }
       }
     }
-    const v = (x) => x * ca * M1;
+    const v = (x) => x * ca * M1; if (this._boardV > 0) conc = Math.max(0, conc - this._boardV / (ca * M1));
     if (conc > 0) add(PRICE.concrete * v(conc), `Бетон ${v(conc).toFixed(2)} м³`);
     // (soil gone off the plot — the native ground lower and not lying about loose: hauled away)
     const loose0 = mats[0] || 0, gone = -(soil + loose0);

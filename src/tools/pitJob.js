@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MODEL_SCALE, M_G20, M_SAND } from '../config.js';
+import { MODEL_SCALE, M_G20, M_G5, M_SAND } from '../config.js';
 import { FitJob } from './fitJob.js';
 import { LANG } from '../i18n/i18n.js';
 import { gradeY, contains, bbox, linesOf } from '../world/outlines.js';
@@ -45,19 +45,31 @@ export function digPit(app, o, done = null) {
   new FitJob(app, { steps, parts: [], onAbort: () => app.journal.cancel(), commit: () => {
     app.journal.commit(app.clock);
     const out = Math.max(0, before - t.totalVolume()) * MODEL_SCALE ** 3, w = (x1 - x0) * MODEL_SCALE, h = (z1 - z0) * MODEL_SCALE;
-    if (trench) app.ui?.toast(LANG === 'en' ? `The trench is dug, ${(deep / 1000).toFixed(2)} m deep — ${out.toFixed(1)} m³ of soil carted off` : `Траншея выкопана, глубина ${(deep / 1000).toFixed(2).replace('.', ',')} м — вывезено ${out.toFixed(1).replace('.', ',')} м³ грунта`);
+    if (o.say) app.ui?.toast(o.say(out)); else if (trench) app.ui?.toast(LANG === 'en' ? `The trench is dug, ${(deep / 1000).toFixed(2)} m deep — ${out.toFixed(1)} m³ of soil carted off` : `Траншея выкопана, глубина ${(deep / 1000).toFixed(2).replace('.', ',')} м — вывезено ${out.toFixed(1).replace('.', ',')} м³ грунта`);
     else app.ui?.toast(`Котлован ${w.toFixed(1)} × ${h.toFixed(1)} м, глубина ${(deep / 1000).toFixed(2)} м — вынуто ${out.toFixed(1)} м³ (вывезено самосвалом)`);
     done?.(out);
   } });
   return true;
 }
 
+// A tamping rammer led along a way (points [x, z], model): pushed onto a job's steps. y(x, z) — the top it goes on; each(x, z, u) — what it has passed (null: nothing);
+// v — m/s of the show
+export function ramSteps(app, steps, pts, y, each, { passes = 1, v = 3.2, min = 1.2 } = {}) {
+  const G = app.concreteGear, seg = []; let sum = 0; for (let p = 0; p < passes; p++) { const W = p % 2 ? pts.slice().reverse() : pts; for (let k = 1; k < W.length; k++) { const l = Math.hypot(W[k][0] - W[k - 1][0], W[k][1] - W[k - 1][1]); if (l > 1e-6) { seg.push([sum, l, W[k - 1], W[k]]); sum += l; } } }
+  if (!sum) return; let was = 0;
+  steps.push([Math.max(min, sum / MM(1000) / v), (u) => {
+    const s1 = u * sum, n = Math.max(1, Math.ceil((s1 - was) / MM(80))); let at = null;
+    for (let j = 1; j <= n; j++) { const s = was + (s1 - was) * j / n; let k = seg.findIndex(([a, l]) => s <= a + l + 1e-9); if (k < 0) k = seg.length - 1; const [a, l, p, q] = seg[k], f = Math.min(1, (s - a) / l); at = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, Math.atan2(q[0] - p[0], q[1] - p[1])]; each?.(at[0], at[1], s / sum); }
+    was = s1; app.sfx?.engine?.('compactor', u < 1 ? 0.6 : 0); G.plateOn = u < 1; if (u < 1) G.set('rammer', new THREE.Vector3(at[0], y(at[0], at[1]), at[1]), at[2]); else G.set(null);
+  }]);
+}
+
 // The bed of a dug pit by itself (the pool's way, poolTool._bed, for any marked rectangle): the material tipped in heaps,
 // spread level to `thick` mm, rammed with the plate lane after lane. mat: 'g20' | 'sand'. → true if the job began
-export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0, ram = true } = {}) {   // (from: mm already lying there — a layer over a layer; ram: the plate)
+export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0, ram = true, edge = false } = {}) {   // (from: mm already lying there — a layer over a layer; ram: the plate)
   const t = app.terrain;
   if (!o || o.kind !== 'rect' || app.physJob) return false;
-  const x0 = Math.min(o.x0, o.x1), x1 = Math.max(o.x0, o.x1), z0 = Math.min(o.z0, o.z1), z1 = Math.max(o.z0, o.z1), M = mat === 'sand' ? M_SAND : M_G20;
+  const x0 = Math.min(o.x0, o.x1), x1 = Math.max(o.x0, o.x1), z0 = Math.min(o.z0, o.z1), z1 = Math.max(o.z0, o.z1), M = mat === 'sand' ? M_SAND : mat === 'g5' ? M_G5 : M_G20;
   const inPit = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
   const ix0 = Math.max(0, Math.floor(t.toCellX(x0))), ix1 = Math.min(t.rx, Math.ceil(t.toCellX(x1))), iz0 = Math.max(0, Math.floor(t.toCellZ(z0))), iz1 = Math.min(t.rz, Math.ceil(t.toCellZ(z1)));
   const cells = []; for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) { const x = t.toWorldX(ix), z = t.toWorldZ(iz); if (inPit(x, z) && !(t.conc[iz * t.nx + ix] > 1e-6)) cells.push([iz * t.nx + ix, x, z]); }
@@ -85,6 +97,8 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0
     t._touch(ix0, iz0, ix1, iz1);
     if (Math.random() < 0.2) app.sfx?.play?.('rake', { vol: 0.4 });
   }]);
+  // (edge: by a strip of concrete — a rammer along it first, 150 mm off: the plate is not brought so near; the realist, 441)
+  if (ram && edge) { const e = MM(180), a = x0 + e, b = x1 - e, c = z0 + e, d = z1 - e; if (b > a && d > c) ramSteps(app, steps, [[a, c], [b, c], [b, d], [a, d], [a, c]], () => yTop, null); }
   // (the plate: lane after lane on a serpentine; rammed where it has passed)
   if (ram) { const lanes = Math.max(1, Math.round((C1 - C0) / MM(700))), pts = [], m = MM(250);
     for (let k = 0; k < lanes; k++) { const c = C0 + (C1 - C0) * (k + 0.5) / lanes; if (k % 2) pts.push(W(A1 - m, c), W(A0 + m, c)); else pts.push(W(A0 + m, c), W(A1 - m, c)); }
@@ -102,7 +116,7 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0
   }
   new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); app.concreteGear.set(null); app.sfx?.engine?.('compactor', 0); }, commit: () => {
     app.journal.commit(app.clock);
-    app.ui?.toast(`${mat === 'sand' ? 'Песок' : 'Щебень 20–40'} слоем ${thick - from} мм ${ram ? 'утрамбован виброплитой' : 'насыпан'} — ${(vol * MODEL_SCALE ** 3).toFixed(1)} м³`);
+    if (LANG === 'en') app.ui?.toast(`${mat === 'sand' ? 'Sand' : mat === 'g5' ? 'Gravel 5–20' : 'Gravel 20–40'}, ${thick - from} mm, ${ram ? 'rammed' : 'laid loose'}: ${(vol * MODEL_SCALE ** 3).toFixed(1)} m³`); else app.ui?.toast(`${mat === 'sand' ? 'Песок' : mat === 'g5' ? 'Щебень 5–20' : 'Щебень 20–40'} слоем ${thick - from} мм ${ram ? 'утрамбован виброплитой' : 'насыпан'} — ${(vol * MODEL_SCALE ** 3).toFixed(1)} м³`);
     done?.();
   } });
   return true;

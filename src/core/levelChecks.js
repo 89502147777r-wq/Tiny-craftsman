@@ -25,7 +25,7 @@ function ground(app, o) {
     const i = t.index(x, z); n++;
     if (t.orig[i] - t.nat[i] >= (strip ? 380 : 230) * MM) dug++;
     let h = 0; for (let k = 0; k < t.lN[i]; k++) { const m = t.lM[i * L + k]; if (m === M_SAND || m === M_G5 || m === M_G20) h += t.lH[i * L + k]; }
-    if (h >= 110 * MM) { bed++; comp += t.comp[i]; cn++; }
+    if (h >= (strip ? 70 : 110) * MM) { bed++; comp += t.comp[i]; cn++; }
     if (t.conc[i] >= (strip ? 380 : 180) * MM) conc++; vol += t.conc[i];
   }
   return n ? { o, strip, n, dug: dug / n, bed: bed / n, conc: conc / n, poured: vol / n > 20 * MM, comp: cn ? comp / cn : 0 } : null;
@@ -46,7 +46,8 @@ export function check(app, need, final = false) {
   if (G) {
     const cage = O.all('cage').some((c) => c.outlineId === G.o.id) || O.all('mesh').length > 1;
     q.rebar = cage ? true : G.poured ? false : null;
-    if (!G.strip) q.compact = G.comp >= 0.8 ? true : G.poured ? false : null;
+    // (a strip with a bed of gravel under it too, 441; with none — it stands on the ground itself)
+    if (!G.strip || G.bed >= 0.5) q.compact = G.comp >= 0.8 ? true : G.poured ? false : null;
   }
   // 4 — the walls: closed all round, a storey high
   const units = O.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop'), B = units.filter((u) => !u.lintel).map(boxOf);

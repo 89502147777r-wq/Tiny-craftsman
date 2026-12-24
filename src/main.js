@@ -53,6 +53,7 @@ import { UI } from './ui/ui.js';
 import { ProjectView } from './world/projectView.js';
 import { PoolView } from './world/poolView.js';
 import { GardenView } from './world/gardenView.js';
+import { FloorView } from './world/groundFloor.js';
 import { buildBitumen } from './world/bitumen.js';
 import { Budget } from './core/budget.js';
 import { Levels } from './core/levels.js';
@@ -144,6 +145,7 @@ async function main() {
   app.formView = new FormworkView(tex, app.objects, terrain); scene.add(app.formView.group);
   app.rebarView = new RebarView(app.objects); scene.add(app.rebarView.group);
   app.dpcView = new DpcView(app);   // (the damp-proof course on the foundations — world/dpc.js)
+  app.floorView = new FloorView(app);   // (the film, the tape, the boards of a floor on the ground between strips — world/groundFloor.js)
   app.rubbleView = new RubbleView(app);   // (units crushed by machines — world/rubble.js)
   // (the settings-out with formwork on them: concrete poured there is cast, not a spill — terrain._outsideMask)
   { const zones = () => { const O = app.objects, withForm = new Set(O.all('form').map((f) => f.outlineId)); app.terrain.castZones = O.all('outline').filter((o) => withForm.has(o.id)).map((o) => ({ ...bbox(o, 0.002), in: (x, z) => contains(o, x, z) })); app.terrain.setOuts = O.all('outline').map((o) => ({ ...bbox(o, 0.002), trench: o.kind === 'trench', faces: o.kind === 'trench' ? edges(o) : null, in: (x, z) => contains(o, x, z) })); app.terrain._outside = null; app.terrain._trench = undefined; app.terrain._castF = undefined; { const k = app.terrain.setOuts.flatMap((z) => (z.faces || []).flatMap((e) => [...e.a, ...e.b])).map((v) => v.toFixed(5)).join(); if (k !== (app.terrain._castKey ?? '')) { app.terrain._castKey = k; app.terrain.markAll(); } } };   // (the strips' lines changed: their sides drawn anew)
@@ -408,7 +410,7 @@ function step(dt, time, render = true) {
   app.grass.update();
   app.outlineView.update();
   app.formView.update();
-  app.rebarView.update(); app.rebarView.lod(app.rig.dist, app.camera); app.siteProps.update(); app.dpcView.update(dt); app.rubbleView.update();
+  app.rebarView.update(); app.rebarView.lod(app.rig.dist, app.camera); app.siteProps.update(); app.dpcView.update(dt); app.floorView.update(); app.rubbleView.update();
   app.lumpView.update(dt); if ((app._lumpT = (app._lumpT || 0) + dt) > 2) { app._lumpT = 0; scanLumps(app); }   // (a firm spill becomes a lump — now and then)
   app.wallView.clock = app.clock; app.wallView.update();
   app.poolView.update(dt, app);
