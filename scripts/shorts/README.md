@@ -32,7 +32,7 @@
 ## «Въезд» (`src/shorts/drive/`, 69 с)
 Всё с `FILM=drive`; звук: `scripts/shorts/drive-mix.py`. Две плиты — один шейдер `conc`, состояние каждой — uniforms `H` (Тини) и `N` (сосед); мокрое и жижа — карта `MASK`, её красит точка падения струи (`maskPaint`). Разлом — `W.cells`, разрез — `W.face`, осколки режет своя плоскость `W.clip2`.
 
-## Два бункера (`src/shorts/bunker/`, 66 с; `src/shorts/shelter/`)
+## Два бункера (`src/shorts/bunker/`, 66 с; `src/shorts/shelter/`, 74 с)
 `FILM=bunker` и `FILM=shelter`. Общая площадка с ямой — `bunker/scene.js`: высота земли — функция `setGround(f)`, срез — плоскость `G.cut` (сплошной пласт земли едет до z = 0, нутро коробки, трубы, комнаты вырезает шейдер `G.kind` 1/2/3).
-Звук: `scripts/shorts/bunkers-mix.py <bunker|shelter> voice.wav out.wav`. Цвет при сборке: `eq=saturation=0.85:gamma=1.22,colorbalance=rm=0.02:bm=-0.02` (площадка насыщеннее прежних, прежние 1.48/0.94 дают едкую зелень).
+Звук: `scripts/shorts/bunkers-mix.py <bunker|shelter> voice.wav out.wav`. Цвет при сборке (shelter — `0.95:gamma=1.12`): `eq=saturation=0.85:gamma=1.22,colorbalance=rm=0.02:bm=-0.02` (площадка насыщеннее прежних, прежние 1.48/0.94 дают едкую зелень).
 Новая озвучка сдвигает события: `ss(a, b, t)` с a > b молча даёт обратное (так в черновике шёл дождь с кадра 0) — проверять скриптом по словам.
