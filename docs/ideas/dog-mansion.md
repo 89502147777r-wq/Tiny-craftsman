@@ -57,8 +57,10 @@
 ## Лонг
 «Строю дом для Тини и его собаки». В игре: дом — да, будки и собаки нет.
 
-## Название и описание (к загрузке)
-- Название: How Six Dogs Become a Heating System (Как шесть собак становятся отоплением)
-- Описание: Why is he the one sleeping outside? (Почему на улице спит он?) + авторы моделей.
+## Название и описание (к загрузке; заменено 2026-12-24 по `docs/nazvaniya.md`)
+- Название: He Built His Dog a Mansion. Now He Sleeps in It. (Построил собаке дворец. Теперь спит в нём сам.)
+- Описание: Two floors. Columns. A balcony. And his dog is freezing in it. So he invites five more dogs to warm it up, and it starts raining inside. So he cuts a hole in the roof, and it gets even worse. How does a man lose his own bed to six dogs?
+- Хэштеги: #dog #doghouse #diy #homebuilding #shorts
+- Поле «Теги»: dog house, doghouse, dog mansion, insulated dog house, winter dog house, how to keep a dog warm in winter, diy dog house, dog house build, six dogs, shiba inu, dogs sleeping in bed, funny dog story, 3d animation, how it works
+- Прежний вариант: How Six Dogs Become a Heating System.
 - 3D models, CC BY 4.0: "Shiba Inu Doggy" by aaadragon, "Kitty Bowl" by Nico (ngasbarro1), "Bed - v1" by MH..., "Green_Velvet_Three_seaterSofa" by madhansanjay33, "Mario Floor Lamp" by andriano82, "Monstera Deliciosa Potted Mid-Century plant" by ChubbyPanda, "Open back bookcase" by boglarka4 (Sketchfab, modified).
-- Теги: #dog #doghouse #diy #homebuilding #shorts
