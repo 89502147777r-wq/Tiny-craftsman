@@ -82,7 +82,7 @@
 | Стена | How a Flat Yard Becomes a Swamp | **He Drilled Holes in His Brand-New Wall to Save His Yard** (Просверлил новую стену, чтобы спасти двор) |
 | Программист | How a Nine-Story House Becomes a Basement | **He Copy-Pasted One Floor Nine Times and Called It a House** (Скопировал один этаж девять раз и назвал это домом) |
 | Мыши | How a Mouse-Proof House Becomes a House Full of Mice | **He Sealed Every Hole in His House With the Mouse Inside** (Заделал в доме все дыры, а мышь осталась внутри) |
-| Гвоздь (сценарий не готов) | — | черновик: **He Flooded His Own House With One Nail** (Затопил свой дом одним гвоздём) |
+| Гвоздь (сценарий не готов) | — | черновик: **He Tore Out His Whole Floor Because of One Nail** (Разобрал весь пол из-за одного гвоздя) |
 
 ## 5. СВОЯ СТАТИСТИКА (заполнять; только она покажет, работает ли формула)
 | Ролик | Название | Дата | Просмотры | Не смахнули | Из поиска и главной | Вывод |
