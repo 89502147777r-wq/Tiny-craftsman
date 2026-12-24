@@ -1,21 +1,22 @@
-# «Пчёлы в стене» — сценарий v2 (2026-12-24, ждёт «да» хозяина)
+# «Пчёлы в стене» — сценарий v3 (2026-12-24: «давай», с правкой хозяина: спрей в баллончике, пчёлы не гибнут, а улетают, пока не выветрится)
 Название: «How a Hole in Your Wall Becomes a Honey Tap» (Как дырка в стене становится краном с мёдом).
 
-## v2: проверка маркетолога (хозяин попросил). Голос — этот; ниже v1 для истории
+## Голос v3 (действует)
 - This man drills a hole for a picture. And honey comes out.
 - Easy! He puts in a tap. Free honey, forever!
 - But behind that wall, twenty thousand bees are fanning their wings, to keep the honey cool. And he just drilled a door into their house. Now they're in his.
-- Easy! One can of bug spray. Quiet. No bees, no problem!
+- Easy! One can of bee spray. It smells so bad, they all move out. No bees, no problem!
 - But now nobody is fanning. The wall heats up. The wax goes soft. And sixty pounds of honey come down inside the wall, and out onto his floor.
 - His couch is stuck. His shoes are stuck. And every ant on the street is invited.
 - Easy! He mops it up, and paints over the stain. Good as new!
-- But you can't paint over a smell. To a bee, that's an empty house, with the fridge still full. In spring, new bees move in. By summer, the wall is humming again.
+- But the bad smell wears off. And the honey still smells great. So the bees come back. It's their old house, with the fridge still full. And the wall is humming again.
 - This time, he doesn't spray. He calls a beekeeper. She opens the wall. And it's honeycomb, all the way up.
 - She moves the bees into a box, takes out every last crumb of wax, and closes the gap. Nothing left to smell.
-- Because killing the bees was the easy part. The hard part is what they leave behind.
+- Because chasing the bees away was the easy part. The hard part is what they leave behind.
 - Congratulations! The bees have their own house now. And your honey comes in a jar.
 - So he finally hangs that picture. On the other wall. And water comes out.
 
+## v2: проверка маркетолога
 Что было слабо в v1 и почему изменено (84 канала, 3576 роликов):
 - Название обещало «самый дорогой», а цены в ролике нет; слова про деньги в названии — миллион у 1 из 27. «Как X становится Y» — 11,8 % (без лучшего канала 10,5 %).
 - Беда начиналась на 8-й секунде → на 6-й. Блин из голоса убран (в кадре можно).
@@ -24,10 +25,18 @@
 - Убрано неподтверждённое «матка в ящик, остальные следом».
 - Конец «на другую стену» был без шутки → «и течёт вода»: та же фраза, что в начале, ролик замыкается.
 - Длина ~70 с: по замеру 65–76 с — лучшая зона (12,6–14,3 %), короче 60 с — хуже.
-Не исправить текстом: начало похоже на чужой ролик от 20.12 только сутью; часть зрителей возмутится отравой (комментарии будут, но герой должен быть недотёпой, не злодеем: мёртвых пчёл крупно не показывать).
+Не исправить текстом: начало похоже на чужой ролик от 20.12 только сутью.
 
 Описание: What happens when the bees in your wall go quiet? (Что будет, когда пчёлы в стене замолчат?)
 Ход: не страх, а жадность — «кран с мёдом в стене». Каждая починка рождает следующую беду. Очередь после него: «Дятел», «Енот» (`plan-5.md`).
+
+## v3: правда про спрей
+Отпугивающий спрей для пчёл есть (Bee-Quick): пчеловоды им сгоняют пчёл с рамок, 10–20 минут. Что вся семья уйдёт на недели и вернётся — ДОПУЩЕНИЕ ради сюжета, источника нет. Поэтому «bee spray», не «bug spray» (тот убивает).
+В кадре: облако из баллончика, пчёлы роем вылетают наружу и висят на дереве, видно их и позже; облако тает — рой летит обратно в щель. Таблица 8.0 ниже писана для v1: «отрава» = спрей, «новый рой» = те же пчёлы.
+
+## Модели (лист отправлен хозяину, ждёт «да»)
+Пчела aaf957992c1142bb8e3ad52c457ab014 (анимация), пчеловод 32bfe8dda3654aa1a76d93fc9273b735 (упростить), улей 5ac5d5a85d0d41d396565718c0ba7ac3, кран 8040479f6f534cc7bd35e3e84a0f6e3b (средний носик), банка 68d62d88ab994fbc84188b69c6d0f241,
+муравей 6ea6dfb45845443b9f99b2fe4456f9a3, соты — свои, по образцу 7317a06250ce485bb90629e633d6e091. Все CC BY. Уже есть: дрель, баллончик, диван.
 
 ## Голос v1 (249 слов, ~72 с)
 - This man drills a hole for a picture. And honey comes out of his wall.
