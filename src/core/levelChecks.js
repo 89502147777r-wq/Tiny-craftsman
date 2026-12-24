@@ -35,8 +35,8 @@ function ground(app, o) {
 export function check(app, need, final = false) {
   const O = app.objects, out = {}, q = {}, clampk = (v) => Math.max(0, Math.min(1, v));
   // 1 — set out: a closed outline of the house's size
-  const outs = O.all('outline').filter((o) => ring(o) && area(o) >= need.area[0] * 0.95 && area(o) <= need.area[1] * 1.25);
-  const any = O.all('outline').length > 0;
+  const outs = O.all('outline').filter((o) => !o.pool && ring(o) && area(o) >= need.area[0] * 0.95 && area(o) <= need.area[1] * 1.25);
+  const any = O.all('outline').some((o) => !o.pool);
   out.mark = { ok: outs.length > 0, k: outs.length ? 1 : any ? 0.3 : 0 };
   // 2, 3 — the pit with its bed (a strip foundation stands on the ground itself), the concrete
   const G = outs.map((o) => ground(app, o)).filter(Boolean).sort((a, b) => b.conc - a.conc || b.dug - a.dug)[0] || null;

@@ -18,7 +18,7 @@ const isGate = (w) => String(w.key).startsWith('gar'), isDoor = (w) => /^(door|g
 export function buildingsOf(app) {
   const O = app.objects, t = app.terrain, B = app.budget, units = O.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);
   const belts = O.all('belt').filter((b) => b.kind !== 'pool' && !b.poolId), slabs = belts.filter((b) => b.kind === 'slab' && b.fill >= 0.9), cols = O.all('column').filter((c) => (c.fill || 0) > 0.5 || c.stage >= 3), wins = [...O.all('window'), ...O.all('door'), ...O.all('garage')].filter((w) => w.x != null);
-  const outs = O.all('outline').filter((o) => o.kind === 'rect' || isClosed(o) || o.width);
+  const outs = O.all('outline').filter((o) => !o.pool && (o.kind === 'rect' || isClosed(o) || o.width));   // (a pool's pit is the plot's money, yardValue.js — not a foundation)
   // ---- the plan of the plot: what stands where ----
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; const grow = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
   for (const b of units) { const r = Math.hypot(b.hl, b.hw); grow(b.x - r, b.z - r); grow(b.x + r, b.z + r); }
