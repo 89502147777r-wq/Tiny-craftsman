@@ -285,7 +285,7 @@ export class RebarJob {
     this.bentT = r.bents.map((b) => (b.g >= 0 ? startOf(b.g) : 0));
     for (const [g, w0] of [[-1, 0], [-2, C.lap * sc / 2]]) { const L = lapList(g); L.forEach(([, i], j) => { this.bentT[i] = tS + w0 + (C.lap * sc / 2 - lapFall) * j / Math.max(1, L.length); }); }
     // the spares slid along once the L- and U-bars lie: one after another from the camera's end
-    const tSp = tS + C.lap * sc, sp = r.bents.map((b, i) => [b, i]).filter(([b]) => b.sl).sort((a, b) => key(...cBent(a[0])) - key(...cBent(b[0])));
+    const tSp = tS + C.lap * sc, sp = r.bents.map((b, i) => [b, i]).filter(([b]) => b.sl).sort((a, b) => (a[0].kind === 'U' ? 0 : 1) - (b[0].kind === 'U' ? 0 : 1) || key(...cBent(a[0])) - key(...cBent(b[0])));   // (the U-bars first, under the other strip's bars; the stirrups over them after)
     const spStep = Math.min(0.03, C.slideAll / Math.max(1, sp.length)) * sc;
     this.slideT = new Array(r.bents.length).fill(0);
     sp.forEach(([, i], j) => { this.slideT[i] = tSp + spStep * j; });

@@ -7,20 +7,28 @@ const BEYOND = 1.5 / MODEL_SCALE;
 // ---- geometry ------------------------------------------------------------------------
 // Outline records (type 'outline'):
 //   { kind: 'rect',   x0, z0, x1, z1, depth }            – a pit
-//   { kind: 'trench', pts: [[x, z], …], width, depth }   – a strip-foundation trench
+//   { kind: 'trench', pts: [[x, z], …], width, depth, more: [pts, …] }   – a strip-foundation trench; more — the strips that
+//     join it (under the bearing walls inside, 440): one foundation, no board and no cut where they meet
 // depth is in model millimetres below natural ground.
 
 export function gradeY(o) { return TRAY.soil - o.depth / 1000; }
 
+// all the lines of a trench: its own and those that join it
+export const linesOf = (o) => (o.more?.length ? [o.pts, ...o.more] : [o.pts]);
+const loops = new WeakMap(), loopOf = (o, pts) => { const c = loops.get(pts); if (c?.w === o.width) return c.loop; const loop = polygon(alone(o, pts), 0); loops.set(pts, { w: o.width, loop }); return loop; };
+const alone = (o, pts) => ({ kind: 'trench', pts, width: o.width, depth: o.depth });
+
 export function contains(o, x, z) {
   if (o.kind === 'rect') return x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1;
-  return distToPolyline(o.pts, x, z) <= o.width / 2;
+  // (its outer corners square, as its strings, its boards and its concrete are — by the distance alone they were rounded off, 440)
+  for (const pts of linesOf(o)) { const d = distToPolyline(pts, x, z); if (d <= o.width / 2 || (pts.length > 2 && d <= o.width * 0.75 && pointInPolygon(loopOf(o, pts), x, z))) return true; }
+  return false;
 }
 
 export function bbox(o, pad = 0) {
   if (o.kind === 'rect') return { x0: o.x0 - pad, z0: o.z0 - pad, x1: o.x1 + pad, z1: o.z1 + pad };
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-  for (const [x, z] of o.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  for (const [x, z] of linesOf(o).flat()) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const r = o.width / 2 + pad;
   return { x0: x0 - r, z0: z0 - r, x1: x1 + r, z1: z1 + r };
 }
@@ -100,8 +108,23 @@ function signedArea(loop) {
 }
 
 // Boundary edges with their outward normals (used by formwork).
-export function edges(o) {
-  const loop = polygon(o, 0);
+export function edges(o, off = 0) {
+  if (o.more?.length) {
+    // (each line's own edges, less what lies in another one's strip)
+    const L = linesOf(o).map((pts) => alone(o, pts)), P = L.map((q) => polygon(q, off)), out = [];
+    L.forEach((q, i) => { for (const e of edges(q, off)) {
+      const cut = [0, 1], dx = e.b[0] - e.a[0], dz = e.b[1] - e.a[1], l = Math.hypot(dx, dz);
+      P.forEach((loop, j) => { if (j !== i) loop.forEach(([ax, az], k) => { const [bx, bz] = loop[(k + 1) % loop.length], ex = bx - ax, ez = bz - az, D = dx * ez - dz * ex; if (Math.abs(D) < 1e-12) return; const u = ((ax - e.a[0]) * ez - (az - e.a[1]) * ex) / D, v = ((ax - e.a[0]) * dz - (az - e.a[1]) * dx) / D; if (u > 0 && u < 1 && v > -1e-6 && v < 1 + 1e-6) cut.push(u); }); });
+      cut.sort((a, b) => a - b); let from = null; const at = (u) => [e.a[0] + dx * u, e.a[1] + dz * u];
+      for (let k = 1; k < cut.length; k++) {
+        const free = (cut[k] - cut[k - 1]) * l > 1e-5 && !P.some((loop, j) => j !== i && pointInPolygon(loop, ...at((cut[k] + cut[k - 1]) / 2)));
+        if (free && from == null) from = cut[k - 1];
+        if (from != null && (!free || k === cut.length - 1)) { const to = free ? cut[k] : cut[k - 1]; if ((to - from) * l > 1e-4) out.push({ a: at(from), b: at(to), n: e.n }); from = null; }
+      }
+    } });
+    return out;
+  }
+  const loop = polygon(o, off);
   const out = [];
   for (let i = 0; i < loop.length; i++) {
     if (loop.slit?.has(i)) continue;
@@ -114,6 +137,20 @@ export function edges(o) {
     out.push({ a, b, n });
   }
   return out;
+}
+
+// a trench brought to another one's side (or across it): joined to it as one foundation → the host's new `more`, or null when they do not
+// meet. An end within the host's strip (or `reach` short of it) goes on to the middle of it, straight on along itself
+export function joinOn(host, pts, reach = 0) {
+  if (host?.kind !== 'trench' || pts.length < 2) return null; let met = false; const P = pts.map((p) => p.slice()), L = linesOf(host), w = host.width / 2;
+  for (const [i, j] of [[0, 1], [P.length - 1, P.length - 2]]) {
+    const e = P[i], q = P[j], l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1, ux = (e[0] - q[0]) / l, uz = (e[1] - q[1]) / l; let best = null, bd = Infinity;
+    for (const line of L) for (let k = 1; k < line.length; k++) { const [ax, az] = line[k - 1], [bx, bz] = line[k], ex = bx - ax, ez = bz - az, D = ux * ez - uz * ex; if (Math.abs(D) < 0.3 * Math.hypot(ex, ez)) continue; const s = ((ax - e[0]) * ez - (az - e[1]) * ex) / D, v = ((ax - e[0]) * uz - (az - e[1]) * ux) / D; if (v < -1e-6 || v > 1 + 1e-6 || Math.abs(s) > w + reach || s < -l * 0.5) continue; if (Math.abs(s) < bd) { bd = Math.abs(s); best = s; } }
+    if (best != null) { P[i] = [e[0] + ux * best, e[1] + uz * best]; met = true; }
+  }
+  // (right across it, its ends past both sides)
+  if (!met) for (const line of L) for (let k = 1; k < line.length && !met; k++) for (let m = 1; m < P.length && !met; m++) { const [a, b, c, d] = [line[k - 1], line[k], P[m - 1], P[m]], o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); met = o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; }
+  return met ? [...(host.more || []), P] : null;
 }
 
 export function pointInPolygon(loop, x, z) {
@@ -142,7 +179,10 @@ export function moveHandle(o, i, x, z, min = 0.02) {
   pts[i] = [x, z];
   // (a ring's first and last point are one corner: they go together)
   if (ring && (i === 0 || i === pts.length - 1)) { pts[0] = [x, z]; pts[pts.length - 1] = [x, z]; }
-  return { pts };
+  if (!o.more?.length) return { pts };
+  // (the strips that join it: each end stays where it was along the side it ends on)
+  const more = o.more.map((line) => line.map((p, k) => { if (k && k < line.length - 1) return p; for (let q = 1; q < o.pts.length; q++) { const [a, b] = [o.pts[q - 1], o.pts[q]], dx = b[0] - a[0], dz = b[1] - a[1], u = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1); if (u > -1e-6 && u < 1 + 1e-6 && Math.hypot(a[0] + dx * u - p[0], a[1] + dz * u - p[1]) < 1e-5) return [pts[q - 1][0] + (pts[q][0] - pts[q - 1][0]) * u, pts[q - 1][1] + (pts[q][1] - pts[q - 1][1]) * u]; } return p; }));
+  return { pts, more };
 }
 
 export function sizeText(o, scale) {
@@ -151,7 +191,7 @@ export function sizeText(o, scale) {
     return `${w.toFixed(0)} × ${d.toFixed(0)} мм · ${(w * scale / 1000).toFixed(2)} × ${(d * scale / 1000).toFixed(2)} м`;
   }
   let L = 0;
-  for (let i = 0; i < o.pts.length - 1; i++) L += Math.hypot(o.pts[i + 1][0] - o.pts[i][0], o.pts[i + 1][1] - o.pts[i][1]);
+  for (const pts of linesOf(o)) for (let i = 0; i < pts.length - 1; i++) L += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
   return `траншея ${(L * scale).toFixed(2)} м × ${(o.width * scale * 100).toFixed(0)} см`;
 }
 
@@ -201,7 +241,8 @@ export class OutlineView {
     if (!rec || rec.type !== 'outline') return;
     const g = new THREE.Group();
     const loop = polygon(rec, this.offset);
-    const stakes = loop.flatMap(() => [0, 1]).map(() => {
+    const segs = rec.more?.length ? edges(rec, this.offset).map((e) => [e.a, e.b]) : loop.map((p, i) => [p, loop[(i + 1) % loop.length], !!loop.slit?.has(i)]);   // (its strings: from, to, none there)
+    const stakes = segs.flatMap(() => [0, 1]).map(() => {
       const s = new THREE.Group();
       const body = new THREE.Mesh(this.stakeGeo, this.wood);
       const cap = new THREE.Mesh(this.capGeo, this.paint);
@@ -211,7 +252,7 @@ export class OutlineView {
       g.add(s);
       return s;
     });
-    const lines = loop.map(() => { const l = new THREE.Mesh(this.lineGeo, this.lineMat); l.castShadow = true; g.add(l); return l; });
+    const lines = segs.map(() => { const l = new THREE.Mesh(this.lineGeo, this.lineMat); l.castShadow = true; g.add(l); return l; });
     const hs = handles(rec).map(() => {
       const h = new THREE.Mesh(this.handleGeo, this.handleMat);
       h.renderOrder = 10;
@@ -219,7 +260,7 @@ export class OutlineView {
       return h;
     });
     this.group.add(g);
-    this.items.set(id, { group: g, loop, stakes, lines, hs, rec });
+    this.items.set(id, { group: g, loop, segs, stakes, lines, hs, rec });
     this._place(this.items.get(id));
   }
 
@@ -227,18 +268,20 @@ export class OutlineView {
     const t = this.terrain;
     // (the owner: the marking goes once the formwork stands there — its strings come down; after the stripping the concrete is
     // the line)
-    { const id = it.rec.id, xs = it.loop.map((p) => p[0]), zs = it.loop.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
-      it.group.visible = !this.objects.all('form').some((f) => f.outlineId === id) && !(t.inside(cx, cz) && t.conc[t.index(cx, cz)] > 1e-6); }
+    // (a strip: looked for on its lines — in the middle of a ring there is none. The chalk goes with the strings: it stayed as a white dotted line at the
+    // concrete's foot — 440)
+    { const o = it.rec, xs = it.loop.map((p) => p[0]), zs = it.loop.map((p) => p[1]), at = o.kind === 'rect' ? [[(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2]] : o.pts.slice(1).map((p, k) => [(p[0] + o.pts[k][0]) / 2, (p[1] + o.pts[k][1]) / 2]);
+      const gone = this.objects.all('form').some((f) => f.outlineId === o.id) || at.some(([x, z]) => t.inside(x, z) && t.conc[t.index(x, z)] > 1e-6); it.group.visible = !gone; if (gone !== !!it.gone) { it.gone = gone; this._maskDirty = true; } }
     // (each side's string between its own two stakes, BEYOND past both of its corners: the corners are the crossings)
     const top = (x, z, k) => { const y = (t.inside(x, z) ? t.heightAt(x, z) : TRAY.soil) - 0.002 * K; it.stakes[k].position.set(x, y, z); return new THREE.Vector3(x, y + 0.0085 * K, z); };
-    const n = it.loop.length, E = it.rec.kind === 'rect' ? BEYOND : 0;   // (a trench's bends: the stakes at its turns, as before)
+    const n = it.segs.length, E = it.rec.kind === 'rect' ? BEYOND : 0;   // (a trench's bends: the stakes at its turns, as before)
     for (let i = 0; i < n; i++) {
-      const [ax, az] = it.loop[i], [bx, bz] = it.loop[(i + 1) % n], L = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / L, uz = (bz - az) / L;
+      const [[ax, az], [bx, bz], none] = it.segs[i], L = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / L, uz = (bz - az) / L;
       // (a stake that would stand on another marking — in its area or the metre round it, where its forms and boards go —
       // is set further out along the line, so the work on that marking does not knock it over: the owner's screenshot)
       const ea = E && this._clear(it, ax, az, -ux, -uz, E), eb = E && this._clear(it, bx, bz, ux, uz, E);
       const a = top(ax - ux * ea, az - uz * ea, 2 * i), b = top(bx + ux * eb, bz + uz * eb, 2 * i + 1), l = it.lines[i];
-      l.visible = !it.loop.slit?.has(i);
+      l.visible = !none;
       const d = b.clone().sub(a);
       l.position.copy(a).add(b).multiplyScalar(0.5);
       l.scale.set(1, Math.max(1e-4, d.length()), 1);
@@ -296,10 +339,12 @@ export class OutlineView {
     for (const o of os) {
       const b = Math.max(0, Math.min(255, Math.round(o.depth / 250 * 255)));
       ctx.fillStyle = `rgb(0,255,${b})`;
-      ctx.beginPath();
-      polygon(o, 0).forEach((p, i) => { const [x, y] = P(p); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-      ctx.closePath();
-      ctx.fill();
+      for (const q of o.kind === 'rect' ? [o] : linesOf(o).map((pts) => alone(o, pts))) {
+        ctx.beginPath();
+        polygon(q, 0).forEach((p, i) => { const [x, y] = P(p); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.closePath();
+        ctx.fill();
+      }
     }
     // chalk lines on top (additive into R)
     ctx.globalCompositeOperation = 'lighter';
@@ -307,6 +352,8 @@ export class OutlineView {
     ctx.lineWidth = Math.max(1.6, 0.0011 * K * sx);
     ctx.lineJoin = 'miter';
     for (const o of os) {
+      if (this.items.get(o.id)?.gone) continue;
+      if (o.more?.length) { ctx.beginPath(); for (const e of edges(o)) { ctx.moveTo(...P(e.a)); ctx.lineTo(...P(e.b)); } ctx.stroke(); continue; }
       // (a ring: no chalk across it where its loop is cut)
       const L = polygon(o, 0), n = L.length;
       ctx.beginPath();
@@ -339,6 +386,7 @@ export class OutlineView {
 }
 
 function distToEdge(o, x, z) {
+  if (o.more?.length) return Math.min(...edges(o).map((e) => distToPolyline([e.a, e.b], x, z)));
   const loop = polygon(o, 0);
   return distToPolyline([...loop, loop[0]], x, z);
 }

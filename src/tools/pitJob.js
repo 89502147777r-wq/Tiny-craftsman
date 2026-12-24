@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { MODEL_SCALE, M_G20, M_SAND } from '../config.js';
 import { FitJob } from './fitJob.js';
-import { gradeY } from '../world/outlines.js';
+import { LANG } from '../i18n/i18n.js';
+import { gradeY, contains, bbox, linesOf } from '../world/outlines.js';
 
 // A marked pit dug by itself («Разметка» → a pit chosen → «Выкопать»; the films' foundations): the pool's way of digging
 // (poolTool._dig) for any marked rectangle — layer by layer, bite after bite, each a rounded hollow going down over its
@@ -10,15 +11,18 @@ import { gradeY } from '../world/outlines.js';
 const S = 1 / 1000 / MODEL_SCALE, MM = (v) => v * S;
 export function digPit(app, o, done = null) {
   const t = app.terrain;
-  if (!o || o.kind !== 'rect' || app.physJob) return false;
-  const y = gradeY(o), x0 = Math.min(o.x0, o.x1), x1 = Math.max(o.x0, o.x1), z0 = Math.min(o.z0, o.z1), z1 = Math.max(o.z0, o.z1);
-  const g = t.heightAt((x0 + x1) / 2, (z0 + z1) / 2), deep = (g - y) / S;   // (mm, real)
+  if (!o || !['rect', 'trench'].includes(o.kind) || app.physJob) return false;
+  // (a strip's trench too, 440: bite after bite along its lines, no wider than it)
+  const trench = o.kind === 'trench', bb = bbox(o), y = gradeY(o), x0 = Math.min(bb.x0, bb.x1), x1 = Math.max(bb.x0, bb.x1), z0 = Math.min(bb.z0, bb.z1), z1 = Math.max(bb.z0, bb.z1);
+  const way = trench ? linesOf(o).flatMap((L) => L.slice(1).map((b, k) => [L[k], b])) : [], tops = way.flatMap(([a, b]) => [0, 0.25, 0.5, 0.75, 1].map((u) => t.heightAt(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)));
+  const g = trench ? Math.max(...tops) : t.heightAt((x0 + x1) / 2, (z0 + z1) / 2), deep = (g - y) / S;   // (mm, real)
   if (deep < 40) { app.ui?.toast('Котлован уже выкопан до отметки'); return false; }
-  const inPit = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && !(t.conc[t.index(x, z)] > 1e-6);
-  const layers = Math.max(1, Math.ceil(deep / 650)), R = Math.min(1250, Math.max(500, deep * 1.6)), SP = R * 1.08, rr = Math.random, before = t.totalVolume();
+  const inPit = (x, z) => (trench ? contains(o, x, z) : x >= x0 && x <= x1 && z >= z0 && z <= z1) && !(t.conc[t.index(x, z)] > 1e-6);
+  const layers = Math.max(1, Math.ceil(deep / 650)), R = trench ? Math.max(350, o.width / S * 0.9) : Math.min(1250, Math.max(500, deep * 1.6)), SP = R * 1.08, rr = Math.random, before = t.totalVolume();
   const ns = Math.max(1, Math.ceil((x1 - x0) / MM(SP))), nt = Math.max(1, Math.ceil((z1 - z0) / MM(SP))), bites = [];
   for (let L = 0; L < layers; L++) {
     const yT = g - (g - y) * L / layers, yL = g - (g - y) * (L + 1) / layers - MM(L === layers - 1 ? 0 : 60);
+    if (trench) { for (const [a, b] of way) { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / MM(SP))); for (let i = 0; i <= n; i++) bites.push({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, R: MM(R * (0.9 + rr() * 0.3)), deep: yL - MM(rr() * 40), yT, seed: rr() * 6.28, p: 0 }); } continue; }
     for (let j = 0; j <= nt; j++) for (let i0 = 0; i0 <= ns; i0++) {
       const i = (j + L) % 2 ? ns - i0 : i0;
       const bx = x0 + (x1 - x0) * i / ns + (rr() - 0.5) * MM(SP) * 0.8, bz = z0 + (z1 - z0) * j / nt + (rr() - 0.5) * MM(SP) * 0.8;
@@ -41,7 +45,8 @@ export function digPit(app, o, done = null) {
   new FitJob(app, { steps, parts: [], onAbort: () => app.journal.cancel(), commit: () => {
     app.journal.commit(app.clock);
     const out = Math.max(0, before - t.totalVolume()) * MODEL_SCALE ** 3, w = (x1 - x0) * MODEL_SCALE, h = (z1 - z0) * MODEL_SCALE;
-    app.ui?.toast(`Котлован ${w.toFixed(1)} × ${h.toFixed(1)} м, глубина ${(deep / 1000).toFixed(2)} м — вынуто ${out.toFixed(1)} м³ (вывезено самосвалом)`);
+    if (trench) app.ui?.toast(LANG === 'en' ? `The trench is dug, ${(deep / 1000).toFixed(2)} m deep — ${out.toFixed(1)} m³ of soil carted off` : `Траншея выкопана, глубина ${(deep / 1000).toFixed(2).replace('.', ',')} м — вывезено ${out.toFixed(1).replace('.', ',')} м³ грунта`);
+    else app.ui?.toast(`Котлован ${w.toFixed(1)} × ${h.toFixed(1)} м, глубина ${(deep / 1000).toFixed(2)} м — вынуто ${out.toFixed(1)} м³ (вывезено самосвалом)`);
     done?.(out);
   } });
   return true;
