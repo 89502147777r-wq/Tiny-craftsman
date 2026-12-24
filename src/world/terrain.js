@@ -21,6 +21,7 @@ import { CONCFLOW_WASM } from './concflow.wasm.js';
 const MM_CHIP = 0.0005 / MODEL_SCALE;
 const BOARD_SHOW = 0.002 / MODEL_SCALE;
 const MM_FACE = 0.001 / MODEL_SCALE;   // (1 mm real)   // (a board's cell is shown 2 mm under the board's top: its top face stays clean, not in the concrete)
+const WALL_BED = 150 * MM_FACE;
 const OVER_BOARD = 0.005 / MODEL_SCALE;   // (concrete higher than a board's top by this — 5 mm real, a meniscus — runs over it: the realist)
 const TAU_JOLT = 45;   // (Pa: the concrete round where the stream falls, shaken by the pump's strokes — П4 is 300–800 still, the realist)   // (a crust thinner than 0,5 mm: gone)
 const TRENCH_HOLD = 1.25 / MODEL_SCALE;   // (firm native ground stands upright in a trench so deep with no shoring; deeper, it crumbles as any wall does — 440)
@@ -1137,6 +1138,12 @@ export class Terrain {
         for (const k of [i - 1, i + 1, i - n, i + n]) { const hk = nat[k] + loose[k] + conc[k] + top[k]; if (conc[k] > 1e-5 && hk > hj) { hj = hk; j = k; } }
         if (j < 0) for (const k of [i - n - 1, i - n + 1, i + n - 1, i + n + 1]) { const hk = nat[k] + loose[k] + conc[k] + top[k]; if (conc[k] > 1e-5 && hk > hj) { hj = hk; j = k; } }   // (off a slab's corner: a pale wedge there else)
         if (j >= 0) { cc[i * 4] = conc[j]; cc[i * 4 + 1] = cTime[j]; cc[i * 4 + 2] = cSm[j]; cc[i * 4 + 3] = Math.max(nat[j] + loose[j], h + 0.00005); ex[i * 2] = Math.max(bit[i], bit[j]); }   // (down to the ground there, not over it)
+      }
+      // (over a trench's wall the bottom's sand or gravel does not climb: a cell of bare ground standing 150 mm and more over a bedded one takes minus what
+      // lies there — between the two it is nothing but for the lowest twentieth of the wall; the realist, 442)
+      if (conc[i] <= 1e-6 && loose[i] <= 1e-6 && side < 0 && foot < 0 && !onFace && ix > 0 && ix < rx && iz > 0 && iz < rz && (Math.abs(hx) > WALL_BED || Math.abs(hz) > WALL_BED)) {
+        let j = -1, hj = h - WALL_BED; for (const k of [i - 1, i + 1, i - n, i + n, i - n - 1, i - n + 1, i + n - 1, i + n + 1]) { const hk = nat[k] + loose[k]; if (conc[k] <= 1e-6 && lN[k] && loose[k] > 1e-5 && hk < hj) { hj = hk; j = k; } }
+        if (j >= 0) { const m = lM[j * LAYERS + lN[j] - 1], d = -Math.min(24, Math.max(3, (h - hj) / (25 * MM_FACE))); if (m >= 1 && m <= 4) mats[i * 4 + m - 1] = d; soil[i * 4 + 1] = d * loose[j]; }   // (nor its looseness: the wall is a cut)
       }
       // (what of the layers' materials and the coats changed: flowing concrete changes neither — they are not sent to the GPU then)
       if (m0 !== mats[i * 4] || m1 !== mats[i * 4 + 1] || m2 !== mats[i * 4 + 2] || m3 !== mats[i * 4 + 3]) this._sendMat = true;

@@ -272,7 +272,7 @@ export class Crews {
   wait(d, say) { const app = this.app; app.clock += 220 / 3 * d; app.terrain.clock = app.clock; app.sky?.pass(220 / 3 * d); app.ui.toast(say); }
   // the slab: the hose going to and fro ahead of a sloping front, the concrete level behind it (12 m³ in 14 s)
   // (T: how thick, mm; top: the level it is cast to — a floor between strips, to theirs; done: told of in the same entry)
-  pour(o, { thick = 250, top: lvl = null, done = null } = {}) {
+  pour(o, { thick = 250, top: lvl = null, skin = false, done = null } = {}) {   // (skin: a thin slab on insulation — a vibrating rule there and back, no poker: its nose would be through the boards)
     const app = this.app, t = app.terrain, G = app.concreteGear, long = o.x1 - o.x0 >= o.z1 - o.z0, A0 = long ? o.x0 : o.z0, A1 = long ? o.x1 : o.z1, C0 = long ? o.z0 : o.x0, C1 = long ? o.z1 : o.x1, T = thick * MM, slope = 1.3 * M, len = A1 - A0 + slope, cells = [];
     const ix0 = Math.max(0, Math.floor(t.toCellX(o.x0))), ix1 = Math.min(t.rx, Math.ceil(t.toCellX(o.x1))), iz0 = Math.max(0, Math.floor(t.toCellZ(o.z0))), iz1 = Math.min(t.rz, Math.ceil(t.toCellZ(o.z1)));
     for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) { const x = t.toWorldX(ix), z = t.toWorldZ(iz); if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1 && !(lvl != null && t.conc[iz * t.nx + ix] > 1e-6)) cells.push([iz * t.nx + ix, long ? x : z, long ? z : x]); }
@@ -290,8 +290,8 @@ export class Crews {
         if (u < 1) { G.set('hose', q, 0); if (G.pump?.ready) G.pump.setStream(true, (x, z) => (t.inside(x, z) ? t.heightAt(x, z) : q.y), app.clock, 1 / 40); }
       }], [0.2, () => off()],
       // (the poker, put in every half a metre; then the rule from end to end: flat to 3 mm)
-      [3.4, (u) => { const f = u * 9.999, r2 = Math.floor(f), d = (r2 % 2 ? 1 - (f - r2) : f - r2), a = A0 + (A1 - A0) * (r2 + 0.5) / 10, dip = Math.abs(Math.sin(f * wide / (0.5 * M) * Math.PI)); G.set('vibro', at(a, C0 + wide * (0.06 + 0.88 * d), top - 60 * MM * dip), 0); app.sfx?.engine?.('vibro', 0.35); }],
-      [Math.max(2.6, rows * 1.1), (u) => { const f = u * rows * 0.9999, w = Math.floor(f), g = f - w, a = A0 + (A1 - A0) * g; app.sfx?.engine?.('vibro', 0); G.set('screed', at(a, C0 + wide * (w + 0.5) / rows, top), long ? Math.PI / 2 : 0); for (const [i, p, b] of cells) { const l = Math.floor((b - C0) / wide * rows); if (l < w || (l === w && p <= a) || u >= 1) { if (t.cSm[i] < 0.7) { lay(i, p, b, 1, 1); t.cSm[i] = 0.75; } } } t._touch(ix0, iz0, ix1, iz1); app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
+      ...(skin ? [] : [[3.4, (u) => { const f = u * 9.999, r2 = Math.floor(f), d = (r2 % 2 ? 1 - (f - r2) : f - r2), a = A0 + (A1 - A0) * (r2 + 0.5) / 10, dip = Math.abs(Math.sin(f * wide / (0.5 * M) * Math.PI)); G.set('vibro', at(a, C0 + wide * (0.06 + 0.88 * d), top - 60 * MM * dip), 0); app.sfx?.engine?.('vibro', 0.35); }]]),
+      [skin ? rows * 2 * (A1 - A0) / M / 1.5 : Math.max(2.6, rows * 1.1), (u) => { const f = u * rows * 0.9999, w = Math.floor(f), g = skin ? 1 - Math.abs(1 - 2 * (f - w)) : f - w, back = skin && f - w > 0.5, a = A0 + (A1 - A0) * g; app.sfx?.engine?.('vibro', skin && u < 1 ? 0.4 : 0); G.set('screed', at(a, C0 + wide * (w + 0.5) / rows, top), long ? Math.PI / 2 : 0); for (const [i, p, b] of cells) { const l = Math.floor((b - C0) / wide * rows); if (l < w || (l === w && (back || p <= a)) || u >= 1) { if (t.cSm[i] < 0.7) { lay(i, p, b, 1, 1); t.cSm[i] = 0.75; } } } t._touch(ix0, iz0, ix1, iz1); app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
       onAbort: () => { off(); app.journal.cancel(); }, commit: () => { off(); for (const [i, a, b] of cells) { lay(i, a, b, 1, 1); t.cSm[i] = 1; t.cY[i] = 0; } t.cActive = null; done?.(); app.journal.commit(app.clock); },
     });
   }

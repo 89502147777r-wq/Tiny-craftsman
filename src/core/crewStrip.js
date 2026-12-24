@@ -4,7 +4,8 @@ import { LANG } from '../i18n/i18n.js';
 import { FitJob, ease } from '../tools/fitJob.js';
 import { digPit, bedPit, ramSteps } from '../tools/pitJob.js';
 import { linesOf, contains, bbox } from '../world/outlines.js';
-import { fieldsOf, FLOOR, floorArea } from '../world/groundFloor.js';
+import { fieldsOf, FLOOR, layTime } from '../world/groundFloor.js';
+import { rodsOf } from '../world/rebar.js';
 
 // A strip foundation and the floor on the ground between its strips by the concrete crew (441, the owner: «пока без техники»): the trench by shovels, gravel in
 // it rammed with a tamping rammer, the boards, the cage, the concrete from the hose in two layers, the boards off; then in every field sand and gravel, each
@@ -42,7 +43,9 @@ function wayOf(o) {
   const seg = []; let sum = 0; for (const Q of linesOf(o)) for (let k = 1; k < Q.length; k++) { const l = Math.hypot(Q[k][0] - Q[k - 1][0], Q[k][1] - Q[k - 1][1]); if (l > 1e-6) { seg.push({ s: sum, l, a: Q[k - 1], b: Q[k] }); sum += l; } }
   const at = (s) => { const q = seg.find((e) => s <= e.s + e.l + 1e-9) || seg.at(-1), f = Math.max(0, Math.min(1, (s - q.s) / q.l)); return [q.a[0] + (q.b[0] - q.a[0]) * f, q.a[1] + (q.b[1] - q.a[1]) * f, Math.atan2(q.b[0] - q.a[0], q.b[1] - q.a[1])]; };
   const of = (x, z) => { let d = Infinity, s = 0; for (const e of seg) { const dx = e.b[0] - e.a[0], dz = e.b[1] - e.a[1], f = Math.max(0, Math.min(1, ((x - e.a[0]) * dx + (z - e.a[1]) * dz) / (e.l * e.l))), q = Math.hypot(e.a[0] + dx * f - x, e.a[1] + dz * f - z); if (q < d - 1e-7) { d = q; s = e.s + e.l * f; } } return s; };
-  return { sum, at, of };
+  // (near: the same, only close to s0 along the way — the ring's end by its beginning, a joint of two strips)
+  const near = (x, z, s0) => { let d = Infinity, s = s0; for (const e of seg) { if (e.s > s0 + 1e-6 || e.s + e.l < s0 - 1.5 * M) continue; const dx = e.b[0] - e.a[0], dz = e.b[1] - e.a[1], f = Math.max(0, Math.min(1, ((x - e.a[0]) * dx + (z - e.a[1]) * dz) / (e.l * e.l))), q = Math.hypot(e.a[0] + dx * f - x, e.a[1] + dz * f - z); if (q < d) { d = q; s = e.s + e.l * f; } } return s; };
+  return { sum, at, of, near };
 }
 // the cells of the strips with their place on the way; the box they lie in
 function gridOf(t, o, W) {
@@ -55,7 +58,7 @@ function gridOf(t, o, W) {
 }
 const at3 = (app, x, z) => new V(x, app.terrain.heightAt(x, z), z);
 
-// ---- gravel in the trench: barrowfuls along it, spread, rammed down from 115 to 100 mm in two passes ----
+// ---- gravel in the trench: barrowfuls along it, spread, rammed down from 115 to 100 mm ----
 function bedStrip(app, o, ram) {
   const t = app.terrain, W = wayOf(o), G = gridOf(t, o, W), Z = G.cells.filter((c) => !(t.conc[c.i] > 1e-6)), H = BED * MM, over = 1.15, steps = [], n = Math.max(4, Math.round(W.sum / M / 1.1)), vol = Z.length * t.cellArea * H * over, heaps = [];
   const base = Z.map((c) => t.nat[c.i]).sort((a, b) => a - b)[Z.length >> 1], top = base + H; for (const c of Z) c.sat = 0;
@@ -63,34 +66,57 @@ function bedStrip(app, o, ram) {
   steps.push([Math.max(3, n * 0.16), (u) => { const f = u * n; for (let k = 0; k < Math.min(n, Math.ceil(f)); k++) { const p = W.at(W.sum * (k + 0.5) / n); if (!heaps[k]) heaps[k] = t.heapStart(p[0], p[1], vol / n, Math.tan(38 * Math.PI / 180)); t.heapTo(heaps[k], vol / n * Math.min(1, f - k), M_G5); } if (u < 1 && Math.random() < 0.2) app.sfx?.pour?.(0.4, 'gravel_pour'); }]);
   const lay = (c, k) => { const y = base + H * (1 + (over - 1) * (1 - k)), h = t.loose[c.i], w = Math.max(0, y - t.nat[c.i]); if (h > w + 1e-7) t._pop(c.i, h - w); else if (w > h + 1e-7) t._push(c.i, w - h, M_G5); };
   steps.push([Math.max(2, W.sum / M * 0.1), (u) => { const f = W.sum * u; for (const c of Z) if (c.s <= f && !c.flat) { c.flat = true; lay(c, 0); } if (u >= 1) for (const c of Z) lay(c, 0); G.touch(); if (Math.random() < 0.2) app.sfx?.play?.('rake', { vol: 0.4 }); }]);
-  if (ram) for (const Q of linesOf(o)) ramSteps(app, steps, Q, (x, z) => top + (over - 1) * H * 0.4, (x, z, u) => { const r = o.width * 0.72; G.near(x, z, r, (c) => { const d = Math.hypot(c.x - x, c.z - z); if (d > r || t.conc[c.i] > 1e-6) return; const k = Math.min(1, (u > 0.5 ? 1 : 0.6) * Math.min(1, (r - d) / (r * 0.25))); if (k > c.sat) { c.sat = k; lay(c, k); t.comp[c.i] = Math.max(t.comp[c.i], k); } }); }, { passes: 2, v: 4, min: 1.5 });
+  if (ram) for (const Q of linesOf(o)) ramSteps(app, steps, Q, (x, z) => top + (over - 1) * H * 0.4, (x, z, u) => { const r = o.width * 0.72; G.near(x, z, r, (c) => { const d = Math.hypot(c.x - x, c.z - z); if (d > r || t.conc[c.i] > 1e-6) return; const k = Math.min(1, (r - d) / (r * 0.25)); if (k > c.sat) { c.sat = k; lay(c, k); t.comp[c.i] = Math.max(t.comp[c.i], k); } }); }, { passes: 1, v: 2, min: 1.5 });
   if (ram) steps.push([0, () => { for (const c of Z) { lay(c, 1); t.comp[c.i] = 1; } G.touch(); }]);
   const off = () => { app.concreteGear.set(null); app.sfx?.engine?.('compactor', 0); };
   new FitJob(app, { steps, onAbort: () => { off(); app.journal.cancel(); }, commit: () => { off(); app.journal.commit(app.clock); } });
 }
 
-// ---- the concrete into the trench: two layers, the hose going along, the front sloping ahead of it and into every strip that joins, the poker after it ----
+// a walk along the strips, line after line, at v m/s: a short stop at each corner (dwell, s), the tool lifted over to where the next line begins (hop, s) —
+// { T, at: t → { p: [x, z, yaw], s (on wayOf), up: 0…1 — how far it is lifted } }
+export function tourOf(o, v, { dwell = 0, hop = 1.2 } = {}) {
+  const L = []; let t = 0, s = 0; for (const Q of linesOf(o)) { if (L.length) { const a = L.at(-1).b; L.push({ t, d: hop, a, b: Q[0], s0: s, s1: s, up: true }); t += hop; }
+    for (let k = 1; k < Q.length; k++) { const l = Math.hypot(Q[k][0] - Q[k - 1][0], Q[k][1] - Q[k - 1][1]); if (l < 1e-6) continue; const d = l / M / v; L.push({ t, d, a: Q[k - 1], b: Q[k], s0: s, s1: s + l }); t += d; s += l; if (dwell) { L.push({ t, d: dwell, a: Q[k - 1], b: Q[k], s0: s, s1: s, hold: true }); t += dwell; } } }
+  return { T: t, L, at: (x) => { const q = L.find((e) => x <= e.t + e.d) || L.at(-1), f = q.hold ? 1 : Math.max(0, Math.min(1, (x - q.t) / q.d)), g = q.up ? ease(f) : f; return { p: [q.a[0] + (q.b[0] - q.a[0]) * g, q.a[1] + (q.b[1] - q.a[1]) * g, Math.atan2(q.b[0] - q.a[0], q.b[1] - q.a[1])], s: q.s0 + (q.s1 - q.s0) * f, up: q.up ? Math.sin(f * Math.PI) : 0, hop: !!q.up }; } };
+}
+// where the poker goes in along the strips, and how it moves there: down, held, up, over to the next place — aside only when it is out of the concrete.
+// at(t) → { x, z, out: 0 (at its depth) … 1 (over the concrete), hop }
+export function dipsOf(o, n) {
+  const P = [], lines = linesOf(o).map((Q) => { const g = []; let l = 0; for (let k = 1; k < Q.length; k++) { const d = Math.hypot(Q[k][0] - Q[k - 1][0], Q[k][1] - Q[k - 1][1]); if (d > 1e-6) { g.push([l, d, Q[k - 1], Q[k]]); l += d; } } return { g, l }; }), sum = lines.reduce((e, q) => e + q.l, 0); let t = 0;
+  lines.forEach(({ g, l }, i) => { const m = Math.max(2, Math.round(n * l / sum)); for (let k = 0; k < m; k++) { const s = l * (k + 0.5) / m, [a, d, p, q] = g.find((e) => s <= e[0] + e[1]) || g.at(-1), f = (s - a) / d; if (i && !k) t += 0.9; P.push({ t, x: p[0] + (q[0] - p[0]) * f, z: p[1] + (q[1] - p[1]) * f, far: !!(i && !k) }); t += 0.36; } });
+  return { T: t, n: P.length, at: (x) => { let k = P.findIndex((e) => x < e.t); k = k < 0 ? P.length - 1 : k - 1; if (k < 0) k = 0; const a = P[k], b = P[k + 1], u = (x - a.t) / 0.36; if (u < 0.22) return { x: a.x, z: a.z, out: 1 - ease(Math.max(0, u) / 0.22) }; if (u < 0.5) return { x: a.x, z: a.z, out: 0 }; if (u < 0.72) return { x: a.x, z: a.z, out: ease((u - 0.5) / 0.22) }; if (!b) return { x: a.x, z: a.z, out: 1 }; const g = ease(Math.min(1, (x - a.t - 0.26) / (b.t - a.t - 0.26))); return { x: a.x + (b.x - a.x) * g, z: a.z + (b.z - a.z) * g, out: 1 + (b.far ? Math.sin(g * Math.PI) * 1.2 : 0) }; } };
+}
+// ---- the concrete into the trench: two layers. It comes out of the hose and nowhere else: its front stands by where the stream falls, sloping ahead of it
+// and into every strip that joins; the poker after it (the realist, 442) ----
 function pourStrip(app, o, top) {
-  const t = app.terrain, G = app.concreteGear, W = wayOf(o), D = gridOf(t, o, W), Z = D.cells, slope = 1.4 * M, sq = t.cell / slope, dg = sq * Math.SQRT2, K = new Float32Array(D.w * D.h), inn = new Uint8Array(D.w * D.h), LIFTS = 2, vol = Z.reduce((s, c) => s + Math.max(0, top - t.nat[c.i] - t.loose[c.i]), 0) * t.cellArea * MODEL_SCALE ** 3, T1 = Math.max(6, vol * 0.65);
+  const t = app.terrain, G = app.concreteGear, W = wayOf(o), D = gridOf(t, o, W), Z = D.cells, slope = 1.3 * M, sq = t.cell / slope, dg = sq * Math.SQRT2, K = new Float32Array(D.w * D.h), inn = new Uint8Array(D.w * D.h), LIFTS = 2, way = tourOf(o, 2.3, { dwell: 0.4 }), dips = dipsOf(o, 26), rub = tourOf(o, 2.5, { hop: 1 });
   for (const c of Z) { inn[c.k] = 1; c.H = Math.max(0, top - t.nat[c.i] - t.loose[c.i]); c.b = (Math.sin(c.x * 63 + c.z * 29) + Math.sin(c.z * 87 - c.x * 41)) * 6 * MM; }
+  const low = Z.map((c) => t.nat[c.i] + t.loose[c.i]).sort((a, b) => a - b)[Z.length >> 1], NOSE = 240 * MM;   // (concreteGear holds the poker's nose so much under where it is set)
   const off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('pump', 0); app.sfx?.engine?.('vibro', 0); };
   const put = (c, h, sm) => { if (t.conc[c.i] <= 1e-6) { t.cBase[c.i] = 0; t.cTime[c.i] = app.clock; } t.cY[c.i] = 0.001; t.conc[c.i] = h; t.cSm[c.i] = sm; };
-  app.journal.begin('strip-pour', { id: o.id }, app.clock); const steps = [[0.1, () => { app.sfx?.engine?.('pump', 0.5); }]];
+  app.journal.begin('strip-pour', { id: o.id }, app.clock); const steps = [[0.1, () => { app.sfx?.engine?.('pump', 0.5); }]], ground = (x, z) => (t.inside(x, z) ? t.heightAt(x, z) : top);
   for (let l = 0; l < LIFTS; l++) {
-    steps.push([T1 / LIFTS, (u) => {
-      const f = (W.sum + slope) * u; for (const c of Z) K[c.k] = Math.max(0, Math.min(1, (f - c.s) / slope));
+    let f = 0, on = false; steps.push([way.T + 0.8, (u) => {
+      const x = u * (way.T + 0.8), w = way.at(Math.min(way.T, x)), run = x > way.T;
+      if (u < 1) {
+        // (over to the middle strip: the stream shut off, the hose lifted across)
+        const q = at3(app, w.p[0], w.p[1]); if (w.hop) q.y = Math.max(q.y, top) + 0.45 * M * w.up; G.set('hose', q, 0);
+        const P = G.pump, away = P?.ready ? Math.hypot(P.hand.x - w.p[0], P.hand.z - w.p[1]) : 9; on = !w.hop && !run && away < (on ? 0.8 : 0.12) * M; if (P?.ready) { if (!on) P.setStream(false); else P.setStream(true, ground, app.clock, 1 / 40); }
+        // (the front: as far as the stream itself has come, never back)
+        const at = P?.landing; if (at) { const s = Math.min(w.s, W.near(at.x, at.z, w.s)); f = Math.max(f, s); } if (w.hop || run) f = Math.max(f, w.s);
+      } else { f = W.sum; G.pump?.setStream(false); G.set(null); }
+      const g = f + 0.4 * slope + (run || u >= 1 ? 0.6 * slope * Math.min(1, (x - way.T) / 0.7) : 0); for (const c of Z) K[c.k] = f <= 0 ? 0 : Math.max(0, Math.min(1, (g - c.s) / slope)); if (u >= 1) for (const c of Z) K[c.k] = 1;
       // (it runs on by itself round a corner and into a strip that joins: no wall of concrete where the way ends)
-      const w = D.w, N = K.length; for (let k = 0; k < N; k++) if (inn[k]) { const x = k % w; let v = K[k]; if (x && inn[k - 1]) v = Math.max(v, K[k - 1] - sq); if (k >= w) { if (inn[k - w]) v = Math.max(v, K[k - w] - sq); if (x && inn[k - w - 1]) v = Math.max(v, K[k - w - 1] - dg); if (x < w - 1 && inn[k - w + 1]) v = Math.max(v, K[k - w + 1] - dg); } K[k] = v; }
-      for (let k = N - 1; k >= 0; k--) if (inn[k]) { const x = k % w; let v = K[k]; if (x < w - 1 && inn[k + 1]) v = Math.max(v, K[k + 1] - sq); if (k + w < N) { if (inn[k + w]) v = Math.max(v, K[k + w] - sq); if (x && inn[k + w - 1]) v = Math.max(v, K[k + w - 1] - dg); if (x < w - 1 && inn[k + w + 1]) v = Math.max(v, K[k + w + 1] - dg); } K[k] = v; }
+      const w2 = D.w, N = K.length; for (let k = 0; k < N; k++) if (inn[k]) { const x = k % w2; let v = K[k]; if (x && inn[k - 1]) v = Math.max(v, K[k - 1] - sq); if (k >= w2) { if (inn[k - w2]) v = Math.max(v, K[k - w2] - sq); if (x && inn[k - w2 - 1]) v = Math.max(v, K[k - w2 - 1] - dg); if (x < w2 - 1 && inn[k - w2 + 1]) v = Math.max(v, K[k - w2 + 1] - dg); } K[k] = v; }
+      for (let k = N - 1; k >= 0; k--) if (inn[k]) { const x = k % w2; let v = K[k]; if (x < w2 - 1 && inn[k + 1]) v = Math.max(v, K[k + 1] - sq); if (k + w2 < N) { if (inn[k + w2]) v = Math.max(v, K[k + w2] - sq); if (x && inn[k + w2 - 1]) v = Math.max(v, K[k + w2 - 1] - dg); if (x < w2 - 1 && inn[k + w2 + 1]) v = Math.max(v, K[k + w2 + 1] - dg); } K[k] = v; }
       for (const c of Z) { const k = K[c.k]; if (k <= 0) continue; const h = Math.max(0, c.H * (l + k * (2 - k)) / LIFTS + (k > 0.15 ? c.b * (l || k < 1 ? 1 : 0.6) : 0)); if (h > t.conc[c.i] || k >= 1) put(c, h, 0.3); }
-      D.touch(); const p = W.at(Math.min(W.sum, Math.max(0, f - slope * 0.4)));
-      if (u < 1) { G.set('hose', at3(app, p[0], p[1]), 0); if (G.pump?.ready) G.pump.setStream(true, (x, z) => (t.inside(x, z) ? t.heightAt(x, z) : top), app.clock, 1 / 40); } else { G.pump?.setStream(false); G.set(null); }
+      D.touch();
     }]);
-    // (the poker every half a metre, into the layer under)
-    steps.push([Math.max(1.6, W.sum / M * 0.075), (u) => { const p = W.at(W.sum * u), y = top - (l ? 0 : (top - t.nat[Z[0].i]) / 2), dip = Math.abs(Math.sin(W.sum * u / (0.5 * M) * Math.PI)); if (u < 1) G.set('vibro', new V(p[0], y - 160 * MM * dip, p[1]), 0, u === 0); else G.set(null); app.sfx?.engine?.('vibro', u < 1 ? 0.35 : 0); app.sfx?.engine?.('pump', l || u < 1 ? 0 : 0.5); }]);
+    // (the poker: 26 places a layer, 50 mm off the gravel, 70 mm into the layer under)
+    const lvl = l ? top : (top + low) / 2, deep = l ? (top + low) / 2 - 70 * MM : low + 50 * MM, high = lvl + 90 * MM; steps.push([dips.T, (u) => { if (u < 1) { const q = dips.at(u * dips.T); G.set('vibro', new V(q.x, deep + (high - deep) * q.out + NOSE, q.z), 0, true); } else G.set(null); app.sfx?.engine?.('vibro', u < 1 ? 0.35 : 0); app.sfx?.engine?.('pump', l || u < 1 ? 0 : 0.5); }]);
   }
   // (the top struck off along the boards)
-  steps.push([Math.max(1.6, W.sum / M * 0.08), (u) => { const f = W.sum * u, p = W.at(f); for (const c of Z) if ((c.s <= f || u >= 1) && t.cSm[c.i] < 0.7) put(c, c.H, 0.75); D.touch(); if (u < 1) G.set('trowel', new V(p[0], top, p[1]), p[2]); app.sfx?.play?.('trowel', { vol: 0.25, gap: 0.6 }); }], [0.1, () => off()]);
+  steps.push([rub.T, (u) => { const w = rub.at(u * rub.T), p = w.p; for (const c of Z) if ((c.s <= w.s || u >= 1) && t.cSm[c.i] < 0.7) put(c, c.H, 0.75); D.touch(); if (u < 1) G.set('trowel', new V(p[0], top + 0.4 * M * w.up, p[1]), p[2], u === 0); app.sfx?.play?.('trowel', { vol: 0.25, gap: 0.6 }); }], [0.1, () => off()]);
   new FitJob(app, { steps, onAbort: () => { off(); app.journal.cancel(); }, commit: () => { off(); for (const c of Z) { put(c, c.H, 1); t.cY[c.i] = 0; } t.cActive = null; app.journal.commit(app.clock); } });
 }
 
@@ -100,16 +126,21 @@ function layFloor(app, r, layers, patch, sound) {
   const view = app.floorView, off = () => { view.live = null; }; app.journal.begin('floor-' + layers[0][0], { id: r.outlineId }, app.clock); let k = -1;
   new FitJob(app, { steps: layers.map(([layer, dur]) => [dur, (u) => { view.live = { id: r.id, layer, u }; const n = Math.floor(u * dur * 3); if (n !== k && u < 1) { k = n; app.sfx?.play?.(sound, { vol: 0.5, gap: 0.2 }); } }]), onAbort: () => { off(); app.journal.cancel(); }, commit: () => { off(); app.objects.update(r.id, patch); app.journal.commit(app.clock); } });
 }
-// the mesh: sheets of whole cells lapped by one, let down by hand onto chairs 30 mm over the boards, one after another
+// the mesh: sheets of whole cells lapped by one, on plastic chairs 30 mm over the boards; the rows laid half a sheet off each other — never four sheets in
+// one corner — and each a sheet's thickness over the ones it laps: three levels do (a brick bond coloured in three)
 export function sheetsOf([x0, z0, x1, z1], y) {
-  const c = FLOOR.cell, e = 50 * MM, out = [], cut = (a, b, max) => { const n = Math.max(1, Math.floor((b - a) / c + 1e-6)), a0 = (a + b - n * c) / 2, P = []; for (let k = 0; k < n;) { const m = Math.min(max, n - k); P.push([a0 + k * c, a0 + (k + m) * c]); k += m; if (k < n) k -= 1; } return P; }, long = x1 - x0 >= z1 - z0;
-  for (const [a0, a1] of cut(x0 + e, x1 - e, long ? 20 : 14)) for (const [b0, b1] of cut(z0 + e, z1 - e, long ? 14 : 20)) out.push({ type: 'mesh', x0: a0, z0: b0, x1: a1, z1: b1, y: y + (out.length % 2) * FLOOR.d * 2, cell: c, d: FLOOR.d }); return out;
+  const c = FLOOR.cell, e = 50 * MM, out = [], long = x1 - x0 >= z1 - z0, cut = (a, b, max, half) => { const n = Math.max(1, Math.floor((b - a) / c + 1e-6)), a0 = (a + b - n * c) / 2, P = []; for (let k = 0; k < n;) { const m = Math.min(half && !k && n > max ? max >> 1 : max, n - k); P.push([a0 + k * c, a0 + (k + m) * c]); k += m; if (k < n) k -= 1; } return P; };
+  const A = long ? [x0, x1] : [z0, z1], C = long ? [z0, z1] : [x0, x1];
+  cut(C[0] + e, C[1] - e, 14).forEach(([c0, c1], j) => cut(A[0] + e, A[1] - e, 20, j % 2).forEach(([a0, a1], i) => { const q = i - ((j + 1) >> 1), lv = ((q + 2 * j) % 3 + 3) % 3; out.push({ type: 'mesh', ...(long ? { x0: a0, z0: c0, x1: a1, z1: c1 } : { x0: c0, z0: a0, x1: c1, z1: a1 }), y: y + lv * FLOOR.d * 2, cell: c, d: FLOOR.d }); }));
+  // (the chairs: under crossings four cells apart, the outermost one cell in; where a sheet lies on another one that carries it)
+  const at = (n) => { if (n < 3) return [n >> 1]; const k = Math.ceil((n - 2) / 4), P = []; for (let i = 0; i <= k; i++) P.push(1 + Math.round((n - 2) * i / k)); return P; }, base = y - FLOOR.cover * MM;
+  for (const s of out) { const n = Math.round((s.x1 - s.x0) / c), m = Math.round((s.z1 - s.z0) / c); s.chairs = at(n).flatMap((i) => at(m).map((j) => [s.x0 + i * c, base, s.z0 + j * c, s.y - base])).filter(([x, , z]) => !out.some((q) => q.y < s.y - 1e-9 && x > q.x0 - 1e-6 && x < q.x1 + 1e-6 && z > q.z0 - 1e-6 && z < q.z1 + 1e-6)); }
+  return out;
 }
 function layMesh(app, o, list) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x8b8f92, roughness: 0.45, metalness: 0.75 }), parts = list.map((r) => { const g = new THREE.Group(), n = Math.round((r.x1 - r.x0) / r.cell), m = Math.round((r.z1 - r.z0) / r.cell), I = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n + m + 2), q = new THREE.Matrix4(); let k = 0;
-    for (let i = 0; i <= n; i++) I.setMatrixAt(k++, q.makeScale(r.d, r.d, r.z1 - r.z0).setPosition(r.x0 + i * r.cell, r.y + r.d, (r.z0 + r.z1) / 2)); for (let j = 0; j <= m; j++) I.setMatrixAt(k++, q.makeScale(r.x1 - r.x0, r.d, r.d).setPosition((r.x0 + r.x1) / 2, r.y, r.z0 + j * r.cell)); I.frustumCulled = false; g.add(I); g.visible = false; return g; });
-  app.journal.begin('floor-mesh', { id: o.id }, app.clock);
-  new FitJob(app, { parts, steps: parts.map((g) => [0.45, (u) => { g.visible = true; g.position.y = 700 * MM * (1 - ease(u)); g.rotation.z = 0; if (u >= 1) app.sfx?.play?.('rebar', { vol: 0.5, gap: 0.1 }); }]), onAbort: () => app.journal.cancel(), commit: () => { for (const r of list) app.objects.add(r); app.journal.commit(app.clock); } });
+  const view = app.rebarView, bars = list.map((r) => rodsOf(r)), chairs = list.flatMap((r) => r.chairs), off = () => { view.live = null; view.dirty = true; }, low = list.map((r, i) => i).sort((a, b) => list[a].y - list[b].y), show = (n, k, u) => { const rods = []; for (let i = 0; i < k; i++) rods.push(...bars[low[i]]); if (u != null) { const h = 700 * MM * (1 - ease(u)); for (const b of bars[low[k]]) rods.push([b[0], b[1] + h, b[2], b[3], b[4] + h, b[5], b[6]]); } view.live = { rods, chairs: chairs.slice(0, n) }; view.dirty = true; };
+  app.journal.begin('floor-mesh', { id: o.id }, app.clock); let was = 0;
+  new FitJob(app, { steps: [[Math.min(2.4, 0.5 + chairs.length * 0.02), (u) => { const n = Math.ceil(chairs.length * u); if (n !== was) { was = n; show(n, 0); app.sfx?.play?.('plank', { vol: 0.2, gap: 0.12 }); } }], ...low.map((_, k) => [0.7, (u) => { show(chairs.length, k, u); if (u >= 1) app.sfx?.play?.('rebar', { vol: 0.5, gap: 0.1 }); }])], onAbort: () => { off(); app.journal.cancel(); }, commit: () => { off(); for (const r of list) app.objects.add(r); app.journal.commit(app.clock); } });
 }
 
 // ---- the next piece of work, or null: all done ----
@@ -126,15 +157,15 @@ export function stripStep(C, r, o) {
   if (forms.length) return [L('Снимают опалубку', 'Taking the boards off'), () => { if (app.formTool.softFor(forms) > 0) C.days(); const [a, b] = o.pts; app.formTool.strip(new V((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), {}); }];
   if (!R.length) return null;
   const k = (f) => F.findIndex((q) => q.conc < 0.9 && f(q)), where = (i) => (R.length > 1 ? L(`, часть ${i + 1} из ${R.length}`, `, part ${i + 1} of ${R.length}`) : ''), box = (i) => ({ id: o.id, kind: 'rect', x0: R[i][0], z0: R[i][1], x1: R[i][2], z1: R[i][3] }); let i;
-  if ((i = k((q) => q.dug < 0.95 && q.bed < 0.5)) >= 0) return [L('Снимают грунт под пол, 20 см', 'Taking off 20 cm of soil for the floor') + where(i), () => { digPit(app, { ...box(i), depth: +(FLOOR.dig / MODEL_SCALE).toFixed(2), say: (v) => L(`Снято 20 см под пол, вывезено ${num(v.toFixed(1))} м³ грунта`, `20 cm taken off for the floor, ${v.toFixed(1)} m³ of soil carted off`) }); }];
+  if ((i = k((q) => q.dug < 0.95 && q.bed < 0.5)) >= 0) return [L('Снимают грунт под пол, 20 см', 'Taking off 20 cm of soil for the floor') + where(i), () => { digPit(app, { ...box(i), depth: +(FLOOR.dig / MODEL_SCALE).toFixed(2), hand: true, say: (v) => L(`Снято 20 см под пол, вывезено ${num(v.toFixed(1))} м³ грунта`, `20 cm taken off for the floor, ${v.toFixed(1)} m³ of soil carted off`) }); }];
   if ((i = k((q) => q.sand < 0.95 && q.bed < 0.95)) >= 0) return [L('Песок под пол, 10 см', 'Sand under the floor, 10 cm') + where(i), () => bedPit(app, box(i), FLOOR.sand, 'sand', null, { ram, edge: true })];
   if ((i = k((q) => q.bed < 0.95)) >= 0) return [L('Щебень под пол, 10 см', 'Gravel under the floor, 10 cm') + where(i), () => bedPit(app, box(i), FLOOR.sand + FLOOR.grav, 'g5', null, { from: FLOOR.sand, ram, edge: true })];
   if ((i = k(() => true)) < 0) { const soft = R.some((q) => app.clock - t.cTime[t.index((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)] < CONCRETE.stiff * CONCRETE.cure); return soft && rec?.cast ? [L('Бетон пола набирает прочность', 'The floor is hardening'), () => C.days()] : null; }
-  const A = floorArea(R), gy = () => { const q = R[0], v = []; for (let a = 1; a < 8; a++) for (let b = 1; b < 8; b++) v.push(t.heightAt(q[0] + (q[2] - q[0]) * a / 8, q[1] + (q[3] - q[1]) * b / 8)); return v.sort((a, b) => a - b)[v.length >> 1]; }, topY = () => t.heightAt(...mid(o));
+  const gy = () => { const q = R[0], v = []; for (let a = 1; a < 8; a++) for (let b = 1; b < 8; b++) v.push(t.heightAt(q[0] + (q[2] - q[0]) * a / 8, q[1] + (q[3] - q[1]) * b / 8)); return v.sort((a, b) => a - b)[v.length >> 1]; }, topY = () => t.heightAt(...mid(o));
   const put = (f) => { let q = rec; if (!q) { app.journal.begin('floor', { id: o.id }, app.clock); q = O.add({ type: 'floor', outlineId: o.id, y: +gy().toFixed(5), top: +topY().toFixed(5), rects: R.map((e) => e.map((v) => +v.toFixed(5))), film: false, xps: 0, cast: 0 }); app.journal.commit(app.clock); } f(q); };
-  if (!rec?.film) return [L('Стелют плёнку с заводом на ленту', 'Laying the film, its edges up the strips'), () => put((q) => layFloor(app, q, [['film', Math.min(5, 2 + A * 0.03)]], { film: true }, 'fabric'))];
-  if (rec.xps < 2) return [rec.xps ? L('Утеплитель, второй слой вразбежку', 'Insulation, the second layer, joints broken') : L('Лента по краю, утеплитель 5 см', 'Foam tape round the edge, insulation 5 cm'), () => layFloor(app, rec, rec.xps ? [['x1', Math.min(6, 2 + A * 0.05)]] : [['tape', 1.2], ['x0', Math.min(6, 2 + A * 0.05)]], { xps: rec.xps + 1 }, 'plank')];
+  if (!rec?.film) return [L('Стелют плёнку с заводом на ленту', 'Laying the film, its edges up the strips'), () => put((q) => layFloor(app, q, [['film', layTime(o, q, 'film')]], { film: true }, 'fabric'))];
+  if (rec.xps < 2) return [rec.xps ? L('Утеплитель, второй слой вразбежку', 'Insulation, the second layer, joints broken') : L('Лента по краю, утеплитель 5 см', 'Foam tape round the edge, insulation 5 cm'), () => layFloor(app, rec, rec.xps ? [['x1', layTime(o, rec, 'x1')]] : [['tape', layTime(o, rec, 'tape')], ['x0', layTime(o, rec, 'x0')]], { xps: rec.xps + 1 }, 'plank')];
   const y = rec.y + (FLOOR.xps * 2 + FLOOR.cover) * MM, open = R.slice(rec.cast), bare = open.filter((q) => !O.all('mesh').some((m) => m.x0 > q[0] && m.x1 < q[2] && m.z0 > q[1] && m.z1 < q[3])); if (bare.length && !r.bad.includes('rebar')) return [L('Раскладывают сетку', 'Laying the mesh'), () => layMesh(app, o, bare.flatMap((q) => sheetsOf(q, y)))];
-  return C.rain('pour') || [L('Льют пол, вровень с лентой', 'Pouring the floor, level with the strips') + where(rec.cast), () => C.pour(box(rec.cast), { thick: FLOOR.xps * 2 + FLOOR.slab, top: rec.top, done: () => O.update(rec.id, { cast: rec.cast + 1 }) })];
+  return C.rain('pour') || [L('Льют пол, вровень с лентой', 'Pouring the floor, level with the strips') + where(rec.cast), () => C.pour(box(rec.cast), { thick: FLOOR.xps * 2 + FLOOR.slab, skin: true, top: rec.top, done: () => O.update(rec.id, { cast: rec.cast + 1 }) })];
 }
 const mid = (o) => { const [a, b] = o.pts; return [a[0] + (b[0] - a[0]) * 0.37, a[1] + (b[1] - a[1]) * 0.37]; };

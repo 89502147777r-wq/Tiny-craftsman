@@ -203,6 +203,7 @@ const FRAG_DECL = `
 // colour of the soil at this fragment, given the colour of the untouched ground (topC)
 // and of the cut material (wallC)
 const FRAG_SOIL = `
+        vec4 vBed = max(vMat, vec4(0.0));   // (minus: over a cut's wall, terrain.js)
         float dig = smoothstep(0.0003, 0.0022, vSoil.x);
         float lse = smoothstep(0.00015, 0.0015, vSoil.y);
         vec3 cutC = wallC * vec3(0.78, 0.70, 0.62) * 0.72;          // moist fresh cut
@@ -238,18 +239,18 @@ const FRAG_SOIL = `
           vec3 c20 = texture(tMat, vec3(mq * uMatScale.z + 0.37, 1.0)).rgb * vec3(0.46, 0.45, 0.44);
           // the single stones: 5–20 mm fine and light, 20–40 mm coarse, each stone its own
           // shade, deep dark gaps between them
-          if (vMat.y + vMat.z > 0.01) {
+          if (vBed.y + vBed.z > 0.01) {
             vec2 mqs = mq * ${RESCALE.toFixed(5)};   // stones of real size at the model scale
             vec3 s5 = tcStones(mqs * 300.0), s20 = tcStones(mqs * 118.0 + 7.0);
             c5 *= mix(0.62, 1.0, smoothstep(0.0, 0.3, s5.x)) * (0.9 + 0.2 * tcHash(floor(mqs * 300.0)));
             c20 *= mix(0.35, 1.0, smoothstep(0.0, 0.4, s20.x)) * (0.78 + 0.4 * tcHash(floor(mqs * 118.0 + 7.0)));
           }
-          float mSum = vMat.x + vMat.y + vMat.z;
-          vec3 mc = (cS * vMat.x + c5 * vMat.y + c20 * vMat.z) / max(0.001, mSum);
+          float mSum = vBed.x + vBed.y + vBed.z;
+          vec3 mc = (cS * vBed.x + c5 * vBed.y + c20 * vBed.z) / max(0.001, mSum);
           soilC = mix(soilC, mc, smoothstep(0.0, 1.0, clamp(mSum, 0.0, 1.0)));
           // black topsoil (chernozem): fertile, moist, black with a faint warm cast — fine crumbs of it,
           // darker hollows between them, a greyer dry crumb here and there (not the brown of the dug soil)
-          float blk = clamp(vMat.w, 0.0, 1.0);
+          float blk = clamp(vBed.w, 0.0, 1.0);
           if (blk > 0.001) {
             vec2 bq = mq * ${RESCALE.toFixed(5)};
             float cr = tcHash(floor(bq * 260.0)), hol = tcHash(floor(bq * 520.0 + 3.0));
@@ -301,10 +302,11 @@ const FRAG_SOIL = `
           vec3 wn = normalize(vWNrm);
           float cside = 1.0 - smoothstep(0.35, 0.7, wn.y);
           // (at a corner and along the foot the smoothed normal leans up over an upright face: a pale wedge, a white dotted line — by the
-          // triangle itself there, all but its top edge)
+          // triangle itself there, all but its top 80–30 mm: a share of the height put a ledge along a strip 800 mm deep, 442)
           vec3 fn = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
           { float up = (vLY - vConcV.w) / max(1e-5, vConcV.x);
-            tcFix = max(0.0, (1.0 - smoothstep(0.35, 0.7, abs(fn.y))) * (1.0 - smoothstep(0.6, 0.85, up)) - cside) * step(1e-5, vConcV.x); cside += tcFix; }
+            float flat1 = (1.0 - smoothstep(0.35, 0.7, abs(fn.y))) * smoothstep(min(0.15 * vConcV.x, ${(0.03 / MODEL_SCALE).toFixed(6)}), min(0.4 * vConcV.x, ${(0.08 / MODEL_SCALE).toFixed(6)}), vConcV.x * (1.0 - up)) * step(1e-5, vConcV.x); tcFix = max(0.0, flat1 - cside); cside += tcFix;
+            tcFix = max(tcFix, flat1 * smoothstep(${(0.35 / MODEL_SCALE).toFixed(6)}, ${(0.5 / MODEL_SCALE).toFixed(6)}, vConcV.x)); }   // (a deep strip's side flat all the way down: the smoothed normal rounded it, a light band along its middle)
           if (cside > 0.001) {
             float along = (abs(fn.x) > abs(fn.z) ? vWPos.z : vWPos.x) * ${RESCALE.toFixed(5)}, wy = vWPos.y * ${RESCALE.toFixed(5)};
             float by = fract(vWPos.y / ${(0.15 / MODEL_SCALE).toFixed(6)});
@@ -433,11 +435,11 @@ export function makeTerrainMaterial(tex) {
         normal = normalize(mix(normal, normalize(vNormal) * faceDirection, max(steepF * 0.8, smoothstep(0.0, 0.0012, vSoil.y) * 0.45)));
         if (tcCut > 0.0) normal = normalize(mix(normal, normalize(cross(dFdx(-vViewPosition), dFdy(-vViewPosition))), tcCut));   // (no top-view grain on it: it drew the wall in upright streaks)
         {
-          float ms = clamp(vMat.x + vMat.y + vMat.z, 0.0, 1.0);
+          float ms = clamp(vBed.x + vBed.y + vBed.z, 0.0, 1.0);
           vec3 n0 = texture(tMatN, vec3(vWPos.xz * uMatScale.x, 0.0)).xyz;
           vec3 n1 = texture(tMatN, vec3(vWPos.xz * uMatScale.y, 1.0)).xyz;
           vec3 n2 = texture(tMatN, vec3(vWPos.xz * uMatScale.z + 0.37, 1.0)).xyz;
-          vec3 mn = (n0 * vMat.x + n1 * vMat.y + n2 * vMat.z) / max(0.001, vMat.x + vMat.y + vMat.z) * 2.0 - 1.0;
+          vec3 mn = (n0 * vBed.x + n1 * vBed.y + n2 * vBed.z) / max(0.001, vBed.x + vBed.y + vBed.z) * 2.0 - 1.0;
           vec3 off = (viewMatrix * vec4(mn.x, 0.0, mn.y, 0.0)).xyz;
           normal = normalize(mix(normal, normalize(normalize(vNormal) * faceDirection + off * 1.3), ms));
           // concrete: its own surface instead of the soil photo — lumpy as poured, flat when trowelled
@@ -469,7 +471,7 @@ export function makeTerrainMaterial(tex) {
       // (a cast side in the shade: lit by the sunlit ground before it — grey, not the sky's black-blue; the realist, 439. Down a trench less)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float shade = 1.0 - smoothstep(0.02, 0.25, dot(reflectedLight.directDiffuse, vec3(0.333)) / max(1e-4, dot(diffuseColor.rgb, vec3(0.333))));
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * tcSide * shade * smoothstep(${(TRAY.soil - 0.029).toFixed(4)}, ${TRAY.soil.toFixed(4)}, vWPos.y); }`)
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * tcSide * shade * smoothstep(${(TRAY.soil - 0.096).toFixed(4)}, ${TRAY.soil.toFixed(4)}, vWPos.y); }`)
       .replace('#include <dithering_fragment>', FRAG_CORNER);
   };
   mat.customProgramCacheKey = () => 'tc-terrain-27';
@@ -498,7 +500,7 @@ export function makeLightTerrainMaterial(tex) {
       // (a cast side in the shade: lit by the sunlit ground before it — grey, not the sky's black-blue; the realist, 439. Down a trench less)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float shade = 1.0 - smoothstep(0.02, 0.25, dot(reflectedLight.directDiffuse, vec3(0.333)) / max(1e-4, dot(diffuseColor.rgb, vec3(0.333))));
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * tcSide * shade * smoothstep(${(TRAY.soil - 0.029).toFixed(4)}, ${TRAY.soil.toFixed(4)}, vWPos.y); }`)
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * tcSide * shade * smoothstep(${(TRAY.soil - 0.096).toFixed(4)}, ${TRAY.soil.toFixed(4)}, vWPos.y); }`)
       .replace('#include <dithering_fragment>', FRAG_CORNER);
   };
   mat.customProgramCacheKey = () => 'tc-terrain-light-18';

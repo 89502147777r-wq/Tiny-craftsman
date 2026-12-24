@@ -420,7 +420,7 @@ function step(dt, time, render = true) {
   app.bitumenSync();
   app.shovel.update(dt);
   app.rake.update(dt);
-  app.concreteGear.update(dt, app.camera.position);
+  app.concreteGear.rate = app.physJob?.rate || 1; app.concreteGear.update(dt, app.camera.position);
   app.dust.update(dt, time);
   if (app.settings.orbit) app.rig.orbit(-dt * 0.12, 0);
   app.rig.update(dt);

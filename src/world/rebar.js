@@ -221,7 +221,7 @@ export class RebarView {
     };
     for (const r of recs) {
       if (r.type === 'bar') rod(...r.a, ...r.b, r.d, r.id);
-      else if (r.type === 'mesh') { for (const b of rodsOf(r)) rod(...b, r.id); }
+      else if (r.type === 'mesh') { for (const b of rodsOf(r)) rod(...b, r.id); if (!r.q) for (const c of r.chairs || []) { if (nc >= this.max.chairs) break; p.set(c[0], c[1], c[2]); s.set(CHAIR_R, c[3], CHAIR_R); this.chairs.setMatrixAt(nc, m.compose(p, q.identity(), s)); o.chairs[nc++] = r.id; } }
       else if (r.type === 'cage') {
         // (a cage going in: its chairs first, then bar after bar, the ties last — this.reveal = { id, u })
         const rv = this.reveal && r.id != null && this.reveal.id === r.id ? this.reveal.u : 1, part = (a, b) => Math.max(0, Math.min(1, (rv - a) / (b - a)));

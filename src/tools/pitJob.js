@@ -29,9 +29,12 @@ export function digPit(app, o, done = null) {
       bites.push({ x: Math.max(x0, Math.min(x1, bx)), z: Math.max(z0, Math.min(z1, bz)), R: MM(R * (0.8 + rr() * 0.45)), deep: yL - MM(rr() * 60), yT, seed: rr() * 6.28, p: 0 });
     }
   }
-  const step = 0.045, life = 0.3, T = bites.length * step + life, sh = app.shovel, vis = sh?.root.visible, long = x1 - x0 >= z1 - z0;
+  // (hand: by three men with spades, 442 — each in his own third, a front going along; a spade's bite, not a bucket's: ≤ 520 mm wide)
+  const hand = o.hand && !trench; if (hand) { bites.length = 0; const lg = x1 - x0 >= z1 - z0, a0 = lg ? x0 : z0, a1 = lg ? x1 : z1, c0 = lg ? z0 : x0, c1 = lg ? z1 : x1, P = 290, na = Math.max(1, Math.ceil((a1 - a0) / MM(P))), nw = Math.max(1, Math.ceil((c1 - c0) / 3 / MM(P)));
+    for (let j = 0; j <= na; j++) for (let i = 0; i < nw; i++) for (let w = 0; w < 3; w++) { const c = c0 + (c1 - c0) * (w + ((j % 2 ? nw - 1 - i : i) + 0.5) / nw) / 3, a = a0 + (a1 - a0) * j / na + (rr() - 0.5) * MM(60); bites.push({ x: lg ? a : c, z: lg ? c : a, R: MM(225 + rr() * 25), deep: y - MM(rr() * 25), yT: g, seed: rr() * 6.28, p: 0 }); } }
+  const step = hand ? 0.05 : 0.045, life = hand ? 0.14 : 0.3, T = bites.length * step + life, sh = app.shovel, vis = sh?.root.visible, long = x1 - x0 >= z1 - z0;
   app.journal.begin('pit-dig', { id: o.id }, app.clock);
-  const steps = [[0, () => { if (sh) sh.root.visible = false; }], [T, (u) => {
+  const steps = [[0, () => { if (sh) sh.root.visible = !!hand; }], [T, (u) => {
     const now = u * T;
     for (let k = 0; k < bites.length; k++) {
       const b = bites[k], p = Math.max(0, Math.min(1, (now - k * step) / life));
@@ -40,6 +43,8 @@ export function digPit(app, o, done = null) {
       t.scoop(b.x, b.z, b.R, b.yT + (b.deep - b.yT) * p * p * (3 - 2 * p), b.yT, inPit, b.seed);
       if (p < 1 && rr() < 0.5) { const s = rr() < 0.5 ? 1 : -1; app.particles?.emit(new THREE.Vector3(b.x + (rr() - 0.5) * b.R, b.yT, b.z + (rr() - 0.5) * b.R), new THREE.Vector3(long ? 0 : s * (0.08 + rr() * 0.06), 0.2 + rr() * 0.15, long ? s * (0.08 + rr() * 0.06) : 0), 0, MM(30 + rr() * 30), 0, 0, 0); }
     }
+    // (the spade seen at the middle man's bites)
+    if (hand && sh) { const b = bites[Math.min(bites.length - 1, Math.max(0, Math.floor(Math.floor(now / step) / 3)) * 3 + 1)], q = Math.max(0, Math.min(1, b.p)); sh.root.visible = u < 1; sh.poseDig(new THREE.Vector3(b.x, b.yT, b.z), new THREE.Vector2(long ? 1 : 0, long ? 0 : 1), b.yT + (b.deep - b.yT) * q, false); }
     if (rr() < 0.15) app.sfx?.play?.('shovel_dig');
   }], [0, () => { if (sh) sh.root.visible = vis; }], [0.1, (u) => { if (u >= 1) t.levelTo(inPit, y, [x0, z0, x1, z1]); }]];
   new FitJob(app, { steps, parts: [], onAbort: () => app.journal.cancel(), commit: () => {
@@ -77,10 +82,13 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0
   { const m = MM(400); app.particles?.clearIn?.(x0 - m, z0 - m, x1 + m, z1 + m); }   // (the bottom and its edge cleaned before the bed)
   const base = cells.map((c) => t.nat[c[0]]).sort((a, b) => a - b)[cells.length >> 1], want = MM(thick), yTop = base + want;
   const long = x1 - x0 >= z1 - z0, A0 = long ? x0 : z0, A1 = long ? x1 : z1, C0 = long ? z0 : x0, C1 = long ? z1 : x1, W = (p, c) => (long ? [p, c] : [c, p]);
-  const area = (x1 - x0) * (z1 - z0), vol = area * (want - MM(from)), heaps = [], steps = [];
+  const soft = edge ? 0.13 * (want - MM(from)) : 0, area = (x1 - x0) * (z1 - z0), vol = area * (want - MM(from) + soft), heaps = [], steps = [];
   // (the heaps: barrowfuls — none wider than the pit, so nothing runs over its edge into a neighbour's; the realist)
   const tanA = Math.tan((mat === 'sand' ? 33 : 39) * Math.PI / 180), rH = Math.min(MM(900), 0.4 * (C1 - C0)), vH = Math.PI * rH ** 3 * tanA / 3, nH = Math.max(2, Math.min(80, Math.ceil(vol / vH)));
   const nC = Math.max(1, Math.min(Math.floor((C1 - C0) / (2.2 * rH)), Math.ceil(Math.sqrt(nH * (C1 - C0) / (A1 - A0))))), nA = Math.ceil(nH / nC), tH = Math.max(0.05, Math.min(0.4, 3.2 / nH));
+  // (edge: spread 13 % high, it goes down under the sole; not rammed — it stays loose and uneven, the realist, 442)
+  const rough = (x, z) => (Math.sin(x * 61 + z * 23) + Math.sin(z * 83 - x * 37)) * MM(6), sat = new Map(), lay = (c, k) => { const [i, x, z] = c, h = t.loose[i], w = Math.max(0, yTop + soft * (1 - k) + (ram || !edge ? 0 : rough(x, z)) - t.nat[i]); if (Math.abs(h - w) > 1e-7) { if (h > w) t._pop(i, h - w); else t._push(i, w - h, M); } };
+  const press = (x, z, r) => { for (const c of cells) { const d = Math.hypot(c[1] - x, c[2] - z); if (d >= r) continue; const k = Math.min(1, (r - d) / (r * 0.25)); if (k > (sat.get(c[0]) || 0)) { sat.set(c[0], k); lay(c, k); t.comp[c[0]] = Math.max(t.comp[c[0]], k); } } t._touch(ix0, iz0, ix1, iz1); };
   app.journal.begin('pit-bed', { id: o.id }, app.clock);
   for (let h = 0; h < nH; h++) {
     const [hx, hz] = W(A0 + (A1 - A0) * (Math.floor(h / nC) + 0.5) / nA, C0 + (C1 - C0) * (h % nC + 0.5) / nC);
@@ -93,25 +101,25 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0
   // (spread: a front going along the pit — behind it the layer lies level)
   steps.push([Math.max(0.6, (A1 - A0) / MM(1000) * 0.12), (u) => {
     const f = A0 + (A1 - A0) * u;
-    for (const [i, x, z] of cells) if ((long ? x : z) <= f) { const h = t.loose[i], w = Math.max(0, yTop - t.nat[i]); if (Math.abs(h - w) > 1e-7) { if (h > w) t._pop(i, h - w); else t._push(i, w - h, M); } }   // (level at its top: the hollows the digging left under it are filled — the slab over it is as thick everywhere)
+    for (const c of cells) if ((long ? c[1] : c[2]) <= f) lay(c, 0);   // (level at its top: the hollows the digging left under it are filled — the slab over it is as thick everywhere)
     t._touch(ix0, iz0, ix1, iz1);
     if (Math.random() < 0.2) app.sfx?.play?.('rake', { vol: 0.4 });
   }]);
   // (edge: by a strip of concrete — a rammer along it first, 150 mm off: the plate is not brought so near; the realist, 441)
-  if (ram && edge) { const e = MM(180), a = x0 + e, b = x1 - e, c = z0 + e, d = z1 - e; if (b > a && d > c) ramSteps(app, steps, [[a, c], [b, c], [b, d], [a, d], [a, c]], () => yTop, null); }
+  if (ram && edge) { const e = MM(180), a = x0 + e, b = x1 - e, c = z0 + e, d = z1 - e; if (b > a && d > c) ramSteps(app, steps, [[a, c], [b, c], [b, d], [a, d], [a, c]], () => yTop + soft * 0.4, (x, z) => press(x, z, MM(250)), { v: 2 }); }
   // (the plate: lane after lane on a serpentine; rammed where it has passed)
-  if (ram) { const lanes = Math.max(1, Math.round((C1 - C0) / MM(700))), pts = [], m = MM(250);
+  if (ram) { const lanes = Math.max(1, Math.round((C1 - C0) / MM(700))), pts = [], m = MM(edge ? 335 : 250);   // (by a strip: half the plate's length and 60 mm)
     for (let k = 0; k < lanes; k++) { const c = C0 + (C1 - C0) * (k + 0.5) / lanes; if (k % 2) pts.push(W(A1 - m, c), W(A0 + m, c)); else pts.push(W(A0 + m, c), W(A1 - m, c)); }
     const seg = []; let total = 0; for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); seg.push([total, l]); total += l; }
     const wide = MM(450), G = app.concreteGear;
-    steps.push([Math.max(0.8, total / MM(1000) * 0.1), (u) => {
+    steps.push([Math.max(0.8, total / MM(1000) * (edge ? 0.4 : 0.1)), (u) => {
       const s = u * total; let k = seg.findIndex(([a, l]) => s <= a + l); if (k < 0) k = seg.length - 1;
       const [a, l] = seg[k], f = l > 0 ? Math.min(1, (s - a) / l) : 0, x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, z = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f;
       app.sfx?.engine?.('compactor', u < 1 ? 0.7 : 0);
-      G.plateOn = true; G.set('plate', new THREE.Vector3(x, yTop, z), Math.atan2(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]), u === 0);
-      for (const [i, cx, cz] of cells) if (Math.hypot(cx - x, cz - z) < wide) t.comp[i] = 1;
+      G.plateOn = true; G.set('plate', new THREE.Vector3(x, yTop + soft * 0.3, z), Math.atan2(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]), u === 0);
+      if (edge) press(x, z, wide); else for (const [i, cx, cz] of cells) if (Math.hypot(cx - x, cz - z) < wide) t.comp[i] = 1;
       t._touch(ix0, iz0, ix1, iz1);
-      if (u >= 1) { for (const [i] of cells) t.comp[i] = 1; G.plateOn = false; G.set(null); }
+      if (u >= 1) { for (const c of cells) { if (edge) lay(c, 1); t.comp[c[0]] = 1; } G.plateOn = false; G.set(null); }
     }]);
   }
   new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); app.concreteGear.set(null); app.sfx?.engine?.('compactor', 0); }, commit: () => {
