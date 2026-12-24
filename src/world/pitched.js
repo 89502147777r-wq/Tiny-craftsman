@@ -79,7 +79,8 @@ function membTex() {
   const n = 512, c = canvas(n), g = c.getContext('2d');
   g.fillStyle = '#c9ced3'; g.fillRect(0, 0, n, n);
   for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(255,255,255,${rnd() * 0.08})`; g.fillRect(rnd() * n, rnd() * n, 2, 2); }
-  g.fillStyle = 'rgba(30,80,150,0.4)'; g.fillRect(0, 8, n, 3);   // (the line for the overlap)
+  g.fillStyle = 'rgba(30,80,150,0.4)'; g.fillRect(0, 46, n, 4);   // (the line for the overlap, 140 under the top edge: the next roll is laid along it — the realist)
+  g.fillStyle = 'rgba(20,28,38,0.3)'; g.fillRect(0, n - 3, n, 3);   // (the lower edge: the shadow of its lap on the roll under it)
   const t = asTex(c); printLogo(c, t, { alpha: 0.6, tint: 'rgb(30,80,150)', w: 130, dy: 170, y0: 60 });   // (the maker's print: the game's logo — no real brand)
   return (TEX.memb = t);
 }
@@ -252,11 +253,21 @@ export function stapleSpots(roof, wi, f, P, [x0, x1, t0 = 0, t1 = Infinity], win
   }
   return out;
 }
-// (a staple 12 × 1,4 across its rafter, its back lying on the roll of that row; the rolls lie 0,8 apart in the lap)
-export const rollOff = (t0) => MM(1 + (Math.round(t0 / MM(MEMB.pitch)) % 2) * 0.8);
+// (a staple 12 × 1,4 across its rafter, its back lying on its roll; a roll's lower edge lies on the roll under it, 0,8 over it in the lap, every one — the water runs off it)
+export const rollOff = (t0, t = Infinity) => MM(1 + (t0 > MM(100) ? 0.8 * Math.max(0, Math.min(1, (t0 + MM(MEMB.lap + 40) - t) / MM(40))) : 0));
+// the rolls a stretch of the plane is laid of, from the eave up: [[t0, t1], …]
+export function membRows(P, t0 = 0, t1 = Infinity) { const T = Math.min(t1, P.L), out = []; if (T - t0 <= MM(MEMB.roll + 1)) return [[t0, T]]; for (let t = t0; t < T - MM(60); t += MM(MEMB.pitch)) out.push([t, Math.min(T, t + MM(MEMB.roll))]); return out; }
+// one roll laid [x0, x1, t0, t1], as a mesh
+export function membSheet(roof, wi, f, P, [x0, x1, t0, t1], wins = [], shapes = roof.wings.map((q) => wingShape(roof, q))) {
+  const F = frameOf(f, P), rd = F.ex.clone().cross(F.et).dot(F.n) > 0 ? 1 : -1, W = MM(MEMB.roll);   // (rd: the maker's print read from outside on every plane)
+  const hs = wins.filter((q) => q.wi === wi && q.plane === P.key).map((q) => { const [, W1, H1] = RWIN[q.key] || RWIN.s2, [W2, H2] = rwinSpan(q.wtype, W1, H1); return [q.x - MM(W2 / 2 + 75), q.x + MM(W2 / 2 + 75), q.t - MM(H2 / 2 + 60), q.t + MM(H2 / 2 + 80)]; });
+  const even = (a, b, d) => { const n = Math.max(1, Math.ceil((b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); }, lap = [t0 + MM(MEMB.lap), t0 + MM(MEMB.lap + 40)];
+  const grid = { xs: (a, b) => even(a, b, MM(150)), ts: (a, b) => (b > lap[1] + MM(20) ? [a, ...lap, ...even(lap[1], b, MM(150)).slice(1)] : even(a, b, MM(75))) };
+  const r = sheet({ f, wi, roof, shapes }, P, 0, 0, 0, (x, t) => rollOff(t0, t), (x, t) => [rd * x / W, (t - t0) / W], x0, x1, t0, t1, hs, grid); return r && new THREE.Mesh(r.g, membMat());
+}
 export function stapleMesh(F, spots, t0) {
   const B = new Beams(), ex = new THREE.Vector3().crossVectors(F.et, F.n).normalize().multiplyScalar(MM(6));
-  for (const [x, t] of spots) { const p = F.pt(x, t, rollOff(t0) + MM(0.8)); B.add(p.clone().sub(ex).toArray(), p.clone().add(ex).toArray(), MM(1.6), MM(1.4), F.n); }
+  for (const [x, t] of spots) { const p = F.pt(x, t, rollOff(t0, t) + MM(0.8)); B.add(p.clone().sub(ex).toArray(), p.clone().add(ex).toArray(), MM(1.6), MM(1.4), F.n); }
   const m = B.mesh(mat('staple', () => new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: 0.35, metalness: 0.9 }))); if (m) m.name = 'staples'; return m;
 }
 export function frameOf(f, P) {
@@ -524,8 +535,7 @@ export function buildPitched(roof, live = null, wins = []) {
     for (const P of PL) {
       const hs = holesOf(P), F = frameOf(f, P);
       // (the membrane in rolls 1.5 m wide along the eave, each over the one under it by 150)
-      const rd = F.ex.clone().cross(F.et).dot(F.n) > 0 ? 1 : -1;   // (the maker's print read from outside on every plane — on some x runs the other way: it was mirrored)
-      for (const [x0, x1, t0, t1] of planeSpans(P, mb, f)) { const r = sheet(ctx, P, rollOff(t0), MM(150), MM(150), null, (x, t) => [rd * x / MM(1500), (t - t0) / MM(1500)], x0, x1, t0, t1, hs); if (r) add(new THREE.Mesh(r.g, membMat())); }
+      for (const [x0, x1, t0, t1] of planeSpans(P, mb, f)) for (const [u0, u1] of membRows(P, t0, t1)) add(membSheet(roof, wi, f, P, [x0, x1, u0, u1], wins, shapes));
       // (its staples, till the next roll covers them; the whole of it laid — the top row's, till the battens; those of a roll going on are its job's)
       if (done.battens !== true) for (const q of mb) {
         if (q[5] || (q[2] != null && q[2] !== P.key)) continue; const on = q[2] == null ? planeSpans(P, [q], f).map(([a, b]) => [a, b, Math.max(0, Math.ceil((P.L - MM(60)) / MM(MEMB.pitch)) - 1) * MM(MEMB.pitch), P.L]) : [[q[0], q[1], q[3] ?? 0, q[4] ?? Infinity]];
@@ -781,6 +791,19 @@ function trims(G, roof, w, f, wi, shapes, PL, kind, cc, coff, metalMat) {
     const seal = new Beams(); seal.add([E0.x + up.x * MM(4), yb + MM(152), E0.z + up.z * MM(4)], [E1.x + up.x * MM(4), yb + MM(152), E1.z + up.z * MM(4)], MM(10), MM(8), Y);
     const sm = seal.mesh(mat('sealant', () => new THREE.MeshStandardMaterial({ color: 0x1f2022, roughness: 0.55 }))); if (sm) G.add(sm);
   }
+  // the drip edge (капельник) along every eave, under the covering's edge: over the first batten, down before the fascia into the gutter, a
+  // lip out at its foot — the battens' ends and the membrane's edge no more to be seen between the covering and the gutter (the owner's picture, 443)
+  { const pos = [], quad = (a, b, c, d) => { for (const q of [a, b, c, b, d, c]) pos.push(q.x, q.y, q.z); };
+    for (const P of PL) {
+      const F = frameOf(f, P), hor = F.et.clone().setY(0).normalize().negate(), out = Math.max(MM(31), coff * sa - MM(6)), o0 = coff - MM(1), tE = (o0 * sa - out) / ca, yE = tE * sa + o0 * ca, yB = coff * ca - MM(67);
+      // (each point: how far out of the edge line, how high over it)
+      const prof = [[o0 * sa - MM(150) * ca, MM(150) * sa + o0 * ca], [out, yE], [out, yB], [out + MM(8), yB - MM(8)]];
+      for (const [x0, x1] of runs(P.xa(0), P.xb(0), (x) => { const [a, d] = P.at(x, 0); return !vis(a, d); })) {
+        if (x1 - x0 < MM(100)) continue; const e0 = x0 <= P.xa(0) + 1e-6, e1 = x1 >= P.xb(0) - 1e-6, xm = (x0 + x1) / 2, at = (x, [o, y]) => F.pt(xm, 0).addScaledVector(F.ex, x - xm).addScaledVector(hor, o).add(new THREE.Vector3(0, y, 0)), xl = (o) => (e0 ? P.xa(-o / ca) : x0), xr = (o) => (e1 ? P.xb(-o / ca) : x1);
+        for (let i = 0; i + 1 < prof.length; i++) quad(at(xl(prof[i][0]), prof[i]), at(xr(prof[i][0]), prof[i]), at(xl(prof[i + 1][0]), prof[i + 1]), at(xr(prof[i + 1][0]), prof[i + 1]));
+      }
+    }
+    if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, endM); m.name = 'drip-edge'; m.castShadow = m.receiveShadow = true; G.add(m); } }
   const m1 = fas.mesh(trimM); if (m1) G.add(m1);
   const m2 = sof.mesh(mat('sof', () => new THREE.MeshStandardMaterial({ color: 0xe8e6e0, roughness: 0.6 }))); if (m2) G.add(m2);
 }
