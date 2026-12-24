@@ -56,7 +56,7 @@ put(g('applause-0'),L[12][0]+.05,-20,ln=1.2,fi=.1,fo=.5);put(g('birds-0'),L[11][
 def buzz(t,ln,db):
   n=int(ln*SR);tt=np.arange(n)/SR;put(np.sign(np.sin(2*np.pi*165*tt))*.5+np.sin(2*np.pi*330*tt),t,db,fi=.01,fo=.03)
 for i in range(4):buzz(at(12,'noon')-.05+i*.42,.28,-17)
-put(g('fabric-1'),at(13,'takes'),-12,rate=.7,ln=.6,fo=.2);put(g('thud-0'),at(13,'and')+.45,-17,rate=1.6)
+put(g('fabric-1'),at(13,'takes'),-12,rate=.7,ln=.6,fo=.2);put(g('thud-0'),at(13,'six')+.28,-17,rate=1.6)
 for i in range(6):put(g('fabric-1'),at(13,'six')+[.30,.62,.86,1.10,1.32,1.56][i]-.25,-15,rate=1.9,ln=.25,fo=.15)
 put(g('birds-1'),0,-25,ln=M1,fi=.05,fo=.2)
 def wh(t,d=.55,db=-20):   # a soft whoosh for a fast flight: filtered noise
