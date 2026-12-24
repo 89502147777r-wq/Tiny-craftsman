@@ -1,0 +1,40 @@
+# «Пчёлы в стене» — сценарий v1 (2026-12-24, ждёт «да» хозяина)
+Название: «How Free Honey Becomes the Most Expensive Honey Ever» (Как бесплатный мёд становится самым дорогим).
+Описание: What happens when the bees in your wall go quiet? (Что будет, когда пчёлы в стене замолчат?)
+Ход: не страх, а жадность — «кран с мёдом в стене». Каждая починка рождает следующую беду. Очередь после него: «Дятел», «Енот» (`plan-5.md`).
+
+## Голос (249 слов, ~72 с)
+- This man drills a hole for a picture. And honey comes out of his wall.
+- So he gets a pancake. Easy! He puts in a tap. Free honey, forever!
+- But twenty thousand bees live behind that wall. And he just opened them a door. Right into his living room.
+- Easy! One can of bug spray, and it's quiet. No bees, no problem!
+- But those bees had a job. All summer long, they fan their wings, to keep the honey cool. Now nobody is fanning. The wall heats up. The wax goes soft. And sixty pounds of honey slide down inside the wall, and out onto his floor.
+- His couch is stuck. His shoes are stuck. And every ant on the street is invited.
+- Easy! He mops it up, and paints over the stain. Good as new!
+- But you can't paint over a smell. In spring, new bees find it. To them, it's an empty house, with the fridge still full.
+- So this time, he calls a beekeeper. She opens the wall, and takes out everything. The honey. The wax. And the queen. The queen goes in a box, and the rest walk in after her.
+- They wash the wall, fill it up, and close the gap. Nothing to smell. Nowhere to live.
+- Because the bees were never the problem. It's what they leave behind.
+- Congratulations! The bees live in the yard now. And your honey comes in a jar.
+- So he finally hangs his picture. On the other wall.
+
+## Кадры
+1. Кадр 0: гостиная целиком, дрель уже входит в стену. Капля мёда → струйка. 2. Блин, кран, мёд льётся сам.
+3. Камера сквозь стену: соты в рост человека, пчёлы. Кран — дырка в их дом, вылетают в комнату. 4. Баллон, тишина.
+5. Разрез: раньше пчёлы у сот махали крыльями (показать живыми ещё в п. 3!). Теперь неподвижно, солнце греет стену снаружи, соты оседают, мёд вниз и на пол.
+6. Диван, ботинки, дорожка муравьёв. 7. Швабра, валик. 8. Весна, рой у щели снаружи. 9–10. Стена открыта, соты, матка в ящик, остальные следом; утеплитель, щель закрыта.
+11–12. Улей во дворе, банка. 13. Дрель у другой стены → стык с кадром 0. Мёд — янтарный и самый яркий цвет весь ролик.
+
+## Проверка 8.0
+| Беда | Правда и условие | Причина видна | Значение | Решение | Связь |
+|---|---|---|---|---|---|
+| Пчёлы в комнате | живут в пустой полости; отверстие в комнату их выпускает (UC IPM 74159: сами прогрызают лист и выходят в дом) | проход сквозь стену | в комнате не побыть | отрава — ошибка, но так делают | из-за крана |
+| Мёд потёк | UGA C824: соты без пчёл «no longer ventilated by fanning bees… may melt and stain interior walls»; до 100 фунтов мёда (UC IPM), 40 к концу весны (NC State) | крылья остановились, солнце греет | испорчены пол, диван | вытер и закрасил — ошибка | из-за отравы |
+| Муравьи | OSU HYG-2079: запах сот и воска привлекает насекомых | дорожка к луже | в доме нашествие | уборка | из-за мёда |
+| Новый рой | OSU: тот же запах привлекает других пчёл | запах из щели, соты внутри остались | всё сначала | вынуть всё, заполнить утеплителем, закрыть щель (OSU, NC State) | из-за закраски |
+
+Остальное: дом — да; «это же просто» — да; живое — пчёлы; без звука понятно — да; спор — «пчёлы охлаждают мёд крыльями»; своё — кран, блин, «холодильник остался полным»; одно место — стена; беды разные; светло. «Easy!» — 3.
+Слабое: цепочка «отрава → мёд → запах» есть у zXUfFcRyEDk (211 тыс., 20.12) и CvgpU8UZ-J4 (судя по описаниям; сами ролики не смотрел). Наше — начало, кран, жадность, конец.
+Проверить: насколько обильно мёд идёт из просверленных сот (кран — допущение ради шутки); за матку в ящике и остальных следом — источник не найден, показать пчеловоду/уточнить.
+Стена каркасная, пустая внутри (старый дом без утепления): в блоках пчёлам жить негде.
+Новые модели (с согласия хозяина): пчела, пчеловод, диван, улей.
