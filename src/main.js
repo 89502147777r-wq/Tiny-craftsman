@@ -130,7 +130,7 @@ async function main() {
   scene.add(terrain.buildMesh(app.terrainMat));
   app.grass = new Grass(terrain); scene.add(app.grass.mesh);
   app.grass.clear = { get rev() { return app.rebarView?.boxRev || 0; }, at: (x, z) => !!app.rebarView?.inCage(x, z) };
-  app.particles = new SoilParticles(tex, terrain); scene.add(app.particles.mesh, app.particles.clods, app.particles.grit);
+  app.particles = new SoilParticles(tex, terrain); scene.add(app.particles.mesh, app.particles.clods, app.particles.grit); app.particles.strews = () => app.objects?.all('strew');
   app.shovel = new Shovel(tex, app); scene.add(app.shovel.root);
   app.shovel.setType(app.settings.shovel);
   app.rake = new Rake(tex); scene.add(app.rake.root);
@@ -558,7 +558,7 @@ function resize() {
 }
 
 // ---- tools ------------------------------------------------------------------------------
-app.activeTool = () => ({ shovel: app.shovelTool, rake: app.rakeTool, ...app.materialTools, ...app.concreteTools, mark: app.markTool, form: app.formTool, rebar: app.rebarTool, wall: app.wallTool, column: app.columnTool, machine: app.machineTool, disaster: app.disasterTool }[app.tool] || null);
+app.activeTool = () => (app.levels?.buy ? null : { shovel: app.shovelTool, rake: app.rakeTool, ...app.materialTools, ...app.concreteTools, mark: app.markTool, form: app.formTool, rebar: app.rebarTool, wall: app.wallTool, column: app.columnTool, machine: app.machineTool, disaster: app.disasterTool }[app.tool] || null);
 app.busy = () => !!app.physJob || app.wallTool?.busy || !!app.physLoading || app.shovelTool.busy || app.rakeTool.busy || Object.values(app.concreteTools).some((t) => t.busy) || Object.values(app.materialTools).some((t) => t.busy) || app.machineTool.busy();
 
 function setTool(t) {

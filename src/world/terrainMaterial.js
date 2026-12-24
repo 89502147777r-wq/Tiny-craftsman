@@ -65,6 +65,7 @@ export function mortarPhoto(m, { tile = 0.35, k = 0.8, tint = 0.2 } = {}) {
 export const CONC_NOISE_GLSL = /* glsl */ `
   // the stones of the concrete aggregate: rounded grains (Voronoi cells with a dome),
   // x = height of the stone here (0 = cement paste between stones), yz = its slope
+  vec2 tcMid = vec2(0.0);   // (the middle of the stone last looked up)
   vec3 tcStones(vec2 p) {
     vec2 ip = floor(p), fp = fract(p);
     float best = 8.0, br = 1.0; vec2 bc = vec2(0.0);
@@ -76,7 +77,7 @@ export const CONC_NOISE_GLSL = /* glsl */ `
       float d = length(r) / rad;
       if (d < best) { best = d; bc = r; br = rad; }
     }
-    float dome = sqrt(max(0.0, 1.0 - best * best));
+    float dome = sqrt(max(0.0, 1.0 - best * best)); tcMid = p + bc;
     vec2 grad = dome > 0.02 ? (bc / (br * br)) / dome : vec2(0.0);
     return vec3(dome, grad);
   }
@@ -179,7 +180,7 @@ const FRAG_DECL = `
         varying vec2 vExtra;
         uniform float uClock;
         uniform vec3 uBounce;
-        float tcSide = 0.0, tcFix = 0.0, tcCut = 0.0;   // (tcCut: an upright cut in the ground)
+        vec2 tcStoneN = vec2(0.0); float tcSide = 0.0, tcFix = 0.0, tcCut = 0.0;   // (tcCut: an upright cut in the ground)
         uniform float uCure;
         uniform vec4 uWallMean;
         uniform vec4 uLoamMean;
@@ -233,29 +234,33 @@ const FRAG_SOIL = `
         // loose sand and crushed stone on top (both stone sizes share one photo)
         {
           vec2 mq = vWPos.xz;
-          vec3 cS = texture(tMat, vec3(mq * uMatScale.x, 0.0)).rgb * vec3(1.05, 1.0, 0.86);
+          vec3 cS = texture(tMat, vec3(mq * uMatScale.x, 0.0)).rgb * vec3(0.595, 0.575, 0.52) * (0.95 + 0.17 * smoothstep(0.35, 0.7, tcSNoise(mq * ${(MODEL_SCALE * 1.9).toFixed(4)})));   // (brought damp; drier in patches of 0.3–0.8 m — the realist, 445)
           // granite crushed stone: medium grey (the photo is a light driveway gravel)
-          vec3 c5 = texture(tMat, vec3(mq * uMatScale.y, 1.0)).rgb * vec3(0.56, 0.56, 0.58);
-          vec3 c20 = texture(tMat, vec3(mq * uMatScale.z + 0.37, 1.0)).rgb * vec3(0.46, 0.45, 0.44);
+          vec3 c5 = texture(tMat, vec3(mq * uMatScale.y, 1.0)).rgb * vec3(0.33, 0.33, 0.34);
+          vec3 c20 = texture(tMat, vec3(mq * uMatScale.z + 0.37, 1.0)).rgb * vec3(0.30, 0.295, 0.29);
           // the single stones: 5–20 mm fine and light, 20–40 mm coarse, each stone its own
           // shade, deep dark gaps between them
           if (vBed.y + vBed.z > 0.01) {
             vec2 mqs = mq * ${RESCALE.toFixed(5)};   // stones of real size at the model scale
-            vec3 s5 = tcStones(mqs * 300.0), s20 = tcStones(mqs * 118.0 + 7.0);
-            c5 *= mix(0.62, 1.0, smoothstep(0.0, 0.3, s5.x)) * (0.9 + 0.2 * tcHash(floor(mqs * 300.0)));
-            c20 *= mix(0.35, 1.0, smoothstep(0.0, 0.4, s20.x)) * (0.78 + 0.4 * tcHash(floor(mqs * 118.0 + 7.0)));
+            vec3 s5 = tcStones(mqs * 300.0), s20;
+            // (each stone its own shade by its own middle, not by a square; the pattern finer than the picture's points — gone into its mean: no shimmer from afar)
+            float w5 = 1.0 - smoothstep(0.35, 0.9, length(fwidth(mqs * 300.0))), w20 = 1.0 - smoothstep(0.35, 0.9, length(fwidth(mqs * 118.0)));
+            c5 *= mix(0.80, mix(0.66, 1.0, smoothstep(0.0, 0.25, s5.x)) * (0.86 + 0.28 * tcHash(floor(tcMid * 4.0))), w5);
+            s20 = tcStones(mqs * 118.0 + 7.0); c20 *= mix(0.80, mix(0.62, 1.0, smoothstep(0.0, 0.25, s20.x)) * (0.85 + 0.3 * tcHash(floor(tcMid * 4.0))), w20);
+            tcStoneN = (s5.yz * w5 * vBed.y + s20.yz * w20 * vBed.z) / max(0.001, vBed.y + vBed.z);
           }
-          float mSum = vBed.x + vBed.y + vBed.z;
-          vec3 mc = (cS * vBed.x + c5 * vBed.y + c20 * vBed.z) / max(0.001, mSum);
+          float mSum = vBed.x + vBed.y + vBed.z; { float e0 = clamp(mSum, 0.0, 1.0); mSum += (tcSNoise(mq * ${(MODEL_SCALE * 16).toFixed(3)}) - 0.5) * 3.2 * e0 * (1.0 - e0); }   // (its rim ragged, not cut with scissors)
+          vec3 mc = (cS * vBed.x + c5 * vBed.y + c20 * vBed.z) / max(0.001, vBed.x + vBed.y + vBed.z);
           soilC = mix(soilC, mc, smoothstep(0.0, 1.0, clamp(mSum, 0.0, 1.0)));
           // black topsoil (chernozem): fertile, moist, black with a faint warm cast — fine crumbs of it,
           // darker hollows between them, a greyer dry crumb here and there (not the brown of the dug soil)
           float blk = clamp(vBed.w, 0.0, 1.0);
           if (blk > 0.001) {
             vec2 bq = mq * ${RESCALE.toFixed(5)};
-            float cr = tcHash(floor(bq * 260.0)), hol = tcHash(floor(bq * 520.0 + 3.0));
-            vec3 cb = vec3(0.030, 0.025, 0.021) * (0.75 + 0.5 * cr) * mix(0.6, 1.0, step(0.25, hol));
-            cb = mix(cb, vec3(0.075, 0.068, 0.062), step(0.95, tcHash(floor(bq * 140.0 + 5.0))));
+            // (crumbs of 10–25 mm, a step of 1.5 at most; dried patches of 40–150 mm over a fifth of it: the white squares read as salt — the realist, 445)
+            vec3 cr = tcStones(bq * 190.0); float wb = 1.0 - smoothstep(0.35, 0.9, length(fwidth(bq * 190.0)));
+            vec3 cb = mix(vec3(0.030, 0.025, 0.021), vec3(0.044, 0.038, 0.032), smoothstep(0.62, 0.8, tcSNoise(mq * ${(MODEL_SCALE * 9).toFixed(3)} + 5.0))) * mix(0.93, mix(0.72, 1.0, smoothstep(0.0, 0.3, cr.x)) * (0.9 + 0.2 * tcHash(floor(tcMid * 4.0))), wb);
+            tcStoneN = mix(tcStoneN, cr.yz * wb, blk);
             soilC = mix(soilC, cb, smoothstep(0.0, 1.0, blk));
           }
         }
@@ -442,6 +447,7 @@ export function makeTerrainMaterial(tex) {
           vec3 mn = (n0 * vBed.x + n1 * vBed.y + n2 * vBed.z) / max(0.001, vBed.x + vBed.y + vBed.z) * 2.0 - 1.0;
           vec3 off = (viewMatrix * vec4(mn.x, 0.0, mn.y, 0.0)).xyz;
           normal = normalize(mix(normal, normalize(normalize(vNormal) * faceDirection + off * 1.3), ms));
+          { vec2 sn = clamp(tcStoneN * 0.12, vec2(-0.6), vec2(0.6)); normal = normalize(normal + (viewMatrix * vec4(-sn.x, 0.0, -sn.y, 0.0)).xyz * step(tcCut, 0.0)); }
           // concrete: its own surface instead of the soil photo — lumpy as poured, flat when trowelled
           float cw = smoothstep(0.00008, 0.0006, vConc.x * (0.5 + tcSNoise(vWPos.xz * ${RESCALE.toFixed(5)} * 9.0)));
           if (cw > 0.001) {
@@ -645,8 +651,8 @@ export function makeLoadMaterial(ground) {
           vec2 q = vObj.xz;
           vec3 cSoil = mix(uWallMean.rgb, texture2D(tWall, q * uWallScale).rgb, 0.6) * vec3(0.78, 0.70, 0.62) * 0.78;
           vec3 cS = texture(tMat, vec3(q * uMatScale.x, 0.0)).rgb * vec3(0.46, 0.34, 0.215);   // (dug, wet sand: ~sRGB 160/130/92, darker than a dry face — it read as flour, ~230/212/175: the realist, 2026-12-09)
-          vec3 c5 = texture(tMat, vec3(q * uMatScale.y, 1.0)).rgb * vec3(0.56, 0.56, 0.58);
-          vec3 c20 = texture(tMat, vec3(q * uMatScale.z + 0.37, 1.0)).rgb * vec3(0.46, 0.45, 0.44);
+          vec3 c5 = texture(tMat, vec3(q * uMatScale.y, 1.0)).rgb * vec3(0.33, 0.33, 0.34);
+          vec3 c20 = texture(tMat, vec3(q * uMatScale.z + 0.37, 1.0)).rgb * vec3(0.30, 0.295, 0.29);
           vec3 cB = cSoil * vec3(0.26, 0.24, 0.23);
           diffuseColor.rgb = (cSoil * uW.x + cS * uW.y + c5 * uW.z + c20 * uW.w + cB * uB) / max(1e-4, uW.x + uW.y + uW.z + uW.w + uB);
         }`);

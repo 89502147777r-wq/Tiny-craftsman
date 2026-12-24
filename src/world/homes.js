@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LANG } from '../i18n/i18n.js';
-import { homeLot, homePlace } from './street.js';
+import { homeLot, homePlace, HOMES_MAX } from './street.js';
 import { loadHome } from '../core/storage.js';
 import { ATLAS } from './homeBake.js';
 
@@ -10,11 +10,12 @@ const usd = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
 const rng = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 
 // which of the sold stand on it: the last on each lot, not the one still on the player's own plot
+export const lotOf = (q) => q.lot ?? homeLot(q.n);
 export function standing(sold, here = 0) {
-  const by = new Map(); sold.forEach((q, i) => { if (q.home && q.n !== here) by.set(homeLot(q.n), { ...q.home, n: q.n, price: q.price, stars: q.stars, raw: q.raw, bad: q.bad || [], age: sold.length - 1 - i }); }); return [...by.values()];
+  const by = new Map(); sold.forEach((q, i) => { if (q.home && q.n !== here) by.set(lotOf(q), { ...q.home, n: q.n, lot: lotOf(q), price: q.price, stars: q.stars, raw: q.raw, bad: q.bad || [], age: sold.length - 1 - i }); }); return [...by.values()].sort((a, b) => a.age - b.age).slice(0, HOMES_MAX);
 }
 export async function homesOf(sold, here) {
-  const out = []; for (const o of standing(sold, here)) { try { const b = await loadHome(o.n); if (b?.img) out.push({ o, parts: await partsOf(b, (g) => { if ((o.bad.length || o.raw) && o.age > 0) try { years(g, b, o.bad, Math.min(1, o.age / 2), o.n, o.raw); } catch (e) { console.error('years', e); } }, o), board: board(o), ground: groundOf(b, o, homePlace(o.n, o.out, !!o.yard).front), yard: o.yard && b.yard ? { parts: b.yard.pos ? await partsOf(b.yard, null, o, b.yard.meta.water) : null, grow: b.yard.grow } : null }); } catch (e) { console.warn('a sold house', o.n, e); } } return out;
+  const out = []; for (const o of standing(sold, here)) { try { const b = await loadHome(o.n); if (b?.img) out.push({ o, parts: await partsOf(b, (g) => { if ((o.bad.length || o.raw) && o.age > 0) try { years(g, b, o.bad, Math.min(1, o.age / 2), o.n, o.raw); } catch (e) { console.error('years', e); } }, o), board: board(o), ground: groundOf(b, o, homePlace(o.n, o.out, !!o.yard, o.lot).front), yard: o.yard && b.yard ? { parts: b.yard.pos ? await partsOf(b.yard, null, o, b.yard.meta.water) : null, grow: b.yard.grow } : null }); } catch (e) { console.warn('a sold house', o.n, e); } } return out;
 }
 async function partsOf(b, draw, home, water = 0x3f9fae) {
   const im = await new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(b.img); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = rej; i.src = u; });
