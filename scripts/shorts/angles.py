@@ -9,7 +9,7 @@ class N: pass
 T=N();[setattr(T,k,at(int(n),w,int(i or 0))) for k,n,w,i in [(k,n,w.strip('"'+"'"),i) for k,n,w,i in re.findall(r"""(\w+): at\((\d+), ('[^']+'|"[^"]+")(?:, (\d))?\)""",s)]]
 S=[l and l[0] for l in L];DUR=float(L[-1][1])+(.7 if f=='bunker' else .8);CL=[T.climb-.62,T.climb-.30,T.climb+.42,T.lunch+.02] if hasattr(T,'climb') else []
 def O(g,a,e,r): a,e=math.radians(a),math.radians(e);return [[g[0]+r*math.sin(a)*math.cos(e),g[1]+r*math.sin(e),g[2]+r*math.cos(a)*math.cos(e)],g]
-K=s[s.index('const K = [')+10:];K=re.sub(r'//.*','',K[:K.index('\n];')+2]).replace('...','*');K=eval(K,{'ZO':-.185,'T':T,'S':S,'DUR':DUR,'E0':S[12]-.12,'O':O,'CL':CL})
+CC={m[0]:eval(re.sub(r'(T\.\w+)',r'\1',m[1]),{'T':T,'S':S}) for m in re.findall(r'(C\d+[a-z]?) = ([ST][^,;]*)',s)} if f=='wood' else {};K=s[s.index('const K = [')+10:];K=re.sub(r'//.*','',K[:K.index('\n];')+2]).replace('...','*');K=eval(K,{'ZO':-.185,**CC,'T':T,'S':S,'DUR':DUR,'E0':S[12]-.12,'O':O,'CL':CL})
 def V(k):
   v=[a-b for a,b in zip(k[1],k[2])];r=math.hypot(*v);return math.degrees(math.atan2(v[0],v[2])),math.degrees(math.asin(v[1]/r)),r
 def view(t):

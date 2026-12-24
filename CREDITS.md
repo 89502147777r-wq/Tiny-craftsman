@@ -550,6 +550,8 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/pickles.glb` — банка солений (ужата) | Homemade Spicy Pickles | Citflo | CC BY 4.0 | https://sketchfab.com/3d-models/homemade-spicy-pickles-e48ebdba580941e2852e8e896e6158c4 |
 | `assets/models/shorts/bee.glb` и `bee-far.glb` — пчела (ужата; дальняя — 700 треугольников; крылья машут в шейдере) | Honey Bee | Tony's Classics | CC BY 4.0 | https://sketchfab.com/3d-models/aaf957992c1142bb8e3ad52c457ab014 |
 | `assets/models/shorts/beekeeper.glb` — пчеловод (ужат; кости добавлены в коде) | NZ Beekeeper T-pose | Dakta.Grower.Nzl | CC BY 4.0 | https://sketchfab.com/3d-models/32bfe8dda3654aa1a76d93fc9273b735 |
+| `assets/models/shorts/woodpecker.glb` — дятел (кости головы, клюва, хвоста и крылья добавлены в коде; самка — без красной шапки) | Hairy Woodpecker (Leuconotopicus villosus) | oneillbeck | CC BY 4.0 | https://sketchfab.com/3d-models/c2347b204cfe45f8bc46886f006de9cd |
+| `assets/models/shorts/bathtub.glb` — ванна на ножках | Bathtub | 3ddominator | CC BY 4.0 | https://sketchfab.com/3d-models/3350f81025974c53808a2efd2b31d4fd |
 | `assets/models/shorts/beehive.glb` — улей (ужат, к реальному размеру) | Bee Hive | Lisiaasty | CC BY 4.0 | https://sketchfab.com/3d-models/5ac5d5a85d0d41d396565718c0ba7ac3 |
 | `assets/models/shorts/tap.glb` — латунный кран (ужат) | Wall-Mounted Brass Faucet | Horrd | CC BY 4.0 | https://sketchfab.com/3d-models/8040479f6f534cc7bd35e3e84a0f6e3b |
 | `assets/models/shorts/honeyjar.glb` — банка мёда (ужата; мёд и этикетка свои) | Honey Jar | Kemo graphics | CC BY 4.0 | https://sketchfab.com/3d-models/68d62d88ab994fbc84188b69c6d0f241 |

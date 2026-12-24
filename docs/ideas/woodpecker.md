@@ -11,7 +11,7 @@
 - Easy! He covers the hole with sheet metal. No bird can peck through that!
 - True. But he just built the biggest drum on the street.
 - So he takes it down, and buys earplugs. Easy! He sleeps like a baby.
-- But somebody answers the ad. The drumming stops. The happy couple moves into the hole. And two weeks later, there are four babies behind his pillow, screaming for food, all day long.
+- But somebody answers the ad. The drumming stops. The happy couple moves into the hole. And three weeks later, there are four babies behind his pillow, screaming for food, all day long.
 - And he can't touch them. It's the law. With babies inside, you wait. A whole month. So he sleeps in the bathtub.
 - Then, one morning, they fly away. He cleans out the hole, closes it, and hangs a net in front of the wall. And in the yard, he puts up an old dead tree.
 - Because you can't stop a bird from looking for a home. You can only give it a better one.
@@ -36,7 +36,7 @@
 | Проспал работу | шутка, следствие тишины | полдень, тихо | работа | вернул трубу | из-за победы |
 
 Время само складывается в одну весну: стук → дырка → яйца → птенцы → вылет к середине лета.
-Допущения: «две недели» — это насиживание (11–12 дней у дятлов) без кладки; сухое дерево рядом дятла не гарантирует; шесть дятлов на трубе в конце — шутка.
+Срок: 4–5 дней кладки + 11–12 дней насиживания + несколько дней, пока птенцы заорут = «three weeks». Допущения: сухое дерево рядом дятла не гарантирует; шесть дятлов на трубе в конце — шутка.
 Нельзя вставить «пластиковую сову» как починку: птицы привыкают, но она не рождает следующую беду.
 «Easy!» — 3. Похожее у нас: в «Мыши» тоже семья в стене; здесь её не выгоняют, а ждут.
 
@@ -46,3 +46,7 @@
 
 ## Модели (с согласия хозяина)
 Дятел: Hairy Woodpecker, oneillbeck, CC BY, c2347b204cfe45f8bc46886f006de9cd (5,5 тыс. треугольников). Птенцы — из него же, меньше. Ванна, телефон — подобрать. Кровать есть (`interior/bed_*.glb`), дерево, шуруповёрт, дом — есть.
+
+## Название и описание (выбраны 2026-12-24)
+- **How Your Bedroom Legally Becomes a Woodpecker's Home** (Как твоя спальня по закону становится домом дятла).
+- Описание: «Why can't he sleep in his own bed for a month?» (Почему он целый месяц не может спать в своей кровати?) + авторы моделей.
