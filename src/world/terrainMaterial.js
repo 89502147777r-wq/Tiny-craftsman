@@ -128,6 +128,7 @@ function baseUniforms(tex) {
     uCornerSign: { value: (() => { const c = innerCorner(); return new THREE.Vector2(c.sx, c.sz); })() },
     tMat: { value: tex.matDiff },
     uClock: { value: 0 },
+    uBounce: { value: new THREE.Color(0, 0, 0) },   // (the sunlit ground's light on a cast side turned from the sun: sky.js)
     uWet: { value: 0 },   // (rain: the soil wet — darker, with a sheen)
     uCure: { value: CONCRETE.cure },
     uMatScale: { value: new THREE.Vector3(1 / MATERIALS[1].tile, 1 / MATERIALS[2].tile, 1 / MATERIALS[3].tile) },
@@ -170,6 +171,8 @@ const FRAG_DECL = `
         vec3 vConc;   // (the concrete here — none below its bottom: a face dug round a slab or a spill is the soil under it, not concrete to the bottom)
         varying vec2 vExtra;
         uniform float uClock;
+        uniform vec3 uBounce;
+        float tcSide = 0.0, tcFix = 0.0;
         uniform float uCure;
         uniform vec4 uWallMean;
         uniform vec4 uLoamMean;
@@ -271,6 +274,10 @@ const FRAG_SOIL = `
           // grain of the 150 mm boards printed in it, a few blowholes
           vec3 wn = normalize(vWNrm);
           float cside = 1.0 - smoothstep(0.35, 0.7, wn.y);
+          // (at a corner and along the foot the smoothed normal leans up over an upright face: a pale wedge, a white dotted line — by the
+          // triangle itself there, all but its top edge)
+          { vec3 fn = normalize(cross(dFdx(vWPos), dFdy(vWPos))); float up = (vLY - vConcV.w) / max(1e-5, vConcV.x);
+            tcFix = max(0.0, (1.0 - smoothstep(0.35, 0.7, abs(fn.y))) * (1.0 - smoothstep(0.6, 0.85, up)) - cside) * step(1e-5, vConcV.x); cside += tcFix; }
           if (cside > 0.001) {
             float along = (abs(wn.x) > abs(wn.z) ? vWPos.z : vWPos.x) * ${RESCALE.toFixed(5)}, wy = vWPos.y * ${RESCALE.toFixed(5)};
             float by = fract(vWPos.y / ${(0.15 / MODEL_SCALE).toFixed(6)});
@@ -279,6 +286,7 @@ const FRAG_SOIL = `
             float hole = step(0.985, tcHash(floor(vec2(along, wy) * 900.0)));
             vec3 face = mix(vec3(0.07, 0.07, 0.067), vec3(0.17, 0.168, 0.161), smoothstep(0.05, 1.0, cure)) * (0.93 + 0.12 * grain) * (1.0 - 0.28 * joint) * (1.0 - 0.45 * hole);   // (no top-view noise here: it would streak)
             cc = mix(cc, face, cside);
+            tcSide = cside * concW * (1.0 - smoothstep(0.0, 0.6, vExtra.x));
           }
           // bitumen mastic brushed on (faces and top): black, a little brown where thin
           {
@@ -425,13 +433,18 @@ export function makeTerrainMaterial(tex) {
             vec3 cn = normalize(normalize(vNormal) * faceDirection + (viewMatrix * vec4(g, 0.0)).xyz);
             normal = normalize(mix(normal, cn, cw * smoothstep(0.35, 0.7, normalize(vWNrm).y)));   // (not on a stripped side: it would streak)
             normal = normalize(mix(normal, normalize(vNormal) * faceDirection, cw * (1.0 - smoothstep(0.35, 0.7, normalize(vWNrm).y))));   // a cast face is smooth
+            if (tcFix > 0.0) normal = normalize(mix(normal, normalize(cross(dFdx(-vViewPosition), dFdy(-vViewPosition))), cw * tcFix));
           }
         }`)
       .replace('#include <aomap_fragment>', ch.ao.replace('tcStoch( aoMap, vAoMapUv, tcMeanArm )', 'mix(tcStoch( aoMap, vAoMapUv, tcMeanArm ), vec4(1.0), smoothstep(0.00008, 0.0006, vConc.x))'))
       .replace('#include <roughnessmap_fragment>', `${ch.rough}${ROUGH_TAIL}`)
+      // (a cast side in the shade: lit by the sunlit ground before it — grey, not the sky's black-blue; the realist, 439. Down a trench less)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        { float shade = 1.0 - smoothstep(0.02, 0.25, dot(reflectedLight.directDiffuse, vec3(0.333)) / max(1e-4, dot(diffuseColor.rgb, vec3(0.333))));
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * tcSide * shade * smoothstep(${(TRAY.soil - 0.029).toFixed(4)}, ${TRAY.soil.toFixed(4)}, vWPos.y); }`)
       .replace('#include <dithering_fragment>', FRAG_CORNER);
   };
-  mat.customProgramCacheKey = () => 'tc-terrain-23';
+  mat.customProgramCacheKey = () => 'tc-terrain-24';
   return mat;
 }
 
@@ -454,9 +467,13 @@ export function makeLightTerrainMaterial(tex) {
         vec3 wallC = mix(uWallMean.rgb, texture2D(tWall, vec2(vWPos.x + vWPos.z, vWPos.y) * uWallScale).rgb, 0.5);
         wallC = mix(wallC, wallTopC, smoothstep(0.4, 0.8, normalize(vWNrm).y));
         ${FRAG_SOIL}`)
+      // (a cast side in the shade: lit by the sunlit ground before it — grey, not the sky's black-blue; the realist, 439. Down a trench less)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        { float shade = 1.0 - smoothstep(0.02, 0.25, dot(reflectedLight.directDiffuse, vec3(0.333)) / max(1e-4, dot(diffuseColor.rgb, vec3(0.333))));
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * tcSide * shade * smoothstep(${(TRAY.soil - 0.029).toFixed(4)}, ${TRAY.soil.toFixed(4)}, vWPos.y); }`)
       .replace('#include <dithering_fragment>', FRAG_CORNER);
   };
-  mat.customProgramCacheKey = () => 'tc-terrain-light-17';
+  mat.customProgramCacheKey = () => 'tc-terrain-light-18';
   return mat;
 }
 

@@ -255,12 +255,12 @@ export function breakLump(app, id, maxR, rnd = Math.random, at = null) {
   const pieceOf = new Map(); pieces.forEach((p, n) => { for (const c of p.g) pieceOf.set(key(c), n); });
   const crack = [];
   // (c[4]: which of its sides are broken — bits 1 −z, 2 +x, 4 +z, 8 −x; its poured sides stay as they were)
-  for (const p of pieces) for (const c of p.g) { const [a, b] = key(c).split(',').map(Number), n0 = pieceOf.get(key(c)); let br = c[4] === 1 ? 31 : (c[4] || 0); for (const [u, v, bit] of [[1, 0, 2], [-1, 0, 8], [0, 1, 4], [0, -1, 1]]) { const n = pieceOf.get((a + u) + ',' + (b + v)); if (n != null && n !== n0) { br |= bit | 16; if (n > n0) crack.push(c); } } c[4] = br; }   // (16: the sides' format — a bare 1 is an old record's «broken»)
+  for (const p of pieces) for (const c of p.g) { const [a, b] = key(c).split(',').map(Number), n0 = pieceOf.get(key(c)); let br = c[4] === 1 ? 31 : (c[4] || 0); for (const [u, v, bit] of [[1, 0, 2], [-1, 0, 8], [0, 1, 4], [0, -1, 1]]) { const n = pieceOf.get((a + u) + ',' + (b + v)); if (n != null && n !== n0) { br |= bit | 16; if (n > n0) crack.push({ c, u, v }); } } c[4] = br; }   // (16: the sides' format — a bare 1 is an old record's «broken»)
   // (crumbs: off what came off — 10–15 % of a thin one, 5 % of a thick; specks under 0,01 m² crumble whole)
   const frac = hMean < 50 ? 0.12 : 0.06; let crumbs = 0;
   const cosY = Math.cos(r.yaw || 0), sinY = Math.sin(r.yaw || 0), wx = (dx, dz) => r.x + MM(dx) * cosY + MM(dz) * sinY, wz = (dx, dz) => r.z - MM(dx) * sinY + MM(dz) * cosY;
   O.remove(id);
-  const ids = [];
+  const ids = [], pieceKept = [];
   for (const p of pieces) {
     const vol = p.g.reduce((a, c) => a + c[2] / 1000 * A, 0);
     // (a speck, or a sliver one or two cells wide — it crumbles: such a thin strip of concrete does not hold together)
@@ -276,20 +276,38 @@ export function breakLump(app, id, maxR, rnd = Math.random, at = null) {
       cells: p.g.map((c) => [Math.round(c[0] - p.mx), Math.round(c[1] - p.mz), Math.max(1, Math.round(c[2] * k)), (c[3] || 0) - bmin, c[4] || 0]), cell: C, at: 'ground' };
     if (r.poured != null) rec.poured = r.poured;
     if (tl) rec.tilt = [+(tdz * tl).toFixed(4), +(-tdx * tl).toFixed(4)];   // (about x: +z side down; about z: +x side up — the side toward the blow down)
-    ids.push(O.add(rec).id);
+    ids.push(O.add(rec).id); pieceKept.push(...p.g);
   }
-  // (the crumbs: half a smear of grit 2–20 mm along the cracks, in the gaps on the ground (grey crushed stone, laid there); half
-  // angular bits 5–50 mm, mostly small, concrete-grey, dropping into the gaps and along the edges — they stay; each carries its share)
-  const P = app.particles, t = app.terrain, top = (r.y ?? 0), along = crack.length ? crack : r.cells, smear = 0, bits = crumbs;   // (all as grains: a smear on the ground read as paint — the realist)
-  if (t) { const nS = Math.max(1, Math.ceil(along.length / 2)); for (let q = 0; q < along.length; q += 2) { const c = along[q], x = wx(c[0], c[1]), z = wz(c[0], c[1]); if (t.inside(x, z)) t.deposit(x, z, smear / MODEL_SCALE ** 3 / nS, MM(50), 0, M_G5); } }
-  const n = Math.max(30, Math.min(90, Math.round(bits / 0.0002))), grey = [0.30, 0.29, 0.27];   // (linear: ~170 sRGB — concrete's grey, a little lighter than the slab's weathered top)
-  if (P && bits > 0) for (let q = 0; q < n; q++) {
-    const c = along[Math.floor(rnd() * along.length)], e = (rnd() - 0.5) * C * 0.6, sz = q < 12 ? 10 + rnd() * 10 : 2.5 + Math.pow(rnd(), 2.2) * 12;   // (a dozen bits 20–40 mm right at the break — seen from 2–3 m; the rest small)
-    const pos = new THREE.Vector3(wx(c[0] + e, c[1] - e), top + MM((c[3] || 0) + c[2] * (0.5 + 0.5 * rnd())), wz(c[0] + e, c[1] - e));
-    P.emit(pos, new THREE.Vector3((rnd() - 0.5) * MM(300), MM(150 + rnd() * 250), (rnd() - 0.5) * MM(300)), bits / MODEL_SCALE ** 3 / n, MM(sz), 1, 0, M_G5, true, grey);
-  } else if (bits > 0 && t) t.deposit(r.x, r.z, bits / MODEL_SCALE ** 3, MM(300), 0, M_G5);
+  // (the crumbs — the realist, 439: not a round heap a grain with a white stone on top. Their volume is laid thin over the ground the slab lay on —
+  // in the cracks and where a sliver crumbled whole first, never over its top: what a bucket takes up after; what is seen of them — grains strewn
+  // along the cracks, thick at the break itself and thin 50 mm off it, on the pieces and beside them, of the concrete's own grey)
+  const P = app.particles, t = app.terrain, top = (r.y ?? 0);
+  if (t && crumbs > 0) {
+    const near = new Set(crack.map((q) => key(q.c))), kept = new Set(pieceKept), all = new Set(r.cells.map(key)), rim = (c) => { const [a, b] = key(c).split(',').map(Number); return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => !all.has((a + u) + ',' + (b + v))); };
+    const L = r.cells.map((c) => { const x = wx(c[0], c[1]), z = wz(c[0], c[1]), i = t.inside(x, z) ? t.index(x, z) : -1; return { c, i: i >= 0 && t.stop?.[i] !== 1 ? i : -1, lim: c[2] / 1000 * A * (kept.has(c) ? 0.4 : 0.6), w: 0 }; }).filter((q) => q.i >= 0); let sum = 0;
+    // (thinner than ~20 mm the soil shows red through it; at the slab's rim none — a few millimetres there read as paint on the soil)
+    for (const pass of [(c) => !kept.has(c), (c) => near.has(key(c)), (c) => kept.has(c) && !rim(c), () => true]) { const l = L.filter((q) => pass(q.c)), room = l.reduce((a, q) => a + q.lim - q.w, 0), f = room > 0 ? Math.min(1, (crumbs - sum) / room) : 0; if (f > 1e-9) for (const q of l) { const d = (q.lim - q.w) * f; q.w += d; sum += d; } }
+    let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1;
+    for (const q of L) { if (!(q.w > 0)) continue; const ix = q.i % t.nx, iz = (q.i - ix) / t.nx; t._push(q.i, q.w / MODEL_SCALE ** 3 / t.cellArea, M_G5); x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); z0 = Math.min(z0, iz); z1 = Math.max(z1, iz); }
+    if (x1 >= 0) t._touch(x0, z0, x1, z1); if (crumbs - sum > 1e-9) t.deposit(r.x, r.z, (crumbs - sum) / MODEL_SCALE ** 3, MM(300), 0, M_G5);
+  }
+  if (P && crumbs > 0 && r.cells.length) {
+    const gone = r.cells.filter((c) => !pieceKept.includes(c)), nG = Math.min(240, gone.length * 14), n = Math.max(60, Math.min(600 - nG, Math.round(crack.length * C / 1000 * 110)));
+    // (thicker at the blow and where cracks meet, thinner along a quiet stretch)
+    const W = crack.map(({ c }) => (0.5 + rnd()) * (Math.hypot(c[0] - H[0], c[1] - H[1]) < 120 ? 2.5 : 1) * (crack.filter((q) => Math.abs(q.c[0] - c[0]) + Math.abs(q.c[1] - c[1]) < C * 1.5).length > 4 ? 2 : 1)), sW = W.reduce((a, b) => a + b, 0);
+    for (let q = 0; q < nG + n; q++) {
+      let c, dx, dz, d; const u = rnd();
+      if (q < nG) { c = gone[q % gone.length]; dx = (rnd() - 0.5) * C; dz = (rnd() - 0.5) * C; d = 6 + Math.pow(u, 1.4) * 14; }
+      else if (crack.length) {
+        let e = rnd() * sW, k = 0; while (k < W.length - 1 && (e -= W[k]) > 0) k++; const { c: cc, u: a, v: b } = crack[k], f = rnd(), off = (f < 0.6 ? f / 0.6 * 25 : f < 0.85 ? 25 + (f - 0.6) / 0.25 * 25 : 50 + (f - 0.85) / 0.15 * 40) * (rnd() < 0.5 ? -1 : 1), al = (rnd() - 0.5) * C;
+        c = cc; dx = a * (C / 2 + off) + b * al; dz = b * (C / 2 + off) + a * al; d = u < 0.6 ? 4 + u / 0.6 * 4 : u < 0.95 ? 8 + (u - 0.6) / 0.35 * 7 : 15 + (u - 0.95) / 0.05 * 10;
+      } else { c = r.cells[Math.floor(rnd() * r.cells.length)]; dx = (rnd() - 0.5) * C; dz = (rnd() - 0.5) * C; d = 4 + u * 11; }
+      const k = 0.7 + rnd() * 0.4, w = rnd();
+      P.grain(new THREE.Vector3(wx(c[0] + dx, c[1] + dz), top + MM((c[3] || 0) + c[2] + 15 + rnd() * 45), wz(c[0] + dx, c[1] + dz)), new THREE.Vector3((rnd() - 0.5) * MM(60), MM(rnd() * 250), (rnd() - 0.5) * MM(60)), MM(d / 2), [0.285 * k, (0.268 - 0.008 * w) * k, (0.236 - 0.018 * w) * k], M_G5, id);
+    }
+  }
   // (dust: a little, low, a second at most — concrete on damp ground hardly dusts)
-  const D = app.machineTool?.puffs; if (D) for (let q = 0; q < 5; q++) { const c = crack[Math.floor(rnd() * Math.max(1, crack.length))] || r.cells[0]; D.emit('chip', new THREE.Vector3(wx(c[0], c[1]), top + MM(c[2] + 60), wz(c[0], c[1])), new THREE.Vector3((rnd() - 0.5) * MM(400), 0, (rnd() - 0.5) * MM(400)), 0.6); }
+  const D = app.machineTool?.puffs; if (D) for (let q = 0; q < 5; q++) { const c = crack[Math.floor(rnd() * Math.max(1, crack.length))]?.c || r.cells[0]; D.emit('chip', new THREE.Vector3(wx(c[0], c[1]), top + MM(c[2] + 60), wz(c[0], c[1])), new THREE.Vector3((rnd() - 0.5) * MM(400), 0, (rnd() - 0.5) * MM(400)), 0.6); }
   const after = ids.reduce((a, i) => a + O.get(i).cells.reduce((b, c) => b + c[2] / 1000 * A, 0), 0);
   breakLump.last = { crumbs, before: vol0, after, pieces: ids.length };
   { const p = at ? new THREE.Vector3(at.x, top, at.z) : new THREE.Vector3(r.x, top, r.z); app.sfx?.play?.('stone', { at: p, vol: 0.8 }); app.sfx?.play?.('metal_hit', { at: p, vol: 0.35 }); app.sfx?.play?.('debris', { at: p, vol: 0.45 }); }   // (the dry crack at the blow, the bits settling)
@@ -382,6 +400,22 @@ function outline(cells, V, C, corners) {
   return between;
 }
 
+// a piece's top by cells: the triangles that look up, each in every cell it touches → what is at a point of it: height, normal
+function topGrid(g, C) {
+  const P = g.attributes.position, I = g.index.array, M = new Map(); let R = 0;
+  for (let i = 0; i < I.length; i += 3) {
+    const [a, b, c] = [I[i], I[i + 1], I[i + 2]], ax = P.getX(a), az = P.getZ(a), bx = P.getX(b), bz = P.getZ(b), cx = P.getX(c), cz = P.getZ(c), D = (bx - ax) * (cz - az) - (bz - az) * (cx - ax); if (D > -1e-12) continue;   // (seen from above: turned this way)
+    const t = [ax, az, P.getY(a), bx, bz, P.getY(b), cx, cz, P.getY(c), D]; R = Math.max(R, Math.hypot(ax, az), Math.hypot(bx, bz), Math.hypot(cx, cz));
+    for (let u = Math.floor(Math.min(ax, bx, cx) / C); u <= Math.floor(Math.max(ax, bx, cx) / C); u++) for (let w = Math.floor(Math.min(az, bz, cz) / C); w <= Math.floor(Math.max(az, bz, cz) / C); w++) { const k = u * 4096 + w; let l = M.get(k); if (!l) M.set(k, l = []); l.push(t); }
+  }
+  return { M, C, R: R * 1.05 };
+}
+function topIn(T, x, z) {
+  const l = T.M.get(Math.floor(x / T.C) * 4096 + Math.floor(z / T.C)); if (!l) return null; let best = null, y = -Infinity;
+  for (const t of l) { const [ax, az, ay, bx, bz, by, cx, cz, cy, D] = t, u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / D, w = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / D; if (u < -1e-6 || w < -1e-6 || u + w > 1 + 1e-6) continue; const h = ay + (by - ay) * u + (cy - ay) * w; if (h > y) { y = h; best = t; } }
+  if (!best) return null; const [ax, az, ay, bx, bz, by, cx, cz, cy] = best, n = new THREE.Vector3(bx - ax, by - ay, bz - az).cross(new THREE.Vector3(cx - ax, cy - ay, cz - az)).normalize(); return { y, n };
+}
+
 // the view: each lump a smooth dab — its top the cells' heights over its underside (the imprint), smoothed, its rim thinning out to
 // 5–10 mm, its underside and rim soiled; lying in its imprint along the slope, falling, sliding; in a bucket (machineTool's `holds`);
 // in the truck's body, sliding out as it tips
@@ -390,6 +424,7 @@ export class LumpView {
     this.app = app; this.group = new THREE.Group(); this.group.name = 'lumps'; app.scene.add(this.group);
     this.meshes = new Map(); this.fall = new Map(); this.slide = new Map(); this.shoved = new Set(); this.holds = []; this.gone = []; this.tips = new Map(); this.chute = new Map(); this.dirty = true;
     { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); const m = new THREE.Mesh(g, this._fades()[0]); m.visible = false; app.scene.add(m); }   // (its see-through material compiled with the rest at the start, not at the first piece carried off)
+    if (app.particles) app.particles.onto = { hit: (x, z) => this.topAt(x, z), has: (id) => !!app.objects.get(id), mesh: (id) => (this.isHeld(id) || (app.objects.get(id)?.at || 'ground') !== 'ground' ? null : this.meshes.get(id)) };   // (grains lie on them: particles.js)
     app.objects.on((id, rec) => { if (rec?.type === 'lump' && !leverOff.on && !this._staining && !this.meshes.has(id)) for (const g of [...this.gone]) this._goneEnd(g);   /* (undone while it is carried off: it lies there again) */ if (!rec || rec.type === 'lump' || this.meshes.has(id)) this.dirty = true; });
   }
   // carried off to the waste (`ids` — what came off in one go, together): the edge the bar is under (`e`, world) comes up 60–120 mm in 0,35 s,
@@ -440,6 +475,19 @@ export class LumpView {
     for (const r of this.app.objects.all('lump')) { if ((r.at && r.at !== 'ground') || this.isHeld(r.id)) continue; const m = this.meshes.get(r.id), y0 = m ? m.position.y : r.y ?? 0, x0 = m ? m.position.x : r.x, z0 = m ? m.position.z : r.z, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0);
       for (const c of r.cells) { const x = x0 + MM(c[0]) * cs + MM(c[1]) * sn, z = z0 - MM(c[0]) * sn + MM(c[1]) * cs; if (!t.inside(x, z)) continue; const i = t.index(x, z), b = y0 + MM(c[3] || 0), g = t.nat[i] + t.loose[i]; if (b + MM(c[2]) < g - MM(15) || b > g + MM(80)) continue; L.set(i, Math.min(L.get(i) ?? Infinity, Math.min(b, g))); } }
     t.lid = L.size ? L : null; return t.lid;
+  }
+  // what of the lumps on the ground is highest at x, z → { id, p (world), n } or null. (By a grid of its top's triangles, made once a piece: a ray
+  // through all of them for each of 600 grains was a stop of 72 ms)
+  topAt(x, z) {
+    let best = null; const v = this._v ||= new THREE.Vector3();
+    for (const r of this.app.objects.all('lump')) {
+      if ((r.at && r.at !== 'ground') || this.isHeld(r.id)) continue; const m = this.meshes.get(r.id); if (!m) continue;
+      const T = m.geometry.userData.tops ||= topGrid(m.geometry, MM(r.cell || 30)); if (Math.hypot(m.position.x - x, m.position.z - z) > T.R) continue;
+      m.updateMatrixWorld(); let y = m.position.y, h = null;
+      for (let k = 0; k < 3; k++) { m.worldToLocal(v.set(x, y, z)); h = topIn(T, v.x, v.z); if (!h) break; y = m.localToWorld(v.set(v.x, h.y, v.z)).y; }   // (tilted a little: the point under it found in three steps)
+      if (h && (!best || y > best.p.y)) best = { id: r.id, p: new THREE.Vector3(x, y, z), n: h.n.clone().transformDirection(m.matrixWorld) };
+    }
+    return best;
   }
   get held() { return this.holds[0] || null; }
   isHeld(id) { return this.holds.some((h) => h.id === id); }

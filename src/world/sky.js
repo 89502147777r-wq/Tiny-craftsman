@@ -111,6 +111,7 @@ export class Sky {
       ws.sun.intensity = 0.32 * (1 - 0.8 * o);
     }
     s.environmentIntensity = 0.9 * (0.05 + 0.95 * day) * (1 - 0.3 * o) + 0.08 * night;
+    { const u = app.terrainMat?.userData?.uniforms?.uBounce; if (u) u.value.copy(ws.sun.color).multiply(this._warm ||= new THREE.Color(1, 0.94, 0.84)).multiplyScalar(ws.sun.intensity * Math.max(0, ws.sun.userData.dir.y) * 0.24); }   // (the ground's own light on what stands on it)
     // (at night the shadows are soft, never black: the moon is faint and the sky lights what it does not)
     ws.sun.shadow.intensity = 1 - 0.55 * night;
     app.renderer.toneMappingExposure = 1.05 * (1 + 0.45 * night);   // (the eye gets used to the dark)
