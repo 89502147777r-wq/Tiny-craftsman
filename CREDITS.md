@@ -557,6 +557,8 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/honeyjar.glb` — банка мёда (ужата; мёд и этикетка свои) | Honey Jar | Kemo graphics | CC BY 4.0 | https://sketchfab.com/3d-models/68d62d88ab994fbc84188b69c6d0f241 |
 | `assets/models/shorts/ant.glb` — муравей (ужат) | Ant | Ergin ERYILDIR | CC BY 4.0 | https://sketchfab.com/3d-models/6ea6dfb45845443b9f99b2fe4456f9a3 |
 | `assets/models/shorts/dog.glb` — собака (цвета материалов переписаны, шесть окрасов и поза лёжа — в коде) | Shiba Inu Doggy | aaadragon | CC BY 4.0 | https://sketchfab.com/3d-models/shiba-inu-doggy-87a3ef91e9074ba996176d91f6863e6b |
+| `assets/models/shorts/horse.glb` — лошадь | Horse | MAXDESIGN-3D | CC BY 4.0 | https://sketchfab.com/3d-models/horse-6d0f9c1ce82f41048a282b6c47a50684 |
+| `assets/models/shorts/goat.glb` — коза | Goat | GerardoA400 | CC BY 4.0 | https://sketchfab.com/3d-models/goat-5d7431517b634f4e9e8c0f3729cd9c59 |
 | `assets/sounds/shorts/march.mp3` — музыка ролика (первые 45 с) | Children's March Theme | Cleyton Kauffman | CC0 | https://opengameart.org/content/childrens-march-theme |
 | `assets/sounds/shorts/meow.mp3` — мяуканье | Meow | IgnasD | CC0 | https://opengameart.org/content/meow |
 | `assets/sounds/shorts/kitten.mp3` — мяуканье котёнка | Kitten Mew | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/kitten-mew |
@@ -564,3 +566,5 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/shorts/bark.mp3` — лай | Single Dog Bark | kwahmah_02 | CC0 | https://freesound.org/s/277058/ |
 | `assets/sounds/shorts/bark2.mp3` — двойной лай | Dog Double Bark | Jace | CC0 | https://freesound.org/s/155309/ |
 | `assets/sounds/shorts/whine.mp3` — скулёж | Dog Whine 5 | esperri | CC0 | https://freesound.org/s/118970/ |
+| `assets/sounds/shorts/gallop.mp3` — галоп | Horse Gallop Loop | Alan McKinney (alanmcki), обработка AntumDeluge | CC BY 3.0 | https://opengameart.org/content/horse-gallop-loop |
+| `assets/sounds/shorts/goat.mp3` — блеяние козы | Goat bleat | leone | CC BY 4.0 | https://opengameart.org/content/goat-bleat |

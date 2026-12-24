@@ -9,10 +9,12 @@ class N: pass
 T=N();[setattr(T,k,at(int(n),w,int(i or 0))) for k,n,w,i in [(k,n,w.strip('"'+"'"),i) for k,n,w,i in re.findall(r"""(\w+): at\((\d+), ('[^']+'|"[^"]+")(?:, (\d))?\)""",s)]]
 S=[l and l[0] for l in L];DUR=float(L[-1][1])+(.7 if f=='bunker' else .8);CL=[T.climb-.62,T.climb-.30,T.climb+.42,T.lunch+.02] if hasattr(T,'climb') else []
 def O(g,a,e,r): a,e=math.radians(a),math.radians(e);return [[g[0]+r*math.sin(a)*math.cos(e),g[1]+r*math.sin(e),g[2]+r*math.cos(a)*math.cos(e)],g]
-CC={m[0]:eval(re.sub(r'(T\.\w+)',r'\1',m[1]),{'T':T,'S':S}) for m in re.findall(r'(C\d+[a-z]?) = ([ST][^,;]*)',s)} if f in('wood','dogs') else {};K=s[s.index('const K = [')+10:];K=re.sub(r'//.*','',K[:K.index('\n];')+2]).replace('...','*');
+CC={m[0]:eval(re.sub(r'(T\.\w+)',r'\1',m[1]),{'T':T,'S':S,'c':.1}) for m in re.findall(r'(C\d+[a-z]?) = ([ST][^,;]*)',s)} if f in('wood','dogs','horse') else {};K=s[s.index('const K = [')+10:];K=re.sub(r'//.*','',K[:K.index('\n];')+2]).replace('...','*');
 class P: x,y,z=3.75,0,.1
+class P1: x,y,z=-1.7,0,-1.9
+class PE: x,y,z=-1.7+.4078*.95*3.6,0,-1.9+.9131*.95*3.6
 def Om(o,k): return lambda x,y,z,a,e,r: O([o[0]+x*k,o[1]+y*k,o[2]+z*k],a,e,r*k)
-K=eval(K,{'OM':Om((.6,0,0),.46),'OH':Om((-5.4,0,-1.2),1),'F2':2.8,'BD':[-.35,3.4,-2.1],'KC':[3.75,.52,-.25],'K0':P,'ZO':-.185,**CC,'T':T,'S':S,'DUR':DUR,'E0':S[12]-.12,'O':O,'CL':CL})
+K=eval(K,{'OM':Om((.6,0,0),.46),'OH':Om((-5.4,0,-1.2),1),'F2':2.8,'BD':[-.35,3.4,-2.1],'SEC5':.9,'SEC6':1.6,'mix':lambda a,b,u:a+(b-a)*u,'P1':P1,'p1e':PE,'KC':[3.75,.52,-.25],'K0':P,'ZO':-.185,**CC,'T':T,'S':S,'DUR':DUR,'E0':S[12]-.12,'O':O,'CL':CL})
 def V(k):
   v=[a-b for a,b in zip(k[1],k[2])];r=math.hypot(*v);return math.degrees(math.atan2(v[0],v[2])),math.degrees(math.asin(v[1]/r)),r
 def view(t):
