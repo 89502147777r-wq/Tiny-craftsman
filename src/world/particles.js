@@ -157,6 +157,23 @@ export class SoilParticles {
     this._ngPrev = ng;
   }
 
+  // what rolled off the delivered heaps (materialTool.js, records 'strew'), the newest first, 400 at most: a stone stays while the ground under it is as it was
+  // and its heap is still near; a lump — while the heap is under it
+  _strews(ng) {
+    const t = this.terrain, L = this.strews?.() || [], m = this._m, q = this._q, s = this._s, p = (this._sp ||= new THREE.Vector3()), M = 1 / MODEL_SCALE, h = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }; let left = 400; this.strewn = 0;
+    for (let k = L.length - 1; k >= 0 && left > 0; k--) {
+      const r = L[k];
+      for (let j = 0; j < r.pts.length && left > 0 && ng < 1480; j++) {
+        const [x, z, d, on, g] = r.pts[j], i = t.index(x, z), y = t.heightAt(x, z); if (t.conc[i] > 1e-6 || t.top[i] > 1e-6) continue;
+        if (on) { if (t.loose[i] < 0.04 * M || t.topMat(i) !== r.mat) continue; }
+        else { if (Math.abs(y - g) > 0.012 * M) continue; let near = false; for (let e = 0; e < 16 && !near; e++) { const a = e * 0.7854, c = e < 8 ? 0.35 : 0.8, X = x + Math.cos(a) * c * M, Z = z + Math.sin(a) * c * M; if (!t.inside(X, Z)) continue; const n = t.index(X, Z); near = t.loose[n] > 0.02 * M && t.topMat(n) === r.mat; } if (!near) continue; }
+        const a = h(j, k + 1), b = h(j + 7, 3), c = h(j, 11), f = d * 0.0005 * M; p.set(x, y + f * (on ? -0.1 + 0.3 * a : 0.45), z); q.setFromEuler(this._e.set(a * 6.28, b * 6.28, c * 6.28)); s.set(f * (0.85 + 0.35 * a), f * (0.7 + 0.4 * b), f * (0.85 + 0.35 * c));
+        const v = 0.85 + 0.3 * b; this.grit.setMatrixAt(ng, m.compose(p, q, s)); this.grit.setColorAt(ng, r.mat === 4 ? this._col.setRGB(0.036 * v, 0.031 * v, 0.026 * v) : r.mat === 0 ? this._col.setRGB(0.2 * v, 0.14 * v, 0.09 * v) : this._col.setRGB(0.17 * v, 0.17 * v, 0.175 * v)); ng++; left--; this.strewn++;
+      }
+    }
+    return ng;
+  }
+
   // Clods ride on the surface; they vanish when their loose soil is dug away.
   _sig(id) { const m = this.onto?.mesh(id); return m ? m.position.x.toFixed(5) + m.position.y.toFixed(5) + m.position.z.toFixed(5) + m.quaternion.x.toFixed(3) + m.quaternion.z.toFixed(3) : ''; }
   _refreshClods() {
@@ -192,6 +209,7 @@ export class SoilParticles {
       this.clods.setMatrixAt(nc, m.compose(p, q, s));
       this.clods.setColorAt(nc, materialTint(c.mat, c.depth || 0, this._col)); nc++;
     }
+    ng = this._strews(ng);
     if (this.clods.instanceColor) this.clods.instanceColor.needsUpdate = true;
     this.clodGrit = ng; this.grit.count = ng; this.grit.instanceMatrix.needsUpdate = true; if (this.grit.instanceColor) this.grit.instanceColor.needsUpdate = true;
     this.clods.count = nc;

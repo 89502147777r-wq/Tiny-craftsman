@@ -41,7 +41,7 @@ function shown(o, out, skip = new Set()) { const u = o.userData; for (const q of
 function loose(app) { const W = app.wallView, out = new Map(); for (const k of ['blocks', 'bricks', 'cinders', 'ublocks']) { const own = W.owner[k]; for (let i = 0; i < W[k].count; i++) if (app.objects.get(own[i])?.type !== 'unit') (out.get(W[k]) || out.set(W[k], new Set()).get(W[k])).add(i); } return out; }
 const glassy = (m) => m.transparent && m.opacity < 0.75;
 
-export async function bakeHome(app, n = 1) {
+export async function bakeHome(app, n = 1, lot) {
   const P = placeOf(app); if (!P) return null; const W = app.wallView, t0 = performance.now();
   await kitsPending().catch(() => {}); await breath();   // (the models of its windows and door)
   for (let i = 0; i < 60 && (W.dirty || W._late || W.facadeDirty || W.roofDirty || W.fillDirty); i++) { W.update(); await new Promise((r2) => setTimeout(r2, 50)); }   // (the facade and the roof are put off till the hand rests: all of it is to be there)
@@ -62,7 +62,7 @@ export async function bakeHome(app, n = 1) {
   // ---- what the years need to know: where the windows are, how high the walls ----
   const v = new V(), wins = app.objects.all('window').concat(app.objects.all('door')).filter((w) => w.w && w.h).map((w) => { v.set(w.x, w.y, w.z).applyMatrix4(k); const yaw = (w.yaw || 0) + Math.PI, nx = Math.sin(yaw), nz = Math.cos(yaw), d = [[P.d / 2 - v.z, 0], [P.d / 2 + v.z, 1], [P.w / 2 - v.x, 2], [P.w / 2 + v.x, 3]].filter(([, i]) => (i < 2) === (Math.abs(nz) > Math.abs(nx))).sort((a, b) => a[0] - b[0])[0]; return { s: d[1], x: +(d[1] < 2 ? v.x : v.z).toFixed(2), y: +v.y.toFixed(2), w: w.w / 1000, h: w.h / 1000, door: String(w.key || '').startsWith('door') ? 1 : 0 }; }).filter((w) => Math.abs(w.x) < 12);
   const door = wins.find((w) => w.door && w.s === 0), out = { v: 1, ...H, wins, base, top: (P.top - ground) * S, w: P.w, d: P.d, h: H.hi[1], out: [H.hi[0] - H.lo[0], H.hi[2] - H.lo[2]], door: door ? door.x : null, fac: app.objects.all('facade').length > 0, ...wallsOf(app, P, k) };
-  out.yard = await bakeYard(app, n, P, k, out); out.info.ms = Math.round(performance.now() - t0); return out;
+  out.yard = await bakeYard(app, n, P, k, out, lot); out.info.ms = Math.round(performance.now() - t0); return out;
 }
 // (each wall's own top — under the eaves, by its corners; how its blocks are laid; whether it has a blind area)
 function wallsOf(app, P, k) {
@@ -83,10 +83,10 @@ function whole(h, a0, a1, b0, b1) {
   const f = squeeze(h, a0, a1, b0, b1), side = (p, q, a, b) => { const w = q - p, L = a - h, N = b - h, room = N - w; if (p < h - 0.01 || room < 0.6) return null; const g = Math.max(0.01, L - w); return h + room * (p - h) / g; };
   return (p, q) => { if (p > -h && q < h) return { k: 1, o: 0 }; let at = null; if (p >= h - 0.01) at = side(p, q, a1, b1); else if (q <= -h + 0.01) { const t = side(-q, -p, a0, b0); at = t == null ? null : -t - (q - p); } if (at != null) return { k: 1, o: at - p }; const A = f(p), B = f(q), kk = (B - A) / Math.max(0.01, q - p); return { k: kk, o: A - p * kk }; };
 }
-async function bakeYard(app, n, P, k, home) {
+async function bakeYard(app, n, P, k, home, lot) {
   const O = app.objects, G = app.gardenView, done = (r) => (r.v === 2 ? (r.laid || []).length > 0 : !!r.done?.pave), fences = O.all('fence').filter((r) => (r.pegs || []).some((q) => q.post)), paths = O.all('path').filter(done), pools = O.all('pool').filter((r) => r.wall != null), plants = O.all('plant');
   if (!fences.length && !paths.length && !pools.length && !plants.length) return null;
-  const v = new V(), loc = (x, z) => { v.set(x, TRAY.soil, z).applyMatrix4(k); return [v.x, v.z]; }, px = P.x * S, pz = P.z * S, L = homePlace(n, home.out), hx = home.out[0] / 2, hz = home.out[1] / 2;
+  const v = new V(), loc = (x, z) => { v.set(x, TRAY.soil, z).applyMatrix4(k); return [v.x, v.z]; }, px = P.x * S, pz = P.z * S, L = homePlace(n, home.out, true, lot), hx = home.out[0] / 2, hz = home.out[1] / 2;
   const ax = [hx, HX - px, HX + px, L.hw, L.hw], az = [hz, HZ - pz, HZ + pz, L.back, L.front], fx = squeeze(...ax), fz = squeeze(...az), wx = whole(...ax), wz = whole(...az);
   const rigid = (pts) => { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), a = wx(Math.min(...xs), Math.max(...xs)), b = wz(Math.min(...zs), Math.max(...zs)); return (x, z) => [x * a.k + a.o, z * b.k + b.o]; }, ground = (x, z) => [fx(x), fz(z)];
   const list = [], warp = [], pic = [], cls = [], flats = [], grow = [], add = (g, w, onlyPic) => { for (const o of shown(g, [])) { list.push(o); warp.push(w); pic.push(!!onlyPic); cls.push(lit(o) ? 2 : 0); } };

@@ -3,7 +3,8 @@ import { MODEL_SCALE, TRAY } from '../config.js';
 import { LANG } from '../i18n/i18n.js';
 import { slot, chooseSlot, clearSlot, saveHome, clearHomes } from './storage.js';
 import { bakeHome } from '../world/homeBake.js';
-import { homesOf, standing } from '../world/homes.js';
+import { homesOf, standing, lotOf } from '../world/homes.js';
+import { HOME_LOTS, homeLot, lotPlace, cars } from '../world/street.js';
 import { check } from './levelChecks.js';
 import { YARD_NAMES, yardPay } from './yardValue.js';
 import { OPTS, optOf, yardMat } from './crewYard.js';
@@ -49,6 +50,10 @@ export function orderOf(n, k = kOf(n)) {
 // what a project's house is sold for: the plot, the materials, a good crew's wages × its class (a cheaper crew, one's own hands — the rest is the player's)
 export const costOf = (d, p, fac = false) => d.lot + materials(p) + wagesOf(p) + (fac ? facadeOf(p).mat + facadeWage(p) : 0);
 export const saleOf = (d, p, fac = false) => Math.round(costOf(d, p, fac) * saleK(p, fac) / 10) * 10;
+// (445) the empty lots of the street, and which of them a class of plot is offered on: the lot bought is where the house will stand when it is sold.
+// With most of them built up two classes may be offered on one
+export const freeLots = (c) => { const on = new Set(standing(c.sold).map((q) => q.lot)); return HOME_LOTS.map((_, i) => i).filter((i) => !on.has(i)); };
+export const lotFor = (c, k) => { const L = freeLots(c); return L[(k - 1) % L.length]; };
 const nOf = (slotName) => (slotName === 'l1' ? 1 : +(/^c(\d+)$/.exec(slotName)?.[1] || 0));
 const SOON = [{ img: 'lake', name: ['У озера', 'By the lake'], what: ['Дома с террасой', 'Houses with a terrace'] }, { img: 'snow', name: ['Зимний парк', 'Winter park'], what: ['Тёплые дома в два этажа', 'Warm two-storey houses'] }];
 // what a buyer pays: by the project; with none — as for the plot's simplest house, by the area; each mistake takes 4 % off the house (434, the owner:
@@ -163,7 +168,7 @@ export class Levels {
   // (before the first frame: a level's own plot is bare, in its place)
   prepare(fresh) {
     const d = this.def; if (!d) return;
-    this.app.homes = () => homesOf(career().sold, d.job ? 0 : d.n);   // (the houses sold before stand on the street — street.js asks for them as it is built)
+    this.app.homes = Object.assign(() => homesOf(career().sold, d.job ? 0 : d.n), { taken: () => { const c = career(); return d.job || !c.site ? -1 : c.site.lot ?? homeLot(c.n); }, board: () => signParts() });   // (the houses sold before stand on the street — street.js asks for them as it is built)
     if (fresh) { for (const o of this.app.objects.all('outline')) this.app.objects.remove(o.id); this.app.journal.done = []; this.app.journal.undone = []; }
     if (fresh && d.job) {
       seedJob(this.app, d); this.fresh = true;
@@ -256,29 +261,50 @@ export class Levels {
   _forSale() {
     const app = this.app, d = this.def, rig = app.rig;
     this.card.hidden = true;
-    this._board(false);
-    // (the sheet covers the lower half of the screen: the board and the plot above it)
-    rig.setState({ target: [2.5 * M, 0.1 - 2.6 * M, -7 * M], yaw: Math.PI - 0.5, pitch: 0.5, dist: 46 * M });
-    rig.goal.dist = 21 * M; rig.goal.pitch = 0.33; if (app.shovel) app.shovel.root.visible = false; app.poke?.();
+    if (app.shovel) app.shovel.root.visible = false;
     document.getElementById('ui').classList.add('buying');
-    this._saleSheet();
+    // (the whole street to look at: out over all the lots, not the plot's own ground only)
+    const l = rig.limits; this._lim = { boxX: l.boxX, boxZ: l.boxZ, wallR: l.wallR }; const wide = () => { if (this.buy) { l.boxX = 66 * M; l.boxZ = 50 * M; if (l.wallR) l.wallR = () => 84 * M; } };
+    this._saleSheet(); wide(); this._signs(); this._look(true); rig.goal.dist = this._far();
+    app.backdrop?.street?.showSale(false); app.backdrop?.setting?.then?.(wide); this._wide = wide;
   }
+  // the camera to the lot of the class chosen: from its road side, a little aside, the lot over the sheet
+  _far() { return 24 * M; }
+  _look(snap = false) {
+    const app = this.app, rig = app.rig, d = this.def, lot = lotFor(career(), d.k), q = lotPlace(lot), [bx, bz] = q.board; this._wide?.();
+    // (the side it is seen from: the one with no street lamp and no parked car before the lot; the board to the left, over the sheet)
+    const st = app.backdrop?.street, big = [...(st?.lampAt || []), ...cars()], view = (off) => { const y = (q.dir > 0 ? 0 : Math.PI) + off, r = [Math.cos(y), -Math.sin(y)], f = [-Math.sin(y), -Math.cos(y)], t = [bx + r[0] * 1.9 + f[0] * 5.5, bz + r[1] * 1.9 + f[1] * 5.5], D = 24 * Math.cos(0.36); let hit = 0;
+      for (const [x, z] of big) { const X = x - t[0] + f[0] * D, Z = z - t[1] + f[1] * D, a = X * f[0] + Z * f[1], e = Math.abs(X * r[0] + Z * r[1]); if (a > 0.5 && a < D + 3 && e < a * 0.25 + 0.3) hit += 1 + 4 * (0.25 - Math.min(0.25, e / a)); } return { y, t, off, hit }; };
+    const V = [-0.42, 0.42, -0.2, 0.2, 0.6, -0.6, 0.05].map(view).reduce((a, b) => (b.hit < a.hit ? b : a)), at = { target: [V.t[0] * M, 0.1 - 3.4 * M, V.t[1] * M], yaw: V.y, pitch: 0.36, dist: this._far() };
+    for (const m of this.sign?.children || []) if (m.userData.lot === lot) m.rotation.y = q.board[2] + V.off * 0.75;
+    if (snap) rig.setState({ ...at, dist: 46 * M, pitch: 0.5 }); else { const d0 = at.yaw - rig.yaw; at.yaw -= Math.round(d0 / (2 * Math.PI)) * 2 * Math.PI; }   // (round the shorter way)
+    rig.goal.target.fromArray(at.target); rig.goal.yaw = at.yaw; rig.goal.pitch = at.pitch; rig.goal.dist = at.dist; app.poke?.();
+  }
+  // the boards with the prices, one a lot offered (the class chosen first)
+  _signs() {
+    const c = career(), d = this.def, by = new Map(); for (const k of [d.k, ...ORDERS.map((_, i) => i + 1)]) { const lot = lotFor(c, k); if (!by.has(lot)) by.set(lot, k); }
+    const key = [...by].join(';'); if (this._signKey === key) return; this._boardOff(); this._signKey = key; const g = this.sign = new THREE.Group(); g.name = 'for-sale-lots';
+    for (const [lot, k] of by) { const m = signMesh(orderOf(d.n, k)), q = lotPlace(lot).board; m.position.set(q[0] * M, TRAY.soil, q[1] * M); m.rotation.y = q[2] + (q[2] ? 0.35 : -0.35); m.userData.lot = lot; g.add(m); } this.app.scene.add(g);
+  }
+  _pick(k) { if (k === this.def.k) { this._look(); return; } keep({ ...career(), n: this.def.n, k }); this._saleSheet(); this._signs(); this._look(); this.app.sfx?.play?.('tap'); }
   // the plots to choose from: any there is the money for (436, the owner: «почему обязательно идти по цепочке?»); the one for the next step — advised;
   // of each — what a crew's projects there are, the most a metre goes for; for the one chosen — what is left and what its simplest house costs
   _saleSheet() {
     const c = career(), d = this.def, top = openTo(c), p = projectsOf(d.k)[0], left = c.cash - d.lot, crew = materials(p) + wagesOf(p), r100 = (v) => usd(Math.round(v / 100) * 100);
-    const tip = plotFor(c.cash, top), row = (k) => { const o = orderOf(d.n, k), on = k === d.k, off = o.lot > c.cash && !on; return `<button role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-k="${k}"${off ? ' disabled' : ''}><span>${L(`Участок ${k}`, `Plot ${k}`)}${k === tip ? `, ${L('наш совет', 'our advice')}` : ''}<i>${L(...o.what)} ${L(`или свой, до ${usd(CEIL[k - 1])} за м²`, `or your own, up to ${usd(CEIL[k - 1])} a m²`)}</i></span><b>${usd(o.lot)}</b></button>`; };
-    this.buy?.remove(); this.buy = h(`<section class="lv-buy" data-notr><b>${L(...d.name)}</b>
+    const tip = plotFor(c.cash, top), o = orderOf(d.n, d.k), row = (k) => { const q = orderOf(d.n, k), on = k === d.k, off = q.lot > c.cash && !on; return `<button role="radio" aria-checked="${on}" aria-label="${L(`Участок ${k}, ${usd(q.lot)}`, `Plot ${k}, ${usd(q.lot)}`)}" class="${on ? 'on' : ''}" data-k="${k}"${off ? ' disabled' : ''}><span>${k}</span><b>${usd(q.lot)}</b></button>`; };
+    const open = ORDERS.map((_, i) => i + 1).filter((k) => k === d.k || ORDERS[k - 1].lot <= c.cash), at = open.indexOf(d.k), arrow = (s) => `<button class="lv-arr" data-go="${s}" aria-label="${s < 0 ? L('Предыдущий участок', 'Previous plot') : L('Следующий участок', 'Next plot')}"${open.length < 2 ? ' disabled' : ''}>${s < 0 ? '‹' : '›'}</button>`;
+    this.buy?.remove(); this.buy = h(`<section class="lv-buy lv-pick" data-notr><div class="lv-nav">${arrow(-1)}<div><b>${L(`Участок ${d.k}`, `Plot ${d.k}`)}${d.k === tip ? `, ${L('наш совет', 'our advice')}` : ''}</b><i>${L(...o.what)} ${L(`или свой, до ${usd(CEIL[d.k - 1])} за м²`, `or your own, up to ${usd(CEIL[d.k - 1])} a m²`)}</i></div>${arrow(1)}</div>
       <div class="lv-plots" role="radiogroup" aria-label="${L('Участок', 'The plot')}">${ORDERS.map((_, i) => row(i + 1)).join('')}</div>
       <div class="lv-sum"><span>${L('У вас', 'You have')}</span><b>${usd(c.cash)}</b><span>${L('Останется на дом', 'Left for the house')}</span><b class="lv-left">${usd(left)}</b><span>${L('Простой дом с бригадой', 'A simple house with a crew')}</span><b>≈ ${r100(crew)}</b><span>${L('Своими руками', 'With your own hands')}</span><b>≈ ${r100(materials(p))}</b></div>
-      <button class="lv-main">${L(`Купить участок за ${usd(d.lot)}`, `Buy the plot for ${usd(d.lot)}`)}</button><button class="lv-ghost">${L('Заказы и меню', 'Jobs and menu')}</button></section>`);
+      <button class="lv-main">${L(`Купить участок за ${usd(d.lot)}`, `Buy the plot for ${usd(d.lot)}`)}</button><button class="lv-ghost">${L('Заказы и меню', 'Jobs and menu')}</button>
+      <p class="lv-hint">${L('Один палец поворачивает вид, два двигают и приближают', 'One finger turns the view, two move and zoom it')}</p></section>`);
     document.body.append(this.buy);
     this.buy.querySelector('.lv-main').onclick = () => this._buy(); this.buy.querySelector('.lv-ghost').onclick = () => this.choose();
-    for (const b of this.buy.querySelectorAll('[data-k]')) b.onclick = () => { keep({ ...career(), n: d.n, k: +b.dataset.k }); this._board(false); this._saleSheet(); this.app.poke?.(); };
-    const list = this.buy.querySelector('.lv-plots'), cur = list.querySelector('.on'); if (cur) list.scrollTop = cur.offsetTop - list.offsetTop - 40;
+    for (const b of this.buy.querySelectorAll('[data-k]')) b.onclick = () => this._pick(+b.dataset.k);
+    for (const b of this.buy.querySelectorAll('[data-go]')) b.onclick = () => this._pick(open[(at + +b.dataset.go + open.length) % open.length]);
   }
   _board(sold) { this._boardOff(); this.sign = signMesh(sold && this.built ? { ...this.def, size: [this.built.a, this.built.b] } : sold && this.own ? { ...this.def, size: this.own.size.map((v) => +v.toFixed(1)) } : this.def, sold); this.sign.position.set(4.6 * M, TRAY.soil, -(TRAY.innerZ / 2) + 1.4 * M); this.app.scene.add(this.sign); }
-  _boardOff() { if (this.sign) this._gone(this.sign); this.sign = null; }
+  _boardOff() { if (this.sign) this._gone(this.sign); this.sign = null; this._signKey = null; }
   _gone(g) {
     const app = this.app; app.scene.remove(g); app.poke?.();
     // (its materials let go only when the shaders' background warm-up is over: disposed under it, three's poll threw — as backdrop.js)
@@ -287,12 +313,16 @@ export class Levels {
   _buy() {
     const app = this.app, d = this.def, c = career(); if (this.rec) return;
     if (c.cash < d.lot) { app.ui.toast(L('Не хватает денег на участок', 'Not enough money for the plot')); return; }
-    const left = c.cash - d.lot; keep({ ...c, n: d.n, k: d.k, cash: 0, site: { before: c.cash } });
+    const left = c.cash - d.lot; keep({ ...c, n: d.n, k: d.k, cash: 0, site: { before: c.cash, lot: lotFor(c, d.k) } });
     if (d.n > 1) clearSlot(orderOf(d.n - 1).id).catch(() => {});   // (the house sold before it: its place on the phone given back)
     app.objects.add({ type: 'level', id: undefined, level: d.id, t: app.clock }); app.objects.add({ type: 'budget', money: left, start: left });
     this.buy?.remove(); this.buy = null; document.getElementById('ui').classList.remove('buying');
     this._boardOff();
     app.sfx?.cash?.(); app.budget.refresh();
+    // (the lot bought is worked on in the middle of the street, where the site is: the picture goes dark for a moment and opens on it)
+    Object.assign(app.rig.limits, this._lim || {}); this._wide = this._lim = null; app.backdrop?.street?.showSale(true);
+    { const f = h('<div class="lv-cut"></div>'); document.body.append(f); f.addEventListener('animationend', () => f.remove()); setTimeout(() => f.remove(), 1500); }
+    app.rig.setState({ target: [0, 0.1, 0], yaw: 0.45, pitch: 0.62, dist: 32 * M });
     app.rig.goal.target.set(0, 0.1, 0); app.rig.goal.dist = 24 * M; app.rig.goal.pitch = 0.55; app.rig.goal.yaw = 0.45; app.poke?.();
     app.scheduleSave?.(); app.saveNow?.(true); this.refresh(true); this.show(true);
   }
@@ -505,7 +535,7 @@ export class Levels {
   sell(P, st) {
     const app = this.app, d = this.def, c = career(); if (this.sold || !c.site) return;
     const cash = Math.round(app.budget.money + P.total), top = Math.min(kMax, Math.max(openTo(c), P.raw || (P.own && P.area < d.area[0] * 0.9) ? 1 : d.k + 1));
-    keep({ ...c, cash, n: d.n + 1, k: plotFor(cash, top), top, site: null, sold: [...c.sold, { n: d.n, k: d.k, ...(top > openTo(c) ? { open: top } : {}), price: P.total, profit: Math.round(cash - c.site.before), stars: st.filter(Boolean).length, ...(P.raw ? { raw: true } : {}), bad: Object.keys(this.st.q).filter((k) => this.st.q[k] === false) }] });
+    keep({ ...c, cash, n: d.n + 1, k: plotFor(cash, top), top, site: null, sold: [...c.sold, { n: d.n, k: d.k, lot: c.site.lot ?? homeLot(d.n), ...(top > openTo(c) ? { open: top } : {}), price: P.total, profit: Math.round(cash - c.site.before), stars: st.filter(Boolean).length, ...(P.raw ? { raw: true } : {}), bad: Object.keys(this.st.q).filter((k) => this.st.q[k] === false) }] });
     app.sfx?.cash?.(); this._board(true); this._keepHome(); this.refresh(true); app.saveNow?.(true);
     app.rig.goal.target.set(2 * M, 0.1 - 2 * M, -5 * M); app.rig.goal.yaw = Math.PI - 0.5; app.rig.goal.pitch = 0.3; app.rig.goal.dist = 26 * M; app.poke?.();
     this._soldSheet();
@@ -514,7 +544,7 @@ export class Levels {
   _keepHome() {
     const n = this.def.n; return (this._baking ||= (async () => {
       try {
-        const b = await bakeHome(this.app, n); if (!b) return false; await saveHome(n, b);
+        const b = await bakeHome(this.app, n, lotOf(career().sold.find((q) => q.n === n) || { n })); if (!b) return false; await saveHome(n, b);
         const c = career(), bad = Object.keys(this.st?.q || {}).filter((k) => this.st.q[k] === false), sold = c.sold.map((q) => (q.n === n ? { ...q, bad: q.bad || bad, home: { w: b.w, d: b.d, h: b.h, out: b.out, door: b.door, yard: b.yard?.meta } } : q)); keep({ ...c, sold }); await clearHomes(standing(sold).map((q) => q.n)); return true;
       } catch (e) { console.warn('the sold house', e); return false; }
     })());
@@ -569,15 +599,21 @@ export class Levels {
   }
 }
 
+// (the same board for the street's empty lots: no price on it — parts for its instances, in metres)
+function signParts() {
+  const g = signMesh(null), out = []; for (const o of g.children) { o.updateMatrix(); const q = o.geometry.clone().applyMatrix4(o.matrix).scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE); out.push({ g: q, m: o.material }); o.geometry.dispose(); } return out;
+}
 // the board on the plot: two posts, a plywood sheet, the price — to be read from the street and from the plot
 function signMesh(d, sold = false) {
   const g = new THREE.Group(), c = document.createElement('canvas'); c.width = 768; c.height = 512; const q = c.getContext('2d');
   q.fillStyle = '#f4efe4'; q.fillRect(0, 0, 768, 512); q.fillStyle = sold ? '#2f6b3a' : '#b5341f'; q.fillRect(0, 0, 768, 150); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#fff'; q.font = '700 84px system-ui, sans-serif'; q.fillText(sold ? L('ПРОДАНО', 'SOLD') : L('ПРОДАЁТСЯ', 'FOR SALE'), 384, 80);
-  q.fillStyle = '#23211d'; q.font = '700 128px system-ui, sans-serif'; q.fillText(sold ? `${d.size.join(' × ')} ${L('м', 'm')}`.replace(/\./g, L(',', '.')) : usd(d.lot), 384, 270); q.font = '500 58px system-ui, sans-serif'; q.fillText(sold ? L('дом с участком', 'house and plot') : L('участок 35 × 27 м', 'plot 35 × 27 m'), 384, 410);
+  q.fillStyle = '#23211d'; q.font = '700 128px system-ui, sans-serif'; if (!d) { q.fillText(L('УЧАСТОК', 'PLOT'), 384, 270); q.font = '500 58px system-ui, sans-serif'; q.fillText(L('под застройку', 'to build on'), 384, 410); } else q.fillText(sold ? `${d.size.join(' × ')} ${L('м', 'm')}`.replace(/\./g, L(',', '.')) : usd(d.lot), 384, 270); q.font = '500 58px system-ui, sans-serif'; if (d) q.fillText(sold ? L('дом с участком', 'house and plot') : L('под застройку', 'to build on'), 384, 410);
+  for (const x of [42, 726]) for (const y of [40, 256, 472]) { q.fillStyle = '#6d6a64'; q.beginPath(); q.arc(x, y, 3, 0, 7); q.fill(); }   // (the screws)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const wood = new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.9 }), face = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.9 }), face = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }), earth = new THREE.MeshStandardMaterial({ color: 0x4a3a28, roughness: 1 });
   const add = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x * M, y * M, z * M); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; g.add(o); };
-  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.09 * M, 2.5 * M, 0.09 * M), wood, s * 1.05, 1.25, 0);
-  add(new THREE.BoxGeometry(2.4 * M, 1.6 * M, 0.02 * M), wood, 0, 1.75, 0); add(new THREE.PlaneGeometry(2.36 * M, 1.56 * M), face, 0, 1.75, 0.012); add(new THREE.PlaneGeometry(2.36 * M, 1.56 * M), face, 0, 1.75, -0.012, Math.PI);
+  // (the posts driven in, a sheet screwed on their face, one on their back; the ground trodden round them)
+  for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.09 * M, 2.61 * M, 0.09 * M), wood, s * 1.05, 1.205, 0); const o = new THREE.CircleGeometry(0.15 * M, 14).rotateX(-Math.PI / 2); add(o, earth, s * 1.05, 0.012, 0); }
+  for (const s of [-1, 1]) { add(new THREE.BoxGeometry(2.4 * M, 1.6 * M, 0.02 * M), wood, 0, 1.75, s * 0.055); add(new THREE.PlaneGeometry(2.36 * M, 1.56 * M), face, 0, 1.75, s * 0.067, s > 0 ? 0 : Math.PI); }
   g.name = 'for-sale'; return g;
 }

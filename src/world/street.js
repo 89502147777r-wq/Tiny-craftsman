@@ -33,19 +33,32 @@ export const SIZE = { house1: [19.5, 15.5, 8.6], house4: [9.4, 12.7, 9.4], house
 export const LOT = { house1: { door: -4.46, x: 6.1, back: 7.4, w: 5, sill: 0.15, sink: 0.45 }, house4: { door: 0, x: 7, back: 1, w: 3.2 }, house8: { door: 0.55, x: 7.6, back: 1, w: 3.2 }, house10: { door: 0, x: 6.4, back: 1, w: 3 }, house11: { door: 0.57, x: -4.9, back: 2.2, w: 5.4 } };
 // The houses the player built and sold (the owner, 2026-12-23): they take the neighbours' places, the nearest first — [which house of the plan, its lot
 // between the fences]; after six the oldest goes. homes: [{ i: the house's number, w, d, h, out, door, … }] (homeBake.js, levels.js)
-export const HOME_LOTS = [[5, -45, -18.4], [8, 18.4, 41], [1, -27, 3], [2, 3, 23], [0, -46, -27], [3, 23, 41]];
-export const homeLot = (n) => (n - 1) % HOME_LOTS.length;
+// (445, the owner: «купил соседний участок, где был дом» → «сделай их пустыми»: in the career all these lots are empty, for sale, till a house of the player's
+// stands on one — the lot bought is the lot the house stands on when it is sold; two more at the ends, so that there is a choice with some of them built up)
+export const HOME_LOTS = [[5, -45, -18.4], [8, 18.4, 41], [1, -27, 3], [2, 3, 23], [0, -46, -27], [3, 23, 41], [6, -68, -45], [4, 41, 67]];
+export const homeLot = (n) => (n - 1) % 6;   // (a house from before 445, its lot not written down)
+// the houses standing at once: the newest
+export const HOMES_MAX = 6;
 const PLAN0 = HOUSES.map((h) => [...h]);
 // where the n-th sold house stands: its middle, half the lot's width, how far the lot goes in front of it and behind — alone in the middle of the lot if
 // its plot came with it (yard: its own way in), else with a driveway beside it; its front where the old one's was
-export function homePlace(n, out, yard = true) {
-  const [i, x0, x1] = HOME_LOTS[homeLot(n)], old = PLAN0[i], own = Math.cos(old[3]) < 0, w = out[0], W = yard ? w : w + 0.7 + 3, dir = own ? -1 : 1, z = old[2] + dir * (SIZE[old[0]][1] - out[1]) / 2;
+export function homePlace(n, out, yard = true, lot = homeLot(n)) {
+  const [i, x0, x1] = HOME_LOTS[lot], old = PLAN0[i], own = Math.cos(old[3]) < 0, w = out[0], W = yard ? w : w + 0.7 + 3, dir = own ? -1 : 1, z = old[2] + dir * (SIZE[old[0]][1] - out[1]) / 2;
   return { i, own, x: (x0 + x1) / 2 - dir * old[4] * (W - w) / 2, z, side: old[4], hw: (x1 - x0) / 2 - 0.3, front: Math.abs(z - ROADZ) - ROAD - WALK - 0.7, back: Math.abs(z - (own ? FB : -55)) - 0.35, x0, x1 };
 }
-export function setHomes(homes) {
-  HOUSES.forEach((h, i) => h.splice(0, 5, ...PLAN0[i])); _dr = null; _cars = null; YARDS = []; RAWS = [];
+// an empty lot: its middle, which way its front looks (+1: to +z), where its board stands — by the pavement, a little aside
+export function lotPlace(lot) {
+  const [i, x0, x1] = HOME_LOTS[lot], old = PLAN0[i], own = Math.cos(old[3]) < 0, dir = own ? -1 : 1, x = (x0 + x1) / 2, w = x1 - x0, bx = x - dir * w * 0.12; let z = old[2]; while (offRoad(bx, z) > WALK + 1.6 && Math.abs(z - old[2]) < 40) z += dir * 0.2;
+  return { x, z: old[2], dir, w, x0, x1, own, board: [bx, z, own ? PI : 0] };
+}
+SIZE.none = [0, 0, 0]; LOT.none = { door: 0, x: 0, back: 0, w: 0, nopath: true, nodrive: true, nocar: true };
+let EMPTY = [];   // the empty lots' ground: no trees, no hedges of the street's
+const inEmpty = (x, z, m = 0) => EMPTY.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);
+export function setHomes(homes, career = false) {
+  HOUSES.forEach((h, i) => h.splice(0, 5, ...PLAN0[i])); _dr = null; _cars = null; YARDS = []; RAWS = []; EMPTY = [];
+  if (career) { const on = new Set(homes.map((o) => o.lot ?? homeLot(o.n))); HOME_LOTS.forEach(([i, x0, x1], k) => { if (on.has(k)) return; const p = PLAN0[i], own = Math.cos(p[3]) < 0; HOUSES[i].splice(0, 5, 'none', (x0 + x1) / 2, p[2], p[3], p[4]); EMPTY.push(own ? [x0, -15, x1, FB] : [x0, -55, x1, -25]); }); }
   for (const o of homes) {
-    const key = `home${o.n}`, y = o.yard, q = homePlace(o.n, o.out, !!y), w = o.out[0], side = q.side;
+    const key = `home${o.n}`, y = o.yard, q = homePlace(o.n, o.out, !!y, o.lot), w = o.out[0], side = q.side;
     SIZE[key] = [w, o.out[1], o.h]; LOT[key] = { door: o.door ?? 0, x: w / 2 + 0.7 + 1.5, back: 1, w: 3, nopath: o.door == null || o.raw, nocar: !!o.raw, nodrive: !!o.raw };
     // (its own way in: the drive from the road to its gate or its path; no gate and no path — no drive)
     if (o.raw && !y) RAWS.push([q.x0, q.z - 30, q.x1, q.z + 30]);
@@ -112,7 +125,7 @@ export const toFence = (x, z) => Math.min(...FENCES.map(([a, b, c, d]) => { cons
 // the trees: near ones [x, z, kind, height, yaw]; the wood round it all [x, z, kind, height] (4 — a fir), its undergrowth the same (5)
 export function treePlan() {
   const R = rng(4177), near = [], far = [], low = [], lot = (x, z) => z > -56 && z < 46 && x > -70 && x < 69.5;
-  const free = (x, z, r, gap) => !inYard(x, z, r) && offRoad(x, z) > WALK + r && !houseHit(x, z, r) && !driveHit(x, z, 0.9) && (Math.abs(x) > HX + 5 || Math.abs(z) > HZ + 5) && toFence(x, z) > 1.6 && near.every((t) => (t[0] - x) ** 2 + (t[1] - z) ** 2 > gap * gap) && !HEDGES.some(([a, b, c]) => x > a - 1.6 && x < b + 1.6 && Math.abs(z - c) < 1.8);
+  const free = (x, z, r, gap) => !inYard(x, z, r) && !inEmpty(x, z, r * 0.6) && offRoad(x, z) > WALK + r && !houseHit(x, z, r) && !driveHit(x, z, 0.9) && (Math.abs(x) > HX + 5 || Math.abs(z) > HZ + 5) && toFence(x, z) > 1.6 && near.every((t) => (t[0] - x) ** 2 + (t[1] - z) ** 2 > gap * gap) && !HEDGES.some(([a, b, c]) => x > a - 1.6 && x < b + 1.6 && Math.abs(z - c) < 1.8);
   // (picked places: the front gardens, the corners of the lots behind)
   for (const [x, z, k, h] of [[-24.6, -29, 0, 7.5], [8, -29, 1, 6.5], [26, -29.5, 0, 7], [-42.5, -30, 2, 9], [64, -31, 1, 7.5], [-42, -10.6, 1, 6.5], [38, -10.4, 0, 7.5], [-26, 19, 0, 8], [6.5, 19, 2, 9], [34, 19, 1, 7]]) if (free(x, z, 1.5, 6)) near.push([x, z, k, h, R() * 6.28]);
   for (let i = 0; i < 4000 && near.length < 74; i++) { const x = (R() * 2 - 1) * 100, z = (R() * 2 - 1) * 88; if (Math.hypot(x, z) < 92 && free(x, z, 2.6, 7)) near.push([x, z, Math.floor(R() * 4) % 4, 5.5 + R() * 4.5, R() * 6.28]); }
@@ -131,7 +144,7 @@ export function treePlan() {
 // hedges: [x0, x1, z] along the front gardens; pieces of them 1,2 m apart, clear of the driveways and the paths
 const HEDGES = [[-45, 41, -26.6], [47, 66, -26.6], [-44.4, -20.4, -12.9], [20.4, 40.4, -12.9]];
 function hedgePlan() {
-  const out = []; for (const [x0, x1, z] of HEDGES) for (let x = x0 + 0.6; x < x1; x += 1.2) if (!inYard(x, z, 0.6, true) && !RAWS.some(([a, b, c, d]) => x > a && x < c && z > b && z < d) && !driveHit(x, z, 1.15) && offRoad(x, z) > WALK + 0.8) out.push([x, z]);
+  const out = []; for (const [x0, x1, z] of HEDGES) for (let x = x0 + 0.6; x < x1; x += 1.2) if (!inYard(x, z, 0.6, true) && !inEmpty(x, z, 0.2) && !RAWS.some(([a, b, c, d]) => x > a && x < c && z > b && z < d) && !driveHit(x, z, 1.15) && offRoad(x, z) > WALK + 0.8) out.push([x, z]);
   return out;
 }
 
@@ -221,6 +234,29 @@ export function boardAt(h) {
   const a = ahead(h, bx, 0), l = Math.hypot(a.b[0] - a.a[0], a.b[1] - a.a[1]), k = (l - WALK - (L.front ? 0.35 : 1)) / l;
   return [a.a[0] + (a.b[0] - a.a[0]) * k, a.a[1] + (a.b[1] - a.a[1]) * k, Math.cos(h[3]) < 0 ? PI / 2 : 0];
 }
+// what grows on the empty lots: { patch: [x, z, r, tone, squash, turn], bald: [x, z, r], grass: [x, 0, z, yaw, height, straw], bush, pegs }
+let _wild = null, _wildKey = '';
+function wildPlan() {
+  const key = JSON.stringify(EMPTY); if (_wild && _wildKey === key) return _wild; _wildKey = key; const W = (_wild = { patch: [], bald: [], grass: [], bush: [], pegs: [] }), R = rng(911);
+  for (const [a, b, c, d] of EMPTY) {
+    const own = b > -20, back = own ? d : b, sg = own ? -1 : 1, w = c - a, front = (x) => { let p = back, q = ROADZ; for (let i = 0; i < 12; i++) { const m = (p + q) / 2; if (offRoad(x, m) > WALK) p = m; else q = m; } return p; }, F = front((a + c) / 2), dep = Math.abs(F - back), at = () => [a + 0.6 + R() * (w - 1.2), back + sg * (0.8 + R() * (dep - 1.6))], dark = [];
+    for (let i = 0; i < 60; i++) { const [x, z] = at(), r = 0.9 + 2.4 * R(), q = R(), v = Math.round(q < 0.36 ? 172 + 18 * R() : q < 0.72 ? 40 + 34 * R() : 100 + 50 * R()); W.patch.push([x, z, r, v, 0.6 + 0.4 * R(), R() * 3]); if (v < 90) dark.push([x, z, r]); }
+    for (let i = 3 + Math.floor(R() * 3); i > 0; i--) { const [x, z] = at(); W.bald.push([x, z, 0.4 + 0.65 * R()]); }
+    const put = (x, z, h) => { if (x > a + 0.15 && x < c - 0.15 && offRoad(x, z) > WALK - 0.02 && !W.bald.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] * 0.8)) W.grass.push([x, 0, z, R() * 6.28, h, R() < 0.35 ? 1 : 0]); };
+    for (let i = 0; i < 165; i++) { const u = R() * (w + 2 * dep), o = 0.15 + 0.95 * R() ** 1.5, h = 0.4 + 0.3 * R(); if (u < w) put(a + u, back + sg * o, h); else if (u < w + dep) put(a + o, back + sg * (u - w), h); else put(c - o, back + sg * (u - w - dep), h); }
+    for (let i = 0; i < 135; i++) { const p = dark[Math.floor(R() * dark.length)] || [(a + c) / 2, back + sg * dep / 2, 3], t = R() * 6.28, q = p[2] * Math.sqrt(R()); put(p[0] + Math.cos(t) * q, p[1] + Math.sin(t) * q, 0.15 + 0.2 * R()); }
+    for (let x = a + 0.4; x < c - 0.3; x += 0.4 + 0.6 * R()) put(x, front(x) + sg * -0.02, 0.1 + 0.1 * R());   // (over the pavement's edge)
+    for (let g = 0, left = 3 + Math.floor(R() * 3); left > 0; g++) { const s = R() < 0.5 ? 0 : 1, along = back + sg * (3 + R() * (dep * 0.55)), n = Math.min(left, 2 + Math.floor(R() * 2)); left -= n; for (let i = 0; i < n; i++) { const h = 0.5 + 0.9 * R(), o = 0.45 + h * 0.6 + R() * 0.5, x = s ? c - o : a + o, z = along + sg * i * (0.5 + 0.6 * R()); W.bush.push([x, z, 5, h, R() * 6.28, 1]); for (let k = 0; k < 4; k++) put(x + (R() - 0.5) * h, z + (R() - 0.5) * h, 0.3 + 0.2 * R()); } }
+    for (const x of [a + 0.3, c - 0.3]) W.pegs.push([x, back + sg * 0.3], [x, front(x) + sg * -0.3]);
+  }
+  return W;
+}
+// a tuft a metre high (scaled to its place): six blades of two pieces, 24 triangles; dry — its upper half straw
+function tuftOf(dry) {
+  const R = rng(77 + dry), pos = [], col = [], idx = [], nor = [], lo = [0.07, 0.10, 0.032], hi = dry ? [0.42, 0.34, 0.16] : [0.17, 0.24, 0.07];
+  for (let b = 0; b < 6; b++) { const a = b * 1.05 + R(), dx = Math.cos(a), dz = Math.sin(a), len = 0.65 + 0.35 * R(), lean = 0.25 + 0.4 * R(), ox = (R() - 0.5) * 0.3, oz = (R() - 0.5) * 0.3, v = pos.length / 3; for (let s = 0; s < 3; s++) { const f = s / 2, X = ox + dx * lean * f * f, Z = oz + dz * lean * f * f, Y = len * f, w = 0.045 * (1 - 0.85 * f); pos.push(X + dz * w, Y, Z - dx * w, X - dz * w, Y, Z + dx * w); for (let k = 0; k < 2; k++) { col.push(...lo.map((q, i) => q + (hi[i] - q) * f)); nor.push(dx * 0.3, 0.95, dz * 0.3); } if (s) idx.push(v + s * 2 - 2, v + s * 2 - 1, v + s * 2, v + s * 2 - 1, v + s * 2 + 1, v + s * 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
+}
 export class Street {
   constructor(app, backdrop) {
     this.app = app; this.bd = backdrop;
@@ -237,8 +273,8 @@ export class Street {
   load() { return (this._p ||= this._build()); }
 
   async _build() {
-    const mine = new Map(); if (this.homes) { const got = await this.homes().catch((e) => { console.warn('the sold houses', e); return []; }); setHomes(got.map((q) => q.o)); for (const q of got) mine.set(`home${q.o.n}`, q); }
-    const names = [...new Set(HOUSES.map((h) => h[0]))], tex = (u) => this.bd._photo(u);
+    const mine = new Map(); if (this.homes) { const got = await this.homes().catch((e) => { console.warn('the sold houses', e); return []; }); setHomes(got.map((q) => q.o), true); for (const q of got) mine.set(`home${q.o.n}`, q); }
+    const names = [...new Set(HOUSES.map((h) => h[0]))].filter((n) => n !== 'none'), tex = (u) => this.bd._photo(u);
     const [lawn, asph, stone, leaf, lamp, car, ta, tc, ...hs] = await Promise.all([
       tex('assets/textures/lawn/col.jpg'), tex('assets/textures/asphalt_04/diff.jpg'), tex('assets/textures/gravel_floor_02/diff.jpg'), tex('assets/textures/leaf_cluster/diff.webp'),
       loadModel('street/lamp'), loadModel('street/car'), loadModel('street/tree_a'), loadModel('street/tree_c'), ...names.map((n) => (mine.has(n) ? null : loadModel('street/' + n))),
@@ -259,12 +295,25 @@ export class Street {
     for (const [n, q] of mine) if (q.yard) { const h = HOUSES.find((e) => e[0] === n); if (q.yard.parts) this._inst(q.yard.parts, [[h[1], 0, h[2], h[3], 1]], { glow: true }); const c = Math.cos(h[3]), R = rng(q.o.n * 31 + 5); for (const [g, x, z, H] of q.yard.grow) if (g === 'globe') balls.push([h[1] + x * c, 0, h[2] + z * c, 0, H, q.o.raw]); else plan.near.push([h[1] + x * c, h[2] + z * c, g === 'tree' ? Math.floor(R() * 4) % 4 : g === 'fir' ? 4 : 5, Math.min(H, 10), R() * 6.28]); }
     for (const off of [false, true]) { const at = balls.filter((e) => !!e[5] === off); if (at.length) { const m = new THREE.MeshStandardMaterial({ color: 0xf6efe0, roughness: 0.4 }); m.name = off ? 'home-off' : 'home-lamp'; this._inst([{ g: ball, m }], at.map((e) => e.slice(0, 5)), { glow: true }); } }
     for (const [n, q] of mine) { const h = HOUSES.find((e) => e[0] === n), at = boardAt(h); this._inst(q.board, [[at[0], 0, at[1], at[2], 1]], { r: 1, h: 1.9 }); }
+    // (the empty lots: weeds along their fences, a board «for sale» on each — but the one being built on; while a plot is chosen — levels.js's own, with the prices)
+    if (EMPTY.length) {
+      const taken = this.homes?.taken?.() ?? -1, on = [...mine.values()].map((q) => q.o.lot ?? homeLot(q.o.n)), W = wildPlan();
+      for (const b of W.bush) plan.near.push(b);
+      // (nobody mows it: tall grass, a third of it gone to straw; no shadows of its own)
+      for (const k of [0, 1]) this._inst([{ g: tuftOf(k), m: Object.assign(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), { name: 'wild' }) }], W.grass.filter((q) => q[5] === k).map((q) => q.slice(0, 5)), { flat: true });
+      // (the surveyor's pegs at its corners)
+      const peg = (h0, h1, col, n) => this._inst([{ g: new THREE.BoxGeometry(0.04, h1 - h0, 0.04).translate(0, (h0 + h1) / 2, 0), m: Object.assign(new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 }), { name: n }) }], W.pegs.map(([x, z]) => [x, 0, z, 0.3, 1]), { flat: true }); peg(-0.1, 0.4, 0xa98a5c, 'peg'); peg(0.4, 0.5, 0xe8641c, 'peg-top');
+      const at = HOME_LOTS.map((_, k) => k).filter((k) => k !== taken && !on.includes(k)).map((k) => { const q = lotPlace(k).board; return [q[0], 0, q[1], q[2] + (q[2] ? 0.35 : -0.35), 1]; }), n0 = this.group.children.length;
+      if (at.length && this.homes?.board) this._inst(this.homes.board(), at, { r: 1.2, h: 2.4 }); this.sale = this.group.children.slice(n0); this.showSale(this._sale !== false);
+    }
     this._inst(parts(car.scene), cars().map(([x, z, a]) => [x, 0.04, z, a, 1]), { r: 2.2, h: 1.4, tint: cars().map((c) => CAR_COL[c[3]]), only: /Body/ });
     this._lamps(parts(lamp.scene)); this._fences(); this._trees(leaf, { tree_a: parts(ta.scene), tree_c: parts(tc.scene) });
     this.target = new THREE.WebGLRenderTarget(2048, 2048, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false });
     this.U.tShade.value = this.target.texture;
     return this;
   }
+
+  showSale(on) { this._sale = on; for (const m of this.sale || []) m.visible = on; }
 
   // the same thing at many places: one InstancedMesh a material; at: [x, y, z, yaw, scale | [sx, sy, sz]]
   _inst(ps, at, o = {}) {
@@ -310,14 +359,15 @@ export class Street {
   _masks(names, foot, { near, far }) {
     const cv = (W) => { const c = document.createElement('canvas'); c.width = c.height = W; return c; }, W = 1024, K = W / 150, px = (v) => (v + 75) * K;
     const shape = names.map((n, i) => { const c = cv(480), g = c.getContext('2d'); g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 3; for (const { g: q } of foot[i]) { const P = q.attributes.position, I = q.index.array; for (let k = 0; k < I.length; k += 3) { if (Math.max(P.getY(I[k]), P.getY(I[k + 1]), P.getY(I[k + 2])) > 2.4 || Math.min(P.getY(I[k]), P.getY(I[k + 1]), P.getY(I[k + 2])) > 0.8) continue; g.beginPath(); for (let j = 0; j < 3; j++) g.lineTo(240 + P.getX(I[k + j]) * 20, 240 + P.getZ(I[k + j]) * 20); g.closePath(); g.fill(); g.stroke(); } } return c; });
-    const houses = (g, all = true) => { for (const [n, x, z, a] of HOUSES) { if (!all && /^home/.test(n)) continue; g.save(); g.translate(px(x), px(z)); g.rotate(-a); g.scale(K / 20, K / 20); g.drawImage(shape[names.indexOf(n)], -240, -240); g.restore(); } };
+    const houses = (g, all = true) => { for (const [n, x, z, a] of HOUSES) { if (n === 'none' || (!all && /^home/.test(n))) continue; g.save(); g.translate(px(x), px(z)); g.rotate(-a); g.scale(K / 20, K / 20); g.drawImage(shape[names.indexOf(n)], -240, -240); g.restore(); } };
     const layer = (blur, f) => { const c = cv(W), g = c.getContext('2d'), t = cv(W), h = t.getContext('2d'); g.fillStyle = g.strokeStyle = '#fff'; f(g); if (blur) { h.fillStyle = '#000'; h.fillRect(0, 0, W, W); h.filter = `blur(${blur * K}px)`; h.drawImage(c, 0, 0); } return h.getImageData(0, 0, W, W).data; };
     const dot = (g, x, z, r) => { g.beginPath(); g.arc(px(x), px(z), r * K, 0, 7); g.fill(); };
-    const R = layer(0.16, (g) => { for (let a = 0; a < 8; a++) { g.save(); g.translate(Math.cos(a * PI / 4) * 0.55 * K, Math.sin(a * PI / 4) * 0.55 * K); houses(g, false); g.restore(); } for (const t of near) dot(g, t[0], t[1], 0.75); });
+    const R = layer(0.16, (g) => { for (let a = 0; a < 8; a++) { g.save(); g.translate(Math.cos(a * PI / 4) * 0.55 * K, Math.sin(a * PI / 4) * 0.55 * K); houses(g, false); g.restore(); } for (const t of near) if (!t[5]) dot(g, t[0], t[1], 0.75); if (EMPTY.length) for (const [x, z, r] of wildPlan().bald) for (let i = 0; i < 5; i++) dot(g, x + Math.cos(i * 1.7 + x) * r * 0.45, z + Math.sin(i * 1.7 + x) * r * 0.45, r * (0.4 + 0.12 * (i % 3))); });
     const G = layer(0.28, (g) => { houses(g); g.lineWidth = 0.35 * K; for (const [a, b, c, d] of FENCES) { g.beginPath(); g.moveTo(px(a), px(b)); g.lineTo(px(c), px(d)); g.stroke(); } for (const [x, z, a] of cars()) { g.save(); g.translate(px(x), px(z)); g.rotate(-a); g.fillRect(-0.85 * K, -2.1 * K, 1.7 * K, 4.2 * K); g.restore(); } for (const [x, z] of hedgePlan()) g.fillRect(px(x - 0.65), px(z - 0.5), 1.3 * K, K); });
     // (128 — the lawn as it is; lots lighter, darker, two mown in stripes)
     const B = layer(0.1, (g) => { g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, W, W); const lots = [[-46, -56, 19, 31, 112], [-27, -56, 30, 31, 146, 1], [3, -56, 20, 31, 120], [23, -56, 18, 31, 150], [41, -56, 26, 31, 108], [-45, -14, 27, 28, 142], [-68, -14, 23, 28, 114], [18, -14, 23, 28, 108], [41, -14, 25, 28, 140, 1], [-48, 13.7, 28, 31, 116], [-20, 13.7, 30, 31, 140], [10, 13.7, 28, 31, 110], [38, 13.7, 24, 31, 148]];
-      for (const [x, z, w, d, v, st] of lots) { g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(px(x), px(z), w * K, d * K); if (st) { g.fillStyle = `rgb(${v - 16},${v - 16},${v - 16})`; for (let q = 0; q < w; q += 1.1) g.fillRect(px(x + q), px(z), 0.55 * K, d * K); } } });
+      this._wild = () => { if (!EMPTY.length) return; for (const [x, z, r, v, sq, t] of wildPlan().patch) { const G = g.createRadialGradient(0, 0, r * K * 0.3, 0, 0, r * K); G.addColorStop(0, `rgba(${v},${v},${v},0.9)`); G.addColorStop(1, `rgba(${v},${v},${v},0)`); g.save(); g.translate(px(x), px(z)); g.rotate(t); g.scale(1, sq); g.fillStyle = G; g.beginPath(); g.arc(0, 0, r * K, 0, 7); g.fill(); g.restore(); } for (const [x, z, r] of wildPlan().bald) { g.fillStyle = 'rgb(235,235,235)'; g.beginPath(); g.arc(px(x), px(z), r * 1.1 * K, 0, 7); g.fill(); } };   // (an empty lot is not mown)
+      for (const [x, z, w, d, v, st] of lots) { g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(px(x), px(z), w * K, d * K); if (st) { g.fillStyle = `rgb(${v - 16},${v - 16},${v - 16})`; for (let q = 0; q < w; q += 1.1) g.fillRect(px(x + q), px(z), 0.55 * K, d * K); } } this._wild(); });
     const c = cv(W), g = c.getContext('2d'), D = g.createImageData(W, W); for (let i = 0; i < W * W * 4; i += 4) { D.data[i] = R[i]; D.data[i + 1] = G[i]; D.data[i + 2] = B[i]; D.data[i + 3] = 255; } g.putImageData(D, 0, 0);
     const F = cv(512), f = F.getContext('2d'); f.fillStyle = '#000'; f.fillRect(0, 0, 512, 512); f.filter = 'blur(2.5px)'; f.fillStyle = '#fff'; for (const [x, z] of far) { f.beginPath(); f.arc((x + 145) / 290 * 512, (z + 145) / 290 * 512, 3.6 / 290 * 512, 0, 7); f.fill(); }
     const T = (q) => { const t = new THREE.CanvasTexture(q); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t; };
@@ -416,9 +466,9 @@ export class Street {
     // trodden out a little towards the street (not over its fences); the wood's floor
     return this._laid(lawn, 2.6, `
       vec3 g2 = texture2D(map, vP / 7.3 + 0.37).rgb; float a = sF(vP * 0.12), b = sF(vP * 0.7 + 5.0);
-      diffuseColor.rgb = mix(diffuseColor.rgb, g2, 0.45) * (0.74 + 0.36 * a + 0.22 * b) * (0.55 + 0.9 * mk.b); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 1.08, 0.8), smoothstep(0.5, 0.75, sF(vP * 0.21 + 11.0)) * 0.5);
+      diffuseColor.rgb = mix(diffuseColor.rgb, g2, 0.45) * (0.74 + 0.36 * a + 0.22 * b) * (0.55 + 0.9 * mk.b); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 1.08, 0.8), smoothstep(0.5, 0.75, sF(vP * 0.21 + 11.0)) * 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.42, 1.08, 0.72), smoothstep(0.6, 0.68, mk.b));   // (burnt grass: the empty lots')
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), 0.24);
-      float n1 = sF(vP * 3.1), ml = smoothstep(0.42, 0.58, mk.r + (n1 - 0.5) * 0.35); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.045, 0.024) * (0.5 + 1.1 * sF(vP * 14.0)), ml);
+      float n1 = sF(vP * 3.1), ml = smoothstep(0.42, 0.58, mk.r + (n1 - 0.5) * 0.35); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.075, 0.045, 0.024), vec3(0.17, 0.125, 0.078), smoothstep(0.76, 0.86, mk.b)) * (0.5 + 1.1 * sF(vP * 14.0)), ml);
       float side = max(abs(vP.x) - ${HX.toFixed(3)}, vP.y - ${HZ.toFixed(3)}), fr = -vP.y - ${HZ.toFixed(3)};
       float gate = 1.0 - smoothstep(3.0, 6.0, abs(vP.x - ${GATE.toFixed(2)}) + (n1 - 0.5) * 3.0);
       float so = side > 0.0 ? 1.0 - smoothstep(0.22, 0.38, side + (n1 - 0.5) * 0.12) : 1.0 - smoothstep(0.15, 1.0 + gate * 1.2, fr + (sF(vP * 1.9) - 0.5) * 1.5); so *= step(fr, side > 0.0 ? 0.0 : 2.0);
@@ -427,7 +477,7 @@ export class Street {
       float gw = mix(3.2, 2.25, clamp((vP.y + 15.2) / 1.85, 0.0, 1.0)) + (n1 - 0.5) * 0.7, gv = step(vP.y, 0.0) * smoothstep(0.12, -0.12, abs(vP.x - ${GATE.toFixed(2)}) - gw) * smoothstep(-15.6, -15.1, vP.y);
       vec3 st = texture2D(tStone, vP / 1.6).rgb; st = mix(st, vec3(dot(st, vec3(0.333))), 0.6) * 0.62; st = mix(st, soil * 0.8, 0.55 * (1.0 - smoothstep(0.16, 0.36, abs(abs(vP.x - ${GATE.toFixed(2)}) - 0.95))) + 0.25 * b); diffuseColor.rgb = mix(diffuseColor.rgb, st, gv);
       float wd = texture2D(tWood, vP / 290.0 + 0.5).r; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.062, 0.045, 0.024) * (0.6 + 0.9 * sF(vP * 1.3)) + vec3(0.0, 0.012, 0.0) * a, 0.86 * smoothstep(0.15, 0.6, wd + (a - 0.5) * 0.3));
-      for (int i = 0; i < ${this.U.uLamps.value.length || 1}; i++) if (distance(vP, uLamps[i]) < 0.25) diffuseColor.rgb = vec3(0.36, 0.35, 0.32);`, 'grass');
+      for (int i = 0; i < ${this.U.uLamps.value.length || 1}; i++) { float pd = distance(vP, uLamps[i]) + (sF(vP * 9.0) - 0.5) * 0.12; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.115, 0.075) * (0.7 + 0.6 * sF(vP * 21.0)), 1.0 - smoothstep(0.2, 0.32, pd)); }   // (trodden earth: its pale pad stayed on the grass as an oval while the post melted)`, 'grass');
   }
   _ground() { const g = this.bd.holeDisc(RO / MODEL_SCALE); g.scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE); this._add(g, this.mGrass); }
 

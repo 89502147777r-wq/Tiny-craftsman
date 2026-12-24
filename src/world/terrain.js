@@ -594,27 +594,38 @@ export class Terrain {
   }
 
   // A heap poured from above onto (x, z), as it rests: its surface is the higher of the ground under
-  // it and a cone at the material's slope s whose top rises as the volume grows — on any ground,
+  // it and a heap at the material's slope s whose top rises as the volume grows — on any ground,
   // over another heap, against a wall — so there is (almost) nothing left to slump when it is done.
   // heapStart → a state for the place; heapTo(state, v) brings it to the volume v (model), the
   // material laid in the layers (what grows on a cell over the step is pushed on top of it).
-  heapStart(x, z, vMax, s) {
-    const { nx: n, nat, loose, conc, top } = this, R = Math.cbrt(3 * vMax / (Math.PI * s)) * 1.8;
+  // (445, the owner: «они выглядят как конусы»: a tipped heap is no cone. The body empties while the truck creeps off: several tips in a row,
+  // run into one another, one higher; its top blunt, not a point; its foot runs out flatter — what rolls down rolls on; the sides bulge and
+  // sag where portions slid. rough: how lumpy the stuff is; long: how far the truck crept — a barrow hardly; yaw: the way the truck stood)
+  heapStart(x, z, vMax, s, rough = 1, long = 0.35, yaw = Math.random() * 6.28) {
+    const { nx: n, nat, loose, conc, top } = this, R1 = Math.cbrt(3 * vMax / (Math.PI * s)), R = R1 * 2, rnd = Math.random;
     const ix0 = Math.max(0, Math.floor(this.toCellX(x - R))), ix1 = Math.min(this.rx, Math.ceil(this.toCellX(x + R)));
     const iz0 = Math.max(0, Math.floor(this.toCellZ(z - R))), iz1 = Math.min(this.rz, Math.ceil(this.toCellZ(z + R)));
-    // (each cell: the height the cone's surface reaches it at — its ground lifted by s·d; in that order,
+    // (each cell: the height the heap's surface reaches it at — its ground lifted by the fall from the top; in that order,
     // with the running sums, the top for a volume comes straight out)
-    // (a tipped heap is not turned on a lathe: its sides a little steeper here, flatter there)
-    const p1 = Math.random() * 6.28, p2 = Math.random() * 6.28, list = [];
+    const c = Math.cos(yaw), q = Math.sin(yaw), H = s * R1 * 0.82, r0 = 0.15 * R1, side = rnd() < 0.5 ? 1 : -1, list = [];
+    const tips = [-0.34, -0.02, 0.31].map((t, i) => { const a = (t + (rnd() - 0.5) * 0.12) * R1 * side * long, b = (rnd() - 0.5) * 0.3 * R1; return [x + a * c - b * q, z + a * q + b * c, H * [0.01, 0.05, 0.16][i] * (0.7 + 0.6 * rnd())]; });
+    const sd = rnd() * 1000, h2 = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7 + sd) * 43758.5453; return v - Math.floor(v); };
+    const nz = (u, v) => { const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, F = f * f * (3 - 2 * f), G = g * g * (3 - 2 * g); return (h2(i, j) * (1 - F) + h2(i + 1, j) * F) * (1 - G) + (h2(i, j + 1) * (1 - F) + h2(i + 1, j + 1) * F) * G - 0.5; };
+    // (tongues of what slid: 0.3–0.6 m wide, from 0.7 of the height down, fanning out at the foot; a barrowful too small for them)
+    if (vMax * MODEL_SCALE ** 3 < 0.2) rough = Math.min(rough, 0.85);
+    const l1 = 0.42 * R1, l2 = Math.max(0.15 * R1, 3 * this.cell), w = 0.045 * H, mt = 1 / MODEL_SCALE, slid = vMax * MODEL_SCALE ** 3 < 0.5 ? [] : Array.from({ length: 2 + Math.floor(rnd() * 3) }, (_, i) => { const a = i * 1.9 + rnd() * 1.2 + yaw; return [Math.cos(a), Math.sin(a), (0.13 + 0.12 * rnd()) * mt, (0.026 + 0.024 * rnd()) * mt * Math.min(1.25, rough)]; });
     for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
-      const dx = this.toWorldX(ix) - x, dz = this.toWorldZ(iz) - z, d = Math.hypot(dx, dz); if (d > R) continue;
-      const a = Math.atan2(dz, dx), se = s * (1 + 0.07 * Math.sin(3 * a + p1) + 0.04 * Math.sin(5 * a + p2)) * (1 - 0.05 * Math.min(1, d / R));
-      const i = iz * n + ix; list.push([nat[i] + loose[i] + conc[i] + top[i] + se * d, i]);
+      const X = this.toWorldX(ix), Z = this.toWorldZ(iz); if (Math.hypot(X - x, Z - z) > R) continue;
+      let e = 0; for (const [tx, tz, o] of tips) e += Math.exp(-(1.0 * s * (Math.hypot(X - tx, Z - tz, r0) - r0) + o) / w);
+      let D = -w * Math.log(e + 1e-30); const v = D / H, u = v - 0.68, k = Math.max(0, Math.min(1, (v - 0.55) / 0.3)); if (u > 0) D -= H * (u < 0.2 ? 0.5 * u * u / 0.4 : 0.5 * (u - 0.1));
+      for (const [sx, sz, sw, sh] of slid) { const al = (X - x) * sx + (Z - z) * sz; if (al < 0 || v < 0.3) continue; const b = ((X - x) * sz - (Z - z) * sx) / (sw * (1 + 0.5 * k)); D -= sh * Math.exp(-b * b) * Math.min(1, (v - 0.3) / 0.2); }
+      D += H * rough * ((1 - 0.4 * k) * 0.12 * nz((X - x) / l1, (Z - z) / l1) + (1 - 0.7 * k) * 0.035 * nz((X - x) / l2 + 40, (Z - z) / l2));
+      const i = iz * n + ix; list.push([nat[i] + loose[i] + conc[i] + top[i] + D, i]);
     }
     list.sort((a, b) => a[0] - b[0]);
     const key = Float64Array.from(list, (q) => q[0]), idx = Int32Array.from(list, (q) => q[1]), pre = new Float64Array(key.length + 1);
     for (let k = 0; k < key.length; k++) pre[k + 1] = pre[k] + key[k];
-    return { key, idx, pre, cur: new Float64Array(key.length), n: 0, A: key[0] ?? 0, laid: 0, box: [ix0, iz0, ix1, iz1] };
+    return { key, idx, pre, cur: new Float64Array(key.length), n: 0, A: key[0] ?? 0, laid: 0, box: [ix0, iz0, ix1, iz1], tips };   // (tips: in the order they grow)
   }
   heapTo(H, v, mat = M_SOIL, depth = 0) {
     const { key, idx, pre, cur } = H, N = key.length, q = v / this.cellArea;
