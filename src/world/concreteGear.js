@@ -341,6 +341,8 @@ export class ConcreteGear {
     } else if (w === 'plate') {
       this.plate.position.copy(this.pos);
       this.plate.rotation.set(0, this.yaw, 0);
+      // (on a slope: lying on it — plateSlope, how much it rises toward +x and +z)
+      if (this.plateSlope) { const [sx, sz] = this.plateSlope; this.plate.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-sx, 1, -sz).normalize())); }
       this._t += dt;
       shakePlateCompactor(this.plate, this.plateOn, this._t);
     } else if (w === 'mallet') {

@@ -58,7 +58,7 @@ export function materials(p) {
   const slab = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel + 0.25 * PRICE.concrete + 22) + per * 0.5 * PRICE.board;
   const walls = Math.ceil(blocks / PALLETS.block.n) * PALLETS.block.usd + per * 0.35 * PRICE.dpc + p.ops.reduce((s, o) => s + (o.w + 500) / 1000 * PRICE.lintel, 0), over = (n - 1) * f * (PRICE.deck + 0.2 * PRICE.concrete + 21) + ((p.storeys || 1) - 1) * PRICE.stair;
   let roof; if (p.roof.style === 'flat') roof = (p.a - 0.6) * (p.b - 0.6) * (PRICE.flat.vap + PRICE.flat.xps + PRICE.flat.wedge + PRICE.flat.memS); else { const g = (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0) + (p.notch ? 5 : 0); roof = per * 24 + g * (R.joists + R.frame + R.memb + R.battens + 15) + R.ridge + R.trim + R.plate * Math.sqrt(g) * 4; }
-  const wins = p.ops.reduce((s, o) => s + (!o.key ? 0 : o.key.startsWith('door') ? PRICE.door : o.w * o.h / 1e6 * (o.key === 'floor' ? PRICE.windowBig : PRICE.window)), 0);
+  const wins = p.ops.reduce((s, o) => s + (!o.key ? 0 : o.key.startsWith('door') ? PRICE.door : o.key.startsWith('gar') ? PRICE.garage : o.w * o.h / 1e6 * (o.key === 'floor' ? PRICE.windowBig : PRICE.window)), 0);
   const pit = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel); p._parts = { earth: pit, found: slab - pit, walls: walls + over, roof, open: wins };
   return (p._mat = Math.round((slab + walls + over + roof + wins) / 50) * 50);
 }
@@ -84,7 +84,7 @@ const ru = (v) => String(v).replace('.', ',');
 export function sketch(p, en = false) {
   const n = p.storeys || 1, k = 170 / 12.8, cx = 100, w = p.a * k, st = p.roof.style, f = (v) => v.toFixed(1), H = 2.98 * k, rh = st === 'flat' ? 0.5 * k : st === 'mono' ? p.b * 0.2 * k : Math.min(2.8, p.b * (st === 'hip' ? 0.25 : 0.33)) * k, top = 8 + rh, base = top + H * n, e = 0.5 * k, x0 = cx - w / 2, m = en ? 'm' : 'м', F = floorsOf(p).slice(0, n);
   // (the face: seen from the street its left is the plan's right — the door where it is seen)
-  const cls = (o) => (o.key?.startsWith('door') ? 'dr' : 'gl');
+  const cls = (o) => (/^(door|gar)/.test(o.key || '') ? 'dr' : 'gl');
   const face = F.map((fl, i) => fl.ops.filter((o) => o.side === 'n').map((o) => { const x = cx - o.at * k - o.w / 2000 * k, y = base - i * H - ((o.sill || 0) + o.h) / 1000 * k, W1 = o.w / 1000 * k, Hh = o.h / 1000 * k; return `<rect x="${f(x)}" y="${f(y)}" width="${f(W1)}" height="${f(Hh)}" class="${cls(o)}"/>`; }).join('') + (i ? `<path d="M${f(x0)} ${f(base - i * H)}h${f(w)}v-1.4h${f(-w)}z" class="sl"/>` : '')).join('');
   const roof = st === 'flat' ? `M${f(x0)} ${f(top)}v${f(-rh)}h${f(w)}v${f(rh)}z` : st === 'hip' ? `M${f(x0 - e)} ${f(top)}L${f(x0 + p.b * k * 0.4)} ${f(top - rh)}H${f(x0 + w - p.b * k * 0.4)}L${f(x0 + w + e)} ${f(top)}z` : `M${f(x0 - e)} ${f(top)}V${f(top - rh)}H${f(x0 + w + e)}V${f(top)}z`;
   // (the plans: the ground floor and the one over it side by side; the stair hatched)

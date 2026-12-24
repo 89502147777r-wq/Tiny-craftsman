@@ -1795,15 +1795,23 @@ export class MachineTool {
     const holdNow = Math.max(0, cap * E.holdShare() - this._lumpL());   // (the lumps in it take their room: the soil over runs out)
     if (g.load <= holdNow + 1e-9) { this._excRun = false; this._lipPrev = null; }
     if (g.load > holdNow + (this._excRun ? 1e-9 : cap * 0.04)) {
-      if (!this._excRun) this._spillId = (this._spillId || 0) + 1;   // (one tipping: its landing is one blow, one sound — however its flow pauses)
+      // (one tipping: its landing is one blow, one sound — however its flow pauses: a new one only when the bucket has been filled since, or shut for longer than 0,8 s. The run ended by
+      // itself where the bucket for a moment held what was left, and the rest of the same bucketful counted, and boomed, as another — 437)
+      if (!this._excRun && (!(g.load <= (this._spillLow ?? -1) + cap * 0.02) || (app.clock || 0) - (this._spillT ?? -9) > 0.8)) this._spillId = (this._spillId || 0) + 1;
       this._excRun = true;
       const m = E.lipWorld(new THREE.Vector3()), T = this.truck, part = g.load - holdNow < cap * 0.006 ? (g.load - holdNow) / g.load : Math.min(1, ((g.load - holdNow) / g.load) * Math.min(1, dt * 6) + (holdNow < cap * 0.02 ? dt * 1.5 : 0));   // (the last of it at once — no endless trickle)
       let into = false;
       if (T?.loaded && T.root.visible) { const q = T.root.worldToLocal(m.clone()), b = T.bodyBox; into = q.x > b.min.x && q.x < b.max.x && q.z > b.min.z && q.z < b.max.z && m.y > T.y + b.min.y; }
       const take = [0, 0, 0, 0, 0]; for (let k = 0; k < 5; k++) { take[k] = g.carry[k] * (g.load * part < 1e-9 ? 1 : part); g.carry[k] -= take[k]; }
+      this._spillT = app.clock || 0; this._spillLow = g.carry.reduce((a, b) => a + b, 0);
       const v = take.reduce((a, b) => a + b, 0);
       // (into the body: its sound where it lands, as it lands — the truck's `onLand`; on the ground, as it leaves the lip)
-      if (!into) app.sfx.play('soil_dump', { gap: 1.6, at: m });
+      if (!into) {
+        // (one blow a tipping, when it has fallen; after it — the stream, as loud as it flows)
+        const fall = Math.sqrt(2 * Math.max(0, m.y - t.heightAt(m.x, m.z)) * MODEL_SCALE / 9.81);
+        if (this._gndId !== this._spillId) { this._gndId = this._spillId; this._gndT = (app.clock || 0) + fall; const at = m.clone(); app.sfx._after(fall, () => app.sfx.play('soil_dump', { gap: 0, at })); }
+        else if ((app.clock || 0) > this._gndT + 0.3) app.sfx.loop('exc-pour', 'sand_pour', Math.min(0.3, 0.08 + v * t.cellArea * MODEL_SCALE ** 3 / Math.max(dt, 1e-3) * 0.5), 1, m, true);
+      }
       if (into) {
         // (all of it into the body: what the body does not hold at its angle runs over its sides — the truck's own)
         const inT = v * t.cellArea * MODEL_SCALE ** 3, fr = inT / TRUCK_LOAD, rate = fr / Math.max(dt, 1e-3);
@@ -2100,37 +2108,60 @@ export class MachineTool {
       const look = this._supT <= 0; if (look) { this._supT = 0.1; if (on) so.updateMatrixWorld(true); }
       for (const h of LV.holds) if (h.base && h.st !== 'out') {
         const n = h.nL.clone().transformDirection(node.matrixWorld), b = node.localToWorld(h.base.clone());
-        if (look) { h.goal = R(0.003); if (on) { const rc = (this._floorRc ||= new THREE.Raycaster()), dn = n.clone().negate(), F = R(0.7), s1 = new THREE.Vector3(cx, 0, cz).multiplyScalar(h.half * 0.6), s2 = new THREE.Vector3().crossVectors(n, s1).normalize().multiplyScalar(h.along * 0.3), at = (d) => { rc.set(b.clone().add(d).addScaledVector(n, F), dn); rc.far = F * 1.2; const q = rc.intersectObject(so, false)[0]; return q ? F - q.distance : -Infinity; };
-            const v = [new THREE.Vector3(), s1, s1.clone().negate(), s2, s2.clone().negate()].map((d) => Math.max(0, at(d))), k = Math.max(v[0], Math.min(v[0] + R(0.007), (v[1] + v[2] + v[3] + v[4]) / 4 - h.hh * 4 / 3)), lean = !h.on?.length && !LV.holds.some((k) => k.on?.some(([id]) => id === h.id)) && v[0] > R(0.01), cl = (x) => Math.max(-0.7, Math.min(0.7, x));
-            h.goal = Math.max(h.goal, k + R(0.003));
-            // (and along the heap's slope there)
-            const ga = lean ? cl((v[1] - v[2]) / (2 * s1.length())) : 0, gs = lean ? cl((v[3] - v[4]) / (2 * s2.length())) : 0, N = n.clone().addScaledVector(s1.clone().normalize(), -ga).addScaledVector(s2.clone().normalize(), -gs).normalize(), NL = N.applyMatrix3(new THREE.Matrix3().setFromMatrix4(inv)).normalize();
-            h.qS = new THREE.Quaternion().setFromUnitVectors(h.nL, NL); } else h.qS = null; }
+        // (a plane under it: through what is under 9 of its own cells — the soil, the pieces it lies on; leaning with it by ≤ 45°, over the pieces, its edges pressed into the soil by ≤ 40 mm
+        // where that is lumpy, its middle showing — by its middle alone a flat one stood out of the heap's side as a shelf: the realist, 437)
+        if (look) { h.goal = R(0.003); h.qS = null; h.ga = h.gs = 0;
+          const A = h.aL.clone().transformDirection(node.matrixWorld), D = h.dL.clone().transformDirection(node.matrixWorld), under = (h.on || []).map(([id]) => LV.holds.find((k) => k.id === id)).filter((k) => k?.occ);
+          if (on || under.length) { const rc = (this._floorRc ||= new THREE.Raycaster()), dn = n.clone().negate(), F = R(0.7), ca = 1 / Math.hypot(1, h.pa || 0), cs = 1 / Math.hypot(1, h.ps || 0), P = [];
+            for (const [a, q, un, fl0 = 0] of h.pts) { const x = a * ca, y = q * cs; let v = fl0, hard = true; if (on) { rc.set(b.clone().addScaledVector(A, x).addScaledVector(D, y).addScaledVector(n, F), dn); rc.far = F * 1.2; const e = rc.intersectObject(so, false)[0]; if (e && F - e.distance > v) { v = F - e.distance; hard = false; } }
+              for (const k of under) { const th = k.occ.get(k.ok(h.o + a, h.q + q)); if (th) { const w = k.goal + (h.o + a - k.o) * (k.ga || 0) + (h.q + q - k.q) * (k.gs || 0) + th + R(0.002); if (w > v) { v = w; hard = true; } } }
+              P.push([x, y, v - un, hard]); }
+            // (where the heap falls away or stands up steeper than 45° from its middle — it hangs over the one, is let into the other: not leant by them)
+            const c0 = P[0], near = P.filter((p) => p === c0 || p[3] && p[2] > c0[2] || Math.abs(p[2] - c0[2]) <= Math.hypot(p[0] - c0[0], p[1] - c0[1]) + R(0.015)), F0 = near.length >= 3 ? near : [c0];
+            // (least squares: v = c + ga·x + gs·y)
+            P.splice(0, P.length, ...F0); const N = P.length, m = [0, 1, 2].map((e) => P.reduce((u, p) => u + p[e], 0) / N); let xx = 0, yy = 0, xy = 0, xv = 0, yv = 0; for (const p of P) { const x = p[0] - m[0], y = p[1] - m[1], v = p[2] - m[2]; xx += x * x; yy += y * y; xy += x * y; xv += x * v; yv += y * v; }
+            const det = xx * yy - xy * xy, cl = (x) => Math.max(-0.95, Math.min(0.95, x)); if (N >= 3 && det > 1e-3 * xx * yy) { h.ga = cl((xv * yy - yv * xy) / det); h.gs = cl((yv * xx - xv * xy) / det); }
+            let c = m[2] - h.ga * m[0] - h.gs * m[1]; const sink = Math.min(R(0.03), h.hh * 0.6); c += Math.max(-R(0.02), ...P.map((p) => p[2] - (c + h.ga * p[0] + h.gs * p[1]) - (p[3] ? R(0.002) : p === c0 ? sink : R(0.04)))); h.goal = Math.max(h.goal, c + R(0.003)); h.pa = h.ga; h.ps = h.gs;
+            if (Math.abs(h.ga) + Math.abs(h.gs) > 0.01) { const NW = n.clone().addScaledVector(A, -h.ga).addScaledVector(D, -h.gs).normalize(), NL = NW.applyMatrix3(new THREE.Matrix3().setFromMatrix4(inv)).normalize(); h.qS = new THREE.Quaternion().setFromUnitVectors(h.nL, NL); } } }
         h.qL = (h.qL || new THREE.Quaternion()).slerp(h.qS || new THREE.Quaternion(), 1 - Math.exp(-dt * 8));
-        let g = h.goal ?? 0; for (const [id, th] of h.on || []) { const o = LV.holds.find((k) => k.id === id); if (o) g = Math.max(g, o.lift + th + R(0.002)); }
+        const g = h.goal ?? 0;
         h.lift = g > h.lift ? Math.min(g, h.lift + R(3) * dt) : Math.max(g, h.lift - R(1) * dt);
         h.to.copy(b.addScaledVector(n, h.lift - h.bs).applyMatrix4(inv)); } }
+    const e0 = this._lipAt, drawn = by === 'exc' && e0 && e0.by === by ? (scoop ? 1 : 0) * Math.max(0, ((edge.x - e0.x) * fd.x + (edge.y - e0.y) * fd.y + (edge.z - e0.z) * fd.z) / fl) + Math.max(0, alpha - e0.alpha) * R(1.2) : 0; this._lipAt = { by, x: edge.x, y: edge.y, z: edge.z, alpha };
     // (the ones held: on the teeth, sliding in, lying in, sliding out)
     for (const h of [...LV.holds]) {
       if (h.by === 'shovel') continue;
       const m = LV.meshes.get(h.id), r = O.get(h.id); if (!m || !r) { LV.holds.splice(LV.holds.indexOf(h), 1); continue; }
       if (h.st === 'lip' && h.to && alpha > h.thrIn) h.st = 'in';
+      // (an excavator's floor never tilts in as far as that: it goes in because the bucket goes on under it — as much as the teeth are drawn, and as the
+      // bucket is curled round it, 1,2 m from its pin — ≤ 2 m/s; curled up, the rest of the way down to its hollow. Every one of them had stayed on the lip through the swing — 437)
+      if (h.st === 'lip' && h.to && by === 'exc') { const far = h.L2 ? Math.min(1, 0.65 * h.len / h.L2) : 1, left = (h.len - h.s) / far;
+        // (it slides as stone on steel does: gathering speed at 2,5 m/s², ≤ 1,2 m/s, slowing over the last 100 mm)
+        h.g = !scoop && alpha > -0.35 ? Math.min((h.g || 0) + R(2.5) * dt, R(1.2), Math.sqrt(2 * R(3) * Math.max(0, left)) + R(0.04)) : 0;
+        h.s = Math.min(h.len, h.s + far * Math.max(Math.min(R(2) * dt, drawn), h.g * dt)); if (h.s >= h.len) { h.st = 'in'; h.v = 0; app.sfx?.play?.('stone', { at: m.position, vol: (h.goal || 0) > R(0.01) ? 0.15 : 0.3 }); } }
       if ((h.st === 'lip' || h.st === 'tip') && alpha < -0.35 && !scoop) h.st = 'out';   // (still going over the lip when the bucket is tipped: off it too)   // (only on its teeth: lifted and tipped down, it is off at once — not while the teeth still scoop under it)
       if (h.st === 'in') {
         // (down the floor by its slope; friction holds it till the slope passes its own angle (30–40°: the floor's dirt, its shape),
         // and brakes it while it slides)
-        const drive = G * Math.sin(alpha), fr = MU * G * Math.cos(alpha);
-        if (h.v === 0) { if ((alpha > h.thrIn || alpha < -h.thrOut) && Math.abs(drive) > fr) h.v = (drive - Math.sign(drive) * fr) * dt; }
+        // (on an excavator's steel — by the slope of the steel under it, not of the line from the teeth to the mouth: that is some 50° off it; on the soil — it goes with it)
+        let al = alpha; if (by === 'exc' && h.tL && !((h.goal || 0) > R(0.01)) && alpha > -1.25) al = Math.asin(Math.max(-1, Math.min(1, -h.tL.clone().transformDirection(node.matrixWorld).y)));
+        const drive = G * Math.sin(al), fr = MU * G * Math.cos(al);
+        if (h.v === 0) { if ((al > h.thrIn || al < -h.thrOut) && Math.abs(drive) > fr) h.v = (drive - Math.sign(drive) * fr) * dt; }
         else { const v1 = h.v + (drive - Math.sign(h.v) * fr) * dt; h.v = Math.sign(v1) !== Math.sign(h.v) ? 0 : v1; }
         h.s = Math.max(0, Math.min(h.len, h.s + h.v * dt)); if (h.s >= h.len && h.v > 0) h.v = 0;
-        if (h.s <= 0 && h.v < 0) h.st = 'out';
+        if (by === 'exc' && scoop && h.v < 0) { h.v = 0; h.s = Math.max(h.s, h.s0 ?? h.s); }   // (the teeth down and drawn on: what is before them keeps it in)
+        h.s0 = h.s; if (h.s <= 0 && h.v < 0) h.st = 'out';
       }
       if (h.st === 'tip') { h.tip += dt; const T1 = h.push ? 0.6 : 0.3; h.s = h.len * (h.push ? 1 : 0.35) * Math.min(1, h.tip / T1); if (h.tip >= T1) { h.st = h.push ? 'in' : 'lip'; h.v = 0; app.sfx?.play?.('stone', { at: m.position, vol: 0.35 }); } }   // (over the lip, flat on the floor by it: then in as the floor tilts)
       const M = h.local.clone(), p0 = new THREE.Vector3().setFromMatrixPosition(h.local), u = h.len ? h.s / h.len : 0;
       let p = p0; if (h.to) p = h.lipL ? (u < 0.35 ? p0.clone().lerp(h.lipL, u / 0.35) : h.lipL.clone().lerp(h.to, (u - 0.35) / 0.65)) : p0.clone().lerp(h.to, u);
-      if (h.qT) { const sc = new THREE.Vector3(); h.local.decompose(new THREE.Vector3(), new THREE.Quaternion(), sc); M.compose(p, h.q0.clone().slerp(h.qL ? h.qL.clone().multiply(h.qT) : h.qT, Math.min(1, u / 0.35)), sc); }
+      if (h.qT) { const sc = new THREE.Vector3(); h.local.decompose(new THREE.Vector3(), new THREE.Quaternion(), sc); M.compose(p, h.q0.clone().slerp(h.qL ? new THREE.Quaternion().slerp(h.qL, by === 'exc' && h.lipL ? Math.max(0, Math.min(1, (u - 0.35) / 0.65)) : 1).multiply(h.qT) : h.qT, Math.min(1, u / 0.35)), sc); }
       M.setPosition(p);
       new THREE.Matrix4().multiplyMatrices(node.matrixWorld, M).decompose(m.position, m.quaternion, m.scale);
+      // (on its way down the bent floor of an excavator's bucket: over the steel, not through its bend by the straight line — 96 mm of an edge went into it, 437)
+      if (by === 'exc' && h.pts && h.st !== 'tip' && h.st !== 'out') { let pen = 0;
+        if (u < 0.999) { const n = h.nL.clone().transformDirection(node.matrixWorld), dn = n.clone().negate(), F = R(0.3), rc = (this._floorRc ||= new THREE.Raycaster()), q = new THREE.Vector3(); const c0 = h.pts[0][4]; h.und ??= h.pts.flatMap((c, i) => (i ? [c[4], c0.clone().lerp(c[4], 0.75), c0.clone().lerp(c[4], 0.4)] : [c[4]]));   /* (between the cells too: the lip is a narrow edge) */ for (const c of h.und) { q.copy(c).multiply(m.scale).applyQuaternion(m.quaternion).add(m.position); rc.set(q.addScaledVector(n, F), dn); rc.far = F; const e = rc.intersectObject(node, true).find((k) => { if (k.object === E.soil || !k.object.isMesh) return false; for (let g = k.object; g && g !== node; g = g.parent) if (!g.visible) return false; return true; }); if (e) pen = Math.max(pen, F - e.distance); } }
+        h.up = Math.max(pen, (h.up || 0) - R(0.5) * dt); if (h.up > 0) m.position.addScaledVector(h.nL.clone().transformDirection(node.matrixWorld), h.up); }
       if (h.st === 'tip') m.position.y += R(0.06) * Math.sin(Math.PI * Math.min(1, h.tip / (h.push ? 0.6 : 0.3)));   // (over the lip in an arc, not through it)
       // (one by one: one off the lip, the next no sooner than 0,15–0,3 s after — it comes down behind it)
       if (h.st === 'out' && this._lumpT - (this._lumpOut ?? -9) < (h.gapOut ??= 0.15 + Math.random() * 0.15)) { h.st = 'in'; h.s = 0; h.v = -1e-6; continue; }
@@ -2181,15 +2212,15 @@ export class MachineTool {
       // through its back wall)
       // (its reach each way from its middle, across the mouth and along it; laid clear of the others, else on the lowest of them)
       let aL = Infinity, aH = -Infinity, sL = Infinity, sH = -Infinity; const mine = [], bs = lumpBase(r), G3 = R(0.03), ok = (a, s) => Math.round(a / G3) * 4096 + Math.round(s / G3); { const l = Math.hypot(dp.x, dp.z) || 1, cs = Math.cos(r.yaw || 0), sn = Math.sin(r.yaw || 0), C = R((r.cell || 30) / 2000); for (const c of r.cells) { const x = R(c[0] / 1000) * cs + R(c[1] / 1000) * sn, z = -R(c[0] / 1000) * sn + R(c[1] / 1000) * cs, a = x * cx + z * cz, s = (x * dp.x + z * dp.z) / l; mine.push([a, s, R((c[2] + (c[3] || 0)) / 1000) - bs]); aL = Math.min(aL, a - C); aH = Math.max(aH, a + C); sL = Math.min(sL, s - C); sH = Math.max(sH, s + C); } }
-      const E1 = R(0.01), qMax = this._bucketBack(node, inside, dp) - sH - R(0.035), qMin = -fl - along / 3 - sL; if (qMax < qMin) continue;
+      const E1 = R(0.01), qMax = this._bucketBack(node, inside, dp) - sH - R(0.035), qMin = Math.max(-fl - along / 3 - sL, by === 'exc' ? Math.min(-fl + R(0.04), qMax) : -Infinity); if (qMax < qMin) continue;   // (one longer than the bucket: up to its back, the rest over the lip — refused, it lay on the ground for ever, 437)
       const lo = -w / 2 - aL + E1, hi = w / 2 - aH - E1; if (lo > hi) continue;
       { let best = null; const near = Math.max(lo, Math.min(hi, off)), os = [near]; for (let k = 1; k < 30; k++) for (const g of [near - k * R(0.08), near + k * R(0.08)]) if (g >= lo && g <= hi) os.push(g);
         for (let q = Math.min(qMax, R(0.45)); q >= qMin && !(best && !best.on.length); q -= R(0.08)) for (const o of os) {
           // (cell by cell: over which of them it lies there, and how thick they are under it; its middle on the highest of them)
           const on = []; let top = 0, mid = 0; for (const h of LV.holds) { if (!h.box || o + aL >= h.box[1] || o + aH <= h.box[0] || q + sL >= h.box[3] || q + sH <= h.box[2]) continue; let th = 0; for (const c of mine) { const v = h.occ.get(ok(c[0] + o, c[1] + q)); if (v > th) th = v; } if (th) { on.push([h.id, th]); top = Math.max(top, h.lift + th); } const v = [[0, 0], [G3, 0], [-G3, 0], [0, G3], [0, -G3]].reduce((a, d) => Math.min(a, h.occ.get(ok(o + d[0], q + d[1])) || 0), Infinity); if (v) mid = Math.max(mid, h.lift + v); }
           if (top < R(0.3) && (!on.length || (on.length === 1 && top - mid < R(0.006))) && (!best || top < best.top - 1e-6)) best = { o, q, on, top }; if (!on.length) break; }
-        if (best) { to = this._bucketFloor(node, inside.clone().addScaledVector(lx, best.o).addScaledVector(dp, best.q)); to.base = to.clone().setY(to.steelY); to.on = best.on; to.occ = new Map(mine.map((c) => [ok(c[0] + best.o, c[1] + best.q), c[2]])); to.box = [best.o + aL, best.o + aH, best.q + sL, best.q + sH]; to.y = Math.max(to.y, to.steelY + best.top); } }
-      if (!to) continue;   // (no room for it as it lies: it stays on the ground for the next pass)
+        if (best) { const at = inside.clone().addScaledVector(lx, best.o).addScaledVector(dp, best.q), nF = by === 'exc' ? new THREE.Vector3().crossVectors(new THREE.Vector3().crossVectors(fd, new THREE.Vector3(0, 1, 0)), fd).normalize() : null; if (nF?.y < 0) nF.negate(); to = this._bucketFloor(node, at, nF); if (to.norm) { const f = new THREE.Vector3(fd.x, fd.y, fd.z).normalize().negate(); to.tan = (f.dot(dp) < 0 ? f.negate() : f).addScaledVector(to.norm, -f.dot(to.norm)).normalize(); } to.base = to.steel || to.clone().setY(to.steelY); to.on = best.on; to.occ = new Map(mine.map((c) => [ok(c[0] + best.o, c[1] + best.q), c[2]])); to.oq = [best.o, best.q]; to.box = [best.o + aL, best.o + aH, best.q + sL, best.q + sH]; if (to.steel) { const h = Math.max(to.clone().sub(to.steel).dot(nF), best.top); to.copy(to.steel).addScaledVector(nF, h); } else to.y = Math.max(to.y, to.steelY + best.top); } }
+      if (!to || (by === 'exc' && !to.steel)) continue;   // (no room for it as it lies: it stays on the ground for the next pass)
       const thrIn = 0.52 + Math.random() * 0.1, thrOut = 0.61 + Math.random() * 0.1, len = to ? Math.max(R(0.05), to.clone().sub(new THREE.Vector3().setFromMatrixPosition(m.matrixWorld)).length()) : 1;
       // (taken: over the lip and down flat on the floor in 0,3 s — turned about the lip, its face to the floor (±5°), not through the steel:
       // it went in a straight line from under the lip to its place, as it had lain on the ground — the realist, 386)
@@ -2198,17 +2229,24 @@ export class MachineTool {
       // (its rotation in the bucket's frame without the frame's scale; the floor's normal taken into that frame through the inverse of its matrix)
       const q0 = new THREE.Quaternion(); local.decompose(new THREE.Vector3(), q0, new THREE.Vector3()); const upW = new THREE.Vector3().crossVectors(new THREE.Vector3().crossVectors(fd, new THREE.Vector3(0, 1, 0)), fd).normalize(); if (upW.y < 0) upW.negate();
       const upL = upW.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(node.matrixWorld).invert()).normalize(), myUp = new THREE.Vector3(0, 1, 0).applyQuaternion(q0), qT = new THREE.Quaternion().setFromUnitVectors(myUp, upL).multiply(q0);
-      LV.holds.push({ id: r.id, by, on: to.on, box: to.box, occ: to.occ, local, to: toL, base: to.base.clone().applyMatrix4(inv), nL: upL.clone(), lift: lift0, bs, along, lipL, q0, qT, wp: to, half, hh: sz.h / 2, st: toL ? 'tip' : 'lip', push: by === 'loader', tip: 0, s: 0, v: 0, len, thrIn, thrOut, t0: performance.now() / 1000 });
+      // (nine of its cells to stand it by: the nearest its middle, the farthest each of eight ways — [across, along, its underside there])
+      const pts = (() => { const C = mine.map((c, i) => [c[0], c[1], Math.max(0, R((r.cells[i][3] || 0) / 1000) - bs), 0, new THREE.Vector3(R(r.cells[i][0] / 1000), R((r.cells[i][3] || 0) / 1000), R(r.cells[i][1] / 1000))]), out = new Set([C.reduce((a, c) => (Math.hypot(c[0], c[1]) < Math.hypot(a[0], a[1]) ? c : a))]); for (let k = 0; k < 8; k++) { const u = Math.cos(k * Math.PI / 4), v = Math.sin(k * Math.PI / 4); out.add(C.reduce((a, c) => (c[0] * u + c[1] * v > a[0] * u + a[1] * v ? c : a))); } return [...out]; })();
+      // (the steel under them: an excavator's floor is bent — 30 mm of a piece went through it)
+      if (to?.norm) { const up = new THREE.Vector3().crossVectors(new THREE.Vector3().crossVectors(fd, new THREE.Vector3(0, 1, 0)), fd).normalize(); if (up.y < 0) up.negate(); for (const c of pts) { const q = this._bucketFloor(node, to.base.clone().addScaledVector(lx, c[0]).addScaledVector(dp, c[1]), up, 0.32).steel; if (q) { const v = q.sub(to.base).dot(up); if (Math.abs(v) < R(0.4)) c[3] = v; } } }
+      LV.holds.push({ L2: to && by === 'exc' ? to.distanceTo(lipL.clone().applyMatrix4(node.matrixWorld)) : 0, id: r.id, by, on: to.on, box: to.box, occ: to.occ, ok, o: to.oq[0], q: to.oq[1], pts, aL: lx.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(inv)).normalize(), dL: dp.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(inv)).normalize(), tL: to.tan ? to.tan.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(inv)).normalize() : null, local, to: toL, base: to.base.clone().applyMatrix4(inv), nL: upL.clone(), lift: lift0, bs, along, lipL, q0, qT, wp: to, half, hh: sz.h / 2, st: toL ? 'tip' : 'lip', push: by === 'loader', tip: 0, s: 0, v: 0, len, thrIn, thrOut, t0: performance.now() / 1000 });
       LV.stain(r);
       app.sfx?.play?.('stone', { at: m.position, vol: 0.5 });
       break;
     }
   }
   // the floor of a bucket under p (world): its steel, or the top of the soil in it
-  _bucketFloor(node, p) {
-    const rc = (this._floorRc ||= new THREE.Raycaster()), dn = new THREE.Vector3(0, -1, 0), so = (node === this.loader?.bucketP ? this.loader : this.exc)?.soil;
-    const at = (up, what) => { rc.set(p.clone().setY(p.y + up), dn); rc.far = R(1.2); return what ? rc.intersectObject(what, false)[0] : rc.intersectObject(node, true).find((q) => { if (q.object === so) return false; for (let m = q.object; m && m !== node; m = m.parent) if (!m.visible) return false; return q.object.isMesh; }); };
-    const steel = at(R(0.12)), soil = so?.visible ? at(R(0.6), so) : null, y = Math.max(steel?.point.y ?? -Infinity, soil?.point.y ?? -Infinity);   // (from 120 mm over the floor: from higher the ray met the top of its back)
+  // (n: looked for square to the floor, not straight down — an excavator's bucket is drawn with its floor at 50°, curved: straight up from the line of its
+  // floor there is steel within the 120 mm, and the ray began under it — 437)
+  _bucketFloor(node, p, n = null, from = 0.12) {   // (from: how high over it — by the bend up to the back more than 120 mm)
+    const rc = (this._floorRc ||= new THREE.Raycaster()), dn = n ? n.clone().negate() : new THREE.Vector3(0, -1, 0), so = (node === this.loader?.bucketP ? this.loader : this.exc)?.soil;
+    const at = (up, what) => { rc.set(n ? p.clone().addScaledVector(n, up) : p.clone().setY(p.y + up), dn); rc.far = R(1.2); return what ? rc.intersectObject(what, false)[0] : rc.intersectObject(node, true).find((q) => { if (q.object === so) return false; for (let m = q.object; m && m !== node; m = m.parent) if (!m.visible) return false; return q.object.isMesh; }); };
+    const steel = at(R(from)), soil = so?.visible ? at(R(0.6), so) : null, y = Math.max(steel?.point.y ?? -Infinity, soil?.point.y ?? -Infinity);   // (from 120 mm over the floor: from higher the ray met the top of its back)
+    if (n && steel) { const o = steel.point.clone(), up = soil ? soil.point.clone().sub(steel.point).dot(n) : 0; o.steelY = o.y; o.steel = steel.point.clone(); if (steel.face) { const f = steel.face.normal.clone().transformDirection(steel.object.matrixWorld); if (f.dot(n) < 0) f.negate(); o.norm = f; } o.addScaledVector(n, Math.max(0, up) + R(0.003)); return o; }
     const o = Number.isFinite(y) ? p.clone().setY(y + R(0.003)) : p.clone(); o.steelY = steel ? steel.point.y : o.y; return o;
   }
   // how far the back of a bucket is from the point `inside` over its floor, along the floor inward (model units; its steel is rigid: once)
