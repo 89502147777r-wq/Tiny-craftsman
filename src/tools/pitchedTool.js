@@ -5,7 +5,7 @@ import { FitJob, drive, hammer } from './fitJob.js';
 import { membRoll } from './membRoll.js';
 import { plan as beltPlan, toWorld as beltWorld, beltContains } from './belt.js';
 import { RWIN_TYPES, rwinSpan } from '../world/roofWindows.js';
-import { wingShape, valleys, planes, planeSpans, frameOf, MEMB, coverPiece, coverSlot, coverSlotAt, coverSlots, coverRows, MTILE, roofTop, planeAt, rafterGrid, STAGES, FINGER, PITCHED, PITCHES, PITCH_RANGE, ROOF_TYPES, COVERS, COVER_COLOURS, RWIN, GUTTERS, GUTTER_COLOURS } from '../world/pitched.js';
+import { wingShape, valleys, planes, planeSpans, frameOf, MEMB, coverPiece, coverSlot, coverSlotAt, coverSlots, coverRows, MTILE, roofTop, planeAt, rafterGrid, membRows, STAGES, FINGER, PITCHED, PITCHES, PITCH_RANGE, ROOF_TYPES, COVERS, COVER_COLOURS, RWIN, GUTTERS, GUTTER_COLOURS } from '../world/pitched.js';
 
 // The pitched roof laid by hand (pitched.js):
 //   plate – carried from the tray onto the top of the walls: the house is found (its plan
@@ -522,10 +522,10 @@ export class PitchedWork {
       const xm = (x0 + x1) / 2;
       if (L === 'memb') {
         // (the next roll up: the lowest row not yet rolled out here — from the eave, each over the last)
-        const n = Math.max(1, Math.ceil((P.L - MM(MEMB.lap)) / MM(MEMB.pitch) - 1e-6));
+        const rows = membRows(P), n = rows.length;
         let j = 0; while (j < n && this._on(r.done?.memb, d.wi, f, P, xm, j * MM(MEMB.pitch) + MM(700))) j++;
         if (j >= n) return null;
-        const t0 = j * MM(MEMB.pitch), t1 = Math.min(P.L, t0 + MM(MEMB.roll));
+        const [t0, t1] = rows[j];
         if (prev !== true && !this._on(prev, d.wi, f, P, xm, (t0 + t1) / 2)) return null;
         return [+x0.toFixed(6), +x1.toFixed(6), P.key, +t0.toFixed(6), +t1.toFixed(6)];
       }
