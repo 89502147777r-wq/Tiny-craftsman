@@ -73,3 +73,10 @@
 Проверить: насколько обильно мёд идёт из просверленных сот (кран — допущение ради шутки); за матку в ящике и остальных следом — источник не найден, показать пчеловоду/уточнить.
 Стена каркасная, пустая внутри (старый дом без утепления): в блоках пчёлам жить негде.
 Новые модели (с согласия хозяина): пчела, пчеловод, диван, улей.
+
+## Название и описание (к загрузке; 2026-12-24 по `docs/nazvaniya.md`)
+- Названия: 1) He Drilled a Hole for a Picture and Honey Came Out (Сверлил дырку под картину, а потёк мёд); 2) He Got Rid of the Bees. Then His Wall Started Leaking.; 3) He Put a Tap on 20,000 Bees
+- Описание: He drills a hole for a picture, and honey comes out. So he puts in a tap: free honey, forever! But behind that wall there are twenty thousand bees, and he just drilled a door into their house. One can of bee spray, and they all move out. So why is his couch stuck to the floor?
+- Credits (CC BY 4.0): Honey Bee — Tony's Classics; NZ Beekeeper T-pose — Dakta.Grower.Nzl; Bee Hive — Lisiaasty; Wall-Mounted Brass Faucet — Horrd; Honey Jar — Kemo graphics; Ant — Ergin ERYILDIR; Mid Century Modern Sofa — bloodmeat08; Modern Furniture — drobluda; Mario Floor Lamp — andriano82; Monstera Deliciosa Potted Mid-Century plant — ChubbyPanda; Wooden Door Collection — PremModel; Residential Window — AleixoAlonso; Plasticbucket — Alexander.Treiner; Tiny (hero) — generated with image-to-3d.ai.
+- Хэштеги: #bees #honey #house #diy #shorts
+- Поле «Теги»: bees, bees in wall, honey in wall, honey coming out of wall, bee removal, beekeeper, honey bees, beehive in house, honeycomb in wall, how to get rid of bees, funny bee story, home repair, 3d animation, how it works

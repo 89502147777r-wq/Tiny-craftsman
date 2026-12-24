@@ -63,4 +63,4 @@
 - Хэштеги: #dog #doghouse #diy #homebuilding #shorts
 - Поле «Теги»: dog house, doghouse, dog mansion, insulated dog house, winter dog house, how to keep a dog warm in winter, diy dog house, dog house build, six dogs, shiba inu, dogs sleeping in bed, funny dog story, 3d animation, how it works
 - Прежний вариант: How Six Dogs Become a Heating System.
-- 3D models, CC BY 4.0: "Shiba Inu Doggy" by aaadragon, "Kitty Bowl" by Nico (ngasbarro1), "Bed - v1" by MH..., "Green_Velvet_Three_seaterSofa" by madhansanjay33, "Mario Floor Lamp" by andriano82, "Monstera Deliciosa Potted Mid-Century plant" by ChubbyPanda, "Open back bookcase" by boglarka4 (Sketchfab, modified).
+- 3D models, CC BY 4.0: "Tiny (hero)" generated with image-to-3d.ai, "Shiba Inu Doggy" by aaadragon, "Kitty Bowl" by Nico (ngasbarro1), "Bed - v1" by MH..., "Green_Velvet_Three_seaterSofa" by madhansanjay33, "Mario Floor Lamp" by andriano82, "Monstera Deliciosa Potted Mid-Century plant" by ChubbyPanda, "Open back bookcase" by boglarka4 (Sketchfab, modified).

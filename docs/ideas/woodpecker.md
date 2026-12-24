@@ -47,9 +47,10 @@
 ## Модели (с согласия хозяина)
 Дятел: Hairy Woodpecker, oneillbeck, CC BY, c2347b204cfe45f8bc46886f006de9cd (5,5 тыс. треугольников). Птенцы — из него же, меньше. Ванна, телефон — подобрать. Кровать есть (`interior/bed_*.glb`), дерево, шуруповёрт, дом — есть.
 
-## Название и описание (выбраны 2026-12-24)
-- **How Your Bedroom Legally Becomes a Woodpecker's Home** (Как твоя спальня по закону становится домом дятла).
-- Описание: «Why can't he sleep in his own bed for a month?» (Почему он целый месяц не может спать в своей кровати?) + авторы моделей.
-- Credits (CC BY 4.0): Hairy Woodpecker — oneillbeck; Bathtub — 3ddominator; Bed - v1 — MH...; Mario Floor Lamp — andriano82; Monstera — ChubbyPanda; Residential Window — AleixoAlonso; Garden Shovel — ivankov.danila.
-- Теги: #woodpecker #house #diy #homerepair #shorts
-- Урок сборки: комментарий `//`, вставленный в середину длинной строки, молча отключил её хвост (тело торчало из-под ванны); до чистовой смотреть кадр ванны и дупла. Перерисовка — планами от склейки до склейки: походка героя зависит от предыдущих кадров.
+## Название и описание (к загрузке; заменено 2026-12-24 по `docs/nazvaniya.md`)
+- Названия: 1) He Slept in His Bathtub for a Month Because of a Woodpecker (Месяц спал в ванне из-за дятла); 2) He Can't Legally Kick This Bird Out of His Wall; 3) He Took Away a Woodpecker's Drum. Big Mistake.
+- Описание: It's five in the morning, and a woodpecker is drumming on his roof. So he wraps the pipe in foam, and the bird starts on the wall right behind his pillow. So he covers the hole with sheet metal, and builds the biggest drum on the street. Then the drumming stops. Why is that even worse?
+- Credits (CC BY 4.0): Hairy Woodpecker (Leuconotopicus villosus) — oneillbeck; Bathtub — 3ddominator; Bed - v1 — MH...; Mario Floor Lamp — andriano82; Monstera Deliciosa Potted Mid-Century plant — ChubbyPanda; Residential Window — AleixoAlonso; Garden Shovel — ivankov.danila; Tiny (hero) — generated with image-to-3d.ai.
+- Хэштеги: #woodpecker #birds #house #diy #shorts
+- Поле «Теги»: woodpecker, woodpecker on house, woodpecker drumming, why do woodpeckers peck houses, how to stop a woodpecker, woodpecker hole in siding, woodpecker nest in wall, baby woodpeckers, bird nest in house, funny bird story, home repair, 3d animation, how it works
+- Урок сборки: комментарий `//` в середине длинной строки молча отключил её хвост (тело торчало из-под ванны); до чистовой смотреть кадр ванны и дупла. Перерисовка — планами от склейки до склейки.

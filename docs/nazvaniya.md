@@ -65,7 +65,7 @@
 8. Не чужое название слово в слово?
 
 **Описание:** 3–5 коротких фраз, пересказ цепочки бед до самого острого места, конец не рассказывать, последняя фраза — вопрос. Так устроены описания сильных I, J, K, O, P. Есть и у слабых, то есть это не секрет хита, а место для слов, по которым ролик находят. Раньше писали один вопрос (2026-12-23) — заменено.
-Дальше: авторы моделей → 3–5 хэштегов.
+Дальше: авторы моделей (список брать из `const glb` в `scene.js` ролика и CREDITS.md, не по памяти; Тини — тоже CC BY: `Tiny (hero), generated with image-to-3d.ai`) → 3–5 хэштегов.
 **Теги — ВСЕГДА, двумя списками:** хэштеги в конце описания и отдельный список через запятую для поля «Теги» (10–15 штук). На хиты почти не влияют, но хозяин их просит всегда.
 **Хозяину каждый раз:** 3 названия на выбор с переводом, моё первое; описание; авторы; хэштеги; поле «Теги».
 
@@ -74,8 +74,8 @@
 | Ролик | Было | Предлагаю |
 |---|---|---|
 | Собаки | How Six Dogs Become a Heating System | **He Built His Dog a Mansion. Now He Sleeps in It.** (Построил собаке дворец. Теперь спит в нём сам.) |
-| Дятел | How Your Bedroom Legally Becomes a Woodpecker's Home | **He Slept in His Bathtub for a Month Because of One Bird** (Месяц спал в ванне из-за одной птицы) |
-| Пчёлы | How a Hole in Your Wall Becomes a Honey Tap | **He Drilled a Hole for a Picture and Hit 20,000 Bees** (Сверлил дырку под картину и попал в 20 000 пчёл) |
+| Дятел | How Your Bedroom Legally Becomes a Woodpecker's Home | **He Slept in His Bathtub for a Month Because of a Woodpecker** (Месяц спал в ванне из-за дятла) |
+| Пчёлы | How a Hole in Your Wall Becomes a Honey Tap | **He Drilled a Hole for a Picture and Honey Came Out** (Сверлил дырку под картину, а потёк мёд) |
 | Бункер-сатира | — | **He Hid His Bunker So Well Only Dinner Could Save Him** (Спрятал бункер так, что спасти его мог только ужин) |
 | Бункер настоящий | — | **He Built a Doomsday Bunker and It Almost Killed Him First** (Строил бункер от конца света, и тот чуть не убил его раньше) |
 | Въезд | He Watered His Driveway Like a Garden | оставить: уже по формуле |
