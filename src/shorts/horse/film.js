@@ -14,14 +14,15 @@ const { renderer, cap, camera } = stage(q); await document.fonts.load('40px Cap'
 const Mx = new THREE.Matrix4(), Q0 = new THREE.Quaternion(), Q1 = new THREE.Quaternion(), E1 = new THREE.Euler(), UP = V(0, 1, 0), rn = Array.from({ length: 9000 }, R), rr = (i, k) => rn[(i * 7 + k) % rn.length];
 W.press?.(1);
 // ==== the cuts, just before a word
-const c = 0.10, C1b = T.tech - c, C2 = S[2] - c, C2b = T.two - c, C2c = T.down - c, C3 = S[3] - c, C4 = S[4] - c, C5 = S[5] - c, C5b = T.rains - 0.2, C5c = T.stomps - c, C6 = S[6] - c, C6r = T.rolls - c, C6p = T.packs - c, C6b = T.builds - c, C6t = T.on6 - 0.12, C7 = S[7] - c, C7f = T.feet - c, C8 = S[8] - c, C8b = T.so8 - c, C9 = S[9] - c, C9g = T.so9 - c, C9n = T.hangs - c, C10 = S[10] - c, C11 = S[11] - c, C11c = T.so11 - c, C11e = T.and11 - c, C12 = S[12] - c, C13 = S[13] - c, C13b = T.and13 - c, C14 = S[14] - c;
+const c = 0.10, C1h = T.buy - c, C1b = T.tech - c, C2 = S[2] - c, C2b = T.two - c, C2c = T.down - c, C3 = S[3] - c, C4 = S[4] - c, C5 = S[5] - c, C5b = T.rains - 0.2, C5c = T.stomps - c, C6 = S[6] - c, C6r = T.rolls - c, C6p = T.packs - c, C6b = T.builds - c, C6t = T.on6 - 0.12, C7 = S[7] - c, C7f = T.feet - c, C8 = S[8] - c, C8b = T.so8 - c, C9 = S[9] - c, C9g = T.so9 - c, C9n = T.hangs - c, C10 = S[10] - c, C11 = S[11] - c, C11c = T.so11 - c, C11e = T.and11 - c, C12 = S[12] - c, C13 = S[13] - c, C13b = T.and13 - c, C14 = S[14] - c;
 const SEC5 = 0.9, SEC6 = 1.6, inS = (t, a, b) => t >= a && t < b, night = (t) => inS(t, C2, C2b) ? 1 : 0, wetT = (t) => inS(t, C5b, C6) ? 1 : inS(t, C7, C8) ? 0.8 : 0;
 // ==== the camera. O: a view from round the target, degrees to the side, degrees up, metres
 const O = (g, az, el, d) => [[g[0] + d * Math.sin(az * PI / 180) * Math.cos(el * PI / 180), g[1] + d * Math.sin(el * PI / 180), g[2] + d * Math.cos(az * PI / 180) * Math.cos(el * PI / 180)], g];
 const DR = 0.42, P1 = V(-1.7, 0, -1.9), SP1 = 0.95, run1 = (t) => P1.clone().add(V(Math.sin(DR), 0, Math.cos(DR)).multiplyScalar(SP1 * (t - C1b)));
 const p1e = run1(C2);
 const K = [
-  [0, ...O([-0.05, 0.95, 0.1], -16, 6, 5.2), 47], [T.just, ...O([-0.35, 1.0, 0.0], 4, 9, 6.2), 47], [C1b - 0.012, ...O([-0.95, 1.05, -0.1], 14, 7, 5.6), 46],
+  [0, ...O([-0.05, 1.05, 0.1], -18, 5, 5.7), 47], [C1h - 0.012, ...O([0.12, 1.12, 0.2], 6, 6, 5.3), 47],
+  [C1h, ...O([-0.35, 0.95, 0.0], 12, 6, 5.6), 47], [C1b - 0.012, ...O([0.45, 0.98, 1.3], 34, 6, 5.0), 46],
   [C1b, ...O([P1.x + 0.15, 0.60, P1.z + 0.35], -24, 13, 7.0), 48], [T.mower, ...O([mix(P1.x, p1e.x, 0.5) + 0.15, 0.55, mix(P1.z, p1e.z, 0.5) + 0.35], -40, 17, 7.4), 48], [C2 - 0.012, ...O([p1e.x + 0.10, 0.50, p1e.z + 0.25], -56, 21, 7.6), 48],
   [C2, ...O([0.55, 0.55, 1.1], 28, 4, 3.9), 47], [C2b - 0.012, ...O([0.50, 0.60, 1.0], 12, 6, 3.4), 46],
   [C2b, ...O([-0.9, 0.0, -0.1], -16, 36, 14.5), 48], [C2c - 0.012, ...O([-0.7, 0.0, 0.2], -2, 40, 13.5), 48], [C2c, ...O([0.34, 0.55, 1.9], 24, 5, 3.6), 46], [C3 - 0.012, ...O([0.34, 0.50, 1.95], 14, 7, 3.2), 46],
@@ -48,18 +49,19 @@ const HITS = [[T.stomps + 0.05, 0.02], [T.barn6, 0.03]], cam = cameraPath(camera
 
 // ==== the horse
 const dirV = (r, f, y = 0, s = 0) => V(Math.sin(r) * f + Math.cos(r) * s, y, Math.cos(r) * f - Math.sin(r) * s), DN = (r, f = 0.42) => dirV(r, f, -0.92).normalize(), H0 = V(0, 0, 0);
-const setH = (x, y, z, r, clips, o = {}) => { H.visible = true; H.position.set(x, y, z); H.rotation.set(o.pitch || 0, r, o.lean || 0, 'YXZ'); horse.clips(clips); H.updateMatrixWorld(true); };
+const setH = (x, y, z, r, clips, o = {}) => { H.visible = true; H.scale.setScalar(1); H.position.set(x, y, z); H.rotation.set(o.pitch || 0, r, o.lean || 0, 'YXZ'); horse.clips(clips); H.updateMatrixWorld(true); };
 // a mouth that works: chew 0…1 lifts and sinks the muzzle, tears aside
 const munch = (t, a = 1) => V(0.02 * Math.sin(t * 9.4) * a, 0.03 * Math.max(0, Math.sin(t * 6.1)) * a, 0.02 * Math.cos(t * 7.7) * a);
 const graze = (t, r, d = 1.62, side = 0, y = 0.07, k = 1) => { const p = H.position.clone().add(dirV(r, d, 0, side)).add(munch(t)); p.y = y + 0.03 * Math.max(0, Math.sin(t * 6.1)); horse.reach(p, DN(r), k); return p; };
 const DAYS = [[-3.6, -3.8, 0.6], [0.4, -4.0, 2.2], [-1.6, -2.9, 4.2], [2.0, -2.5, -1.2], [-4.4, -1.4, 1.2], [-0.4, -1.0, 2.8], [1.8, 0.2, -2.0], [-2.6, 0.6, 0.4], [-4.6, 2.4, 1.8], [1.6, 3.4, -1.4], [-1.0, 3.0, 2.4], [-3.0, 4.4, 1.0], [1.8, 5.4, -1.7], [-0.6, 5.2, 1.4]], HW = B.z1 - 1.02;
 const BITE = [[-1.62, 1.27, 0.10], [-1.38, 1.24, 0.13], [-1.85, 1.22, 0.14], [-1.60, 1.08, 0.17], [-1.20, 1.10, 0.15], [-2.05, 1.05, 0.15], [-1.42, 0.90, 0.18], [-1.78, 0.88, 0.17], [-1.05, 0.95, 0.14], [-1.58, 0.72, 0.16]].map((b) => V(...b)), TB = BITE.map((_, i) => (i < 5 ? T.bored + 0.15 + i * (C9 - T.bored - 0.3) / 5 : C9 + 0.1 + (i - 5) * 0.36));
-const circ = (t) => { const te = T.horse - 0.15, sp = 4.65, r = 2.15, s = t < te ? t : te + 0.35 * (1 - Math.exp(-(t - te) / 0.35)), a = 4.55 - (te + 0.35 - s) * sp / r; return { a, p: V(-0.1 + r * Math.sin(a), 0, 0.1 + r * Math.cos(a)), k: ss(te, te + 0.4, t), s }; };
-const FN = V(2.02, 0, 3.35), chompX = (t) => 3.66 + 0.16 * ss(T.leans + 0.4, T.mowing + 0.6, t);
+const LR = 0.42, lead = (t) => V(-1.15, 0, -1.7).add(dirV(LR, SP1 * (t - C1h)));   // he leads her into the yard
+const FN = V(2.06, 0, 3.35), chompX = (t) => 3.92 + 0.10 * ss(T.leans + 0.4, T.mowing + 0.6, t);
 let muz = V(0, -9, 0), stamp = null;
 function theHorse(t, last) {
   muz = V(0, -9, 0);
-  if (t < C1b) { for (let d = -2.2; d <= 0.62; d += 0.14) { const u = MV * Math.min(t, T.horse - 0.5) + d; paint('cut', MS.x + u * Math.sin(0.35), MS.z + u * Math.cos(0.35), 0.27, 1, 0.15); } const q = circ(t), r = q.a + PI / 2, w = q.k; setH(q.p.x, 0, q.p.z, r + (0.9) * ss(T.horse - 0.05, T.horse + 0.4, t), { gallop: [1 - w, q.s * 1.2], stand: [w, t, 1] }, { lean: -0.33 * (1 - w) }); if (w > 0.5) { const n = ss(T.horse + 0.05, T.horse + 0.5, t); if (last && n > 0) horse.reach(TR.position.clone().add(V(-0.36, 1.52, 0.05)), V(0.80, -0.55, 0.2).normalize(), n * 0.75); } }
+  if (t < C1h) { for (let d = -2.2; d <= 0.62; d += 0.14) { const u = MV * t + d; paint('cut', MS.x + u * Math.sin(0.35), MS.z + u * Math.cos(0.35), 0.27, 1, 0.15); } H.visible = false; }
+  else if (t < C1b) { const p = lead(t); setH(p.x, 0, p.z, LR, { walk: [1, (t - C1h) * SP1 / 0.82 * 1.3333] }); }
   else if (t < C2) { const p = run1(t); setH(p.x, 0, p.z, DR, { walk: [1, (t - C1b) * SP1 / 0.82 * 1.3333] }); muz = p.clone().add(dirV(DR, 1.62)); graze(t, DR); paint('cut', muz.x, muz.z, 0.42, 1, 0.3); }
   else if (t < C2b) { const u = t - C2; setH(-0.55 + 0.12 * u, 0, -0.35 + 0.10 * u, 0.85, { walk: [1, u * 0.35] }); graze(t, 0.85); muz = H.position.clone().add(dirV(0.85, 1.6)); paint('cut', muz.x, muz.z, 0.55, 1, 0.3); }
   else if (t < C2c) { const u = lin(C2b, C2c - 0.05, t) * 14, i = Math.min(13, Math.floor(u)), f = u - i, [x, z, r] = DAYS[i]; setH(x, 0, z, r, { walk: [1, u * 0.7] }); graze(u * 0.5, r); for (const [d, rad] of [[1.5, 2.5], [0, 2.3]]) { const m = V(x, 0, z).add(dirV(r, d)); paint('cut', m.x, m.z, rad, 1, 0.4); if (Math.hypot(m.x - 0.15, m.z - 2.05) > 0.1) paint('bare', m.x, m.z, rad * (0.5 + 0.5 * f), cl(0.4 + f), 0.4); } if (i > 12) paint('bare', -1, 0, 14, ss(0, 1, f) * 1, 0.05); }
@@ -76,12 +78,12 @@ function theHorse(t, last) {
   else if (t < C7f) { setH(-0.35, 0.025, SEC6 - 0.42, PI / 2, { stand: [1, t, 1] }); }
   else if (t < C8) { setH(0.12, 0.025, HW - 0.35, 0, { stand: [1, t, 1] }); horse.reach(H.position.clone().add(V(0, 1.62 + 0.04 * Math.sin(t * 2), 1.72)), V(0.1, -0.6, 0.8).normalize(), 0.6); }
   else if (t < C8b) { const u = t - C8; setH(-0.75 - 0.35 * u, 0.025, 0.35 + 0.10 * u, -1.05, { walk: [1, u * 0.7] }); const p = H.position.clone().add(dirV(-1.05, 1.6, 0.13, 0.22 * Math.sin(u * 3.2))); horse.reach(p, DN(-1.05), 1 - 0.8 * ss(T.graze + 0.15, C8b, t)); }
-  else if (t < C9n) { let i = 0; while (i < 9 && t > TB[i + 1] - 0.2) i++; const sad = ss(C9 + 2.2, C9 + 2.7, t), b = BITE[i], y = b.y + b.z * 0.6, j = Math.abs(Math.sin(t * 7)); setH(-1.62, 0.025, HW - 0.12, 0, { stand: [1, t, 1] });
+  else if (t < C9n) { let i = 0; while (i < 9 && t > TB[i + 1] - 0.2) i++; const sad = ss(C9 + 2.2, C9 + 2.7, t), b = BITE[i], y = b.y + b.z * 0.6, j = Math.abs(Math.sin(t * 7)); const bk = 0.24 + 0.22 * ss(T.bored - 0.15, T.bored + 0.3, t) * (1 - sad) * (t < C9g ? 1 : 0); setH(-1.62, 0.025, HW - 0.12 - bk, 0, { stand: [1, t, 1] });
     if (t < T.bored) horse.reach(V(-1.50 + 0.22 * Math.sin(t * 2.2), 1.33, W.halfZ + 0.42), V(0.1, -0.78, 0.6).normalize(), 0.9); else if (sad < 1 && t < C9g) { const p = V(b.x, Math.max(0.78, y) + 0.05 + 0.035 * j, W.halfZ + 0.05); if (sad > 0) p.lerp(V(-1.5, 1.2, W.halfZ + 0.45), sad); horse.reach(p, V(0.25 * Math.sin(t * 3.5), -0.90, 0.42).normalize(), 1); }
     else { const w = ss(T.goat9 - 0.5, T.goat9 + 0.1, t); horse.reach(V(-1.5, 1.25, W.halfZ + 0.45).lerp(V(-1.02, 1.02, W.halfZ + 0.62), w), V(0.15 + 0.3 * w, -0.72, 0.66).normalize(), 1); } }
-  else if (t < C11e) { setH(-0.38, 0.025, HW + 0.02, 0.42, { stand: [1, t, 1] }); const p = V(0.33, 1.62, B.z1 + 0.26).add(munch(t)); p.x -= 0.07 * Math.max(0, Math.sin(t * 5.2)); horse.reach(p, V(0.52, -0.62, 0.60).normalize(), t < C10 ? ss(T.net + 0.25, T.net + 0.7, t) : 1); }
-  else if (t < C12) setH(-0.38, 0.025, HW + 0.02, 0.42, { stand: [1, t, 1] });
-  else { const u = ss(C12, T.leans + 0.1, t); const oz = inS(t, C13, C14) ? 3.2 : 0; setH(FN.x - 0.7 * (1 - u), 0.0, FN.z + oz, PI / 2, { walk: [1 - ss(0.7, 1, u), u * 1.1], stand: [ss(0.7, 1, u), t, 1] }); const k = ss(T.leans - 0.15, T.leans + 0.55, t), sw = Math.sin(t * 1.5) * (t > T.mowing - 0.4 ? 1 : 0), x = chompX(t), z = FN.z + oz + 0.40 * sw, y = mix(1.35, 0.10, ss(0.4, 1, k)); horse.reach(V(mix(2.9, x, ss(0, 0.6, k)), y, z).add(munch(t)), V(0.45, -0.88, 0.25 * sw).normalize(), k, 1.15); if (k > 0.95) paint('cut', x, z, 0.36, 1, 0.3); }
+  else if (t < C11e) { setH(-0.44, 0.025, HW - 0.11, 0.42, { stand: [1, t, 1] }); const p = V(0.33, 1.44, B.z1 + 0.27).add(munch(t)); p.x -= 0.07 * Math.max(0, Math.sin(t * 5.2)); horse.reach(p, V(0.52, -0.62, 0.60).normalize(), t < C10 ? ss(T.net + 0.25, T.net + 0.7, t) : 1); }
+  else if (t < C12) setH(-0.44, 0.025, HW - 0.11, 0.42, { stand: [1, t, 1] });
+  else { const u = ss(C12, T.leans + 0.1, t); const oz = inS(t, C13, C14) ? 3.2 : 0; setH(FN.x - 0.7 * (1 - u), 0.0, FN.z + oz, PI / 2, { walk: [1 - ss(0.7, 1, u), u * 1.1], stand: [ss(0.7, 1, u), t, 1] }); const k = ss(T.leans - 0.15, T.leans + 0.55, t), sw = Math.sin(t * 1.5) * (t > T.mowing - 0.4 ? 1 : 0), x = chompX(t), z = FN.z + oz + 0.40 * sw, y = mix(1.45, 0.27, ss(0.5, 1, k)); horse.reach(V(mix(3.35, x, ss(0, 0.6, k)), y, z).add(munch(t)), V(0.58, -0.80, 0.25 * sw).normalize(), k, 1.15); if (k > 0.95) paint('cut', x, z, 0.36, 1, 0.3); }
   if (last && t > C5 && t < C6b && H.visible) { /* hooves are in the mud */ }
 }
 // ==== the goat
@@ -99,8 +101,8 @@ function theGoat(t) {
   set(5.32, 0, 1.05, -PI / 2);
 }
 // ==== Tiny: [t, clip, face, place, turn, head down (+), seconds, 1 = he goes there]
-const MV = 0.45, MS = V(0.15 - MV * (T.horse - 0.5) * Math.sin(0.35), 0, 0.35 - MV * (T.horse - 0.5) * Math.cos(0.35)); const far = V(-9, -20, 0), P = [
-  [0, 'Push_Loop', 'sad', MS.clone(), 0.35, 0.05], [T.horse - 0.5, 'Idle_Loop', 'surprised', V(0.15, 0, 0.35), -0.35, -0.1, 0.35, 1], [C1b, 'Push_Loop', 'happy', P1, DR, 0], [C2, 'HandsOnHips', 'suspicious', V(-1.15, 0, -1.9), 0.55, 0.15], [C2b, 'Idle_Loop', 'sad', far, 0, 0], [C2c, 'Scared', 'scared', V(0.75, 0, 0.35), -0.15, 0.15], [C3, 'Idle_Loop', 'sad', V(-0.6, 0, 0.8), 0.6, 0.2],
+const MV = 0.45, MS = V(0.15 - MV * C1h * Math.sin(0.35), 0, 0.35 - MV * C1h * Math.cos(0.35)); const far = V(-9, -20, 0), P = [
+  [0, 'Push_Loop', 'sad', MS.clone(), 0.35, 0.05], [1.05, 'Push_Loop', 'happy', MS.clone(), 0.35, -0.22, 0.3, 1], [C1h, 'Walk_Loop', 'happy', lead(C1h), LR, -0.1], [C1b, 'Push_Loop', 'happy', P1, DR, 0], [C2, 'HandsOnHips', 'suspicious', V(-1.15, 0, -1.9), 0.55, 0.15], [C2b, 'Idle_Loop', 'sad', far, 0, 0], [C2c, 'Scared', 'scared', V(0.75, 0, 0.35), -0.15, 0.15], [C3, 'Idle_Loop', 'sad', V(-0.6, 0, 0.8), 0.6, 0.2],
   [C4, 'ArmsOut', 'happy', V(-1.75, 0, 0.55), 0.75, 0], [T.hay4 - 0.2, 'HandsOnHips', 'proud', V(-1.75, 0, 0.55), 0.9, 0, 0.3, 1], [C5, 'Idle_Loop', 'happy', far, 0, 0], [C5b, 'Idle_Loop', 'surprised', V(1.35, 0, 0.1), -0.9, -0.05], [C5c, 'Scared', 'sad', V(1.40, -0.10, SEC5 - 0.95), -0.5, 0.1],
   [C6, 'Idle_Loop', 'thinking', V(-4, 0, 0.6), PI / 2, 0.3], [C6r, 'Push_Loop', 'happy', V(-4, 0, 0.6), PI / 2, 0.25], [C6p, 'Walk_Loop', 'happy', V(-4, 0, 0.6), PI / 2, 0.15], [T.on6 - 0.12, 'Idle_Loop', 'angry', V(-0.1, 0.02, 0.62), 0.1, 0.3], [C6b, 'Idle_Loop', 'thinking', V(1.35, 0.02, -0.9), -2.2, -0.15], [T.little, 'Cheer', 'happy', V(1.45, 0.02, -0.4), -0.2, 0, 0.35, 1],
   [C7, 'Idle_Loop', 'happy', far, 0, 0], [C7f, 'HandsOnHips', 'proud', V(1.75, 0.02, -1.0), -0.35, 0], [C8, 'Idle_Loop', 'thinking', far, 0, 0], [C8b, 'Idle_Loop', 'surprised', V(-0.25, 0.02, -2.2), -0.6, 0.1], [T.eating - 0.1, 'Scared', 'scared', V(-0.25, 0.02, -2.2), -0.7, 0.1, 0.3, 1], [C9, 'Think', 'thinking', far, -1.1, 0],
@@ -112,7 +114,7 @@ const digX = (t) => mix(PAD[0], 1.0, lin(C6 - 0.35, C6r - 0.1, t)), fabX = (t) =
 function hero(t, dt) {
   while (pi < P.length - 1 && t >= P[pi + 1][0]) { pi++; const [t0, cn, f, p, r, , d, sm] = P[pi]; mv = sm ? { p: TR.position.clone(), r: TR.rotation.y, b: p, br: r, t0, d: d || 0.35 } : null; if (mv) { while (mv.br - mv.r > PI) mv.r += 2 * PI; while (mv.br - mv.r < -PI) mv.r -= 2 * PI; } else { TR.position.copy(p); TR.rotation.set(0, r, 0, 'YXZ'); } if (tiny.curName !== cn || !sm) tiny.play(cn, { fade: sm ? 0.22 : 0, speed: 1, then: /Loop|HandsOnHips/.test(cn) ? null : 'HandsOnHips' }); tiny.goal = tiny._face(f); if (!sm) { tiny.f = tiny._face(f); tiny.mixer.update(t0 === 0 ? 0.4 : 0.001); } }
   if (mv) { const u = lin(mv.t0, mv.t0 + mv.d, t); TR.position.lerpVectors(mv.p, mv.b, ss(0, 1, u)); TR.rotation.y = mix(mv.r, mv.br, ss(0, 1, u)); if (u >= 1) mv = null; }
-  if (inS(t, C1b, C2)) { const p = run1(t).add(dirV(DR, -1.80)); go(p.x, 0, p.z, DR); } if (inS(t, 0, T.horse - 0.5)) { const u = MV * t; go(MS.x + u * Math.sin(0.35), 0, MS.z + u * Math.cos(0.35)); }
+  if (inS(t, C1b, C2)) { const p = run1(t).add(dirV(DR, -1.80)); go(p.x, 0, p.z, DR); } if (t < C1h) { const u = MV * t; go(MS.x + u * Math.sin(0.35), 0, MS.z + u * Math.cos(0.35)); } if (inS(t, C1h, C1b)) { const p = lead(t).add(dirV(LR, 1.38, 0, 0.88)); go(p.x, 0, p.z, LR); }
   if (inS(t, C6, C6r)) go(digX(t) + 0.42, 0, 0.55); if (inS(t, C6r, C6p)) go(fabX(t) - 0.62, -PD, 0.35); if (inS(t, C6p, T.on6 - 0.12)) go(graX(t) - 1.75, 0.02, 0.35); if (inS(t, C9g, T.goat9 + 0.1)) { const u = lin(C9g - 0.9, T.goat9 + 0.1, t), a = V(1.75, 0.02, -0.62), b = V(0.58, 0.02, -0.98); go(mix(a.x, b.x, u), 0.02, mix(a.z, b.z, u), -1.85); }
   for (const s of ['L', 'R']) A.stretch(s, 1); tiny.update(dt); if (inS(t, C5c, C6)) TR.position.y = W.hAt(TR.position.x, TR.position.z) - 0.04 + 0.03 * Math.max(0, Math.sin(t * 5)); if (inS(t, C9g, T.goat9) || inS(t, C13b, T.because - 0.15)) TR.position.y = 0.075; TR.updateMatrixWorld(true); brow += (P[pi][5] - brow) * Math.min(1, dt * 9); A.nod(brow); }
 const g2 = (r) => dirV(r, 1), hands = (m, half, r, fw = -0.15) => { for (const [h, k] of [['L', 1], ['R', -1]]) grip(A, TR, h, m.clone().add(dirV(r, 0, 0, half * k)), dirV(r, 0.9, fw).normalize(), dirV(r, 0.2, 0.95).normalize(), 0.95); };
@@ -120,7 +122,8 @@ const g2 = (r) => dirV(r, 1), hands = (m, half, r, fw = -0.15) => { for (const [
 function tools(t) {
   const r = TR.rotation.y, p = TR.position; for (const o of [W.mower, W.spade, W.barrow, W.tamp, W.rope]) o.visible = false;
   const mow = (x, y, z, ry) => { W.mower.visible = true; W.mower.position.set(x, y, z); W.mower.rotation.y = ry; };
-  if (t < C1b) { const u = MV * Math.min(t, T.horse - 0.5), m = V(MS.x + u * Math.sin(0.35), 0, MS.z + u * Math.cos(0.35)).add(dirV(0.35, MOW.d)); mow(m.x, 0, m.z, 0.35 + MOW.ry); if (t < T.horse - 0.45) hands(p.clone().add(dirV(r, MOW.hd, MOW.hy)), MOW.hw, r); }
+  if (t < C1h) { const u = MV * t, m = V(MS.x + u * Math.sin(0.35), 0, MS.z + u * Math.cos(0.35)).add(dirV(0.35, MOW.d)); mow(m.x, 0, m.z, 0.35 + MOW.ry); hands(p.clone().add(dirV(r, MOW.hd, MOW.hy)), MOW.hw, r); }
+  else if (t < C1b) { W.rope.visible = true; const a = p.clone().add(dirV(r, 0.26, 0.98, -0.30)); grip(A, TR, 'R', a, dirV(r, 0.6, 0.1, -0.7).normalize(), dirV(r, 0.1, 0.95, 0.2).normalize(), 1.4); W.ropeSet(a, W.ring.getWorldPosition(V()), 0.16); }
   else if (t < C2) { mow(0.5, 0, -2.2, 0.9 + MOW.ry); hands(H.position.clone().add(dirV(DR, -0.90, 1.10)), 0.13, DR, 0.35); }
   else if (t < C2b) mow(0.5, 0, -2.2, 0.9 + MOW.ry);
   if (inS(t, C6, C6r)) { const u = (t * 2.6) % 1, up = ss(0.35, 0.75, u) * (1 - ss(0.85, 1, u)), x = digX(t), tip = V(x + 0.02, mix(-0.20, 0.42, up), 0.75 - 0.1 * up), top = V(x + 0.30, mix(0.82, 1.12, up), 0.62); W.spade.visible = true; const d = top.clone().sub(tip).normalize(); W.spade.position.copy(tip); W.spade.quaternion.setFromUnitVectors(UP, d); go(x + 0.55, 0, 0.62, -PI / 2 + 0.55); TR.updateMatrixWorld(true); grip(A, TR, 'L', tip.clone().addScaledVector(d, 0.52), V(-0.7, 0.1, 0.6).normalize(), V(0, 0.8, 0.6).normalize()); grip(A, TR, 'R', tip.clone().addScaledVector(d, 1.0), V(-0.8, 0, 0.5).normalize(), V(0, 1, 0.2).normalize()); }
@@ -157,7 +160,7 @@ function things(t) { bn = 0;
   if (inS(t, C5c, C6)) spray(t, C5c, C6, 110, (s) => V(H.position.x + (rr((s * 90) | 0, 1) > 0.5 ? 0.85 : -0.3) + (rr((s * 90) | 0, 3) - 0.5) * 0.4, 0.02, SEC5 - 0.10 - 0.3 * rr((s * 90) | 0, 2)), V(0, 1.2, -0.1), 1.8, 0.017, MUDC, -0.02, 0.55, 1.1);
   if (inS(t, C6, C6r)) spray(t, C6 - 0.4, C6r, 90, (s) => V(digX(s) + 0.02, 0.35, 0.7), V(-0.55, 1.2, -0.9), 2.4, 0.035, MUDC, 0.0, 0.7, 0.5);
   if (inS(t, C6p, T.on6 - 0.1)) spray(t, C6p - 0.4, T.on6 - 0.1, 130, (s) => V(graX(s) - 0.28, 0.42, 0.35 + 0.7 * (rr((s * 90) | 0, 1) - 0.5)), V(0.7, 0.1, 0.1), 1.2, 0.022, [0x8d8c88, 0xa5a29a, 0x6d6e70], -0.1, 0.5, 0.5);
-  if (t < T.horse - 0.5) spray(t, -1, T.horse - 0.5, 40, (s) => { const u = MV * s + 0.62; return V(MS.x + u * 0.343 + 0.24, 0.10, MS.z + u * 0.939 - 0.08); }, V(1, 0.5, 0.1), 1.3, 0.012, [0x4d6a22, 0x5d7c2a, 0x3d571b], 0.04, 0.45);
+  if (t < C1h) spray(t, -1, C1h, 90, (s) => { const u = MV * s + 0.62; return V(MS.x + u * 0.343 + 0.24, 0.10, MS.z + u * 0.939 - 0.08); }, V(1, 0.9, 0.1), 1.7, 0.015, [0x4d6a22, 0x5d7c2a, 0x3d571b], 0.04, 0.55);
   if (inS(t, C1b, C2) || inS(t, C2, C2b)) spray(t, C1b, C2b, 24, () => horse.muzzle(), V(0, 0.4, 0), 0.8, 0.010, [0x4d6a22, 0x5d7c2a, 0x3d571b], 0.04);
   if (t > T.mowing - 0.3) spray(t, T.mowing - 0.3, 99, 24, () => horse.muzzle(), V(0, 0.5, 0), 0.8, 0.010, [0x4d6a22, 0x5d7c2a, 0x3d571b], 0.04);
   // the roses go one by one
@@ -182,10 +185,18 @@ const RQ = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), 0.12), ONE = V(0.
 function rain(t) { const st = wetT(t), im = W.rain, c0 = camera.position; im.visible = st > 0.02; const zc = W.clip.constant; if (im.visible) { for (let i = 0; i < im.count; i++) { if (i > im.count * st) { im.setMatrixAt(i, hid); continue; } const x = ((rr(i, 0) * 16 - c0.x) % 16 + 16) % 16 - 8 + c0.x, z = ((rr(i, 1) * 16 - c0.z) % 16 + 16) % 16 - 8 + c0.z, HH = 10, y = (((rr(i, 2) * HH - 13 * t * (0.9 + 0.2 * rr(i, 3))) - c0.y) % HH + HH) % HH - HH / 2 + c0.y; const barn = t >= C6b && x > B.x0 - 0.4 && x < B.x1 + 0.4 && z > B.z0 - 0.4 && z < B.z1 + 0.65 && y < 3.0; if (y < 0.28 || barn || z > zc - 0.02 || Math.hypot(x - c0.x, z - c0.z) < 1.4) { im.setMatrixAt(i, hid); continue; } im.setMatrixAt(i, Mx.compose(V(x, y, z), RQ, ONE)); } im.instanceMatrix.needsUpdate = true; }
   { const M = W.drops2; let n = 0; M.visible = st > 0; if (st) { const cx = camera.position.x, tz = Math.min(zc - 0.02, 3); for (let i = 0; i < 230 && n < 690; i++) { const k = Math.floor(t * 3.2 + rr(i, 1)), u = (t * 3.2 + rr(i, 1)) - k, x = -2.6 + 5.2 * rr(i, (k % 7) + 2), z = tz - 3.2 * rr(i, (k % 5) + 9) ** 1.5; if (t >= C6b && x > B.x0 - 0.3 && x < B.x1 + 0.3 && z < B.z1 + 0.6) continue; if (u > 0.6) continue; for (let j = 0; j < 3; j++) { const a = rr(i, 11 + j) * 6.3, w = u * 0.3; M.setMatrixAt(n++, Mx.compose(V(x + Math.cos(a) * 0.35 * w, 0.03 + 0.9 * w - 4.9 * w * w * 1.4, z + Math.sin(a) * 0.35 * w), Q0, V(0.005, 0.005, 0.005))); } } } for (; n < 700; n++) M.setMatrixAt(n, hid); M.instanceMatrix.needsUpdate = true; } }
 
+// ==== what he dreams of: a horse that mows, in a cloud over his head (the real one is bought at C1h)
+let shad = true; function dream(t) {
+  const on = t < C1h; W.sold.visible = inS(t, C1h, C1b); W.dream.visible = on; if (on === shad) { shad = !on; H.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = shad; }); } if (!on) return;
+  const ri = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion), bk = V(0, 0, 1).applyQuaternion(camera.quaternion), hd = TR.position.clone().setY(1.52), k = Math.max(0.001, back(lin(0.10, 0.50, t))), w = 0.02 * Math.sin(t * 2.4), c0 = hd.clone().addScaledVector(ri, 0.06).addScaledVector(up, 0.95 + w).addScaledVector(bk, -0.1);
+  W.cloud.position.copy(c0); W.cloud.quaternion.copy(camera.quaternion); W.cloud.scale.setScalar(k); W.puffs.forEach((p, i) => { p.position.copy(hd).addScaledVector(ri, -0.36 - 0.10 * i).addScaledVector(up, 0.13 + 0.15 * i + w).addScaledVector(bk, 0.05); p.quaternion.copy(camera.quaternion); p.scale.setScalar(Math.max(0.001, back(lin(-0.1 + 0.08 * i, 0.12 + 0.08 * i, t))) * (0.12 + 0.07 * i)); });
+  const f = 0.40, s = f * k, fwd = V(ri.x, 0, ri.z).normalize(), a = c0.clone().addScaledVector(ri, (-0.30 + 0.05 * t) * k).addScaledVector(up, -0.47 * k).addScaledVector(bk, 0.32), r = Math.atan2(fwd.x, fwd.z) - 0.12;
+  setH(a.x, a.y, a.z, r, { walk: [1, t * 0.55] }); H.scale.setScalar(s); H.updateMatrixWorld(true); const m = munch(t).multiplyScalar(s); horse.reach(a.clone().add(dirV(r, 1.64 * s, 0.10 * s)).add(m), DN(r), 1);
+}
 // ==== every frame
 function world(t, dt, last) {
   G.time.value = t; W.sky.uniforms.tm.value = t; const st = wetT(t), nt = night(t), air = inS(t, C3, C4);
-  hero(t, dt); theHorse(t, last); theNb(t, dt); if (!last) return; cam(t); theGoat(t);
+  hero(t, dt); theHorse(t, last); theNb(t, dt); if (!last) return; cam(t); dream(t); theGoat(t);
   // ---- light
   const day = inS(t, C2b, C2c) ? (lin(C2b, C2c, t) * 7) % 1 : -1, ce = air ? V(0, 0, 0) : inS(t, C11e, C13) || t >= C14 ? V(4, 0.5, 2) : V(-0.4, 0.5, inS(t, C6b, C8) || inS(t, C8b, C11) ? -1.8 : 0.6), sh = air ? 100 : 8.5; W.sun.target.position.copy(ce); W.sun.position.copy(ce).add(day >= 0 ? V(mix(-14, 14, day), 13 + 8 * Math.sin(PI * day), 9) : V(-11, 15, 11).multiplyScalar(air ? 6 : 1)); if (inS(t, C7f, C8) || inS(t, C8b, C11) || inS(t, C6b, C7)) W.sun.position.copy(ce).add(V(-9, 13, 14)); W.sun.target.updateMatrixWorld();
   const s = W.sun.shadow.camera; if (s.right !== sh) { Object.assign(s, { left: -sh, right: sh, top: sh, bottom: -sh, near: 1, far: air ? 260 : 60 }); s.updateProjectionMatrix(); }

@@ -25,8 +25,15 @@ def chew(a,b,db=-17,per=.34):   # grass torn and ground by the teeth: short soft
     n=int((.13 if i%3 else .2)*SR);x=q.randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/2300))/1.0)**2);x=np.fft.irfft(X,n)*np.hanning(n)*(.55+.45*np.sign(np.sin(np.arange(n)/SR*2*np.pi*38)));put(x,t,db+q.uniform(-4,0));t+=per*q.uniform(.85,1.15);i+=1
 def hoof(t,db=-13,rate=.8,k=0):put(g('thud-0'),t,db,rate=rate,ln=.16,fo=.1)
 def splat(t,db=-13,r=1):put(g('concrete_splat-%d'%(int(t*10)%2)),t,db,rate=r,ln=.45,fo=.2)
-hz=at(1,'horse')
-put(g('birds-0'),0,-27,ln=4,fi=.1,fo=.5);gal(0,hz-.05,-10);put(g('grinder-0'),0,-30,rate=.35,ln=hz-.6,fo=.3)
+by=at(1,'buy')-.1
+put(g('birds-0'),0,-27,ln=4,fi=.1,fo=.5);put(g('grinder-0'),0,-19,rate=.35,ln=by,fi=.02,fo=.08)
+for i in range(3):put(g('turf-%d'%i),.05+.8*i,-20)
+def bub(t,f=420,db=-12):   # the cloud of a thought swells: a soft rising tone
+  n=int(.16*SR);u=np.arange(n)/SR;put(np.sin(2*np.pi*(f*u+f*2.4*u*u))*np.hanning(n),t,db)
+for i in range(3):bub(-.02+.08*i+.02,380+90*i,-20)
+bub(.24,300,-13)
+put(g('cash-0'),by+.05,-14)
+for i in range(6):hoof(by+.08+.30*i,-17,.75);put(g('turf-%d'%(i%3)),by+.08+.30*i,-24)
 chew(at(1,'and'),E(2)-.1,-16)
 for i in range(6):hoof(at(1,'and')+.1+.62*i,-22,.7)
 put(g('crickets-0'),E(2)-.1,-19,ln=at(2,'and')-E(2),fi=.05,fo=.1);chew(E(2),at(2,'and')-.1,-12)
@@ -80,7 +87,7 @@ put(g('grinder-0'),at(13,'and'),-32,rate=.35,ln=at(13,'because')-at(13,'and')-.2
 put(g('birds-0'),E(14)-.1,-22,ln=DUR-E(14)+.1,fi=.1,fo=.1);chew(E(14)-.1,DUR,-12);goat(at(14,'mad')+.35,-17,.95)
 def wh(t,d=.55,db=-20):   # a soft whoosh for a fast flight: filtered noise
   n=int(d*SR);x=np.random.RandomState(int(t*10)).randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/700))/1.1)**2);x=np.fft.irfft(X,n)*np.hanning(n)**1.5;put(x,t,db)
-for t in (at(1,'and')-.3,E(2)-.3,at(2,'and')-.3,E(3)-.2,E(4)-.3,E(5)-.3,at(5,'rains')-.4,at(5,'stomps')-.3,E(6)-.3,at(6,'rolls')-.3,at(6,'packs')-.3,at(6,'and')-.3,E(7)-.3,E(8)-.3,E(9)-.3,at(9,'so')-.3,E(10)-.3,E(11)-.3,at(11,'so')-.3,at(11,'and')-.3,E(12)-.3,E(13)-.3,at(13,'and')-.3,E(14)-.3):wh(t)
+for t in (by-.3,at(1,'and')-.3,E(2)-.3,at(2,'and')-.3,E(3)-.2,E(4)-.3,E(5)-.3,at(5,'rains')-.4,at(5,'stomps')-.3,E(6)-.3,at(6,'rolls')-.3,at(6,'packs')-.3,at(6,'and')-.3,E(7)-.3,E(8)-.3,E(9)-.3,at(9,'so')-.3,E(10)-.3,E(11)-.3,at(11,'so')-.3,at(11,'and')-.3,E(12)-.3,E(13)-.3,at(13,'and')-.3,E(14)-.3):wh(t)
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v,np.zeros(N)])[:N]
 mu=rd('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,9)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165
 tm=np.arange(N)/SR;env=1-.6*((tm>at(5,'rains')-.2)&(tm<E(6)-.1))-.7*((tm>at(13,'because')-.1)&(tm<E(14)));mu*=np.convolve(env,np.ones(4800)/4800,'same')   # the music steps back for the rain and for the pause before the last joke
