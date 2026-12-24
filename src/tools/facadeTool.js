@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { FitJob, bring, wait, drill, drive, hammer, part, at } from './fitJob.js';
-import { buildFacade, inRegion, nOf, isXps, glueBack, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, onSolid, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
+import { buildFacade, inRegion, nOf, isXps, glueBack, epsTrim, epsOn, W, epsDowels, woolDowels, FACADE, LAYERS, VLAYERS, VENT_SUB, VENT, railCols, bracketRows, bareRegion, onSolid, ventSlot, railsHold, OFF, CELL, PANELS, panelMod, PLASTER_COLOURS, PLASTER_KINDS, ext, recOf, cutPiece, area, slotAt, sameSlot, inR, ck, cij, cellsOf, runsOf } from '../world/facade.js';
 // what each layer of the facade sounds like going on
 const FACADE_SND = { eps: 'plank', mw: 'plank', glue: 'trowel_tap', mesh: 'tap', emb: 'trowel_tap', pl: 'trowel_tap', fl: 'trowel_tap', pan: 'sheet', vp: 'sheet', mb: 'fabric', br: 'metal_hit', rl: 'metal_hit' };
 
@@ -71,10 +71,10 @@ export class FacadeWork {
       // the owner 2026-12-15, «в этих местах и не только не наносится клей» — 361 of 808 open faces of his units)
       if (!only && F.region?.length && ((coat && !this._rec(F)?.eps?.length) || (F.coatOnly && !coat))) {
         const m = MM(30);
-        for (const q of F.region) {
+        for (const q of bareRegion(F)) {
           const cq = F.P + F.sg * (q.d || 0), tq = (cq - (o.x * F.nx + o.z * F.nz)) / nd; if (tq <= 0) continue;
           const xq = o.x + d.x * tq, yq = o.y + d.y * tq, zq = o.z + d.z * tq, aq = xq * F.ux + zq * F.uz;
-          if (aq < q[0] - m || aq > q[2] + m || yq < q[1] - m || yq > q[3] + m) continue;
+          if (aq < q[0] - m || aq > q[2] + m || yq < q[1] - m || yq > q[3] + m || (q.gable && yq > F.topAt(aq) + m)) continue;
           if (!best || tq < best.t) best = { F, a: aq, y: yq, t: tq };
         }
         continue;
@@ -83,7 +83,7 @@ export class FacadeWork {
       if (t <= 0) continue;
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, a = x * F.ux + z * F.uz, m = only ? MM(2000) : MM(150);
       // (a bare wall's coats: over its masonry's region, which may reach past the face — a slab's edge, a step)
-      let e2 = ext(F, off); const R = !this._rec(F)?.eps?.length && F.region?.length ? F.region : null;
+      let e2 = ext(F, off); const R = !this._rec(F)?.eps?.length && F.region?.length ? bareRegion(F) : null;
       if (R) e2 = [Math.min(e2[0], ...R.map((q) => q[0])), Math.min(e2[1], ...R.map((q) => q[1])), Math.max(e2[2], ...R.map((q) => q[2])), Math.max(e2[3], ...R.map((q) => q[3]))];
       if (a < e2[0] - m || a > e2[2] + m || y < e2[1] - m || y > e2[3] + m) continue;
       if (!best || t < best.t) best = { F, a, y, t };
@@ -308,7 +308,7 @@ export class FacadeWork {
   _strip(d) {
     const mbL = this.layer === 'mb', F = d.F, W = MM(mbL ? VENT_SUB.mbW : FACADE.meshW), lap = MM(mbL ? VENT_SUB.mbLap : FACADE.meshLap), da = d.a - d.a0, dy = d.y - d.y0;
     // (a bare wall: the strip runs over its masonry's whole region — past the face's rectangle onto a slab's edge, a step: wherever the glue is)
-    const R = !mbL && this._rec(F)?.bare && F.region?.length ? F.region : null, e0 = ext(F, mbL ? OFF.mb : OFF.loose);
+    const R = !mbL && this._rec(F)?.bare && F.region?.length ? bareRegion(F) : null, e0 = ext(F, mbL ? OFF.mb : OFF.loose);
     const e = R ? [Math.min(e0[0], ...R.map((q) => q[0])), Math.min(e0[1], ...R.map((q) => q[1])), Math.max(e0[2], ...R.map((q) => q[2])), Math.max(e0[3], ...R.map((q) => q[3]))] : e0;
     if (Math.hypot(da, dy) < MM(150)) return null;
     if (d.vert == null) d.vert = Math.abs(dy) >= Math.abs(da);

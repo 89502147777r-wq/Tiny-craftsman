@@ -877,7 +877,7 @@ export function facadeFaces(objects) {
         if (Y <= F.y1) continue;
         F.y1 = Y;
         // the top follows the slopes (the boards, the coats, the panels cut along them)
-        F.top = q.map(([a, y]) => [a, y]); F.topAt = topAt;
+        F.top = q.map(([a, y]) => [a, y]); F.topAt = topAt; F.gableP = q.reduce((v, p) => v + p[2], 0) / q.length;
         F.gable = true;
       }
     }
@@ -1331,7 +1331,7 @@ export function railCols(F) {
 // 150 mm under a sill / over a head, 200 under the top — a short stretch (over a window, a low
 // wall) gets two at the least, as a rail needs
 // a bracket's anchor on a frame's face: in the concrete, ≥ 50 mm from its edges (the realist: the edge spalls)
-export const onSolid = (F, a, y, m = MM(50)) => !F.solid || F.solid.some((q) => a > q[0] + m && a < q[2] - m && y > q[1] + m && y < q[3] - m);
+export const onSolid = (F, a, y, m = MM(50)) => !F.solid || (F.topAt && y < F.topAt(a) - m && y > bareRegion(F).at(-1)[1] - m && a > F.a0 + m && a < F.a1 - m) || F.solid.some((q) => a > q[0] + m && a < q[2] - m && y > q[1] + m && y < q[3] - m);
 export function bracketRows(F) {
   const out = [], add = (y) => { if (y > F.y0 + MM(100) && y < F.y1 - MM(100) && !out.some((q) => Math.abs(q - y) < MM(300))) out.push(+y.toFixed(6)); };
   for (let y = F.y0 + MM(VENT_SUB.row0); y < F.y1 - MM(100); y += MM(VENT_SUB.row)) add(y);
@@ -1540,6 +1540,15 @@ function flashing(group, F, runs = F.flash, sec0 = null) {
 // middles fell outside left a strip of bare insulation up to half a cell at every edge and corner, the realist 380)
 // (a bare wall: its coats on the masonry itself — the cells drawn only over the masonry's region of this face (coatRegion.js), each one
 // that reaches a cell of the region's edge on to it: no coat in the air past an open corner, none missing at an edge, 2026-12-13)
+// (the masonry of a face with its gable: the gable is built with the roof, not of units, so the region of the units stopped at the ring beam — no
+// glue, no board of insulation went on over it, the owner 444. Its piece is a rectangle up to the ridge (.gable), cut by the slopes when drawn)
+const _bare = new WeakMap();
+export function bareRegion(F) {
+  const R = F.region; if (!R?.length || !F.topAt) return R;
+  let b = _bare.get(R); if (b?.n === R.length) return b.L;
+  const top = Math.max(...R.map((q) => q[3])), Y = Math.max(...F.top.map(([, y]) => y)), d = F.sg * (F.gableP - (F.bareOf || F).P), g = [F.a0, top, F.a1, Y]; g.d = Math.abs(d) < MM(1) ? 0 : d; g.e0 = g.e1 = true; g.gable = true;
+  b = { n: R.length, L: Y > top + MM(5) ? [...R, g] : R }; _bare.set(R, b); return b.L;
+}
 export function cellsCut(F, set, off) {
   if (F.bareOf && F.region) return F.region.length ? regionCut(F, set, off) : [];   // (no masonry of its own: no coat — not in the air over its rectangle)
   const e = ext(F, off), C = CELL * 1.01; let out = [];
@@ -1567,7 +1576,7 @@ function regionCut(F, set, off) {
   // which laid two rows over one strip; each piece in its own plane (.d) and, at an end of the masonry (a corner, a reveal, a wall's end),
   // run on by the coat's own thickness: at an outside corner the two coats meet, no open square up the edge — the realist)
   const out = [], e = MM(0.3), th = Math.max(0, off - OFF.eps);
-  for (const r of cellRects(set)) for (const q of F.region) {
+  for (const r of cellRects(set)) for (const q of bareRegion(F)) {
     const c = [Math.max(r[0], q[0]), Math.max(r[1], q[1]), Math.min(r[2], q[2]), Math.min(r[3], q[3])];
     if (!(c[2] - c[0] > 1e-7 && c[3] - c[1] > 1e-7)) continue;
     // (0,3 mm over its neighbours each way: pieces meeting edge to edge left a hairline the masonry showed through)
@@ -1576,7 +1585,7 @@ function regionCut(F, set, off) {
   }
   // (a real step between two pieces of different depth (a course set back over 20 mm, a slab's edge standing out): the coat's edge closed
   // over it — a strip from the one plane to the other along their common edge, where both are coated; not an open side, the realist)
-  const R = F.region, has = (a, y) => set.has(ck(Math.floor(a / CELL), Math.floor(y / CELL))), caps = [], g = MM(2);
+  const R = bareRegion(F), has = (a, y) => set.has(ck(Math.floor(a / CELL), Math.floor(y / CELL))), caps = [], g = MM(2);
   for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
     const p = R[i], q = R[j], dp = p.d || 0, dq = q.d || 0; if (Math.abs(dp - dq) < MM(1)) continue;
     for (const [A, B, dA, dB] of [[p, q, dp, dq], [q, p, dq, dp]]) {
@@ -1592,7 +1601,7 @@ function regionCut(F, set, off) {
   return out;
 }
 // a cell (its key) over the region of a bare face: any part of it
-export function inRegion(F, a0, y0, a1, y1) { return F.region.some((q) => a1 > q[0] && a0 < q[2] && y1 > q[1] && y0 < q[3]); }
+export function inRegion(F, a0, y0, a1, y1) { return bareRegion(F).some((q) => a1 > q[0] && a0 < q[2] && y1 > q[1] && y0 < q[3] && (!q.gable || y0 < Math.max(F.topAt(a0), F.topAt((a0 + a1) / 2), F.topAt(a1)))); }
 // where the dowels of a board go ([a, y] on the face): by the piece as it is on the wall (the realist: the whole board's pattern left
 // them 49 mm from a cut, its heads cut by the edge) — an envelope 100 mm in from its edges and one in the middle; a piece under 600 —
 // one column in its middle, under 300 high — one row; never within 100 mm of the masonry's end (a corner of aerated block spalls)
@@ -1749,7 +1758,8 @@ export function buildFacade(F, rec, live, recG = null) {
   // rows 100 mm high, each row's cells run together into one strip (was a 100 × 100 quad each: ~43 thousand triangles on the owner's house),
   // the depth continuous from row to row)
   const sagAt = (r, y) => { const t = r[3] - y; if (t <= MM(80)) return MM(0.6); const s = 0.5 + 0.5 * Math.sin(2 * Math.PI * t / MM(400) + r[0] / MM(170)); return MM(Math.min(10, 0.6 + 12 * s * s)); };
-  const looseIn = (r, q, d, keep) => {
+  const looseIn = (r, q, d, keep0) => {
+    const keep = F.topAt ? (a, y) => y < F.topAt(a) && (!keep0 || keep0(a, y)) : keep0;   // (a gable: under its slopes)
     const st = MM(100), n = [F.sg * F.nx, 0, F.sg * F.nz], uv = (a, y) => [F.ru * (a - r[0]) / MM(500), (y - r[1]) / MM(500)];
     for (let y = q[1]; y < q[3] - 1e-7; y += st) {
       const y1 = Math.min(y + st, q[3]), o0 = OFF.glue + sagAt(r, y) + d, o1 = OFF.glue + sagAt(r, y1) + d;
