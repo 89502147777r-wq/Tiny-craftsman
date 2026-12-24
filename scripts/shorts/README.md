@@ -43,3 +43,9 @@
 - A screen in the picture shows a moving broadcast rendered on the glass itself (`NEWS` in `src/shorts/bunker/film.js`), without the model's own brand.
 - A whole draft first (`DPR=0.75`, about 35 min for two films), all its frames looked through, then the final one.
 - Grades now: bunker `eq=saturation=0.88:gamma=1.18:contrast=1.08`, shelter `eq=saturation=0.88:gamma=1.10:contrast=1.14` (deeper shadows: the strong films have p10 0.16–0.25), both + `colorbalance=rm=0.02:bm=-0.02`.
+
+## «Собачий дворец» (`src/shorts/dogs/`, 72 с)
+Всё с `FILM=dogs`; звук: `scripts/shorts/dogs-mix.py voice.wav out.wav`; проверка: `check.mjs scripts/shorts/dogs-clash.js` (тремя частями сразу — меньше минуты).
+Дворец и дом Тини — одна функция `house()` в двух масштабах, камеры `OM` и `OH` дают один и тот же вид. Тепло — uniforms `G.heat` (до 7 «печек»), шейдер красит стены. Собака — `dog.js`: шесть окрасов, поза лёжа костями.
+Цвет: первый черновик был бледным (снег и стены почти белые, насыщенность 0,21). Снег в сцене — не светлее ~0x94a2b4, тогда он белый на вид. При сборке: `eq=saturation=1.2:contrast=1.08:gamma=0.95,colorbalance=rm=0.02:bm=-0.02`.
+Голос: если Hugging Face отвечает 429, `tools/voice-setup.sh` сам докачивает недостающее; код выхода длинной команды не прятать за `| tail`.
