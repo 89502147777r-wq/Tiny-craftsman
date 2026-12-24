@@ -33,6 +33,7 @@ B3=at(3,'behind');N3=at(3,'now');put(hum(at(3,'he')-B3+.2,near=0),B3-.1,-19,fi=.
 put(g('snap-0'),N3-.05,-9);put(g('metal_hit-1'),N3+.62,-13,ln=.4,fo=.2);put(hum(at(4,'smells')-N3,30,.6,3),N3-.1,-14,fi=.08,fo=.25)
 def spray(t,ln,db):
   n=int(ln*SR);x=np.random.RandomState(5).randn(n);X=np.fft.rfft(x);fq=np.fft.rfftfreq(n,1/SR);X*=np.clip(fq/3500,0,1)**1.5*np.exp(-(fq/11000)**2);put(np.fft.irfft(X,n),t,db,fi=.02,fo=.1)
+put(g('thud-0'),at(1,'and')+.70,-12,rate=1.1);put(g('metal_hit-0'),at(1,'and')+.71,-21,rate=1.2,ln=.2,fo=.1)
 spray(at(4,'spray')-.12,.75,-13);put(hum(L[5][0]-at(4,'smells')-1.2,30,.5,4),at(4,'smells'),-16,fi=.1,fo=.7);put(g('birds-0'),at(4,'smells'),-24,ln=at(4,'no')-at(4,'smells'),fi=.1,fo=.2)
 put(g('creak-1'),at(5,'soft')-.1,-19,rate=.7,ln=.9,fo=.4)
 S5=at(5,'sixty');put(g('concrete-0'),S5-.1,-13,rate=.6,ln=at(5,'floor')-S5+.9,fi=.25,fo=.6);put(g('water_pour-0'),at(5,'down')-.1,-15,rate=.5,ln=2.4,fi=.2,fo=.7)
@@ -49,8 +50,11 @@ put(g('thud-0'),at(9,'calls')+.05,-13,rate=1.3);put(g('metal_hit-0'),at(9,'calls
 for i in range(4):put(g('footstep-%d'%i),at(9,'beekeeper')-.15+.17*i,-15)
 put(g('saw-0'),at(9,'she'),-11,ln=.5,fi=.02,fo=.05);put(g('wood_crack-0'),at(9,'opens')+.40,-11);put(g('sheet-0'),at(9,'opens')+.45,-13,ln=.6,fo=.3)
 put(hum(at(10,'takes')-at(9,'opens')-.3,34,.5,8),at(9,'opens')+.45,-14,fi=.15,fo=.5)
-for i in range(6):put(g('concrete_splat-%d'%(i%2)),at(10,'takes')+.25+i*.16,-17,rate=1.4,ln=.2,fo=.1)
-for i in range(3):put(g('hammer_nail-%d'%i),at(10,'gap')-.12+.16*i,-10)
+t0=at(10,'takes')-.02;sl=(at(10,'closes')-.66-at(10,'takes'))/3   # three slabs into the bucket, then the scraper
+for i in range(3):put(g('concrete_splat-%d'%(i%2)),t0+(i+.9)*sl,-12,rate=1.1,ln=.3,fo=.15);put(g('fabric-1'),t0+(i+.1)*sl,-19,rate=.8,ln=.3,fo=.15)
+put(g('thud-0'),at(10,'takes'),-16,rate=1.4)
+for i in range(3):put(g('rake-%d'%i),at(10,'closes')-.62+.18*i,-14,rate=1.5,ln=.2,fo=.08)
+for i in range(2):put(g('drill-0'),at(10,'gap')-.04+.24*i,-15,rate=1.3,ln=.18,fi=.01,fo=.05)
 put(g('birds-0'),at(10,'closes'),-24,ln=.9,fi=.05,fo=.1)
 spray(at(11,'chasing'),.55,-16)
 put(g('birds-1'),L[12][0]-.1,-22,ln=L[13][0]-L[12][0],fi=.1,fo=.2);put(hum(L[13][0]-L[12][0]+.1,16,.4,9),L[12][0]-.1,-19,fi=.1,fo=.2);put(g('applause-0'),L[12][0]+.05,-20,ln=1.4,fi=.1,fo=.6);put(g('glass-1'),at(12,'jar')-.1,-15)
