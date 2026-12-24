@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MAT, MODEL_SCALE } from '../config.js';
 import { Episode, DENSITY } from '../world/physics.js';
 import { runPieces } from '../world/formwork.js';
+import { slotStart, slotTo } from '../world/slabSide.js';
 
 // Stripping the formwork with real physics (one journal entry):
 //   1. the braces are knocked off, the stakes pulled out and dropped, then the
@@ -10,6 +11,7 @@ import { runPieces } from '../world/formwork.js';
 //   2. a worker carries them one by one to the stack and drops them on it:
 //      boards flat, braces on them, stakes across the top — the stack builds up
 //      as they really land
+//   3. behind the boards the slot between the concrete and the bank is packed with soil (world/slabSide.js)
 // When everything lies still the final poses become a 'formpile' object.
 const S = MODEL_SCALE, M = (m) => m / S;   // real metres → model
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
@@ -23,6 +25,7 @@ export class StripJob {
     const pieces = [];
     const allRuns = app.objects.all('form'); for (const r of runs) for (const pc of runPieces(r, t, allRuns)) { pc.n = r.inside ? [-r.n[0], -r.n[1]] : r.n; pc.inside = !!r.inside; pieces.push(pc); }
     for (const r of runs) app.objects.remove(r.id);
+    { const X = runs.flatMap((r) => [r.a[0], r.b[0]]), Z = runs.flatMap((r) => [r.a[1], r.b[1]]); this.slotBox = [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)]; }
     // the patch of ground the physics needs: the formwork and the stack
     let x0 = spot.x, x1 = spot.x, z0 = spot.z, z1 = spot.z;
     for (const pc of pieces) { x0 = Math.min(x0, pc.p.x); x1 = Math.max(x1, pc.p.x); z0 = Math.min(z0, pc.p.z); z1 = Math.max(z1, pc.p.z); }
@@ -83,6 +86,8 @@ export class StripJob {
       this.quick = true;
     }
     this.end = Math.max(...free, 0.1);
+    // (the slot packed once the last board is off the concrete and up: 1 s in the game, at a man's pace in the films)
+    this.slotT = Math.max(...pieces.map((pc) => pc.carry + pc.tPull + (pc.lift ?? 0.4))); this.slotLen = app.filmMode ? 4 : 1;
     this.t = 0;
     this.done = false;
     app.sfx?.play?.('crowbar');
@@ -122,7 +127,17 @@ export class StripJob {
     }
     this.t = this.ep.time;
     this._show();
+    if (!this._slot(this.t)) return;
     if (this.pieces.every((pc) => pc.dropped)) this._commit();   // (every piece put down in its place: kinematic all the way, nothing to settle)
+  }
+
+  // the slot by the concrete packed as far as it is by now → true when it is done (or there is none)
+  _slot(time) {
+    const t = this.app.terrain; if (time < this.slotT) return false;
+    if (this.slot === undefined) this.slot = slotStart(t, this.slotBox);   // (now, not at the start: the boards are walls till they are gone)
+    const F = this.slot; if (!F || F.u >= 1) return true;
+    slotTo(t, F, Math.min(1, (time - this.slotT) / this.slotLen)); if (Math.random() < 0.12) this.app.sfx?.play?.('shovel_dig', { vol: 0.4, gap: 0.25 });
+    return F.u >= 1;
   }
 
   // what the workers do at this moment of the simulation: each trip — pulled / eased off, lifted clear, walked over, put down
