@@ -565,6 +565,13 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .lv-opts button { flex: 1 1 auto; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 14px; }
 .lv-opts button.on { border-color: var(--accent); color: var(--accent); }
 .lv-main:disabled { opacity: .45; }
+.lv-in h3 { margin: 14px 0 0; font-size: 14px; font-weight: 600; color: var(--ink-dim); }
+.lv-in h3 + .lv-opts { margin-top: 6px; }
+.lv-draw { max-width: 300px; margin: 8px auto 4px; }
+.lv-num { display: grid; grid-template-columns: 1fr 48px 74px 48px; align-items: center; gap: 4px; margin-top: 8px; font-size: 15px; }
+.lv-num b { text-align: center; font-variant-numeric: tabular-nums; }
+.lv-num button { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 20px; }
+.lv-num button:disabled { opacity: .35; }
 .lv-go.hire { background: var(--accent); color: var(--accent-ink); }
 .pr-svg { display: block; width: 100% !important; height: auto !important; }
 .pr-svg * { stroke: none; } .pr-svg .wl { fill: #e6e4de; } .pr-svg .rf { fill: #8c3a38; } .pr-svg .gl { fill: #6fa9c9; } .pr-svg .dr { fill: #3a3431; } .pr-svg .sl { fill: #b9b5ab; } .pr-svg .stp { fill: #b98d4f; } .pr-svg .vd { fill: #4a443c; } .pr-svg .ln { stroke: #e6e4de; stroke-width: 1; } .pr-svg .gr { fill: #6d675d; }

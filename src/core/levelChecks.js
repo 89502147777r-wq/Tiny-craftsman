@@ -53,7 +53,7 @@ export function check(app, need, final = false) {
   let H = null; try { H = B.length > 30 ? findHouse(app, null, true) : null; } catch { /* half a wall */ }
   const top = B.length ? Math.max(...B.map((b) => b.top)) : 0, bot = B.length ? Math.min(...B.map((b) => b.bot)) : 0, high = (top - bot) * S;
   const plan = (H?.rects || H?.wings || []).reduce((a, r) => a + 4 * (r.A ?? 0) * (r.B ?? 0), 0) * S * S;
-  const closed = !!H && plan >= need.area[0] && plan <= need.area[1] * 1.3, vol = B.reduce((a, b) => a + 4 * b.hl * b.hw * (b.top - b.bot), 0) * S ** 3, want = need.masonry;
+  const closed = !!H && plan >= need.area[0] && (need.own === 'more' || plan <= need.area[1] * 1.3), vol = B.reduce((a, b) => a + 4 * b.hl * b.hw * (b.top - b.bot), 0) * S ** 3, want = need.masonry;
   out.walls = { ok: closed && high >= need.high && vol >= want * 0.75, k: closed && high >= need.high ? clampk(vol / want) : Math.min(0.95, vol / want) };
   out.plan = +plan.toFixed(1);
   const belts = O.all('belt'), slabs = belts.filter((b) => b.kind === 'slab'), rings = belts.filter((b) => !b.kind && !b.lform), caged = (b) => O.all('cage').some((c) => c.beltId === b.id);
