@@ -91,6 +91,23 @@ export function hammer(app, p, n, taps = 2, per = 0.2, onTap = null, up = null, 
   }];
 }
 
+// a staple shot at p by the hand staple gun: brought over from the last one (from) with a low hop, its nose set down, the lever pressed
+// home (the shot, a small kick back), held, lifted off — no swing, no blow; onShot: the staple is in
+export function staple(app, p, n, dur = 0.2, from = null, up = null, onShot = null) {
+  let shot = false; const a = from || p.clone().addScaledVector(n, M(90)), q = new THREE.Vector3(), sm = (v) => v * v * (3 - 2 * v);
+  return [dur, (u) => {
+    const go = sm(Math.min(1, u / 0.4)), pr = u < 0.4 ? 0 : u < 0.55 ? (u - 0.4) / 0.15 : u < 0.8 ? 1 : 1 - (u - 0.8) / 0.2, kick = u > 0.55 && u < 0.65 ? Math.sin((u - 0.55) / 0.1 * Math.PI) * 4 : 0;
+    app.handTools.set('stapler', q.copy(a).lerp(p, go).addScaledVector(n, M((from ? Math.sin(go * Math.PI) * 45 : 0) + kick)), n, up, sm(pr));
+    if (u >= 0.55 && !shot) { shot = true; app.sfx?.play?.('staple', { at: p }); onShot?.(); }
+  }];
+}
+// the staples of a roll as it is stapled (mesh: all of them, pitched.js stapleMesh): none at first, each at its shot; covered(x0, x1) — gone
+// under the next roll as it is unrolled over them
+export function stapled(mesh, spots) {
+  const O = new THREE.Matrix4().makeScale(0, 0, 0), all = spots.map((_, i) => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; }), put = (i, m) => { mesh.setMatrixAt(i, m); mesh.instanceMatrix.needsUpdate = true; };
+  spots.forEach((_, i) => put(i, O)); mesh.frustumCulled = false; return { mesh, shoot: (i) => put(i, all[i]), covered: (x0, x1) => spots.forEach(([x], i) => { if (x >= x0 && x <= x1) put(i, O); }) };
+}
+
 // ---- small parts -----------------------------------------------------------------------------
 const _mats = {};
 const pm = (k, c, r = 0.55, m = 0) => _mats[k] || (_mats[k] = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }));

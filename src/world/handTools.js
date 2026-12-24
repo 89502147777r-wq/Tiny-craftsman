@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MODEL_SCALE } from '../config.js';
 import { tameGlass } from './machines/models.js';
 
@@ -10,7 +11,8 @@ import { tameGlass } from './machines/models.js';
 //   notch  – a notched trowel 280 × 120 (teeth 6 × 6),
 //   level  – an aluminium spirit level 600,
 //   hook   – the twister for the binding wire (крючок),
-//   foam   – a foam gun with its can.
+//   foam   – a foam gun with its can,
+//   stapler – a hand staple gun (its nose at the point, the handle down, the lever pressed by a: 0…1).
 // Each is posed by its working point (the tip of the bit, the face of the hammer, the edge
 // of the trowel …) on a surface and the surface's outward normal: local +z is that normal
 // (the tool stands out from the surface along it), local +y is "up" in the surface.
@@ -64,6 +66,14 @@ export class HandTools {
       const h = cyl(13, 15, 320, wood, 10); h.position.set(0, M(-160), M(55)); arm.add(h);
       g.add(arm);
       this.tools.mallet = { g, arm, pivot: M(-320) };
+    }
+    // the staple gun (степлер, 443): the nose at the origin, the magazine's flat sole on the surface, the handle down; the lever over it
+    // on its pin, pressed by a (0 – up, 1 – home). Drawn till its model has come.
+    {
+      const g = new THREE.Group(), lever = new THREE.Group();
+      g.add(box(24, 165, 14, red, 0, -82, 8), box(24, 45, 82, red, 0, -22, 42), box(24, 16, 34, red, 0, -157, 28), box(22, 110, 15, red, 0, -102, 42));
+      lever.position.set(0, M(-46), M(41)); lever.add(box(18, 125, 6, steel, 0, -62, 42)); g.add(lever);
+      this.tools.stapler = { g, lever };
     }
     // the notched trowel: its toothed edge on the origin, the blade up the surface (+y), lying on it
     {
@@ -122,6 +132,7 @@ export class HandTools {
     t.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
     t.g.position.copy(p);
     if (t.spin) t.spin.rotation.z = a;
+    if (t.lever) t.lever.rotation.x = 0.48 * a;
     if (t.arm) {
       // (the swing turns the head out about the hand)
       t.arm.position.set(0, t.pivot, 0); t.arm.rotation.x = a;
@@ -133,7 +144,7 @@ export class HandTools {
   // the scanned / modelled tools (Poly Haven, CC0 — CREDITS.md) in place of the drawn bodies, once
   // they have come: the cordless drill-driver, the hammer. (The bits and the swing stay as they are.)
   loadModels() {
-    const L = new GLTFLoader();
+    const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
     for (const [which, M0] of Object.entries(TOOL_MODELS)) {
       L.load(M0.url, (g) => {
         const t = this.tools[which]; if (!t) return;
@@ -142,6 +153,13 @@ export class HandTools {
         // (to the tool's frame: from metres to the model's scale, turned about y, shifted so its
         // working point — the chuck's nose, the hammer's face — is where the drawn one's was)
         const holder = new THREE.Group(); holder.add(o);
+        // (the staple gun: made in the tool's own frame, its lever a part of its own, hung on the pin)
+        if (t.lever) {
+          const lv = o.getObjectByName('lever'), pin = t.lever.position.clone().multiplyScalar(MODEL_SCALE);
+          o.scale.setScalar(M(1000)); for (const ch of [...t.g.children]) if (ch !== t.lever) t.g.remove(ch); t.lever.clear();
+          if (lv) { const k = new THREE.Group(); k.scale.setScalar(M(1000)); lv.position.sub(pin); k.add(lv); t.lever.add(k); }
+          t.g.add(o); return;
+        }
         o.scale.setScalar(M(1000)); o.rotation.y = M0.rotY;
         o.position.set(...M0.shift.map(M));
         const host = t.arm || t.g;
@@ -160,5 +178,6 @@ const DRILL = 'assets/models/tools/drill_01/Drill_01.gltf';
 const TOOL_MODELS = {
   driver: { url: DRILL, rotY: -Math.PI / 2, shift: [0, -142, 178] },
   drill: { url: DRILL, rotY: -Math.PI / 2, shift: [0, -142, 290] },
+  stapler: { url: 'assets/models/tools/staple_gun/staple_gun.glb' },
   hammer: { url: 'assets/models/tools/cross_pein_hammer/cross_pein_hammer.gltf', rotY: Math.PI / 2, shift: [0, -165, 55] },
 };

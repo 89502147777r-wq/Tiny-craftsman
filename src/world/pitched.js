@@ -58,7 +58,7 @@ export const RWIN_COLOURS = { graphite: ['Графит', 0x3a3d41], grey: ['Се
 export const WATER = { rain: 0 };
 // the ground under what comes down to it (a downpipe, a chain): the blind area's top where it is
 export const GROUND = { at: null, normal: null };
-export const MEMB = { roll: 1500, lap: 150, pitch: 1350 };   // (the underlay: a roll 1.5 m wide, each row up over the last by 150)
+export const MEMB = { roll: 1500, lap: 150, pitch: 1350, staple: 1410 };   // (the underlay: a roll 1.5 m wide, each row up over the last by 150)
 export const FINGER = new Set(['joists', 'frame', 'memb', 'battens']);   // (laid along the wing by the finger; the covering carried from the tray piece by piece, the rest at one go)
 
 // ---- the textures ----------------------------------------------------------------------------
@@ -230,6 +230,7 @@ export function planeSpans(P, sp, f) {
 // the rafters of a plane: evenly, ≤ 600 apart, from wall to wall at a gable (the first and the last
 // over the gable walls — the verge overhang is carried by the battens, no rafter out in the air),
 // as far as the plane goes at a hip / where it joins another wing → { x0, step, n } (x0 + k·step)
+export const membMat = () => mat('memb', () => new THREE.MeshStandardMaterial({ map: membTex(), roughness: 0.75, side: THREE.DoubleSide }));
 export function rafterGrid(w, P) {
   const rw = MM(PITCHED.rafterW);
   let xs, xe;
@@ -238,6 +239,25 @@ export function rafterGrid(w, P) {
   else { xs = P.ea === 'gable' ? -w.A : P.xa(0); xe = P.eb === 'gable' ? w.A : P.xb(0); }
   const a = xs + rw / 2, b = xe - rw / 2, n = Math.max(1, Math.ceil((b - a) / MM(PITCHED.step) - 1e-6));
   return { x0: a, step: (b - a) / n, n };
+}
+// where a roll of the membrane [x0, x1, t0, t1] is stapled: into every rafter under it, in the lap over its top the next roll covers (not
+// where another wing's roof or a window is) — the one list for the finger, for the crew and for the staples drawn: [[x, t], …] along x
+export function stapleSpots(roof, wi, f, P, [x0, x1, t0 = 0, t1 = Infinity], wins = [], shapes = roof.wings.map((q) => wingShape(roof, q))) {
+  const w = roof.wings[wi], G = rafterGrid(w, P), t = Math.min(Math.min(t1, P.L) - MM(60), t0 + MM(MEMB.staple)), e = MM(20), out = [];
+  for (let k = 0; k <= G.n; k++) {
+    const x = G.x0 + k * G.step; if (x < x0 || x >= x1 || x < P.xa(t) + e || x > P.xb(t) - e) continue;
+    const [a, d] = P.at(x, t), q = f.W(a, d, 0); if (roofTop(roof, shapes, q[0], q[2], wi) > f.top(a, d) + MM(5)) continue;
+    if (wins.some((v) => { if (v.wi !== wi || v.plane !== P.key) return false; const [, W1, H1] = RWIN[v.key] || RWIN.s2, [W2, H2] = rwinSpan(v.wtype, W1, H1); return Math.abs(x - v.x) < MM(W2 / 2 + 100) && Math.abs(t - v.t) < MM(H2 / 2 + 80); })) continue;
+    out.push([x, t]);
+  }
+  return out;
+}
+// (a staple 12 × 1,4 across its rafter, its back lying on the roll of that row; the rolls lie 0,8 apart in the lap)
+export const rollOff = (t0) => MM(1 + (Math.round(t0 / MM(MEMB.pitch)) % 2) * 0.8);
+export function stapleMesh(F, spots, t0) {
+  const B = new Beams(), ex = new THREE.Vector3().crossVectors(F.et, F.n).normalize().multiplyScalar(MM(6));
+  for (const [x, t] of spots) { const p = F.pt(x, t, rollOff(t0) + MM(0.8)); B.add(p.clone().sub(ex).toArray(), p.clone().add(ex).toArray(), MM(1.6), MM(1.4), F.n); }
+  const m = B.mesh(mat('staple', () => new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: 0.35, metalness: 0.9 }))); if (m) m.name = 'staples'; return m;
 }
 export function frameOf(f, P) {
   const xm = (P.xa(0) + P.xb(0)) / 2, p = (x, t) => { const [a, d] = P.at(x, t); return new THREE.Vector3(...f.W(a, d, f.top(a, d))); };
@@ -382,7 +402,7 @@ function coverShingle(roof) {
 // { stage, all }); wins: the windows in it ({ wi, plane, x, t, key, col })
 export function buildPitched(roof, live = null, wins = []) {
   const G = new THREE.Group(), done = { ...(roof.done || {}) };
-  if (live?.stage) { const cur = done[live.stage]; done[live.stage] = live.all || cur === true ? true : [...(cur || []), [live.w, live.a0, live.a1, ...(live.key ? [live.key, live.t0 ?? 0, live.t1 ?? Infinity] : [])]]; }
+  if (live?.stage) { const cur = done[live.stage]; done[live.stage] = live.all || cur === true ? true : [...(cur || []), [live.w, live.a0, live.a1, ...(live.key ? [live.key, live.t0 ?? 0, live.t1 ?? Infinity, ...(live.bare ? [true] : [])] : [])]]; }
   if (live?.done) Object.assign(done, live.done);   // (a crew at work: the stages as far as they are now)
   const gab = live?.gable ?? roof.gable ?? null;   // (the gables built up to a height over the plate, model; null — whole)
   const has = (k) => (k === 'cover' && roof.sheets?.length > 0) || (!!done[k] && (done[k] === true || done[k].length));
@@ -504,7 +524,13 @@ export function buildPitched(roof, live = null, wins = []) {
     for (const P of PL) {
       const hs = holesOf(P), F = frameOf(f, P);
       // (the membrane in rolls 1.5 m wide along the eave, each over the one under it by 150)
-      for (const [x0, x1, t0, t1] of planeSpans(P, mb, f)) { const row = Math.round(t0 / MM(MEMB.pitch)), r = sheet(ctx, P, MM(1 + (row % 2) * 0.8), MM(150), MM(150), null, (x, t) => [x / MM(1500), (t - t0) / MM(1500)], x0, x1, t0, t1, hs); if (r) add(new THREE.Mesh(r.g, mat('memb', () => new THREE.MeshStandardMaterial({ map: membTex(), roughness: 0.75, side: THREE.DoubleSide })))); }
+      const rd = F.ex.clone().cross(F.et).dot(F.n) > 0 ? 1 : -1;   // (the maker's print read from outside on every plane — on some x runs the other way: it was mirrored)
+      for (const [x0, x1, t0, t1] of planeSpans(P, mb, f)) { const r = sheet(ctx, P, rollOff(t0), MM(150), MM(150), null, (x, t) => [rd * x / MM(1500), (t - t0) / MM(1500)], x0, x1, t0, t1, hs); if (r) add(new THREE.Mesh(r.g, membMat())); }
+      // (its staples, till the next roll covers them; the whole of it laid — the top row's, till the battens; those of a roll going on are its job's)
+      if (done.battens !== true) for (const q of mb) {
+        if (q[5] || (q[2] != null && q[2] !== P.key)) continue; const on = q[2] == null ? planeSpans(P, [q], f).map(([a, b]) => [a, b, Math.max(0, Math.ceil((P.L - MM(60)) / MM(MEMB.pitch)) - 1) * MM(MEMB.pitch), P.L]) : [[q[0], q[1], q[3] ?? 0, q[4] ?? Infinity]];
+        for (const [a, b, t0, t1] of on) add(stapleMesh(F, stapleSpots(roof, wi, f, P, [a, b, t0, t1], wins, shapes).filter(([x, t]) => !mb.some((v) => v !== q && v[2] === P.key && v[3] > t0 && v[3] <= t && x >= v[0] && x <= v[1])), q[2] == null ? 0 : t0));
+      }
       if (bt.length) {
         const cb = MM(PITCHED.cb);
         for (const [x, t0, t1] of rafterLines(P, bt)) beams.add(F.pt(x, t0, cb / 2).toArray(), F.pt(x, t1, cb / 2).toArray(), cb, cb, F.n);

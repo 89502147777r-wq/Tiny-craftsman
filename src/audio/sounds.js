@@ -29,6 +29,7 @@ export const SOUNDS = {
   saw: {"f": ["saw-0"], "loop": 1},
   circular: {"f": ["circular-0"], "loop": 1},
   nailgun: {"f": ["nailgun-0"]},
+  staple: {"f": ["staple-0", "staple-1", "staple-2", "staple-3"], "vol": 0.7},
   rebar: {"f": ["rebar-0", "rebar-1", "rebar-2", "rebar-3"]},
   pipe: {"f": ["pipe-0", "pipe-1"]},
   wire: {"f": ["wire-0", "wire-1"]},

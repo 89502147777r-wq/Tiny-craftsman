@@ -72,6 +72,21 @@ export function buildingsOf(app) {
   for (const r of O.all('proof')) { const w0 = r.wings?.[0]; if (!w0) continue; const it = who(w0.cx, w0.cz), d = r.done || {}, A = r.wings.reduce((s, w) => s + 4 * (w.A * S + 0.5) * (w.B * S + 0.5), 0), k = ['plate', 'joists', 'ridge', 'frame', 'memb', 'battens', 'cover', 'trim'].filter((s) => d[s] === true).length / 8; put(it, 'roof', till(r), WORK.roof * A * k);
     if (d.cover === true) for (const w of r.wings) boxOn(cover, { x: w.cx, z: w.cz, ux: w.ux, uz: w.uz, hl: w.A, hw: w.B }, 250 * MM); }
   for (const r of O.all('roof')) { const b = O.get(r.slab); if (!b || !(b.fill >= 0.9)) continue; const it = who(...mid(b)); let ok = r.stage >= 4; try { ok ||= roofDone(b, roofArea(b, O.all('unit')), r.memS).full; } catch { /* an old record */ } const m = slabM.get(b.id) || beltMask(b); let a = 0; for (let k = 0; k < N; k++) if (m[k]) { a++; if (ok) cover[k] = 1; } put(it, 'roof', till(r), WORK.flat * a * M2C * (ok ? 1 : 0.5)); }
+  // A terrace under the house's own roof (the owner, 443: «сделал дом с террасой под одной крышей, а игра требует окна и дверь»): posts, a beam
+  // over them, no walls between — it is outdoors, its gaps are no openings to be glazed; the house's wall behind it is an outside wall. A room is
+  // one when much of its edge has nothing under the beam (≥ 30 %), or any of it and a window looks into it out of another room. The gaps the
+  // player has glazed (he may: any gap takes a window) count as gaps while one is left open; all glazed — it is a room. Its
+  // cells are told as outside in `out` (after the storey's m² are counted: it is floor under a roof all the same).
+  function terraces(out, g, solid, glass, wn) {
+    // (a sliver of a beam or a lintel along a wall is the wall's: only what is over a gap is left open)
+    const wall = new Uint8Array(N); for (let k = ni + 1; k < N - ni - 1; k++) if (solid[k] || (g[k] && (solid[k - 1] || solid[k + 1] || solid[k - ni] || solid[k + ni] || solid[k - ni - 1] || solid[k - ni + 1] || solid[k + ni - 1] || solid[k + ni + 1]))) wall[k] = 1;
+    const room = new Int16Array(N), R = [null];
+    for (let s = 0; s < N; s++) { if (out[s] || wall[s] || room[s]) continue; const q = { n: 0, open: 0, glaz: 0, shut: 0, cells: [], eye: false }, st = [s]; R.push(q); room[s] = R.length - 1; while (st.length) { const k = st.pop(); q.n++; q.cells.push(k); for (const e of [k - 1, k + 1, k - ni, k + ni]) { if (e < 0 || e >= N) continue; if (out[e]) q.open++; else if (glass[e]) q.glaz++; else if (wall[e]) q.shut++; else if (!room[e]) { room[e] = R.length - 1; st.push(e); } } } }
+    const share = (q) => (q.open ? (q.open + q.glaz) / (q.open + q.glaz + q.shut) : 0), side = (w, s) => { const c = Math.cos(w.yaw || 0), n = Math.sin(w.yaw || 0); for (const d of [400, 550, 700]) { const k = at(w.x + n * s * d * MM, w.z + c * s * d * MM); if (k >= 0 && room[k]) return R[room[k]]; } return null; };
+    for (const w of wn) { const a = side(w, 1), b = side(w, -1); if (a && b && a !== b) (share(a) > share(b) ? a : b).eye = true; }
+    const T = R.filter((q) => q && q.n * M2C >= 1 && (share(q) >= 0.3 || (q.eye && share(q) > 0))); if (T.length === R.filter((q) => q && q.n * M2C >= 1).length) return;   // (all of it open — a shelter, no house with a terrace)
+    for (const q of T) for (const k of q.cells) out[k] = 1;
+  }
   // ---- its storeys, and what it lacks ----
   let gaps = null;
   for (const it of items) {
@@ -84,6 +99,10 @@ export function buildingsOf(app) {
       const g = new Uint8Array(N); let high = 0;
       for (const b of it.units) if (b.top > y + 100 * MM && b.bot < y + 2900 * MM && b.bot > y - 400 * MM) { boxOn(g, b); if (!b.u.lintel) high = Math.max(high, b.top - y); }
       for (const c of it.cols) if (c.y0 + c.h > y + 1500 * MM && c.y0 < y + 1500 * MM) { boxOn(g, { x: c.x, z: c.z, ux: 1, uz: 0, hl: (c.a || 300) * MM / 2, hw: (c.a || 300) * MM / 2 }); high = Math.max(high, c.y0 + c.h - y); }
+      const solid = new Uint8Array(N), glass = new Uint8Array(N), wn = [];   // (what closes a room at the height of a man's hip: walls, posts, windows and doors — not a beam or a lintel over a gap)
+      for (const b of it.units) if (!b.u.lintel && b.bot < y + 800 * MM && b.top > y + 700 * MM) boxOn(solid, b);
+      for (const c of it.cols) if (c.y0 + c.h > y + 1500 * MM && c.y0 < y + 700 * MM) boxOn(solid, { x: c.x, z: c.z, ux: 1, uz: 0, hl: (c.a || 300) * MM / 2, hw: (c.a || 300) * MM / 2 });
+      for (const w of it.wins) if (w.y > y - 300 * MM && w.y < y + 2200 * MM) { winOn(solid, w); if (!isDoor(w) && w.y < y + 350 * MM) winOn(glass, w); if (!isDoor(w) && !w.corner) wn.push(w); }
       for (const w of it.wins) if (w.y > y - 300 * MM && w.y < y + 2200 * MM) { winOn(g, w); high = Math.max(high, w.y + (w.h || 2000) * MM - y); }
       for (const b of belts) if (b.kind !== 'slab' && b.fill > 0.9 && b.top > y + 1800 * MM && b.top < y + 3300 * MM) { const m = beltMask(b); for (let k = 0; k < N; k++) if (m[k] && lab[k] === it.id) g[k] = 1; }
       if (high < 2000 * MM) continue;
@@ -91,7 +110,7 @@ export function buildingsOf(app) {
       while (st.length) { const k = st.pop(); if (out[k] || g[k]) continue; out[k] = 1; const i = k % ni; if (i) st.push(k - 1); if (i < ni - 1) st.push(k + 1); if (k >= ni) st.push(k - ni); if (k < N - ni) st.push(k + ni); }
       const over = it.slabs.filter((b) => b.top > y + 1700 * MM).map((b) => slabM.get(b.id)); let room = 0, shut = 0, a = 0;
       for (let k = 0; k < N; k++) if (!out[k]) { shut++; if (!g[k]) room++; if (cover[k] || over.some((m) => m[k])) a++; inside[k] = 1; }
-      if (room * M2C < 1.5) continue; it.floors.push({ y, area: a * M2C, shut: shut * M2C }); masks.push([y, out, g]); it.shut += shut * M2C;
+      if (room * M2C < 1.5) continue; terraces(out, g, solid, glass, wn); it.floors.push({ y, area: a * M2C, shut: shut * M2C }); masks.push([y, out, g]); it.shut += shut * M2C;
     }
     // (a floor up with no stair to it is not paid for as floor)
     it.noStair = Math.max(0, it.floors.length - 1 - it.stairs); if (it.noStair) it.floors.length -= it.noStair; it.area = it.floors.reduce((s, f) => s + f.area, 0);
