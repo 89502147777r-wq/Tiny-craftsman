@@ -36,3 +36,10 @@
 `FILM=bunker` и `FILM=shelter`. Общая площадка с ямой — `bunker/scene.js`: высота земли — функция `setGround(f)`, срез — плоскость `G.cut` (сплошной пласт земли едет до z = 0, нутро коробки, трубы, комнаты вырезает шейдер `G.kind` 1/2/3).
 Звук: `scripts/shorts/bunkers-mix.py <bunker|shelter> voice.wav out.wav`. Цвет при сборке (shelter — `0.95:gamma=1.12`): `eq=saturation=0.85:gamma=1.22,colorbalance=rm=0.02:bm=-0.02` (площадка насыщеннее прежних, прежние 1.48/0.94 дают едкую зелень).
 Новая озвучка сдвигает события: `ss(a, b, t)` с a > b молча даёт обратное (так в черновике шёл дождь с кадра 0) — проверять скриптом по словам.
+
+## Before the final frames (the owner's findings, 2026-12-24)
+- `python3 scripts/shorts/angles.py <film>` must say `ok`: no view longer than 5 s. The speed of the camera does not show a view that only slides nearer and further.
+- Frame 0: is every thing in it already explained? A hole, a box, a crane may not be there before the words that bring them. The yard is whole, the action begins at once.
+- A screen in the picture shows a moving broadcast rendered on the glass itself (`NEWS` in `src/shorts/bunker/film.js`), without the model's own brand.
+- A whole draft first (`DPR=0.75`, about 35 min for two films), all its frames looked through, then the final one.
+- Grades now: bunker `eq=saturation=0.88:gamma=1.18:contrast=1.08`, shelter `eq=saturation=0.88:gamma=1.10:contrast=1.14` (deeper shadows: the strong films have p10 0.16–0.25), both + `colorbalance=rm=0.02:bm=-0.02`.

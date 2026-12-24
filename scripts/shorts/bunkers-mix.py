@@ -25,7 +25,7 @@ if F=='bunker':
   fri=at(1,'friday');cr=at(1,'crushed');up=at(2,'up');top=at(3,'top');lk=at(5,'locks');fall=at(6,'falls');pull=at(7,'pull')
   for a,b,k in ((0,at(1,'morning')-.5,0),(L[3][0],L[5][0]+.3,1),(L[7][0],L[9][0],0),(L[10][0],at(10,'power'),1),(L[12][0]-.1,DUR,0)): span('birds-%d'%k,a,b,-26,fi=.05)
   tone((880,1175),0,-15,.35);tone((880,1175),.32,-16,.35);tone((880,1175),L[12][0]-.05,-16,.35);tone((880,1175),L[12][0]+.27,-17,.35)   # the news
-  span('hydraulic-0',0,at(1,'buries')-.2,-19);put('metal_hit-0',at(1,'buries')+.38,-5,rate=.55);put('thud-0',at(1,'buries')+.4,-4,rate=.6);span('gravel_pour-0',at(1,'box')-.3,at(1,'box')+.6,-9);dig(at(1,'box')-.2,at(1,'box')+.5)
+  dig(fri+.3,at(1,'buries')-.05,-8,.2);span('gravel_pour-2',fri+.3,at(1,'buries')-.1,-13);span('hydraulic-0',fri+.6,at(1,'buries')-.1,-17);put('metal_hit-0',at(1,'buries')+.38,-5,rate=.55);put('thud-0',at(1,'buries')+.4,-4,rate=.6);span('gravel_pour-0',at(1,'box')-.3,at(1,'box')+.6,-9);dig(at(1,'box')-.2,at(1,'box')+.5)
   span('rain-0',at(1,'box')+.5,at(1,'morning'),-13);put('creak-0',at(1,'morning')-.1,-5,rate=.6,ln=.9);put('collapse-0',cr-.15,-3,ln=1.5,fo=.6);put('sheet-0',cr-.05,-3,rate=.7,ln=.9);put('metal_hit-1',cr,-4,rate=.5)
   p=at(2,'concrete');span('hydraulic-0',L[2][0],p+.3,-19);put('thud-0',p+.36,-2,rate=.5);span('gravel_pour-1',at(2,'pipe')-.3,at(2,'pipe')+.6,-9);put('block-0',at(2,'round')-.1,-9,rate=.7);put('block-1',at(2,'round')+.3,-9,rate=.7)
   span('rain-0',at(2,'rains')-.2,at(2,'submarine'),-9);put('thunder-0',at(2,'rains')-.05,-8,ln=2.2,fo=1);span('water-0',at(2,'empty'),up,-17);put('flood-0',up-.3,-5,ln=2.0,fo=.7);put('creak-1',up-.2,-8,rate=.6);put('bucket_pour-0',up+.3,-10)
@@ -43,7 +43,9 @@ if F=='bunker':
 else:
   cv=at(1,'caved');ex=at(4,'explodes');i6=at(6,'in');rl=at(7,'roof')
   for a,b,k in ((0,at(2,'rains')-.2,0),(L[5][0],L[8][0]-.2,1),(at(9,'digs')+.2,at(9,'rubber')-.2,0),(L[10][0],at(10,'locks'),1),(L[11][0],L[13][0]-.2,0)): span('birds-%d'%k,a,b,-26,fi=.05)
-  for a,db in ((.05,-4),(cv-.25,-1)): put('collapse-0',a,db,ln=1.7,fo=.7);put('thud-0',a+.45,db-2,rate=.5);debris(a,a+1.2,7,db-7);put('sand_pour-1',a+.7,db-12,ln=1,fo=.5)
+  dig(.08,1.5,-6,.2);span('gravel_pour-2',.1,1.7,-12)
+  for i in range(4): put('metal_hit-%d'%(i%2),at(1,'climbed')-.28+.18*i,-15,rate=1.5)
+  for a,db in ((cv-.35,-1),): put('collapse-0',a,db,ln=1.7,fo=.7);put('thud-0',a+.45,db-2,rate=.5);debris(a,a+1.2,7,db-7);put('sand_pour-1',a+.7,db-12,ln=1,fo=.5)
   span('excavator-0',at(2,'digs')-.3,at(2,'bowl')+.1,-9);dig(at(2,'digs')-.2,at(2,'bowl'),-12);span('rain-0',at(2,'rains')-.25,L[3][0]+.2,-8);span('water-0',at(2,'fill')-.5,L[3][0]+.1,-13)
   span('gravel_pour-3',at(3,'gravel')-.25,at(3,'gravel')+.7,-7);span('pump-0',at(3,'pump')-.1,at(3,'dry')+.5,-10);span('water-0',at(3,'pump')+.1,at(3,'dry')+.2,-14)
   for i in range(4): put('rebar-%d'%i,at(3,'steel')-.3+.22*i,-9)
