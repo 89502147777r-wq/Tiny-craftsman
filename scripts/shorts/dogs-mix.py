@@ -52,7 +52,7 @@ for j in range(9):put(g('footstep-%d'%(j%5)),E(10)-.05+.13*j,-15,rate=1.2,ln=.16
 put(g('thud-0'),at(10,'but')+.12,-9,rate=1.3);bark(at(10,'but')+.45,-20,1.2);shiv(at(10,'for'),E(11)-.1,-16)
 whis(E(11)+.12)
 for i in range(6):
-  t=at(11,'jump')-.35+.17*i;put(g('fabric-1'),t+.38,-12,rate=.8+.06*i,ln=.35,fo=.2);put(g('thud-0'),t+.40,-16,rate=1.3);
+  t=at(11,'jump')-.35+.25*i;put(g('fabric-1'),t+.53,-12,rate=.8+.06*i,ln=.35,fo=.2);put(g('thud-0'),t+.55,-16,rate=1.3);
   if i%2:bark(t,-16,[1,.85,1.15,.95,1.3,1.1][i])
 put(g('creak-0'),at(11,'bed')+.2,-17,ln=.6,fo=.3)
 def snore(t,db=-15):

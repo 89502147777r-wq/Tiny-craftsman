@@ -56,3 +56,9 @@
 
 ## Лонг
 «Строю дом для Тини и его собаки». В игре: дом — да, будки и собаки нет.
+
+## Название и описание (к загрузке)
+- Название: How Six Dogs Become a Heating System (Как шесть собак становятся отоплением)
+- Описание: Why is he the one sleeping outside? (Почему на улице спит он?) + авторы моделей.
+- 3D models, CC BY 4.0: "Shiba Inu Doggy" by aaadragon, "Kitty Bowl" by Nico (ngasbarro1), "Bed - v1" by MH..., "Green_Velvet_Three_seaterSofa" by madhansanjay33, "Mario Floor Lamp" by andriano82, "Monstera Deliciosa Potted Mid-Century plant" by ChubbyPanda, "Open back bookcase" by boglarka4 (Sketchfab, modified).
+- Теги: #dog #doghouse #diy #homebuilding #shorts
