@@ -490,6 +490,8 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .task b { display: block; font-size: 13px; font-weight: 600; line-height: 1.25; }
 .task small { color: var(--ink-dim); font-size: 11px; }
 .task i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
+/* (a narrow screen: the numbers on the left start under the card — it lay on their ends, 436) */
+@media (max-width: 600px) { #ui:has(.task:not([hidden])) #stats { margin-top: 28px; } }
 .task.ready { background: var(--accent); color: var(--accent-ink); }
 .task.ready small { color: inherit; }
 #ui.driving .task, #ui.driving .task-panel, #ui.buying > *, body:has(.lv-buy) #ui > * { display: none !important; }
