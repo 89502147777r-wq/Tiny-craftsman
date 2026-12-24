@@ -1,4 +1,5 @@
 import { yardOf } from './yardValue.js';
+import { buildingsOf } from './homeValue.js';
 import { MODEL_SCALE, M_SAND, M_G5, M_G20 } from '../config.js';
 import { contains, isClosed } from '../world/outlines.js';
 import { findHouse } from '../tools/pitchedTool.js';
@@ -34,8 +35,8 @@ function ground(app, o) {
 export function check(app, need, final = false) {
   const O = app.objects, out = {}, q = {}, clampk = (v) => Math.max(0, Math.min(1, v));
   // 1 — set out: a closed outline of the house's size
-  const outs = O.all('outline').filter((o) => ring(o) && area(o) >= need.area[0] * 0.95 && area(o) <= need.area[1] * 1.25);
-  const any = O.all('outline').length > 0;
+  const outs = O.all('outline').filter((o) => !o.pool && ring(o) && area(o) >= need.area[0] * 0.95 && area(o) <= need.area[1] * 1.25);
+  const any = O.all('outline').some((o) => !o.pool);
   out.mark = { ok: outs.length > 0, k: outs.length ? 1 : any ? 0.3 : 0 };
   // 2, 3 — the pit with its bed (a strip foundation stands on the ground itself), the concrete
   const G = outs.map((o) => ground(app, o)).filter(Boolean).sort((a, b) => b.conc - a.conc || b.dug - a.dug)[0] || null;
@@ -69,6 +70,14 @@ export function check(app, need, final = false) {
   const wins = O.all('window'), door = wins.filter((w) => String(w.key).startsWith('door') || w.key === 'portal').length + O.all('door').length, win = wins.filter((w) => !/^(door|gar)/.test(String(w.key))).length;
   out.open = { ok: win >= need.windows && door >= 1, k: clampk((Math.min(win, need.windows) + Math.min(door, 1)) / (need.windows + 1)), win, door };
 
+  // (with no project — whatever is built, 436: the buildings read off the plot; the biggest finished one stands for the stages, else the biggest begun)
+  if (need.own) { try { out.own = buildingsOf(app); } catch (e) { console.warn('own buildings', e); } }
+  const own = need.own === 'only' && out.own?.items[0];
+  if (own) {
+    out.walls = own.ok || own.floors.length ? { ok: true, k: 1 } : { ok: false, k: Math.min(0.95, out.walls.k) }; out.roof = own.ok || (own.floors.length && own.roof >= 0.9) ? { ok: true, k: 1 } : { ok: false, k: Math.min(0.95, out.roof.k) };
+    const o1 = !own.lack.includes('open') && !own.lack.includes('door') && own.floors.length > 0; out.open = { ...out.open, ok: own.ok || o1, k: own.ok || o1 ? 1 : Math.min(0.95, own.wins / Math.max(1, own.wins + own.holes + !own.door)) };
+    if (B.length > 10 || out.walls.ok) for (const k of ['mark', 'earth', 'found']) out[k] = { ok: true, k: 1 };
+  }
   q.foam = wins.some((w) => w.nofoam) ? false : out.open.ok ? true : null;
   // ---- the rules ----
   if (B.length) {
@@ -77,7 +86,7 @@ export function check(app, need, final = false) {
     const dry = low.filter((b) => dpc.some((d) => { const x = b.x - d.a[0], z = b.z - d.a[1], t = x * d.u[0] + z * d.u[1]; return t > -b.hl && t < d.l + b.hl && Math.abs(-x * d.u[1] + z * d.u[0]) < d.w; })).length / Math.max(1, low.length);
     q.dpc = dry >= 0.85 ? true : low.length > (final ? 0 : 10) && (final || high > 0.6) ? false : null;
     // the walls on the bare ground (no concrete, no beam under them)
-    const t = app.terrain, held = low.filter((b) => t.inside(b.x, b.z) && (t.conc[t.index(b.x, b.z)] > 120 * MM || belts.some((c) => c.top + c.H < b.bot + 60 * MM && beltContains(c, b.x, b.z)))).length / Math.max(1, low.length); if (final && low.length) q.base = held >= 0.7 ? true : false;
+    const t = app.terrain, held = low.filter((b) => t.inside(b.x, b.z) && (t.conc[t.index(b.x, b.z)] > 120 * MM || belts.some((c) => c.top + c.H < b.bot + 60 * MM && beltContains(c, b.x, b.z)))).length / Math.max(1, low.length); if ((final || (own && out.walls.ok)) && low.length) q.base = held >= 0.7 ? true : false;
     // the bond: no joint over a joint
     const rows = new Map(); for (const b of B) { const k = Math.round(b.bot / (20 * MM)); (rows.get(k) || rows.set(k, []).get(k)).push(b); }
     let j = 0, bad = 0; const ks = [...rows.keys()].sort((a, b) => a - b), ends = (b) => [-1, 1].map((s) => [b.x + b.ux * b.hl * s, b.z + b.uz * b.hl * s]);
@@ -104,7 +113,7 @@ export function check(app, need, final = false) {
   // the facade — not one of the stages: a house is sold without it too, for less (levels.js); q.fmesh: the mesh under its plaster
   if (B.length && app.wallView) { let f = null; try { f = facadeState(app); } catch (e) { console.warn('facade check', e); } out.facade = f || { ok: false, k: 0, area: 0 }; if (f?.q != null) q.fmesh = f.q; } else out.facade = { ok: false, k: 0, area: 0 };
   // (what is begun and not done — and may still be done: a stage another one has closed is not of it; what it lacks is a mistake)
-  out.poured = !!G?.poured || B.length > 0; const shut = { mark: out.poured, earth: out.poured, found: B.length > 10 }; out.todo = ['mark', 'earth', 'found', 'walls', 'roof', 'open'].filter((k) => !out[k].ok && !shut[k]);
+  out.poured = !!G?.poured || B.length > 0 || !!out.own?.items.length; const shut = { mark: out.poured, earth: out.poured, found: B.length > 10 }; out.todo = ['mark', 'earth', 'found', 'walls', 'roof', 'open'].filter((k) => !out[k].ok && !shut[k]);
   try { out.yard = yardOf(app); } catch (e) { console.warn('yard value', e); }
   out.q = q; return out;
 }

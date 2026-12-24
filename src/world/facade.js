@@ -1189,7 +1189,11 @@ function xpsRow(F, row) {
   const over = up ? (up[3] === 'x' ? xpsRow(F, up) : epsRow(F, up)).slice(1).map((p) => (F.ru > 0 ? p[0] : -p[0])) : [];
   // (and off the joints of the XPS on a slab's edge right under it, in nearly its plane: no cross joint)
   if (F.under && !up?.[3] && rows[0] && t0 <= rows[0][0] + MM(1)) { const G = F.under, rg = epsRows(G), top = rg.at(-1); if (top) for (const p of epsRow(G, top).slice(1)) over.push(F.ru > 0 ? p[0] : -p[0]); }
-  const [lo, hi] = fw(k);
+  // (round a corner to a wall with no XPS there — a room's, a recess's: its row takes the turn of the bond's band, not the XPS's own (−1) — both were
+  // flush, a hole 100 × 100 up the corner, 436)
+  const eps = (e) => { const cn = e ? F.cn1 : F.cn0; return !!cn && !cn.G.isRev && !cn.G.revCut && !epsRows(cn.G).some((r) => r[3] === 'x' && r[1] > t0 + MM(1) && r[0] < t1 - MM(1)) && epsRows(cn.G).some((r) => r[1] > t0 + MM(1) && r[0] < t1 - MM(1)); };
+  const own = bandEnds(F, k), alt = bandEnds(F, rowBand(F, row)), E = [0, 1].map((e) => (eps(e) ? alt : own)[e]);
+  const [lo, hi] = F.ru > 0 ? E : [-E[1], -E[0]];
   let best = null, bs = -Infinity;
   for (let f = MM(300); f <= B + 1e-9; f += MM(50)) {
     const ps = pieces(lo, hi, f, B, over), j = ps.slice(1).map((p) => p[0]);

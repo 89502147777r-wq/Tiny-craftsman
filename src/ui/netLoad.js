@@ -97,7 +97,10 @@ body.rec #netload,body.film #netload{display:none}`;
   if (window.__tc?.filmMode) { el.classList.add('off'); return; }
   // (the label under the top buttons, at the right — not over the logo, the buttons, the notch)
   const bar = document.querySelector('.top-actions'), r = bar && bar.offsetParent && bar.getBoundingClientRect();
-  el.lastChild.style.top = r && r.bottom > 0 ? `${Math.round(r.bottom + 6)}px` : '';
+  // (and under the task's card, which stands there in the career; a panel or a sheet open — the bar alone: the label lay on their buttons, 436)
+  const task = document.getElementById('task'), q = task?.offsetParent && task.getBoundingClientRect(), low = Math.max(r?.bottom || 0, q?.bottom || 0);
+  el.lastChild.style.top = low > 0 ? `${Math.round(low + 6)}px` : '';
+  el.lastChild.hidden = !!document.querySelector('.lv-screen, #task-panel:not([hidden])');
   const left = pending.size;
   const pct = Math.round(100 * (left ? done / Math.max(1, total) : 1));
   el.firstChild.style.width = `${pct}%`;

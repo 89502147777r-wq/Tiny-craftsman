@@ -187,9 +187,19 @@ export function findBelt(app, p, screen, finger) {
   // wall is thick (across the house the runs are only the walls' thickness: not bridged)
   // and a gap between a pillar and a wall, or between two pillars (a terrace under the roof): the beam
   // over it is a ригель — up to 6 m, as on site; wider, a pillar more is needed in between
+  // — but not from house to house: two pieces that each close round a room of their own (a house and its garage, houses in a row) get a beam each
+  // (436: one beam was cast over the yard between them, one roof over both). First what is one piece is bridged, then piece to piece
+  const pieces = () => {
+    const id = new Int32Array(ni * nj), shut = [false]; let n = 0;
+    for (let k0 = 0; k0 < ni * nj; k0++) { if (!m[k0] || id[k0]) continue; id[k0] = ++n; shut.push(false); const st = [k0]; while (st.length) { const k = st.pop(), i = k % ni; for (const q of [i > 0 ? k - 1 : -1, i < ni - 1 ? k + 1 : -1, k - ni, k + ni]) if (q >= 0 && q < ni * nj && m[q] && !id[q]) { id[q] = n; st.push(q); } } }
+    // (a room: ≥ 1,5 m² the outside does not reach; whose — what is round it, when it is one piece)
+    const seen = new Uint8Array(ni * nj), least = MM(1000) * MM(1500) / (c * c);
+    for (let k0 = 0; k0 < ni * nj; k0++) { if (m[k0] || seen[k0]) continue; let edge = false, a = 0; const round = new Set(), st = [k0]; seen[k0] = 1; while (st.length) { const k = st.pop(), i = k % ni; a++; if (!i || i === ni - 1 || k < ni || k >= ni * (nj - 1)) edge = true; for (const q of [i > 0 ? k - 1 : -1, i < ni - 1 ? k + 1 : -1, k - ni, k + ni]) if (q >= 0 && q < ni * nj) { if (m[q]) round.add(id[q]); else if (!seen[q]) { seen[q] = 1; st.push(q); } } } if (!edge && a >= least) for (const p of round) shut[p] = true; }
+    return { id, shut };
+  };
   const bridged = new Uint8Array(ni * nj); let long = 0;
   {
-    const longRun = Math.ceil(MM(300) / c), maxGap = Math.round(MM(BELT.span) / c), add = [];
+    const longRun = Math.ceil(MM(300) / c), maxGap = Math.round(MM(BELT.span) / c); let add = [], P = pieces(), own = true;
     const scan = (n, m, at) => {
       // (a run is an end of a span only when it is a wall along the line — longer along it than
       // across — or a pillar, about square: not a wall the line crosses)
@@ -200,15 +210,18 @@ export function findBelt(app, p, screen, finger) {
         for (let k = 1; k < runs.length; k++) {
           const [p0, p1] = runs[k - 1], [q0, q1] = runs[k];
           if (!end(a, p0, p1) || !end(a, q0, q1)) continue;
+          const u = P.id[at(a, p0)], v = P.id[at(a, q0)]; if (own ? u !== v : P.shut[u] && P.shut[v] && u !== v) continue;
           if (q0 - p1 <= maxGap) for (let b = p1; b < q0; b++) add.push(at(a, b));
           else if (q0 - p1 <= Math.round(MM(16000) / c)) long = Math.max(long, (q0 - p1) * BELT.cell);
         }
       }
     };
     const m_ = (k) => m[k];
-    scan(ni, nj, (j, i) => j * ni + i);
-    scan(nj, ni, (i, j) => j * ni + i);
-    for (const k of add) { m[k] = 1; bridged[k] = 1; }
+    for (const pass of [true, false]) {
+      own = pass; if (!pass) { P = pieces(); long = 0; } add = [];
+      scan(ni, nj, (j, i) => j * ni + i); scan(nj, ni, (i, j) => j * ni + i);
+      for (const k of add) { m[k] = 1; bridged[k] = 1; }
+    }
     // a beam is as wide as what it bears on (the narrower of its two ends, ≤ 600 mm): not two
     // strips over a pier of two rows of bricks with a hollow between, not a strip over a part of it
     const seen = new Uint8Array(ni * nj), wide = Math.round(MM(600) / c), fill = [];
