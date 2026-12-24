@@ -52,7 +52,7 @@ export async function buildScene(renderer) {
   // ---- the house, open in front
   const house = new THREE.Group(); add(house); W.house = house; const nc = (m) => { m.castShadow = false; return m; };
   house.add(mesh(boxG(-HX, HX, -0.35, 0, ZO, ZC, 1), conc), nc(mesh(boxG(-HW, HW, 0, 0.012, 0, ZC - 0.02, 1), floorM)));
-  { const g = new THREE.PlaneGeometry(2 * HW, CH); { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * 2 * HW, a.getY(i) * CH); } g.translate(0, CH / 2, 0); house.add(nc(mesh(g, wallM))); const gb = new THREE.PlaneGeometry(2 * HW, CH); gb.rotateY(PI); gb.translate(0, CH / 2, -0.013); house.add(nc(mesh(gb, inject(std({ color: 0xa79b86, roughness: 1 }), 'back', CUT)))); }
+  { const g = new THREE.PlaneGeometry(2 * HW, CH); { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * 2 * HW, a.getY(i) * CH); } g.translate(0, CH / 2, 0); house.add(nc(mesh(g, wallM))); const gb = new THREE.PlaneGeometry(2 * HW, CH); gb.rotateY(PI); gb.translate(0, CH / 2, -0.013); W.back = nc(mesh(gb, inject(std({ color: 0xa79b86, roughness: 1 }), 'back', CUT))); house.add(W.back); }
   W.right = new THREE.Group(); house.add(W.right); W.right.add(nc(mesh(boxG(HW, HX - 0.02, 0, CH, 0, ZC), wallM))); house.add(nc(mesh(boxG(-HX + 0.02, -HW, 0, CH, 0, ZC), wallM)));
   house.add(nc(mesh(boxG(-HW, HW, CH, CH + 0.02, 0, ZC), ceilM)), mesh(boxG(-HW, HW, CH + 0.02, CH + 0.13, 0, ZC - 0.03), pinkM));
   { const g = [boxG(-HW, HW, 0.012, 0.11, 0, 0.014)], h = [boxG(-HW, -HW + 0.014, 0.012, 0.11, 0, ZC)]; house.add(mesh(mergeGeometries(g), whiteC), mesh(mergeGeometries(h), white)); }

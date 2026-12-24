@@ -141,11 +141,11 @@ function chips(t) { const M = W.fly; let n = 0; const em = (a, b, p, d, k, sp, l
 
 // ==== every frame
 let trayed = false;
-const CLIP = new THREE.Plane(V(0, 1, 0), 1e3); renderer.localClippingEnabled = true; TR.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.clippingPlanes = [CLIP]; });   // in the tub: nothing of him shows under it
+const CLIP = new THREE.Plane(V(0, 1, 0), 1e3); renderer.localClippingEnabled = true; TR.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) { m.clippingPlanes = [CLIP]; m.clipShadows = true; } });   // in the tub: nothing of him shows under it
 function world(t, dt, last) {
   const out = isOut(t), sec = isSec(t), bath = isBath(t); G.time.value = t; W.sky.uniforms.tm.value = t;
   G.cut.value = sec ? SX : 9; G.hurt.value = t < C4 ? 0 : t < C5 ? 0.12 + 0.88 * lin(T.wall + 0.05, T.hole - 0.05, t) : t < T.hangs ? 1 : t < C10t ? 1 : 1; G.hole.value = t < C4h ? 0 : ss(C4h + 0.1, T.hole - 0.05, t); if (t < C4h) G.hurt.value *= 0.9; W.capA.visible = sec && G.hole.value < 0.5; W.capB.visible = sec && G.hole.value >= 0.5; W.right.visible = !sec;
-  W.pipe.visible = !sec || t < 0; W.studs.visible = sec || out;   // their edges bleed through the wallpaper by a pixel W.house.visible = !bath; W.bath.visible = bath; CLIP.constant = bath ? -0.50 : 1e3; W.yard.visible = !bath;
+  W.pipe.visible = !sec || t < 0; W.studs.visible = sec || out; W.back.material.color.setHex(out ? 0x17120e : 0xa79b86); W.back.material.envMapIntensity = out ? 0.2 : 1; W.house.visible = !bath; W.bath.visible = bath; CLIP.constant = bath ? -0.50 : 1e3; W.yard.visible = !bath;
   // ---- light: the sun from the front, over the yard, along the cut
   const sun = W.sun, dawn = t < C2 ? 1 : 0, noon = t > C12r && t < C13; if (bath) { sun.position.set(BR.x - 2.5, 5, 8); sun.target.position.set(BR.x, 0.8, 0.5); } else if (out) { sun.position.set(-5, 8, -9); sun.target.position.set(-0.8, 0.9, -1.2); } else if (sec) { const sw = t > C8n ? lin(C8n, T.later + 0.1, t) : 1, w = t > C8n && sw < 1 ? Math.sin(sw * 3 * 2 * PI) : 0; sun.position.set(6, 6 + 1.5 * w, 5 + 6 * w); sun.target.position.set(0, 1, 0); } else if (noon) { sun.position.set(2.5, 9, 9); sun.target.position.set(0, 1.5, 0); } else { if (dawn) sun.position.set(-7, 4.0, 8); else sun.position.set(-4, 6.0, 9); sun.target.position.set(0.2, 2.2, 0); }
   sun.color.setHex(dawn ? 0xffbe84 : 0xffe6c0); sun.intensity = out ? 2.5 : bath ? 1.9 : 2.2; scene.environmentIntensity = out ? 0.65 : 0.55; W.hemi.intensity = out ? 0.75 : 0.85; sun.target.updateMatrixWorld();
