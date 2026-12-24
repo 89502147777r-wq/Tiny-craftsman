@@ -153,7 +153,8 @@ Tiny Craftsman — браузерная 3D-игра-стройка на Three.js
 - Пятый и шестой с озвучкой — два бункера (2026-12-24, ветка та же): сатирический `src/shorts/bunker/` (`FILM=bunker`, `docs/ideas/bunker.md`) и правдоподобный `src/shorts/shelter/` (`FILM=shelter`, `docs/ideas/bunker-real.md`); площадка с разрезом земли общая — `bunker/scene.js`, звук — `scripts/shorts/bunkers-mix.py`; цвет — `scripts/shorts/README.md`; до чистовой отрисовки любого ролика — `scripts/shorts/angles.py` (вид не дольше 5 с) и кадр 0 без ещё не сделанного. «Easy!» 2–3 раза в ролике — фишка канала (хозяин).
 - Седьмой с озвучкой — «Пчёлы в стене» (2026-12-24, 69 с, ветка та же): `src/shorts/bees/`, `FILM=bees`, `docs/ideas/bees-in-wall.md`.
 - Восьмой — «Дятел» (2026-12-24, 73 с, ветка та же): `src/shorts/wood/`, `FILM=wood`, `docs/ideas/woodpecker.md`; дальше — темы ближе к стройке и игре (хозяин 2026-12-24), енот отложен.
-- Девятый — «Собачий дворец» (2026-12-24, 72 с, ветка та же): `src/shorts/dogs/`, `FILM=dogs`, `docs/ideas/dog-mansion.md`; дальше — «Один гвоздь» (`docs/ideas/one-nail.md`), потом лошадь.
+- Девятый — «Собачий дворец» (2026-12-24, 72 с, ветка та же): `src/shorts/dogs/`, `FILM=dogs`, `docs/ideas/dog-mansion.md`; «Один гвоздь» отложен хозяином.
+- Десятый — «Лошадь вместо газонокосилки» (2026-12-24, 72 с, ветка та же): `src/shorts/horse/`, `FILM=horse`, `docs/ideas/horse-mower.md`.
 - Конвейер роликов — `docs/pipeline.md` (вирусные шаблоны × боль; конкуренты — 3D-объяснялки про ошибки и трещины, НЕ настоящая мини-стройка),
   разбор — `docs/video-breakdown.md` + `scripts/video-breakdown.py`; поиск свежих шортсов — `scripts/yt-api-scan.py` (YouTube Data API, ключ в
   переменной среды `YOUTUBE_API_KEY`), запасной — `scripts/niche-scan.py` (yt-dlp, без дат). vidIQ — не тратить (кредиты кончаются за минуту).

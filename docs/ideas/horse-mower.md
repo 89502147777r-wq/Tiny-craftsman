@@ -34,3 +34,16 @@
 ## Модели (с согласия хозяина; на вид только по превью)
 Лошадь: «Horse», MAXDESIGN-3D, CC BY, 6d0f9c1ce82f41048a282b6c47a50684 (14,6 тыс., 1 анимация). Коза: «Goat», GerardoA400, CC BY, 5d7431517b634f4e9e8c0f3729cd9c59 (41,8 тыс., 1 анимация).
 НЕ брать козу из Goat Simulator: вынута из чужой игры.
+
+## Готов (2026-12-24, 72 с)
+Код `src/shorts/horse/` (`FILM=horse`), звук `scripts/shorts/horse-mix.py`, проверка `check.mjs scripts/shorts/horse-clash.js` (четырьмя частями сразу). Тюки, розы, сетка, конюшня — из наших деталей, не готовые модели.
+Реалист, один круг, 23 пункта: 22 исправлены (часть упрощённо: следы копыт крупнее настоящих — сетка земли 9 см, мокрая земля под тканью — тёмный фронт). Не сделано: заход ткани на стенку ямы и её шов внахлёст.
+Блеяние и галоп — с OpenGameArt (Freesound из контейнера отвечает 403). Ржания с лицензией CC0/CC BY не нашёл: лошадь в ролике молчит, слышны жевание и копыта.
+
+## Название и описание (к загрузке)
+- Название: He Bought a Horse So He'd Never Mow Again (Он купил лошадь, чтобы больше никогда не косить). Запасные: His New Lawn Mower Ate the Whole Yard and the Barn (Его новая косилка съела весь двор и конюшню); How a Horse Becomes a Lawn Mower (Как лошадь становится газонокосилкой).
+- Описание: He hated mowing, so he bought a mower that runs on grass. Two weeks later the lawn is gone, the yard is deep mud, and his horse is eating the barn. So he brings her a goat, and the goat finds the neighbor's roses. How does one horse end up mowing two yards?
+- Хэштеги: #horse #lawncare #diy #backyard #shorts
+- Теги: horse, horse instead of lawn mower, horse eating grass, how much land does a horse need, horse mud, mud management horses, geotextile fabric gravel, horse barn build, horse chewing wood, hay net, goat and horse, goat eating roses, lawn mowing, 3d animation, how it works
+- 3D models, CC BY 4.0: "Tiny (hero)" generated with image-to-3d.ai, "Horse" by MAXDESIGN-3D, "Goat" by GerardoA400, "Lawn Mower" by sixpence, "LCT 3000 '95" by Daniel Zhabotinsky, "Garden Shovel" by ivankov.danila, "Wheelbarrow" by Alex (Sketchfab, modified).
+- Sounds: CC BY 4.0: Goat bleat — leone (OpenGameArt); Shoveling — andersmmg; Shovel_hitting_dirt_1 — Glen_Dorner; rocks1 — mystiscool; Boards Fall 4 — AleXZavesa; HammerNailWood — mikaelfernstrom; Hammering Wood — JZProductions (Freesound). CC BY 3.0: Horse Gallop — Alan McKinney, AntumDeluge (OpenGameArt); Crickets — Clearwavsound (Freesound).
