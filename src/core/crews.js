@@ -6,7 +6,7 @@ import { membRoll } from '../tools/membRoll.js';
 import { crewDig } from './crewDig.js';
 import { facadeWork } from './crewFacade.js';
 import { digPit, bedPit } from '../tools/pitJob.js';
-import { findBelt, beltCage, boardsOf, BeltChannel, toFrame, toWorld } from '../tools/belt.js';
+import { findBelt, beltStuds, beltCage, boardsOf, BeltChannel, toFrame, toWorld } from '../tools/belt.js';
 import { findHouse, buildingAt } from '../tools/pitchedTool.js';
 import { windowFits } from '../world/windows.js';
 import { wingShape, planes, frameOf, membRows } from '../world/pitched.js';
@@ -228,7 +228,7 @@ export class Crews {
       if (G.sand < 0.95 && G.bed < 0.95) return [L('Песчаная подушка 15 см', 'A sand bed, 15 cm'), () => bedPit(app, o, 150, 'sand', null, { ram: !r.bad.includes('compact') })];
       if (G.bed < 0.95) return [L('Щебень 10 см', 'Gravel, 10 cm'), () => bedPit(app, o, 250, 'g20', null, { from: 150, ram: !r.bad.includes('compact') })];
       if (!F.length) return [L('Ставят опалубку', 'Setting the boards'), () => { const k = app.settings.slab; app.settings.slab = 250; app.formTool.formAround(o); app.settings.slab = k; }];
-      if (!cage && !r.bad.includes('rebar')) return [L('Вяжут каркас', 'Tying the rebar'), () => app.rebarTool.cageIn(o), 0.6];
+      if (!cage && !r.bad.includes('rebar')) return [L('Вяжут каркас', 'Tying the rebar'), () => { const k = app.settings.slab; app.settings.slab = 250; try { app.rebarTool.cageIn(o); } finally { app.settings.slab = k; } }, 0.6];
       return this.rain('pour') || [L('Льют бетон', 'Pouring the concrete'), () => this.pour(o)];
     }
     if (F.length) return [L('Снимают опалубку', 'Taking the boards off'), () => { if (app.formTool.softFor(F) > 0) this.days(); app.formTool.strip(new V((o.x0 + o.x1) / 2, 0, (o.z0 + o.z1) / 2), {}); }];
@@ -279,20 +279,22 @@ export class Crews {
     for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) { const x = t.toWorldX(ix), z = t.toWorldZ(iz); if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1 && !(lvl != null && t.conc[iz * t.nx + ix] > 1e-6)) cells.push([iz * t.nx + ix, long ? x : z, long ? z : x]); }
     const base = cells.map(([i]) => t.nat[i] + t.loose[i]).sort((a, b) => a - b)[cells.length >> 1], top = lvl ?? base + T, off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('pump', 0); app.sfx?.engine?.('vibro', 0); };
     app.journal.begin('crew-pour', { id: o.id }, app.clock); let ph = 0, last = 0; const wide = C1 - C0, at = (a, b, y) => new V(long ? a : b, y, long ? b : a), bump = (a, b) => (Math.sin(a * 63 + b * 29) + Math.sin(b * 87 - a * 41)) * 6 * MM;
+    // (the ground told of the cells that changed alone: the front, the strip under the rule — not of the whole slab at every frame, 444)
+    let bx = null; const mark = (i) => { const ix = i % t.nx, iz = (i / t.nx) | 0; if (!bx) bx = [ix, iz, ix, iz]; else { if (ix < bx[0]) bx[0] = ix; if (iz < bx[1]) bx[1] = iz; if (ix > bx[2]) bx[2] = ix; if (iz > bx[3]) bx[3] = iz; } }, tell = () => { if (bx) t._touch(...bx); bx = null; };
     const lay = (i, a, b, k, flat) => { const want = Math.max(0, (top - t.nat[i] - t.loose[i]) * (k >= 1 ? 1 : k * (2 - k)) + (k > 0.2 ? bump(a, b) * (1 - flat) : 0)); if (t.conc[i] <= 1e-6) { t.cBase[i] = 0; t.cY[i] = 0; t.cTime[i] = app.clock; } t.conc[i] = want; };
     const T1 = Math.max(9, (A1 - A0) * wide / M / M * 0.27), rows = Math.max(2, Math.ceil(wide / (1.9 * M)));
     new FitJob(app, {
       steps: [[0.1, () => { app.sfx?.engine?.('pump', 0.5); }], [T1, (u) => {
         // (the hose across and back at ≤ 3,5 m/s, the front's edge in tongues)
         const f = A0 + len * u; ph += Math.max(0, u - last) * T1 * Math.min(2.2, 3.3 * M / (wide * 0.42)); last = u; const c = (C0 + C1) / 2 + Math.sin(ph) * wide * 0.42;
-        for (const [i, a, b] of cells) { const wob = (Math.sin(b * 23) * 0.6 + Math.sin(b * 51 + 2) * 0.4) * 0.14 * M, k = Math.max(0, Math.min(1, (f + (u < 1 ? wob : 0) - a) / slope)); if (k <= 0 || (k >= 1 && t.cY[i] === Math.fround(0.001))) continue; lay(i, a, b, k, 0); if (k >= 1) t.cY[i] = 0.001; t.cSm[i] = 0.3; }
-        t._touch(ix0, iz0, ix1, iz1);
+        for (const [i, a, b] of cells) { const wob = (Math.sin(b * 23) * 0.6 + Math.sin(b * 51 + 2) * 0.4) * 0.14 * M, k = Math.max(0, Math.min(1, (f + (u < 1 ? wob : 0) - a) / slope)); if (k <= 0 || (k >= 1 && t.cY[i] === Math.fround(0.001))) continue; lay(i, a, b, k, 0); mark(i); if (k >= 1) t.cY[i] = 0.001; t.cSm[i] = 0.3; }
+        tell();
         const a = Math.max(A0 + 0.2 * M, Math.min(A1 - 0.2 * M, f - slope * 0.35)), q = at(a, c, 0); q.y = t.heightAt(q.x, q.z);
         if (u < 1) { G.set('hose', q, 0); if (G.pump?.ready) G.pump.setStream(true, (x, z) => (t.inside(x, z) ? t.heightAt(x, z) : q.y), app.clock, 1 / 40); }
       }], [0.2, () => off()],
       // (the poker, put in every half a metre; then the rule from end to end: flat to 3 mm)
       ...(skin ? [] : [[3.4, (u) => { const f = u * 9.999, r2 = Math.floor(f), d = (r2 % 2 ? 1 - (f - r2) : f - r2), a = A0 + (A1 - A0) * (r2 + 0.5) / 10, dip = Math.abs(Math.sin(f * wide / (0.5 * M) * Math.PI)); G.set('vibro', at(a, C0 + wide * (0.06 + 0.88 * d), top - 60 * MM * dip), 0); app.sfx?.engine?.('vibro', 0.35); }]]),
-      [skin ? rows * 2 * (A1 - A0) / M / 1.5 : Math.max(2.6, rows * 1.1), (u) => { const f = u * rows * 0.9999, w = Math.floor(f), g = skin ? 1 - Math.abs(1 - 2 * (f - w)) : f - w, back = skin && f - w > 0.5, a = A0 + (A1 - A0) * g; app.sfx?.engine?.('vibro', skin && u < 1 ? 0.4 : 0); G.set('screed', at(a, C0 + wide * (w + 0.5) / rows, top), long ? Math.PI / 2 : 0); for (const [i, p, b] of cells) { const l = Math.floor((b - C0) / wide * rows); if (l < w || (l === w && (back || p <= a)) || u >= 1) { if (t.cSm[i] < 0.7) { lay(i, p, b, 1, 1); t.cSm[i] = 0.75; } } } t._touch(ix0, iz0, ix1, iz1); app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
+      [skin ? rows * 2 * (A1 - A0) / M / 1.5 : Math.max(2.6, rows * 1.1), (u) => { const f = u * rows * 0.9999, w = Math.floor(f), g = skin ? 1 - Math.abs(1 - 2 * (f - w)) : f - w, back = skin && f - w > 0.5, a = A0 + (A1 - A0) * g; app.sfx?.engine?.('vibro', skin && u < 1 ? 0.4 : 0); G.set('screed', at(a, C0 + wide * (w + 0.5) / rows, top), long ? Math.PI / 2 : 0); for (const [i, p, b] of cells) { const l = Math.floor((b - C0) / wide * rows); if (l < w || (l === w && (back || p <= a)) || u >= 1) { if (t.cSm[i] < 0.7) { lay(i, p, b, 1, 1); mark(i); t.cSm[i] = 0.75; } } } if (u >= 1) t._touch(ix0, iz0, ix1, iz1); else tell(); app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
       onAbort: () => { off(); app.journal.cancel(); }, commit: () => { off(); for (const [i, a, b] of cells) { lay(i, a, b, 1, 1); t.cSm[i] = 1; t.cY[i] = 0; } t.cActive = null; done?.(); app.journal.commit(app.clock); },
     });
   }
@@ -332,7 +334,7 @@ export class Crews {
     const wt = PP ? PP.wt : p.wt ?? Math.max(...O.all('unit').map((u) => (u.p ? u.p[1] + u.s[1] / 2 : 0))), b = this.belt(p, PP || (p.hand ? p : null)), cz = p.cz * M + (p.b / 2 - 0.15) * M;
     if (!b) { const f = findBelt(app, p.at ? new V(p.at[0], wt, p.at[1]) : new V((p.cx + (p.notch?.sz > 0 ? -p.notch.sx : -1) * p.a / 4) * M, wt, cz), null, null), rec = f?.rec || f?.belt || f; if (!rec?.mask) return null; return [L('Опалубка армопояса', 'Boards for the ring beam'), () => this.beltForm(rec)]; }
     if (b.stripped) return null; const caged = O.all('cage').some((c) => c.beltId === b.id);
-    if (!(b.fill >= 0.95)) { if (!caged && !r.bad.includes('belt')) return [L('Каркас армопояса', 'The ring beam\'s cage'), () => this.cageIn(b, beltCage(b), 3)]; return this.rain('pour') || [L('Льют армопояс', 'Casting the ring beam'), () => this.beltPour(b)]; }
+    if (!(b.fill >= 0.95)) { if (!caged && !r.bad.includes('belt')) return [L('Каркас армопояса', 'The ring beam\'s cage'), () => this.cageIn(b, beltCage(b), 3)]; if (!b.studs?.length && p.roof?.style !== 'flat') return [L('Шпильки под мауэрлат', 'Studs for the wall plate'), () => this.studsIn(b)]; return this.rain('pour') || [L('Льют армопояс', 'Casting the ring beam'), () => this.beltPour(b)]; }
     return [L('Снимают доски пояса', 'Taking the ring beam\'s boards off'), () => { this.days(); this.taps(b, 'hammer', 1.2, () => app.journal.act('belt-strip', {}, app.clock, () => O.update(b.id, { stripped: true, set: true })), 'plank'); }];
   }
   // a floor over the storey k: the deck on its props, the stair's well boxed, two mats of bars, the concrete, a week, the props out, the
@@ -454,6 +456,15 @@ export class Crews {
     for (const [s0, t0, s1, t1, ns, nt] of boardsOf(rec)) { const [x0, z0] = toWorld(rec, s0, t0), [x1, z1] = toWorld(rec, s1, t1), [nx, nz] = [rec.u[0] * ns - rec.u[1] * nt, rec.u[1] * ns + rec.u[0] * nt], len = Math.hypot(x1 - x0, z1 - z0); const b = new THREE.Mesh(new THREE.BoxGeometry(len, rec.H + 60 * MM, 25 * MM), wood); b.position.set((x0 + x1) / 2 + nx * 13 * MM, rec.top + rec.H / 2 - 30 * MM, (z0 + z1) / 2 + nz * 13 * MM); b.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); b.visible = false; b.castShadow = true; parts.push(b); const y = b.position.y; steps.push([0.35, (u) => { b.visible = true; b.position.y = y + (1 - ease(u)) * 350 * MM; app.handTools.set('hammer', new V(x0 + (x1 - x0) * u, y, z0 + (z1 - z0) * u), new V(nx, 0, nz), null, Math.abs(Math.sin(u * 12)) * 0.6); if (u >= 1) app.sfx?.play?.('hammer_nail', { at: b.position }); }]); }
     new FitJob(app, { steps, parts, commit: () => app.journal.act('belt-form', {}, app.clock, () => app.objects.add({ ...rec, id: undefined })) });
   }
+  // the anchor studs for the wall plate, tied to the cage before the pour (М12 by belt.js: 300 from the corners, ≤ 1 m apart) — one after another
+  studsIn(b) {
+    const app = this.app, S0 = beltStuds(b), parts = [], steps = [], geo = new THREE.CylinderGeometry(6 * MM, 6 * MM, b.H + 160 * MM, 8), hook = new THREE.CylinderGeometry(6 * MM, 6 * MM, 60 * MM, 8), mat = app.wallView.studs.material, y0 = b.top + 40 * MM, yaw = Math.atan2(-b.u[1], b.u[0]);
+    for (const [s, t] of S0) {
+      const [x, z] = toWorld(b, s, t), g = new THREE.Group(), m = new THREE.Mesh(geo, mat), h = new THREE.Mesh(hook, mat); m.position.y = (b.H + 160 * MM) / 2; h.rotation.z = Math.PI / 2; h.position.x = 30 * MM; m.castShadow = true; g.add(m, h); g.rotation.y = yaw; g.position.set(x, y0, z); g.visible = false; parts.push(g); let said = false;
+      steps.push([0.3, (u) => { g.visible = true; g.position.y = y0 + (1 - ease(Math.min(1, u / 0.45))) * 260 * MM; if (u > 0.45) { if (!said) { said = true; app.sfx?.play?.('wire', { at: g.position, vol: 0.6 }); } app.handTools.set('hook', new V(x, b.top + b.H - 45 * MM, z), UP, null, Math.abs(Math.sin((u - 0.45) * 11)) * 0.6); } }]);
+    }
+    new FitJob(app, { steps, parts, commit: () => app.journal.act('belt-studs', {}, app.clock, () => app.objects.update(b.id, { studs: S0 })) });
+  }
   beltPour(b) {
     const app = this.app, ch = new BeltChannel(app, b), G = app.concreteGear, n = ch.h.length, cap = b.H / MM, mid = [b.ni / 2, b.nj / 2], ang = ch.P.cells.map(([i, j]) => round1(i - mid[0], j - mid[1], mid[0], mid[1])), ord = ang.map((a, i) => [a, i]).sort((x, y) => x[0] - y[0]);
     const off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('pump', 0); };
@@ -491,7 +502,9 @@ export class Crews {
       return this.rain('roof') || [L('Мауэрлат на пояс', 'The wall plate'), () => {
         // (four beams, one after another, let down and screwed to the belt's studs)
         const w = H.wings[0], hA = w.A - H.T / 2, hB = w.B - H.T / 2, P2 = (a, b, y) => new V(w.cx + w.ux * a - w.uz * b, H.y0 + y * MM, w.cz + w.uz * a + w.ux * b), E = [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]].map((q) => [P2(q[0] * hA, q[1] * hB, 75), P2(q[2] * hA, q[3] * hB, 75)]), parts = [], steps = [];
-        for (const [A, B] of E) { const len = A.distanceTo(B), b = new THREE.Mesh(new THREE.BoxGeometry(len, 150 * MM, 150 * MM), app.formView.boards.material); b.position.copy(A).lerp(B, 0.5); b.rotation.y = Math.atan2(-(B.z - A.z), B.x - A.x); b.castShadow = true; b.visible = false; parts.push(b); const y = b.position.y; steps.push([0.6, (u) => { b.visible = true; b.position.y = y + 400 * MM * (1 - ease(u)); if (u >= 1) app.sfx?.play?.('plank', { at: b.position }); }]); const k = Math.max(3, Math.round(len / (0.95 * M))); steps.push([k * 0.16, (u) => { const f = Math.min(k - 1, Math.floor(u * k)), at = A.clone().lerp(B, (f + 0.5) / k).setY(y + 75 * MM); app.handTools.set('driver', at, UP, null, u * 200); app.sfx?.engine?.('fit-driver', u < 0.95 ? 0.12 : 0, 6); }]); }
+        for (const [A, B] of E) { const len = A.distanceTo(B), b = new THREE.Mesh(new THREE.BoxGeometry(len, 150 * MM, 150 * MM), app.formView.boards.material); b.position.copy(A).lerp(B, 0.5); b.rotation.y = Math.atan2(-(B.z - A.z), B.x - A.x); b.castShadow = true; b.visible = false; parts.push(b); const y = b.position.y; steps.push([0.6, (u) => { b.visible = true; b.position.y = y + 400 * MM * (1 - ease(u)); if (u >= 1) app.sfx?.play?.('plank', { at: b.position }); }]); const near = O.all('belt').filter((q) => q.studs?.length && Math.abs(q.top + q.H - H.y0) < 40 * MM).flatMap((q) => q.studs.map(([s, t]) => toWorld(q, s, t))).map(([x, z]) => { const q = new V(x, A.y, z), g = B.clone().sub(A), f = q.clone().sub(A).dot(g) / g.lengthSq(); return [f, A.clone().addScaledVector(g, f).distanceTo(q)]; }).filter(([f, d]) => f > -0.05 && f < 1.05 && d < 120 * MM).map(([f]) => f).sort((p, q) => p - q);
+          const k = near.length || Math.max(3, Math.round(len / (0.95 * M))), pl = near.length ? near : Array.from({ length: k }, (_, i) => (i + 0.5) / k);   // (a nut on each stud; an old belt without them — anchors)
+          steps.push([k * 0.16, (u) => { const f = Math.min(k - 1, Math.floor(u * k)), at = A.clone().lerp(B, pl[f]).setY(y + (near.length ? 95 : 75) * MM); app.handTools.set('driver', at, UP, null, u * 200); app.sfx?.engine?.('fit-driver', u < 0.95 ? 0.12 : 0, 6); }]); }
         new FitJob(app, { steps, parts, commit: () => app.journal.act('proof-plate', {}, app.clock, () => O.add(rec)) }); }];
     }
     const say = { hips: L('Диагональные стропила', 'Hip rafters'), joists: L('Лаги перекрытия', 'Ceiling joists'), ridge: L('Коньковый прогон', 'The ridge purlin'), frame: L('Стропила', 'Rafters'), memb: L('Мембрана', 'The membrane'), battens: L('Обрешётка', 'Battens'), cover: L('Листы кровли', 'The roof sheets'), trim: L('Конёк и планки', 'The ridge and the trims') };
