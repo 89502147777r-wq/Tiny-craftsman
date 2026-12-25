@@ -31,7 +31,7 @@ const bagIn = V();
 function people(t, dt) {
   seq(tiny, t, TL); seq(nb, t, NL); P.forEach((p, i) => seq(p, t, PL[i]));
   if (inS(t, C4a, C4b)) { tiny.root.position.copy(stair(lin(C4a - 0.5, C4b, t))); }
-  if (inS(t, S[7] - 0.6, S[8])) nb.root.rotateX(0.20 * ss(T.yells - 0.42, T.yells - 0.12, t) + 0.05 * Math.sin(t * 9) * (t > T.yells ? 1 : 0)); if (inS(t, T.laughs - 0.2, S[4])) nb.root.position.y += 0.018 * Math.abs(Math.sin(t * 13)) * (t < T.tom ? 1 : 0.4);
+  if (inS(t, S[7] - 0.6, S[8])) nb.root.rotateX(0.20 * ss(T.yells - 0.42, T.yells - 0.12, t) + 0.05 * Math.sin(t * 9) * (t > T.yells ? 1 : 0)); if (inS(t, T.laughs - 0.2, S[4])) nb.root.position.y += 0.018 * Math.abs(Math.sin((t - T.laughs - 0.1285) * 16.28)) * (t < T.tom ? 1 : 0.4);
   if (inS(t, T.wall9 - 0.05, S[10])) nb.root.position.x = mix(NC.x, NC.x - 1.15, ss(T.wall9 - 0.05, T.wall9 + 0.45, t));
   { const v = inS(t, S[9] - 0.3, S[10] + 0.1), u = lin(T.wall9 - 0.05, T.wall9 + 0.30, t); const w = inS(t, S[6], S[8]); W.crate.visible = v || w; W.crate.scale.y = w ? 0.24 / CR : 1; if (w) { W.crate.position.set(NW.x + 0.03, FL, NW.z); nb.root.position.y = FL + 0.24; } if (v) { W.crate.position.set(NC.x, BF, NC.z); nb.root.position.y = BF + (t < T.wall9 - 0.05 ? CR : Math.max(0, CR + 0.5 * u - (CR + 0.5) * u * u)); } }   // off the crate he stood on
   for (const c of [tiny, nb, ...P]) if (c.root.visible) { c.update(Math.max(dt, 1e-4)); c.root.updateMatrixWorld(true); }
@@ -50,7 +50,7 @@ function people(t, dt) {
   const gd = inS(t, S[13] + 0.5, S[15] - 0.25); W.guide.visible = gd; if (gd) { const c = V(HX + 0.05, FL, 0.20).add(V(0.05, 0.60, 0.42)); W.guide.position.copy(c); W.guide.rotation.set(-0.35, 0.12, 0.02 * Math.sin(t * 2)); AT.hold(c.clone().add(V(0, -0.05, -0.02)), 0.165, 1.4); }
   // the neighbour's finger in the crack
   if (inS(t, S[9] - 0.15, T.wall9 - 0.05)) { const u = ss(S[9] - 0.05, T.finger - 0.05, t) - 0.12 * pulse(t, T.finger + 0.25, 0.35), w = V(XR - WT - 0.085 - 0.20 * (1 - u) - G.bulge.value, -0.79, -3.28); AN.stretch('R', 2.0); AN.reach('R', w, V(1, 0.02, 0).normalize(), V(0, -1, 0), 0.25); AN.nod(0.1); }
-  if (inS(t, T.laughs - 0.2, S[4])) AN.nod(-0.34 - 0.07 * Math.abs(Math.sin(t * 13)));   // he laughs with his head thrown back
+  if (inS(t, T.laughs - 0.2, S[4])) AN.nod(-0.34 - 0.07 * Math.abs(Math.sin((t - T.laughs - 0.1285) * 16.28)));   // he laughs with his head thrown back
   if (false) for (const s of ['L', 'R']) { const p = nb.root.position; AN.stretch(s, 1.35); AN.reach(s, V(p.x - 0.72, p.y + 1.00, p.z + (s === 'L' ? 0.17 : -0.17)), V(-0.35, 0.8, s === 'L' ? -0.35 : 0.35).normalize(), V(-0.4, 0, s === 'L' ? 0.9 : -0.9).normalize(), 0.35); }
   // bags in hands
   W.hand.forEach((h, i) => { const c = P[i], vis = c.root.visible && t < S[4]; h.visible = vis; if (!vis) return; const p = c.root.position, r = c.root.rotation.y, u = i === 1 ? 0 : (t * 0.62 + i * 0.3) % 1, y = i === 0 ? mix(0.72, 0.42, ss(0.2, 0.75, u)) : i === 2 ? mix(0.38, 0.72, ss(0.2, 0.75, u)) : 0.68; const b = V(Math.sin(r) * 0.42, y, Math.cos(r) * 0.42).add(p); h.position.copy(b); h.rotation.y = r; AP[i].hold(b, 0.22, 1.45); });

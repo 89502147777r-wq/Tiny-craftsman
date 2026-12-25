@@ -22,6 +22,7 @@ for a,b,k in ((0,at(2,'today'),0),(L[5][0],at(5,'midnight')-.3,1),(L[8][0],L[10]
 # the hose: a shower on hard concrete, a stream into the soft one
 for a,b,d in ((0,L[2][0]-.15,-12),(at(5,'waters')-.15,at(5,'one')-.05,-13),(at(5,'waters',1)-.1,L[6][0]-.15,-14)):put(g('watering-0'),a,d,ln=b-a,fi=.02 if a==0 else .1,fo=.15);put(g('sprinkler-0'),a,d-7,ln=b-a,fi=.05,fo=.15)
 put(g('water_pour-0'),at(3,'early')-.1,-9,ln=L[4][0]-.25-at(3,'early'),fi=.05,fo=.2);put(g('concrete_splat-0'),at(3,'early')+.15,-10);put(g('concrete_splat-1'),at(3,'soft'),-11,rate=.8);put(g('concrete_splat-1'),at(3,'soup')-.05,-9,rate=.7)
+put(g('shorts/laugh'),2.25,5,ln=1.95,fo=.2)   # the neighbour (the owner, 2026-12-25: he laughed without a sound)
 put(g('rewind-0'),L[2][0]-.24,-16,ln=.45,fo=.2)
 put(g('concrete-0'),at(2,'poured')-.35,-7,ln=at(2,'today')-at(2,'poured')+.6,fi=.05,fo=.3)
 for i in range(3):put(g('rake-%d'%i),at(2,'poured')-.2+.42*i,-13)

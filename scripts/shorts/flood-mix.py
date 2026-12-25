@@ -28,7 +28,7 @@ put(g('watering-0'),so-.1,-13,ln=E(2)-so,fi=.1,fo=.2);splash(own,-16);put(g('bir
 ad=at(2,'and')
 for i in range(3):put(g('fabric-%d'%(i%2)),E(2)+.05+.62*i,-19,ln=.4,fo=.2);put(g('sand_pour-%d'%i),E(2)+.25+.62*i,-20,ln=.3,fo=.2);put(g('thud-0'),E(2)+.33+.62*i,-11,rate=.9,ln=.3,fo=.2)
 put(g('water_pour-0'),ad+.3,-13,ln=E(3)-ad-.3,fi=.2,fo=.3)
-la=at(3,'laughs')
+la=at(3,'laughs');put(g('shorts/laugh'),la+.05,5,ln=1.72,fo=.25)   # his shoulders shake in the same beat (film.js)
 for i in range(3):put(g('cord-%d'%i),E(3)+.02+.30*i,-16,ln=.4,fo=.2)
 pumps(E(3)+.3,la-.1,-17);pumps(la-.1,E(4)-.2,-30)
 # the couch, the stairs, the lever, the water
