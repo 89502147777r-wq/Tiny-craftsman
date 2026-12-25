@@ -6,7 +6,7 @@ export class Beast {
   constructor(gltf, k, neck, head, nose, floor = 0) {
     this.root = new THREE.Group(); const m = this.m = gltf.scene; this.root.add(m); m.scale.multiplyScalar(k); m.position.y = this.y0 = floor; this.B = {};
     m.traverse((o) => { if (o.isBone) this.B[o.name.replace(/_\d+$/, '')] = o; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); this.bones = Object.values(this.B);
-    this.mixer = new THREE.AnimationMixer(m); this.A = {}; this.clip = gltf.animations[0]; this.neck = neck.map((n) => this.B[n]); this.head = this.B[head]; this.noseW = nose; this.share = []; this.dip = 0.3; this.keep = []; this.pre = [];
+    this.mixer = new THREE.AnimationMixer(m); this.A = {}; this.clip = gltf.animations[0]; this.neck = neck.map((n) => this.B[n]); this.head = this.B[head]; this.noseW = nose; this.share = []; this.dip = 0.3; this.keep = []; this.pre = []; this.flat = [];
   }
   cut(name, a, b) { const c = THREE.AnimationUtils.subclip(this.clip, name, Math.round(a * 30), Math.round(b * 30), 30), x = this.A[name] = this.mixer.clipAction(c); x.play(); x.setEffectiveWeight(0); x.paused = true; return this; }
   // after the cuts: where the muzzle is in the head's own axes, taken from the clip `name`
@@ -23,6 +23,8 @@ export class Beast {
     if (k < 0.002) return; this.root.updateMatrixWorld(true); const pre = this.pre.map((n) => this.B[n]), np = pre.length, C = [...pre, ...this.neck, this.head], q0 = C.map((b) => b.quaternion.clone()), goal = target.clone().addScaledVector(dir, -this.HL * this.root.scale.x), N = this.neck[0], sum = this.share.reduce((a, b) => a + b, 0), left = this.share.map((w, i) => (i < np ? this.dip : 9));
     const keep = this.keep.map((n) => this.B[n]), kq = keep.map((b) => b.getWorldQuaternion(Q())), kp = keep.map((b) => b.getWorldPosition(V()));
     for (let it = 0; it < 24; it++) {
+      // the bend of the neck of a standing animal opens when the head goes down: every bone turns its next one towards the goal (`flat`, how much)
+      if (it === 4) for (let i = np; i < C.length - 1; i++) { const f = this.flat[i - np] ?? 0, o = C[i].getWorldPosition(V()); if (f) this.setW(C[i], Q().slerp(Q().setFromUnitVectors(C[i + 1].getWorldPosition(V()).sub(o).normalize(), goal.clone().sub(o).normalize()), f).multiply(C[i].getWorldQuaternion(Q()))); }
       const n = N.getWorldPosition(V()), h = this.head.getWorldPosition(V()).sub(n), g = goal.clone().sub(n);
       const q = Q().setFromUnitVectors(h.clone().normalize(), g.clone().normalize()), an = 2 * Math.acos(Math.min(1, Math.abs(q.w))); if (an > 1e-3) this.share.forEach((w, i) => { let a = an * w / sum * 0.8; if (a > left[i]) a = left[i]; left[i] -= a; if (a > 1e-5) this.setW(C[i], Q().slerp(q, a / an).multiply(C[i].getWorldQuaternion(Q()))); });
       if (it > 5) { const n1 = N.getWorldPosition(V()), f = goal.distanceTo(n1) / this.head.getWorldPosition(V()).distanceTo(n1), st = Math.min(max, Math.max(sq, (this.st ?? 1) * f)) / (this.st ?? 1); if (Math.abs(st - 1) > 1e-3) { for (let i = np + 1; i < C.length; i++) C[i].position.multiplyScalar(st); this.st = (this.st ?? 1) * st; N.updateMatrixWorld(true); } }
