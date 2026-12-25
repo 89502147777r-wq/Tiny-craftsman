@@ -14,12 +14,12 @@ import { pegsFor, bays2, pegXZ, railRows } from '../world/fence2.js';
 import { aacTint, homeOf, glueOf } from '../world/aacLook.js';
 import { newBlind, planOf, cellList, runsOf, leftOf } from '../world/blind.js';
 import { housePieces, courses, floorsOf, WALL, ROW } from './clientHouse.js';
-import { findSlab, slabCage, slabHole, isSlab } from '../tools/slab.js';
+import { findSlab, slabCage, slabHole, slabMinus, isSlab } from '../tools/slab.js';
 import { beltContains } from '../tools/belt.js';
 import { uStrength } from '../tools/lintels.js';
 import { roofArea, parapetLines, ROOF } from '../world/roof.js';
 import { PALLETS } from './budget.js';
-import { projectOf, footOf, facadeOf } from './projects.js';
+import { projectOf, footOf, facadeOf, secOf } from './projects.js';
 import { plansOf, bareRects, bareStrips, digRoom } from './ownPlan.js';
 import { stripStep, stripSoil, stripLeft, STRIP_K } from './crewStrip.js';
 import { squareStrip } from '../world/groundFloor.js';
@@ -141,7 +141,7 @@ export class Crews {
     if (kind === 'mason') {
       if (d.job) return { left: this.belt(p)?.stripped ? 0 : 1, size: 2 * (p.a + p.b) * 0.16, unit: ['м³', 'm³'] };
       if (p.hand) { const b = this.belt(p, p); return { left: b?.stripped ? 0 : b?.fill >= 0.95 ? 0.2 : 1, size: 2 * (p.a + p.b) * 0.16, unit: ['м³', 'm³'], hand: true }; }
-      const P = this.pieces(p), miss = P ? this.missing(P.units).length / P.units.length : 1, F = floorsOf(p), n = F.length - 1, over = P ? F.slice(0, n).filter((_, k) => this.slabAt(P.floors[k].wt, p)?.stripped).length : 0, b = p.belt === false ? { stripped: true } : this.belt(p, P); return { left: miss * (n ? 0.7 : 0.85) + (n ? 0.25 * (1 - over / n) : 0) + (b?.stripped ? 0 : n ? 0.05 : 0.15), size: sizeOf('mason', p), unit: ['м³', 'm³'], ...(P ? {} : { why: 'slab' }) };
+      const P = this.pieces(p), miss = P ? this.missing(P.units).length / P.units.length : 1, F = floorsOf(p), n = F.length - 1, over = P ? F.slice(0, n).filter((_, k) => { const Q = this.slabsAt(P.floors[k].wt, p); return Q.length && Q.every((b) => b.stripped) && !this.bare(P.floors[k].wt, p).length; }).length : 0, b = p.belt === false ? { stripped: true } : this.belt(p, P); return { left: miss * (n ? 0.7 : 0.85) + (n ? 0.25 * (1 - over / n) : 0) + (b?.stripped ? 0 : n ? 0.05 : 0.15), size: sizeOf('mason', p), unit: ['м³', 'm³'], ...(P ? {} : { why: 'slab' }) };
     }
     if (kind === 'roof' && p.roof.style === 'flat') { const R = this.flatRec(p), n = R ? FLAT.filter(([k]) => R.rec?.[k]?.length).length : 0; return { left: 1 - n / FLAT.length, size: sizeOf('roof', p.hand ? { ...p, ops: [], courses: 0, floors: [] } : p), unit: ['м²', 'm²'], ...(p.hand ? { hand: true, flat: true } : {}), ...(R && this.up(p) ? {} : { why: 'walls' }) }; }
     if (kind === 'roof') { const r = this.roofRec(p), sq = r ? stepsOf(r) : STEPS, n = r ? sq.filter((k) => r.done?.[k] === true).length : 0, up = app.objects.all('unit').length > 40 && !!findHouse(app, new V(p.cx * M, 0, p.cz * M), true); return { left: 1 - n / sq.length, size: d.job || p.hand ? (p.a + 1) * (p.b + 1) : sizeOf('roof', p), unit: ['м²', 'm²'], ...(p.hand ? { hand: true, begun: !!r } : {}), ...(up && (d.job || this.up(p)) ? {} : { why: 'walls' }) }; }
@@ -164,7 +164,7 @@ export class Crews {
   look(kind, opt) {
     const app = this.app, p = this.spec(), d = app.levels.def, g = app.rig.goal;
     if (!d.job && ['fence', 'pool', 'garden'].includes(kind)) { const [x, z, far] = yardLook(app, kind, opt); g.target.set(x * M, 0.08, z * M); g.dist = far * M; g.pitch = 0.62; g.yaw = kind === 'pool' && z > 0 ? 0.35 : Math.PI - 0.5; app.poke?.(); return; } if (!p) { if (d.job === 'fence') return; g.target.set(0, 0.1, 0); g.dist = 20 * M; g.pitch = 0.5; return; }
-    const up = ((p.storeys || 1) - 1) * 3 * (kind === 'roof' ? 1 : kind === 'window' ? 0.5 : 0); g.target.set(p.cx * M, ((kind === 'concrete' ? 0 : kind === 'roof' ? 2.6 : 1.2) + up) * M + 0.02, p.cz * M); g.dist = (kind === 'concrete' ? 20 : 23) * M * Math.max(1, p.a / 9, 0.85 + 0.17 * (p.storeys || 1)); g.pitch = kind === 'roof' ? 0.62 : 0.5; app.poke?.();
+    const up = ((p.storeys || 1) - 1) * 3 * (kind === 'roof' ? 1 : kind === 'window' ? 0.5 : 0); g.target.set(p.cx * M, ((kind === 'concrete' ? 0 : kind === 'roof' ? 2.6 : 1.2) + up) * M + 0.02, p.cz * M); g.dist = (kind === 'concrete' ? 20 : 23) * M * Math.max(1, Math.min(1.6, p.a / 9), 0.85 + 0.17 * (p.storeys || 1)); g.pitch = kind === 'roof' ? 0.62 : 0.5; app.poke?.();
   }
   dismiss() { const r = this.rec; if (r) this.app.objects.remove(r.id); this.fast = false; this.bar(); this.app.scheduleSave?.(); this.app.levels.refresh(true); }
 
@@ -314,12 +314,24 @@ export class Crews {
   }
   // the ring beam on the top of its walls; a floor's slab on the walls that end at wt
   belt(p, P = null) { const wt = P ? P.wt : null; return this.app.objects.all('belt').find((b) => { if (b.kind || b.lform) return false; const [x, z] = toWorld(b, b.ni * b.c / 2, b.nj * b.c / 2); return Math.hypot(x - p.cx * M, z - p.cz * M) < 2.5 * M && (wt == null || Math.abs(b.top - wt) < 0.3 * M); }) || null; }
-  slabAt(wt, p) { return this.app.objects.all('belt').find((b) => { if (!isSlab(b) || !(Math.abs(b.top - wt) < 0.15 * M)) return false; const [x, z] = toWorld(b, b.ni * b.c / 2, b.nj * b.c / 2); return Math.abs(x * S - p.cx) < p.a / 2 && Math.abs(z * S - p.cz) < p.b / 2; }) || null; }
+  slabAt(wt, p) { return this.slabsAt(wt, p)[0] || null; }
+  // (a row of sections, 446: the player may have cast one section's floor by himself — several slabs at one level; bare: the sections with none)
+  bare(wt, p) { const Q = this.slabsAt(wt, p); return (p.secs || []).map((_, i) => i).filter((i) => !Q.some((b) => beltContains(b, (p.cx + p.secs[i][0] + 1.2) * M, (p.cz - p.b / 2 + 1.2) * M))); }
+  slabsAt(wt, p) { return this.app.objects.all('belt').filter((b) => { if (!isSlab(b) || !(Math.abs(b.top - wt) < 0.15 * M)) return false; const [x, z] = toWorld(b, b.ni * b.c / 2, b.nj * b.c / 2); return Math.abs(x * S - p.cx) < p.a / 2 && Math.abs(z * S - p.cz) < p.b / 2; }); }
+  // (the runs of the damp course with no block standing on them yet: where the first course is still to be laid)
+  dpcLeft(list, low) {
+    const out = []; for (const d of list) { const dx = d.b[0] - d.a[0], dz = d.b[1] - d.a[1], l = Math.hypot(dx, dz) || 1, X = Math.abs(dx) > Math.abs(dz), I = low.filter((u) => (Math.abs(u.q[1]) < 0.3) === X && Math.abs((u.p[0] - d.a[0]) * dz - (u.p[2] - d.a[1]) * dx) / l < 0.1 * M).map((u) => { const s = ((u.p[0] - d.a[0]) * dx + (u.p[2] - d.a[1]) * dz) / l; return [s - u.s[0] / 2, s + u.s[0] / 2]; }).sort((a, b) => a[0] - b[0]), R = [];
+      for (const [a, b] of I) { const e = R.at(-1); if (e && a < e[1] + 0.05 * M) e[1] = Math.max(e[1], b); else R.push([a, b]); }
+      for (const [a, b] of R) { const s = Math.max(0, a), e = Math.min(l, b); if (e - s > 0.3 * M) out.push({ ...d, a: [d.a[0] + dx * s / l, d.a[1] + dz * s / l], b: [d.a[0] + dx * e / l, d.a[1] + dz * e / l] }); } }
+    return out;
+  }
   _mason(r) {
     const app = this.app, p = this.spec(), O = app.objects, job = !!app.levels.def.job; if (!p) return null;
     if (!job && !p.hand) {
       const P = this.pieces(p); if (!P) return null; const none = this.missing(P.units);
-      if (!r.bad.includes('dpc') && none.length === P.units.length) { const q = P.dpc.find((d) => !O.all('dpc').some((e) => {
+      // (446: a row's first section laid by the player — the damp course goes on under the rest of the walls, not under his)
+      const low = p.secs && none.length < P.units.length ? none.filter((u) => u.row === 0) : null, bed = !low ? P.dpc : this.dpcLeft(P.dpc, low);
+      if (!r.bad.includes('dpc') && (low ? bed.length : none.length === P.units.length)) { const q = bed.find((d) => !O.all('dpc').some((e) => {
         // (laid: a strip along it over its middle — a wall longer than a roll has two of them, the middle of neither at the wall's: looked for by that, they rolled it out for ever, 437)
         const dx = e.b[0] - e.a[0], dz = e.b[1] - e.a[1], n = Math.hypot(dx, dz) || 1, x = (d.a[0] + d.b[0]) / 2 - e.a[0], z = (d.a[1] + d.b[1]) / 2 - e.a[1], along = (x * dx + z * dz) / n; return Math.abs(x * dz - z * dx) / n < 0.3 * M && along > -0.3 * M && along < n + 0.3 * M && Math.abs((d.b[0] - d.a[0]) * dz - (d.b[1] - d.a[1]) * dx) < 0.1 * n * Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]); })); if (q) return this.rain('roll') || [L('Гидроизоляция под стены', 'The damp course'), () => { app.settings.dpcW = 400; const n = O.all('dpc').length; app.wallTool.dpc.line(new V(q.a[0], q.y, q.a[1]), new V(q.b[0], q.y, q.b[1])); if (O.all('dpc').length === n) O.add({ ...q }); }]; }
       if (none.length) {
@@ -340,9 +352,12 @@ export class Crews {
   // a floor over the storey k: the deck on its props, the stair's well boxed, two mats of bars, the concrete, a week, the props out, the
   // stair in — the next thing to do there, or null when all is done
   over(p, P, k, r) {
-    const app = this.app, O = app.objects, wt = P.floors[k].wt, b = this.slabAt(wt, p), name = p.storeys > 1 && k + 1 < p.storeys ? L(`Перекрытие ${k + 1} этажа`, `Slab over floor ${k + 1}`) : L('Плита крыши', 'The roof slab'), sx = p.notch?.sz > 0 ? -p.notch.sx : -1, at = new V((p.cx + sx * p.a / 4) * M, wt, (p.cz + p.b / 2 - 0.15) * M);
+    const app = this.app, O = app.objects, wt = P.floors[k].wt, Q0 = this.slabsAt(wt, p), b = Q0.find((q) => !q.stripped) || (this.bare(wt, p).length ? null : Q0[0]), name = p.storeys > 1 && k + 1 < p.storeys ? L(`Перекрытие ${k + 1} этажа`, `Slab over floor ${k + 1}`) : L('Плита крыши', 'The roof slab'), sx = p.notch?.sz > 0 ? -p.notch.sx : -1, q0 = p.secs?.[this.bare(wt, p)[0]], at = new V((p.cx + (q0 ? (q0[0] + q0[1]) / 2 : sx * p.a / 4)) * M, wt, (p.cz + p.b / 2 - 0.15) * M);
     if (!b) {
-      const F = findSlab(app, at, null, null, 0); if (!F?.rec) { this.err = 'no slab ' + k + ' ' + (F?.why || ''); return null; } let rec = F.rec; if (p.well && k + 1 < p.storeys) { const [x0, z0, x1, z1] = p.well, H = slabHole(rec, (p.cx + x0) * M, (p.cz + z0) * M, (p.cx + x1) * M, (p.cz + z1) * M); if (H.patch) rec = { ...rec, ...H.patch }; else this.err = H.why; }
+      const F = findSlab(app, at, null, null, 0, Q0.length ? { follow: true, shape: 'walls', H: Math.round(Q0[0].H / MM) } : {});   // (by his: the same cells, the same thickness)
+      if (!F?.rec) { this.err = 'no slab ' + k + ' ' + (F?.why || ''); return null; } let rec = F.rec; if (p.well && k + 1 < p.storeys) { const [x0, z0, x1, z1] = p.well, H = slabHole(rec, (p.cx + x0) * M, (p.cz + z0) * M, (p.cx + x1) * M, (p.cz + z1) * M); if (H.patch) rec = { ...rec, ...H.patch }; else this.err = H.why; }
+      if (Q0.length) rec = slabMinus(rec, Q0);   // (up to the floor cast there before, not over it)
+      if (p.wells && k + 1 < p.storeys) for (const [x0, z0, x1, z1] of p.wells) { const H = slabHole(rec, (p.cx + x0) * M, (p.cz + z0) * M, (p.cx + x1) * M, (p.cz + z1) * M); if (H.patch) rec = { ...rec, ...H.patch }; }
       // (an L-shaped house: the slab's step on the walls' faces too, not on its 100 mm cells — it stood 50 out of the walls there, a ledge with a flashing across the facade — 426)
       if (p.notch && !rec.lines) { const q = p.notch, [s1, t1] = toFrame(rec, (p.cx + q.sx * (p.a / 2 - q.w)) * M, (p.cz + q.sz * (p.b / 2 - q.d)) * M); rec = { ...rec, lines: [[+s1.toFixed(6)], [+t1.toFixed(6)]] }; }
       return [`${name}: ${L('стойки и палуба', 'props and deck')}`, () => this.slabForm(rec)];
@@ -352,10 +367,17 @@ export class Crews {
       return this.rain('pour') || [`${name}: ${L('льют бетон', 'pouring')}`, () => this.slabPour(b)];
     }
     if (!b.stripped) { if (b.stripAt != null) return [`${name}: ${L('снимают стойки', 'the props come out')}`, () => { this.t = -0.4; if (app.clock - b.stripAt > 12) app.journal.act('belt-strip', {}, app.clock, () => O.update(b.id, { stripped: true, set: true })); }]; return [`${name}: ${L('снимают стойки', 'the props come out')}`, () => { if (uStrength(b, app.clock) < 1) this.days(L('Прошла неделя: плита держит себя сама', 'A week later: the slab carries itself')); app.sfx?.seq?.(['crowbar', 'plank', 'plank']); app.journal.act('belt-strip', {}, app.clock, () => O.update(b.id, { stripAt: +app.clock.toFixed(3) })); }]; }
-    if (p.well && k + 1 < p.storeys && !O.all('stair').some((q) => q.slab === b.id || Math.abs(q.y1 - b.top - b.H) < 0.2 * M)) {
-      const S1 = app.wallTool.stair, s0 = app.settings, [x0, z0, x1, z1] = p.well, model = p.stair || 'wood', V1 = S1.V?.models; if (V1 && !V1.got?.has(model) && !this._st?.[model]) { (this._st ||= {})[model] = 1; V1.load(model).then(() => { this._st[model] = 2; }, () => { this._st[model] = 2; }); }
+    const up1 = O.all('stair').filter((q) => q.slab === b.id || Math.abs(q.y1 - b.top - b.H) < 0.2 * M), wi = p.wells ? p.wells.findIndex((_, i) => !up1.some((q) => secOf(p, q.x) === i)) : -1; let well = p.wells ? p.wells[wi] : !up1.length && p.well, his = false;
+    // (446: the floor the player cast over his section — the stair in the opening he left, wherever it is; none left: it is cut out, with a diamond disc, the bars with it)
+    if (p.wells && well && k + 1 < p.storeys) {
+      const H = Q0.flatMap((q) => (q.holes || []).filter((h) => !h[4]).map((h) => [toWorld(q, h[0] * q.c, h[1] * q.c), toWorld(q, h[2] * q.c, h[3] * q.c)])).map(([a, c]) => [Math.min(a[0], c[0]) * S - p.cx, Math.min(a[1], c[1]) * S - p.cz, Math.max(a[0], c[0]) * S - p.cx, Math.max(a[1], c[1]) * S - p.cz]).filter((h) => secOf(p, (p.cx + (h[0] + h[2]) / 2) * M) === wi), mid = (h) => [(h[0] + h[2]) / 2, (h[1] + h[3]) / 2], near = H.find((h) => Math.abs(mid(h)[0] - mid(well)[0]) < 0.3 && Math.abs(mid(h)[1] - mid(well)[1]) < 0.5);
+      if (!near && H.length) { well = H[0]; his = true; }
+      if (!H.length) { const [x0, z0, x1, z1] = well, sl = Q0.find((q) => beltContains(q, (p.cx + mid(well)[0]) * M, (p.cz + mid(well)[1]) * M)), C = sl && slabHole(sl, (p.cx + x0) * M, (p.cz + z0) * M, (p.cx + x1) * M, (p.cz + z1) * M); if (C?.patch) return [L('Вырезают проём под лестницу', 'Cutting the stair opening'), () => this.cutHole(sl, C.patch, [x0, z0, x1, z1].map((v, i) => (v + (i % 2 ? p.cz : p.cx)) * M))]; }
+    }
+    if (well && k + 1 < p.storeys) {
+      const S1 = app.wallTool.stair, s0 = app.settings, [x0, z0, x1, z1] = well, model = p.stair || 'wood', V1 = S1.V?.models; if (V1 && !V1.got?.has(model) && !this._st?.[model]) { (this._st ||= {})[model] = 1; V1.load(model).then(() => { this._st[model] = 2; }, () => { this._st[model] = 2; }); }
       if (this._st?.[model] === 1) return [L('Везут лестницу', 'The stair is on its way'), () => {}];
-      const keep = [s0.stairKind, s0.stairModel, s0.stairFlip]; s0.stairKind = 'ready'; s0.stairModel = model; let Q = null; for (const flip of [false, true]) { s0.stairFlip = flip; const q0 = S1.plan(new V((p.cx + (x0 + x1) / 2) * M, P.floors[k].y0, (p.cz + (z0 + z1) / 2) * M)); const q = q0?.rec && q0.rec.dir[0] + q0.rec.dir[1] < 0 ? { why: 'the other way' } : q0; if (q?.rec && !q.why) { Q = q; break; } if (!Q || q?.rec) Q = q; }   // (it comes up at the well's far edge, x+ / z+: the landing is there by the project)
+      const keep = [s0.stairKind, s0.stairModel, s0.stairFlip]; s0.stairKind = 'ready'; s0.stairModel = model; let Q = null; for (const flip of [false, true]) { s0.stairFlip = flip; const q0 = S1.plan(new V((p.cx + (x0 + x1) / 2) * M, P.floors[k].y0, (p.cz + (z0 + z1) / 2) * M)); const q = !his && q0?.rec && q0.rec.dir[0] + q0.rec.dir[1] < 0 ? { why: 'the other way' } : q0; if (q?.rec && !q.why) { Q = q; break; } if (!Q || q?.rec) Q = q; }   // (it comes up at the well's far edge, x+ / z+: the landing is there by the project)
       const put = Q?.rec && !Q.why; [s0.stairKind, s0.stairModel, s0.stairFlip] = keep; if (!put) { this.err = 'stair ' + k + ': ' + (Q?.why || 'none'); return null; }
       return [L('Ставят лестницу', 'Fitting the stair'), () => { const m0 = s0.stairModel; s0.stairModel = model; S1._ready(Q); s0.stairModel = m0; }];
     }
@@ -368,6 +390,14 @@ export class Crews {
       const q = Math.min(1, u / 0.8), e = u < 0.8 ? 0 : Math.ceil((u - 0.8) / 0.05 - 1e-9) / 4; W.reveal = { id, slab: true, u: q, ub: Math.min(1, e) }; if (e !== ub) { ub = e; W.dirty = true; app.sfx?.play?.('hammer_nail', { vol: 0.6 }); }
       const T = W.slabForm.revealTip; if (T && T.n !== n && q < 1) { n = T.n; app.sfx?.play?.(T.k === 'prop' ? 'pipe' : 'plank', { vol: 0.45, gap: 0.12, at: { x: T.at[0], y: T.at[1], z: T.at[2] } }); }
     }]], cleanup: () => { W.reveal = null; W.dirty = true; }, onAbort: () => app.journal.cancel(), commit: () => app.journal.commit(app.clock) });
+  }
+  // an opening sawn in a floor that is there: the disc round it, its dust, then the piece out; the bars cut with the concrete
+  cutHole(b, patch, [x0, z0, x1, z1]) {
+    const app = this.app, O = app.objects, y = b.top + b.H, C = [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], len = [x1 - x0, z1 - z0, x1 - x0, z1 - z0], all = 2 * (x1 - x0 + z1 - z0); app.journal.begin('slab-cut', {}, app.clock);
+    new FitJob(app, { steps: [[3.2, (u) => {
+      let d = u * all, i = 0; while (i < 3 && d > len[i]) d -= len[i++]; const f = Math.min(1, d / len[i]), at = new V(C[i][0] + (C[i + 1][0] - C[i][0]) * f, y + 0.01 * M, C[i][1] + (C[i + 1][1] - C[i][1]) * f);
+      app.sfx?.play?.('grinder', { vol: 0.5, gap: 0.5, at }); app.particles?.emit?.(at, new V((Math.random() - 0.5) * 0.3, 0.2 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3), 0, 0.0012 + Math.random() * 0.0012, 0, 0, 9);
+    }]], onAbort: () => app.journal.cancel(), commit: () => { O.update(b.id, patch); const q = O.get(b.id), c = O.all('cage').find((r) => r.beltId === b.id); if (c) O.update(c.id, slabCage(q, O)); app.wallView.dirty = true; app.rebarView.dirty = true; app.journal.commit(app.clock); } });
   }
   // a cage put in: its chairs, bar after bar, then the ties with the hook (rebar.js: reveal)
   cageIn(b, c, dur) {
@@ -477,18 +507,20 @@ export class Crews {
   // ---- the roof ------------------------------------------------------------------------------------------------
   roofRec(p) { return this.app.objects.all('proof').find((r) => r.wings.some((w) => Math.abs(w.cx - p.cx * M) < p.a / 2 * M && Math.abs(w.cz - p.cz * M) < p.b / 2 * M)) || null; }
   // a flat roof: the slab under it, its record
-  flatRec(p) { if (p.slab) { const b = this.app.objects.get(p.slab), rec = b && this.app.objects.all('roof').find((q) => q.slab === b.id); return b?.stripped ? { b, rec, id: rec?.id } : null; } const P = this.pieces(p, []), n = P && floorsOf(p).length; if (!P) return null; const b = this.slabAt(P.floors[n - 2]?.wt ?? -1, p); if (!b || !(b.fill >= 0.95)) return null; const rec = this.app.objects.all('roof').find((q) => q.slab === b.id); return { b, rec, id: rec?.id }; }
+  flatRec(p) { if (p.slab) { const b = this.app.objects.get(p.slab), rec = b && this.app.objects.all('roof').find((q) => q.slab === b.id); return b?.stripped ? { b, rec, id: rec?.id } : null; } const P = this.pieces(p, []), n = P && floorsOf(p).length; if (!P) return null; const Q = this.slabsAt(P.floors[n - 2]?.wt ?? -1, p), R = this.app.objects.all('roof'), rf = (b) => R.find((q) => q.slab === b.id), b = Q.find((q) => !FLAT.every(([k]) => rf(q)?.[k]?.length)) || Q[0]; if (!b || !(b.fill >= 0.95)) return null; const rec = rf(b); return { b, rec, id: rec?.id }; }
   // its layers: the rolls strip by strip, the boards row by row (each strip a rectangle of the slab's frame, laps as rolled)
   _flat(p) {
     const app = this.app, R = this.flatRec(p); if (!R) return null; const { b } = R, area = roofArea(b, app.objects.all('unit')), [i0, j0, i1, j1] = area.bbox, c = b.c, X0 = i0 * c, Z0 = j0 * c, X1 = i1 * c, Z1 = j1 * c, layer = FLAT.find(([k]) => !R.rec?.[k]?.length); if (!layer || !(area.n > 0)) return null; const [k, ru, en, wide, lap, len, snd] = layer, list = [];
+    // (a parapet right across it — the walls between a row's sections, 446: each field laid on its own, up to its walls)
+    const F = []; for (let i = i0; i < i1; i++) { let on = false; for (let j = j0; j < j1 && !on; j++) on = area.on(i, j); if (!on) continue; if (F.length && F.at(-1)[1] === i * c) F.at(-1)[1] = (i + 1) * c; else F.push([i * c, (i + 1) * c]); }
     // (the boards' joints broken: every other row half a board on, no end piece under 200; the tapered ones off the insulation's joints both ways — the realist, 425)
-    const cutOf = (o) => { for (let q = 0; q < 5; q++) { const e = ((X1 - X0) / MM + o) % len; if (e < 1 || e >= 200) break; o = (o + 200) % len; } return o; }, zOff = k === 'wedge' ? 350 * MM : 0; let row = 0;
-    for (let z = Z0 - zOff; z < Z1 - 30 * MM; z += (wide - lap) * MM, row++) { const za = Math.max(Z0, z), z1 = Math.min(Z1, z + wide * MM); if (len) { for (let x = X0 - cutOf((k === 'wedge' ? 400 : 0) + (row % 2 ? len / 2 : 0)) * MM; x < X1 - 5 * MM; x += len * MM) if (x + len * MM > X0 + 5 * MM) list.push([Math.max(X0, x), za, Math.min(X1, x + len * MM), z1, x, z]); } else list.push([X0, za, X1, z1]); if (z1 >= Z1 - 1e-9) break; }
+    for (const [X0, X1] of F) { const cutOf = (o) => { for (let q = 0; q < 5; q++) { const e = ((X1 - X0) / MM + o) % len; if (e < 1 || e >= 200) break; o = (o + 200) % len; } return o; }, zOff = k === 'wedge' ? 350 * MM : 0; let row = 0;
+    for (let z = Z0 - zOff; z < Z1 - 30 * MM; z += (wide - lap) * MM, row++) { const za = Math.max(Z0, z), z1 = Math.min(Z1, z + wide * MM); if (len) { for (let x = X0 - cutOf((k === 'wedge' ? 400 : 0) + (row % 2 ? len / 2 : 0)) * MM; x < X1 - 5 * MM; x += len * MM) if (x + len * MM > X0 + 5 * MM) list.push([Math.max(X0, x), za, Math.min(X1, x + len * MM), z1, x, z]); } else list.push([X0, za, X1, z1]); if (z1 >= Z1 - 1e-9) break; } }
     return this.rain('roof') || [L(ru, en), () => {
       const base = R.rec || { slab: b.id, vap: [], xps: [], wedge: [], memS: [], copS: [], grav: [] }, W = app.wallView, per = len ? Math.max(1, Math.ceil(list.length / 26)) : 1, steps = [], got = [], O = app.objects, mid = (q) => { const [x, z] = toWorld(b, (q[0] + q[2]) / 2, (q[1] + q[3]) / 2); return new V(x, b.top + b.H + 0.2 * M, z); };
       app.journal.begin('roof-' + k, {}, app.clock); let id = R.id; if (!id) id = O.add({ type: 'roof', ...base }).id;
-      let cop = [], upS = 0; const show = (rects) => { O.update(id, { [k]: rects, ...(k === 'wedge' && !base.drain ? { drain: [(X0 + X1) / 2, (Z0 + Z1) / 2] } : {}), ...(k === 'memS' ? { mem: 'graphite', upS, copS: cop, cop: 'ral7016' } : {}) }); W.roofDirty = true; };
-      for (let i = 0; i < list.length; i += per) { const q = list.slice(i, i + per); if (len) steps.push([0.22, (u) => { if (u >= 1) { got.push(...q); show(got.slice()); app.sfx?.play?.(snd, { vol: 0.5, gap: 0.08, at: mid(q[0]) }); } }]); else { let h = -1; steps.push([0.9, (u) => { const e = Math.ceil(u * 6); if (e > h && e > 0) { h = e; const r1 = [...q[0]]; r1[2] = X0 + (X1 - X0) * e / 6; show([...got, r1]); app.sfx?.play?.(snd, { vol: 0.5, gap: 0.15, at: mid(q[0]) }); } if (u >= 1 && !got.includes(q[0])) got.push(q[0]); }]); } }
+      let cop = [], upS = 0; const show = (rects) => { O.update(id, { [k]: rects, ...(k === 'wedge' && !base.drain ? { drain: [(F[0][0] + F[0][1]) / 2, (Z0 + Z1) / 2], ...(F.length > 1 ? { drains: F.map(([a, b2]) => [(a + b2) / 2, (Z0 + Z1) / 2]) } : {}) } : {}), ...(k === 'memS' ? { mem: 'graphite', upS, copS: cop, cop: 'ral7016' } : {}) }); W.roofDirty = true; };
+      for (let i = 0; i < list.length; i += per) { const q = list.slice(i, i + per); if (len) steps.push([0.22, (u) => { if (u >= 1) { got.push(...q); show(got.slice()); app.sfx?.play?.(snd, { vol: 0.5, gap: 0.08, at: mid(q[0]) }); } }]); else { let h = -1; steps.push([0.9, (u) => { const e = Math.ceil(u * 6); if (e > h && e > 0) { h = e; const r1 = [...q[0]]; r1[2] = r1[0] + (r1[2] - r1[0]) * e / 6; show([...got, r1]); app.sfx?.play?.(snd, { vol: 0.5, gap: 0.15, at: mid(q[0]) }); } if (u >= 1 && !got.includes(q[0])) got.push(q[0]); }]); } }
       // (the copings last, onto the membrane turned over the parapet: pieces of 2 m, one by one)
       if (k === 'memS') for (let d = 1; d <= 4; d++) steps.push([0.5, (u) => { if (u >= 1) { upS = d; show(list); app.sfx?.play?.('fabric', { vol: 0.5, gap: 0.2 }); } }]);   // (first turned up the parapet, a side at a time)
       if (k === 'memS') for (const l of parapetLines(b, O.all('unit'))) { const D = Math.hypot(l.p1[0] - l.p0[0], l.p1[1] - l.p0[1]), n = Math.max(1, Math.ceil(D / (2 * M) - 0.05)), at = (f) => [l.p0[0] + (l.p1[0] - l.p0[0]) * f, l.p0[1] + (l.p1[1] - l.p0[1]) * f]; for (let i = 0; i < n; i++) steps.push([0.35, (u) => { if (u >= 1) { cop = [...cop, [...at(i / n), ...at((i + 1) / n), l.y, l.w]]; show(list); const [x, z] = at((i + 0.5) / n); app.sfx?.play?.('sheet', { vol: 0.5, gap: 0.1, at: new V(x, l.y, z) }); } }]); }
@@ -556,7 +588,7 @@ export class Crews {
   // ---- the windows, the door, the gate -------------------------------------------------------------------------
   missingWins(p) { const app = this.app, P = p.wins ? p : this.pieces(p); if (!P) return p.ops.filter((o) => o.key); return P.wins.filter((w) => !app.objects.all('window').some((o) => Math.hypot(o.x - w.x, o.z - w.z) < 0.4 * M && Math.abs(o.y - w.y) < 1.2 * M)); }
   _window(r) {
-    const app = this.app, p = this.spec(); if (!p) return null; const all = p.ops.filter((o) => o.key).length, left = this.missingWins(p), w = left[0]; if (!w) return null; const n = [Math.sin(w.yaw), Math.cos(w.yaw)];
+    const app = this.app, p = this.spec(); if (!p) return null; const all = p.ops.filter((o) => o.key).length, left = this.missingWins(p).sort((a, b) => secOf(p, a.x) - secOf(p, b.x)), w = left[0]; if (!w) return null; const n = [Math.sin(w.yaw), Math.cos(w.yaw)];
     // (seen from the side it is fitted on — unless the finger has just turned the camera)
     if (performance.now() - this.touchT > 4000) { const g = app.rig.goal, to = w.yaw + 0.45; g.yaw += Math.atan2(Math.sin(to - g.yaw), Math.cos(to - g.yaw)); }
     return this.rain('tape') || [L(`Ставят ${all - left.length + 1} из ${all}`, `Fitting ${all - left.length + 1} of ${all}`), () => {

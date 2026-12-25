@@ -22,7 +22,7 @@ const OLD = [
 // bearing walls inside; well — the stair's opening in the slabs over it (m: x0, z0, x1, z1), the flight under it along its long side; a flat
 // roof stands on a slab of its own with a parapet of two courses. notch: a corner cut out — a house round a yard. rooms: what is in it
 const N = (at, w = 900, side = 'i1') => ({ side, at, w, h: 2277, sill: 0 }), I = (x, from, to, id = 'i1') => ({ id, x, from, to }), Z = (z, from, to, id = 'i1') => ({ id, z, from, to });
-const T = (key, name, a, b, roof, floors, more = {}) => ({ key, name, a, b, k: 1, ops: floors.flatMap((f) => f.ops), floors: [...floors.map((f) => ({ courses: 11, inner: more.inner, ...f })), ...(roof === 'flat' ? [{ courses: 2, ops: [], inner: [], parapet: true }] : [])], storeys: floors.length, belt: roof !== 'flat', roof: { style: roof, pitch: more.pitch }, ...more });
+const T = (key, name, a, b, roof, floors, more = {}) => ({ key, name, a, b, k: 1, ops: floors.flatMap((f) => f.ops), floors: [...floors.map((f) => ({ courses: 11, inner: more.inner, ...f })), ...(roof === 'flat' ? [{ courses: 2, ops: [], inner: more.secs ? more.inner : [], parapet: true }] : [])], storeys: floors.length, belt: roof !== 'flat', roof: { style: roof, pitch: more.pitch }, ...more });
 const same = (ops, n) => Array.from({ length: n }, () => ({ ops }));
 const K1 = [W('n', -2.2, 1800), W('n', 2.4, 1500), W('s', -2.2, 1800), W('s', 2, 1200), W('w', -1.8), W('w', 1.8), W('e', -2.4, 1200), N(-2.4)];
 const H1 = [W('n', -2.2, 1800), W('n', 2.4, 1500), W('s', -2.2, 2000), W('s', 1.9, 1200), W('w', -1.9), W('w', 1.9), W('e', -2.5, 1200), N(-2.4)];
@@ -43,15 +43,20 @@ export const TALL = {
   h2: T('h2', ['Лофт', 'Loft'], 10, 8.5, 'flat', [{ ops: swap(H2, D(-3), F('s', -2.8, 2400), F('s', 2.8, 2400)) }, ...same(H2, 2)], { inner: [Z(0.4, -4.7, 4.7)], well: [-0.05, -0.85, 3.8, 0.2], col: 'anth', rooms: ['общая гостиная, кухня, 6 спален', 'a shared living room, a kitchen, 6 bedrooms'] }),
   h3: T('h3', ['Большая семья', 'Big family'], 12, 9, 'gable', [{ ops: swap(H3, D(0.2), F('s', -4, 2000), F('s', 4, 2000)) }, ...same(H3, 2)], { inner: [I(-2, -4.2, 4.2), I(2, -4.2, 4.2, 'i2')], well: [0.8, -0.65, 1.85, 3.2], pitch: 35, rooms: ['гостиная, кухня, столовая, кабинет, 8 спален', 'a living room, a kitchen, a dining room, a study, 8 bedrooms'] }),
 };
+// A row of town houses (446, the owner: «таунхаусы»): three sections of 6 m under one flat roof, on strips in common, a bearing wall between the neighbours; each its door,
+// its stair, its yard. secs: the sections, from the plan's −x — [x0, x1], to the middles of the walls between them; wells: the stair's opening in each. Sold section by section
+const SEC = [[-8.85, -3.2], [-2.9, 2.9], [3.2, 8.85]], R1 = (up) => [...SEC.flatMap(([l, r]) => (up ? [W('n', l + 1.75, 1800), W('n', r - 1.15, 1200), W('s', l + 1.75, 1800), W('s', r - 1.2, 1200)] : [D(r - 1.15), W('n', l + 1.75, 1800), F('s', l + 2, 2400)]).map((o) => ({ ...o, at: +o.at.toFixed(2) }))), W('w', -1.9, 1200), W('e', -2.4, 1200)];
+TALL.r1 = T('r1', ['Таунхаусы', 'Town houses'], 18.3, 9, 'flat', [{ ops: R1(false) }, { ops: R1(true) }], { inner: [I(-3.05, -4.2, 4.2), I(3.05, -4.2, 4.2, 'i2')], secs: [[-9.15, -3.05], [-3.05, 3.05], [3.05, 9.15]], wells: SEC.map(([, r]) => [+(r - 1.1).toFixed(2), -0.55, +(r - 0.05).toFixed(2), 3.3]), base: 'strip', col: 'anth', rooms: ['3 секции: в каждой гостиная-кухня, лестница и 2–3 спальни', '3 sections, each with a living kitchen, a stair and 2–3 bedrooms'] });
+export const secOf = (p, x) => { const i = (p.secs || []).findIndex(([a, b]) => x * MODEL_SCALE - p.cx >= a && x * MODEL_SCALE - p.cx < b); return i; };   // (which section a thing at x, model units, is in)
 // (what is offered with each plot; OLD: 424's bigger one-storey ones, for a site begun then)
 const one = (p) => ({ storeys: 1, rooms: ['', ''], ...p });
-export const PROJECTS = [OLD[0].map(one), [one(OLD[1][0]), TALL.k1, TALL.k2], [TALL.k3, TALL.m2, TALL.m1], [TALL.m3, TALL.h1, TALL.h2], [TALL.h3, TALL.h1, TALL.h2]];
+export const PROJECTS = [OLD[0].map(one), [one(OLD[1][0]), TALL.k1, TALL.k2], [TALL.k3, TALL.m2, TALL.m1], [TALL.m3, TALL.h1, TALL.h2], [TALL.h3, TALL.h1, TALL.h2], [TALL.r1]];
 export const projectsOf = (n) => PROJECTS[Math.min(n, PROJECTS.length) - 1];
 export const projectBy = (key) => PROJECTS.flat().find((p) => p.key === key) || OLD.flat().map(one).find((p) => p.key === key) || null;
 export const footOf = (p) => p.a * p.b - (p.notch ? p.notch.w * p.notch.d : 0), areaOf = (p) => footOf(p) * (p.storeys || 1);
 export const wallVolume = (p) => { let v = 0; for (const q of courses(p)) v += (q.b - q.a) / 1000 * 0.25 * 0.3; return v; };
 // what has to stand for the checks (levelChecks.js)
-export const needOf = (p) => { const f = footOf(p); return { area: [f * 0.9, f * 1.12], high: 2.4 * (p.storeys || 1), masonry: wallVolume(p) * 0.92, windows: p.ops.filter((o) => o.key && !o.key.startsWith('door')).length - ((p.storeys || 1) > 1 ? 1 : 0), slabs: floorsOf(p).length - 1, stairs: (p.storeys || 1) - 1 }; };
+export const needOf = (p) => { const f = footOf(p); return { area: [f * 0.9, f * 1.12], high: 2.4 * (p.storeys || 1), masonry: wallVolume(p) * 0.92, windows: p.ops.filter((o) => o.key && !o.key.startsWith('door')).length - ((p.storeys || 1) > 1 ? 1 : 0), slabs: floorsOf(p).length - 1, stairs: ((p.storeys || 1) - 1) * (p.wells?.length || 1) }; };
 // strips and the floor between them (441, crewStrip.js): the trench 700 deep, 100 of gravel, 800 of concrete with its cage, the boards; the floor — 200 dug, sand, gravel,
 // the film, 100 of insulation, the mesh, 100 of concrete
 function stripCost(p) {
@@ -65,7 +70,7 @@ export function materials(p) {
   if (p._mat) return p._mat; const f = footOf(p), A = (p.a + 0.1) * (p.b + 0.1), per = 2 * (p.a + p.b), F = floorsOf(p), n = F.length, R = PRICE.roof, blocks = courses(p).length;
   let slab = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel + 0.25 * PRICE.concrete + 22) + per * 0.5 * PRICE.board;
   const st = p.base === 'strip' ? stripCost(p) : null;
-  const walls = Math.ceil(blocks / PALLETS.block.n) * PALLETS.block.usd + per * 0.35 * PRICE.dpc + p.ops.reduce((s, o) => s + (o.w + 500) / 1000 * PRICE.lintel, 0), over = (n - 1) * f * (PRICE.deck + 0.2 * PRICE.concrete + 21) + ((p.storeys || 1) - 1) * PRICE.stair;
+  const walls = Math.ceil(blocks / PALLETS.block.n) * PALLETS.block.usd + per * 0.35 * PRICE.dpc + p.ops.reduce((s, o) => s + (o.w + 500) / 1000 * PRICE.lintel, 0), over = (n - 1) * f * (PRICE.deck + 0.2 * PRICE.concrete + 21) + ((p.storeys || 1) - 1) * (p.wells?.length || 1) * PRICE.stair;
   let roof; if (p.roof.style === 'flat') roof = (p.a - 0.6) * (p.b - 0.6) * (PRICE.flat.vap + PRICE.flat.xps + PRICE.flat.wedge + PRICE.flat.memS); else { const g = (p.a + 1) * (p.b + 1) - (p.notch ? p.notch.w * p.notch.d : 0) + (p.notch ? 5 : 0); roof = per * 24 + g * (R.joists + R.frame + R.memb + R.battens + 15) + R.ridge + R.trim + R.plate * Math.sqrt(g) * 4; }
   const wins = p.ops.reduce((s, o) => s + (!o.key ? 0 : o.key.startsWith('door') ? PRICE.door : o.key.startsWith('gar') ? PRICE.garage : o.w * o.h / 1e6 * (o.key === 'floor' ? PRICE.windowBig : PRICE.window)), 0);
   const pit = A * (0.35 * PRICE.haul + 0.15 * PRICE.sand + 0.1 * PRICE.gravel); if (st) slab = st.all; p._parts = { earth: st?.earth ?? pit, found: st ? st.all - st.earth : slab - pit, walls: walls + over, roof, open: wins };

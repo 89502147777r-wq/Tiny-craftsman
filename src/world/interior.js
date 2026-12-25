@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODEL_SCALE } from '../config.js';
 import { isDoor, DOORS } from './doors.js';
 import { WINDOWS } from './windows.js';
+import { projectOf, secOf } from '../core/projects.js';
 import { loadModel } from './machines/models.js';
 import { FURN } from './furniture.js';
 import { wallpaper, artwork, PAPERS, KID_PAPERS, ARTS, KID_ARTS } from './decor.js';
@@ -218,8 +219,10 @@ export function roomsOf(app) {
   // bedroom, a study)
   const lvls = [...new Set(rooms.map((r) => Math.round(r.floor / MM(1500))))].sort((p, q) => p - q);
   const hs = houseSeed(rooms);
-  for (const lv of lvls) {
-    const on = rooms.filter((r) => Math.round(r.floor / MM(1500)) === lv).sort((p, q) => !!p.garage - !!q.garage || 0).sort((p, q) => q.glass * (q.a1 - q.a0) * q.D - p.glass * (p.a1 - p.a0) * p.D);
+  // (a row of sections, 446: each a home of its own — its living room, its kitchen, its bedrooms)
+  const row = projectOf(app), sec = (r) => (row?.secs ? secOf(row, r.o.x + r.u.x * (r.a0 + r.a1) / 2 - r.n.x * r.D / 2) : 0);
+  for (const lv of lvls) for (const home of new Set(rooms.map(sec))) {
+    const on = rooms.filter((r) => sec(r) === home && Math.round(r.floor / MM(1500)) === lv).sort((p, q) => !!p.garage - !!q.garage || 0).sort((p, q) => q.glass * (q.a1 - q.a0) * q.D - p.glass * (p.a1 - p.a0) * p.D);
     let kitchen = false, k = 0;
     const cycle = ['kids', 'bed', 'study', 'kids', 'bed'];
     on.forEach((r, i) => {
