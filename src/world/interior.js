@@ -5,7 +5,7 @@ import { isDoor, DOORS } from './doors.js';
 import { WINDOWS } from './windows.js';
 import { projectOf, secOf } from '../core/projects.js';
 import { isSlab } from '../tools/slab.js';
-import { toWorld } from '../tools/belt.js';
+import { toWorld, beltContains } from '../tools/belt.js';
 import { stairNums } from './stair.js';
 import { loadModel } from './machines/models.js';
 import { FURN } from './furniture.js';
@@ -54,7 +54,9 @@ function cast(objs, from, dir, far) {
 // four walls (the furniture keeps clear of them).
 // → [{ wins, yaw, floor, ceil, o, u, n, a0, a1, D, walls: { F, B, L, R: { ext, open: [[s0, s1, y0, y1, door]] } }, kind, seed }]
 export function roomsOf(app) {
-  const all = app.objects.all('window').filter((w) => !w.corner), wins = all.filter((w) => !isDoor(w.key));
+  // (corner glazing, 451: a window in each of its two walls, up to the corner — left out, the corner was a hole and the whole floor «outside»)
+  const legs = (w) => { const c = w.corner; return [[c.dA, c.dB, c.wA], [c.dB, c.dA, c.wB]].map(([d, i, len]) => ({ key: w.key, id: w.id, w: len, h: w.h, t: w.t || 300, x: c.O[0] + d[0] * MM(len / 2) + i[0] * MM((w.t || 300) / 2), z: c.O[1] + d[1] * MM(len / 2) + i[1] * MM((w.t || 300) / 2), y: w.y, yaw: Math.atan2(-i[0], -i[1]) })); };
+  const all = app.objects.all('window').flatMap((w) => (w.corner ? legs(w) : [w])), wins = all.filter((w) => !isDoor(w.key));
   if (!wins.length) return [];
   const objs = solids(app), t = app.terrain, rooms = [];
   // (each opening's floor: the slab under a point inside, else the ground; a door: its threshold)
@@ -76,7 +78,7 @@ export function roomsOf(app) {
   // the house's axes: along the walls of the first window
   const th = wins[0].yaw, ex = new THREE.Vector3(Math.cos(th), 0, -Math.sin(th)), ez = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
   const X = (x, z) => x * ex.x + z * ex.z, Z = (x, z) => x * ez.x + z * ez.z, W = (a, b) => new THREE.Vector3(a * ex.x + b * ez.x, 0, a * ex.z + b * ez.z);
-  const units = app.objects.all('unit'), flights = flightsOf(app), slabs = app.objects.all('belt').filter((b) => isSlab(b) && b.holes?.length);
+  const units = app.objects.all('unit'), flights = flightsOf(app), slabs = app.objects.all('belt').filter((b) => isSlab(b) && b.holes?.length), plates = app.objects.all('belt').filter((b) => isSlab(b) && b.fill > 0.3), walled = new Set();
   for (const floor of levels) {
     // (the stairs on this floor and the wells in the slabs under it and over it, world corners: the rooms keep clear of them — 449)
     const keep = flights.flatMap((q) => (Math.abs(q.y0 - floor) < MM(400) ? [{ at: 'foot', pts: q.foot, h: 2100 }, { at: 'flight', pts: q.run, h: 9e3 }] : Math.abs(q.y1 - floor) < MM(400) ? [{ at: 'land', pts: q.land, h: 2100, dir: q.dir }] : []));
@@ -119,22 +121,84 @@ export function roomsOf(app) {
     const flood = (seed, v) => { const q = Array.isArray(seed) ? seed : [seed]; let n = 0, i0 = 1e9, i1 = -1, k0 = 1e9, k1 = -1; while (q.length) { const id = q.pop(); if (g[id] !== 0) continue; g[id] = v; n++; const i = id % nx, k = (id - i) / nx; i0 = Math.min(i0, i); i1 = Math.max(i1, i); k0 = Math.min(k0, k); k1 = Math.max(k1, k); if (i > 0) q.push(id - 1); if (i < nx - 1) q.push(id + 1); if (k > 0) q.push(id - nx); if (k < nz - 1) q.push(id + nx); } return { n, i0, i1, k0, k1 }; };
     flood(st, 2);
     // the rooms the masonry closes (a hall, or rooms with walls of their own)
+    // (what is over this floor: its slabs — a room is made only under them, when there are any)
+    const over = plates.filter((b) => b.top > floor + MM(2000) && b.top < floor + MM(4000)), under = (i, k) => !over.length || over.some((b) => { const p = W(gx0 + (i + 0.5) * c, gz0 + (k + 0.5) * c); return beltContains(b, p.x, p.z); });
+    for (const w of ops) walled.add(w);
+    // (a wall not closed yet — a wide opening waiting for its window, a corner not laid — let the outside in: what lies behind a window of such
+    // a floor and sees a wall on three sides of it, or the like of it both ways, is inside all the same — 451)
+    const orphans = ops.filter((w) => !isDoor(w.key)).map((w) => { const q = MM((w.t || 300) / 2 + 250), x = w.x - Math.sin(w.yaw) * q, z = w.z - Math.cos(w.yaw) * q; return Math.floor((X(x, z) - gx0) / c) + Math.floor((Z(x, z) - gz0) / c) * nx; }).filter((id) => g[id] === 2);
+    const rescued = new Set(), strays = new Set();
+    if (orphans.length) {
+      const sees = new Uint8Array(g.length), mark = (from, step, n, bit) => { let on = false; for (let q = 0, id = from; q < n; q++, id += step) { if (g[id] === 1) on = true; else if (on) sees[id] |= bit; } };
+      for (let k = 0; k < nz; k++) { mark(k * nx, 1, nx, 1); mark(k * nx + nx - 1, -1, nx, 2); }
+      for (let i = 0; i < nx; i++) { mark(i, nx, nz, 4); mark(i + (nz - 1) * nx, -nx, nz, 8); }
+      const IN = new Uint8Array(g.length), n3 = (b) => (b & 1) + (b >> 1 & 1) + (b >> 2 & 1) + (b >> 3 & 1);
+      for (let id = 0; id < g.length; id++) if (g[id] === 2 && n3(sees[id]) >= 3 && under(id % nx, Math.floor(id / nx))) IN[id] = 1;
+      const next = (id, step, n) => { for (let q = 0, e = id + step; q < n; q++, e += step) { if (g[e] === 1) return 0; if (IN[e] === 1) return 1; } return 0; };
+      for (let k = 1; k < nz - 1; k++) for (let i = 1; i < nx - 1; i++) { const id = i + k * nx; if (g[id] === 2 && !IN[id] && under(i, k) && (next(id, -1, i) || next(id, 1, nx - 1 - i)) && (next(id, -nx, k) || next(id, nx, nz - 1 - k))) IN[id] = 2; }
+      for (let id = 0; id < g.length; id++) if (IN[id]) { g[id] = 0; strays.add(id); }
+      for (const id of orphans) if (g[id] === 0) rescued.add(id);
+    }
     const halls = [];
-    for (let id = 0, v = 3; id < g.length; id++) if (g[id] === 0) { const r = flood(id, v++); if (r.n * c * c > MM(1000) * MM(1000) * 3) halls.push(r); }
-    for (const h of halls) {
+    for (let id = 0, v = 3; id < g.length; id++) if (g[id] === 0) { const open = rescued.size > 0, r = flood(id, v++); r.v = v - 1; r.open = open && [...rescued].some((q) => g[q] === r.v); if (open && !r.open && r.n && strays.has(id)) continue; if (r.n * c * c > MM(1000) * MM(1000) * 3) halls.push(r); }
+    // a floor that is no rectangle (a step in the wall, an L) cut into ones that keep to the masonry (451: the rooms were as big as the whole
+    // outline, and stood out of the house); where two meet — a partition with a doorway, or an archway to a bay
+    const pieces = (h) => {
+      const own = (i, k) => g[i + k * nx] === h.v, BAD = 10, out = [], cuts = [];
+      const trim = ([i0, i1, k0, k1]) => { let a = 1e9, b = -1, d = 1e9, e = -1; for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) if (own(i, k)) { a = Math.min(a, i); b = Math.max(b, i); d = Math.min(d, k); e = Math.max(e, k); } return b < 0 ? null : [a, b, d, e]; };
+      // (the edge drawn back out of a gap in the wall: to the wall's inner face)
+      const back = (R) => { if (!R || !h.open) return R; R = R.slice(); for (const [n, s] of [[0, 1], [1, -1], [2, 1], [3, -1]]) { const line = (d) => { let m = 0; const e = R[n] + s * d; if (n < 2) for (let k = R[2]; k <= R[3]; k++) m += g[e + k * nx] === 1; else for (let i = R[0]; i <= R[1]; i++) m += g[i + e * nx] === 1; return m; }; let best = 0, v = line(0); if (R[n < 2 ? 1 : 3] - R[n < 2 ? 0 : 2] < 30) continue; for (let d = 1; d <= 12 && v > 0; d++) { const q = line(d); if (q < v) { v = q; best = d; } } R[n] += s * best; } return R; };
+      // (a place of 0,5 × 0,5 m in it that is not the room's, nor all masonry: a step of the outline)
+      const bad = ([i0, i1, k0, k1]) => { const run = new Int16Array((i1 - i0 + 2) * 2), wide = i1 - i0 + 2; let prev = run.subarray(0, wide), cur = run.subarray(wide); for (let k = k0; k <= k1; k++) { cur[0] = 0; let diag = 0; for (let i = i0; i <= i1; i++) { const j = i - i0 + 1, up = prev[j]; cur[j] = own(i, k) ? 0 : 1 + Math.min(cur[j - 1], up, diag); diag = up; if (cur[j] >= BAD) for (let q = 0; q < BAD; q++) for (let p = 0; p < BAD; p++) if (g[i - p + (k - q) * nx] !== 1) return true; } [prev, cur] = [cur, prev]; } return false; };
+      const spare = (R) => { let m = 0; for (let k = R[2]; k <= R[3]; k++) for (let i = R[0]; i <= R[1]; i++) if (!own(i, k) && g[i + k * nx] !== 1) m++; return m; };
+      const go = (R0, depth) => {
+        const R = back(trim(R0)); if (!R) return; if (depth > 6 || !bad(R)) { out.push(R); return; }
+        const [i0, i1, k0, k1] = R; let best = null;
+        for (const ax of ['x', 'z']) {
+          const lo = ax === 'x' ? i0 : k0, hi = ax === 'x' ? i1 : k1, a = ax === 'x' ? k0 : i0, b = ax === 'x' ? k1 : i1, at = (e, q) => (ax === 'x' ? own(e, q) : own(q, e)); let last = null;
+          for (let e = lo; e <= hi; e++) {
+            let n = 0; for (let q = a; q <= b; q++) n += at(e, q);
+            if (last != null && Math.abs(n - last) >= 6 && e - lo >= 4 && hi - e >= 4) {
+              const kids = (ax === 'x' ? [[i0, e - 1, k0, k1], [e, i1, k0, k1]] : [[i0, i1, k0, e - 1], [i0, i1, e, k1]]).map(trim).filter(Boolean); let meet = 0; for (let q = a; q <= b; q++) meet += at(e, q) && at(e - 1, q);
+              const v = (ax === 'x' ? gx0 : gz0) + e * c, small = kids.reduce((m, q) => m + ((q[1] - q[0] + 1) * (q[3] - q[2] + 1) < 1200 || Math.min(q[1] - q[0], q[3] - q[2]) < 22 ? 300 : 0), 0);
+              const across = ops.some((w) => { const zw = Math.abs(Math.cos(w.yaw - th)) > 0.7; if (zw !== (ax === 'x')) return false; const s = ax === 'x' ? X(w.x, w.z) : Z(w.x, w.z), o = ax === 'x' ? Z(w.x, w.z) : X(w.x, w.z), g0 = ax === 'x' ? gz0 : gx0; return Math.abs(s - v) < MM(w.w / 2 + 60) && o > g0 + a * c - MM(500) && o < g0 + (b + 1) * c + MM(500); });
+              const score = kids.reduce((m, q) => m + spare(q), 0) + small + (across ? 1600 : 0) + meet * 0.5; if (!best || score < best.score) best = { score, ax, e };
+            }
+            last = n;
+          }
+        }
+        if (!best) { out.push(R); return; }
+        const { ax, e } = best; let s = null; const a = ax === 'x' ? k0 : i0, b = ax === 'x' ? k1 : i1, base = ax === 'x' ? gz0 : gx0, runs = [];
+        for (let q = a; q <= b + 1; q++) { const m = q <= b && (ax === 'x' ? own(e, q) && own(e - 1, q) : own(q, e) && own(q, e - 1)); if (m && s == null) s = q; else if (!m && s != null) { if (q - s >= 8) runs.push([s, q]); s = null; } }
+        for (const [p, q] of runs) cuts.push({ ax, at: (ax === 'x' ? gx0 : gz0) + e * c, from: base + p * c, to: base + q * c });
+        go(ax === 'x' ? [i0, e - 1, k0, k1] : [i0, i1, k0, e - 1], depth + 1); go(ax === 'x' ? [e, i1, k0, k1] : [i0, i1, e, k1], depth + 1);
+      };
+      go([h.i0, h.i1, h.k0, h.k1], 0); if (out.length === 1) return [{ ...h, i0: out[0][0], i1: out[0][1], k0: out[0][2], k1: out[0][3], cuts: [] }];
+      const rooms2 = out.filter((R) => (R[1] - R[0] + 1) >= 18 && (R[3] - R[2] + 1) >= 18 && (R[1] - R[0] + 1) * (R[3] - R[2] + 1) >= 800);
+      for (const q of cuts) {
+        // (its doorway: 900, or — to a bay less than 2 m deep — nearly the whole width; clear of the stairs, of the other partitions' ends)
+        const by = rooms2.filter((R) => { const [p, n, lo, hi] = q.ax === 'x' ? [gx0 + R[0] * c, gx0 + (R[1] + 1) * c, gz0 + R[2] * c, gz0 + (R[3] + 1) * c] : [gz0 + R[2] * c, gz0 + (R[3] + 1) * c, gx0 + R[0] * c, gx0 + (R[1] + 1) * c]; return (Math.abs(p - q.at) < MM(5) || Math.abs(n - q.at) < MM(5)) && lo < q.to - MM(400) && hi > q.from + MM(400); });
+        const len = q.to - q.from, bay = by.some((R) => (q.ax === 'x' ? R[1] - R[0] : R[3] - R[2]) < 40), dw = bay ? Math.max(MM(700), Math.min(MM(3000), len - MM(300))) : MM(900);
+        if (by.length < 2 || len < dw + MM(100)) continue; const free = (v) => !flat.some(([p0, p1, q0, q1]) => (q.ax === 'x' ? q.at > p0 - MM(300) && q.at < p1 + MM(300) && q1 > v && q0 < v + dw : q.at > q0 - MM(300) && q.at < q1 + MM(300) && p1 > v && p0 < v + dw)) && !cuts.some((o) => o !== q && o.ax !== q.ax && o.at > v - MM(60) && o.at < v + dw + MM(60) && q.at > o.from - MM(100) && q.at < o.to + MM(100));
+        let v = q.from + (bay ? (len - dw) / 2 : Math.min(MM(500), (len - dw) / 2)); if (!free(v)) for (let s = q.from + MM(50); s <= q.to - dw - MM(50); s += MM(100)) if (free(s)) { v = s; break; }
+        q.door = [v, v + dw];
+      }
+      return rooms2.map((R) => ({ ...h, i0: R[0], i1: R[1], k0: R[2], k1: R[3], cuts }));
+    };
+    for (const h of halls.flatMap(pieces)) {
       // its faces: the edges of its cells (the masonry drawn a little fat: they stand a hair in front of it)
       const x0 = gx0 + h.i0 * c, x1 = gx0 + (h.i1 + 1) * c, z0 = gz0 + h.k0 * c, z1 = gz0 + (h.k1 + 1) * c;
       // the openings on its walls: [side, from, to (along the wall, house axes), y0, y1, door, w]
       const on = [];
       for (const w of ops) {
-        const px = X(w.x, w.z), pz = Z(w.x, w.z), hw = MM(w.w) / 2, y0 = w.y - floor, y1 = y0 + MM(w.h), door = isDoor(w.key), tol = MM((w.t || 300) / 2 + 250);
-        if (Math.abs(pz - z1) < tol && px > x0 && px < x1) on.push(['+z', px - hw, px + hw, y0, y1, door, w]);
-        else if (Math.abs(pz - z0) < tol && px > x0 && px < x1) on.push(['-z', px - hw, px + hw, y0, y1, door, w]);
-        else if (Math.abs(px - x1) < tol && pz > z0 && pz < z1) on.push(['+x', pz - hw, pz + hw, y0, y1, door, w]);
-        else if (Math.abs(px - x0) < tol && pz > z0 && pz < z1) on.push(['-x', pz - hw, pz + hw, y0, y1, door, w]);
+        const px = X(w.x, w.z), pz = Z(w.x, w.z), hw = MM(w.w) / 2, y0 = w.y - floor, y1 = y0 + MM(w.h), door = isDoor(w.key), tol = MM((w.t || 300) / 2 + 250), zw = Math.abs(Math.cos(w.yaw - th)) > 0.7, inX = px + hw > x0 + MM(150) && px - hw < x1 - MM(150), inZ = pz + hw > z0 + MM(150) && pz - hw < z1 - MM(150);
+        if (zw && Math.abs(pz - z1) < tol && inX) on.push(['+z', px - hw, px + hw, y0, y1, door, w]);
+        else if (zw && Math.abs(pz - z0) < tol && inX) on.push(['-z', px - hw, px + hw, y0, y1, door, w]);
+        else if (!zw && Math.abs(px - x1) < tol && inZ) on.push(['+x', pz - hw, pz + hw, y0, y1, door, w]);
+        else if (!zw && Math.abs(px - x0) < tol && inZ) on.push(['-x', pz - hw, pz + hw, y0, y1, door, w]);
       }
       // cut into rooms: [x0, x1, z0, z1, parts: { side: 'ext' | partition }]
-      const leaves = [], parts = [];
+      const leaves = [], parts = h.cuts.slice();
       const split = (R, depth = 0) => {
         const [a0, a1, b0, b1] = R, wX = a1 - a0, wZ = b1 - b0, area = wX * wZ / MM(1000) / MM(1000);
         const touch = { '+z': Math.abs(b1 - z1) < 1e-6, '-z': Math.abs(b0 - z0) < 1e-6, '+x': Math.abs(a1 - x1) < 1e-6, '-x': Math.abs(a0 - x0) < 1e-6 };
@@ -151,7 +215,7 @@ export function roomsOf(app) {
             // (not across an opening: the partition meets the outer wall clear of it)
             const meets = (sd) => (sd === '+z' ? Math.abs(b1 - z1) < 1e-6 : sd === '-z' ? Math.abs(b0 - z0) < 1e-6 : sd === '+x' ? Math.abs(a1 - x1) < 1e-6 : Math.abs(a0 - x0) < 1e-6);
             const hitsOp = on.some((o) => (ax === 'x' ? o[0][1] === 'z' : o[0][1] === 'x') && meets(o[0]) && tt > o[1] - MM(150) && tt < o[2] + MM(150));
-            if (hitsOp || flat.some(([p0, p1, q0, q1]) => (ax === 'x' ? tt > p0 - MM(100) && tt < p1 + MM(100) && q1 > b0 && q0 < b1 : tt > q0 - MM(100) && tt < q1 + MM(100) && p1 > a0 && p0 < a1))) continue;
+            if (hitsOp || h.cuts.some((q) => q.door && q.ax !== ax && tt > q.door[0] - MM(150) && tt < q.door[1] + MM(150) && (ax === 'x' ? q.at > b0 - MM(5) && q.at < b1 + MM(5) : q.at > a0 - MM(5) && q.at < a1 + MM(5))) || flat.some(([p0, p1, q0, q1]) => (ax === 'x' ? tt > p0 - MM(100) && tt < p1 + MM(100) && q1 > b0 && q0 < b1 : tt > q0 - MM(100) && tt < q1 + MM(100) && p1 > a0 && p0 < a1))) continue;
             const A = ax === 'x' ? [a0, tt, b0, b1] : [a0, a1, b0, tt], B = ax === 'x' ? [tt, a1, b0, b1] : [a0, a1, tt, b1];
             const glass = (Rr) => on.filter((o) => !o[5] && ((o[0][1] === 'z' && o[1] < Rr[1] && o[2] > Rr[0] && (o[0] === '+z' ? Math.abs(Rr[3] - z1) < 1e-6 : Math.abs(Rr[2] - z0) < 1e-6)) || (o[0][1] === 'x' && o[1] < Rr[3] && o[2] > Rr[2] && (o[0] === '+x' ? Math.abs(Rr[1] - x1) < 1e-6 : Math.abs(Rr[0] - x0) < 1e-6)))).length;
             const opp = ax === 'x' ? sides['+x'].length && sides['-x'].length : sides['+z'].length && sides['-z'].length;
@@ -171,10 +235,12 @@ export function roomsOf(app) {
         // each wall of the room: the house's own (outside) or a partition; its openings (doors of the partitions too)
         const wallOf = (side) => {
           const ax = side[1] === 'z' ? 'z' : 'x', at = side === '+z' ? b1 : side === '-z' ? b0 : side === '+x' ? a1 : a0, lo = ax === 'z' ? a0 : b0, hi = ax === 'z' ? a1 : b1;
-          const pt = parts.find((q) => q.ax === (ax === 'z' ? 'z' : 'x') && Math.abs(q.at - at) < MM(5) && q.from < hi - MM(5) && q.to > lo + MM(5));
-          const open = pt ? [[pt.door[0], pt.door[1], 0, MM(2100), true, null, MM(100)]].filter((d) => d[1] > lo && d[0] < hi)
-            : on.filter((o) => o[0] === side && o[2] > lo && o[1] < hi).map((o) => [Math.max(lo, o[1]), Math.min(hi, o[2]), o[3], o[4], o[5], o[6]]);
-          if (!pt) {
+          const pts = parts.filter((q) => q.ax === ax && Math.abs(q.at - at) < MM(5) && q.from < hi - MM(5) && q.to > lo + MM(5)), got = on.filter((o) => o[0] === side && o[2] > lo && o[1] < hi);
+          // (a wall part partition, part the house's own: its openings both; it is the house's when it has a window)
+          const mixed = pts.reduce((m, q) => m + Math.min(hi, q.to) - Math.max(lo, q.from), 0) < hi - lo - MM(350), pt = pts.length > 0 && !(mixed && got.length);
+          const open = pts.filter((q) => q.door && q.door[1] > lo && q.door[0] < hi).map((q) => [q.door[0], q.door[1], 0, MM(2100), true, null, MM(100)]);
+          if (!pts.length || mixed) open.push(...got.map((o) => [Math.max(lo, o[1]), Math.min(hi, o[2]), o[3], o[4], o[5], o[6]]));
+          if (!pts.length || mixed) {
             // (a doorway in the masonry: open at a hand's height, closed over the doors — the lintel)
             const dir = side[0] === '+' ? 1 : -1;
             let run = null;
@@ -185,6 +251,8 @@ export function roomsOf(app) {
               if (gap && !run) run = [v, v]; else if (gap) run[1] = v; else if (run) { runs.push(run); run = null; }
             }
             if (run) runs.push(run);
+            // (451: a gap in a wall not closed yet, open up to the slab: left open, no plaster across it)
+            if (h.open) { let s = null; for (let v = lo + MM(25); v <= hi + MM(50); v += MM(50)) { const at2 = at + dir * MM(120), bare = v <= hi && cellAt(g, ax === 'z' ? v : at2, ax === 'z' ? at2 : v) !== 1 && !pts.some((q) => v > q.from - MM(100) && v < q.to + MM(100)); if (bare && s == null) s = v; else if (!bare && s != null) { if (v - s > MM(450)) open.push([s - MM(25), v - MM(25), 0, MM(3300), true, null, 0]); s = null; } } }
             for (const [s0, s1] of runs) if (s1 - s0 > MM(450)) {
               // (how thick the wall is there: through it beside the doorway — the doorway lined to its middle from each room)
               let n = 0; for (const e of [s0 - MM(150), s1 + MM(150)]) { let m = 0; for (let j = 0; j < 14; j++) { const at2 = at + dir * MM(25 + 50 * j); if (cellAt(g12, ax === 'z' ? e : at2, ax === 'z' ? at2 : e) !== 1) break; m++; } n = Math.max(n, m); }
@@ -220,6 +288,8 @@ export function roomsOf(app) {
           const hit = cast(objs, W(px, pz).setY(floor + MM(1200)), new THREE.Vector3(0, 1, 0), MM(4000)); if (hit && hit.point.y < ceil) ceil = hit.point.y; break;
         }
         const mine = keep.map((q) => { const v = q.pts.map(([x, z]) => new THREE.Vector3(x, 0, z).sub(o)), a = v.map((p) => p.dot(u) / S), d = v.map((p) => -p.dot(nW) / S), R = [Math.max(ra0 / S, Math.min(...a)), Math.min(ra1 / S, Math.max(...a)), Math.max(0, Math.min(...d)), Math.min(D / S, Math.max(...d))]; return { at: q.at, h: q.h, th: q.th, r: R, dir: q.dir && [q.dir[0] * u.x + q.dir[1] * u.z, -(q.dir[0] * nW.x + q.dir[1] * nW.z)] }; }).filter((q) => q.r[1] - q.r[0] > 60 && q.r[3] - q.r[2] > 60);
+        // (451: never over the slab above, wherever in the room it is)
+        for (const b of over) if ([[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]].some(([fx, fz]) => { const p = W(a0 + (a1 - a0) * fx, b0 + (b1 - b0) * fz); return beltContains(b, p.x, p.z); })) ceil = Math.min(ceil, b.top);
         ceil = Math.min(floor + MM(3300), Math.max(floor + MM(2400), ceil));
         rooms.push({ keep: mine, garage: !!gWall, wins: rwins, fwins: fw, yaw: Math.atan2(nW.x, nW.z), floor, ceil, D, o, u, n: nW, a0: ra0, a1: ra1, walls: rw, big: fw.some((w) => !(WINDOWS[w.key] || {}).sill), glass: glassOn(front), door: Object.values(walls).some((wl) => wl.ext && wl.open.some((q) => q[4])) });
       }
@@ -227,7 +297,8 @@ export function roomsOf(app) {
   }
   // (a window with no masonry round it — a wall not laid of blocks: the room behind it a box of our own)
   for (const w of wins) {
-    if (rooms.some((r) => r.wins.includes(w))) continue;
+    // (451: only there — a box of 4,2 m behind a window of masonry stood out through the walls)
+    if (walled.has(w) || rooms.some((r) => r.wins.includes(w))) continue;
     const floor = fl.get(w), nW = new THREE.Vector3(Math.sin(w.yaw), 0, Math.cos(w.yaw)), u = new THREE.Vector3(nW.z, 0, -nW.x);
     const o = new THREE.Vector3(w.x, 0, w.z).addScaledVector(nW, -MM((w.t || 300) / 2)), hw = w.w / 2, y0 = (w.y - floor) / S;
     const a0 = MM(-hw - 1500), a1 = MM(hw + 1500), D = MM(4200), part = (L) => ({ ext: false, open: [], len: L });
@@ -529,7 +600,7 @@ export function buildRoom(r) {
   const leaves = () => {
     if (!['bed', 'kids', 'study', 'bath'].includes(r.kind)) return;
     for (const k of KS) for (const q of OW[k]) {
-      if (!q[4] || q[6] || q[1] - q[0] > 1000) continue;
+      if (!q[4] || q[6] || q[1] - q[0] > 1000 || q[3] > 2500) continue;
       { const [a, d] = at(k, (q[0] + q[1]) / 2, 0), p = r.o.clone().addScaledVector(r.u, MM(a)).addScaledVector(r.n, -MM(d)).setY(r.floor); if (r.hung?.some((e) => e.distanceTo(p) < MM(700))) continue; r.hung?.push(p); }   // (one leaf in a doorway: the first of its two rooms hangs it)
       const [lo, hi] = span(k), e = q[0] - lo < hi - q[1], f = EXT[k] ? 14 : 50, w = q[1] - q[0] - 60, s = e ? q[0] + 20 : q[1] - 60, y1 = q[3] - 26, m = M({ color: 0xefece5, roughness: 0.5 }, 0.6), h = M({ color: 0x2b2b2b, metalness: 0.6, roughness: 0.4 }, 0.3);
       boxW(m, k, s, s + 40, f + 14, f + 14 + w, 22, y1); for (const [y0, y2] of [[180, 900], [1060, y1 - 160]]) for (const x of [s - 4, s + 40]) boxW(mSkirt, k, x, x + 4, f + 140, f + 14 + w - 126, y0, y2);
