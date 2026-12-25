@@ -1143,6 +1143,24 @@ export function slabHole(b, x0, z0, x1, z1, notch = false) {
   return { patch: { mask: rle(mask), deck: rle(deck), lv, sm, ...(notch ? {} : { holes: [...(b.holes || []), rect] }) }, rect, w, l };
 }
 
+// (a row of sections, 446: a floor over one of them ends on the middle of the wall it shares — half of it left for the neighbour's floor to bear on (150 and 150), as
+// two pours meet over a bearing wall; one over both goes on over it. secs: the sections, model units on x)
+export function slabEdge(b, secs) {
+  let q = b; for (let i = 0; i + 1 < secs.length; i++) {
+    const ax = secs[i][1], P = plan(q), far = 1000 * S; let l = 0, r = 0; const X = P.cells.map(([a, c]) => toWorld(q, (a + 0.5) * q.c, (c + 0.5) * q.c)[0]); for (const x of X) { if (x < ax - far) l++; else if (x > ax + far) r++; } if (!l === !r) continue;
+    const mask = P.mask.slice(), deck = deckOf(q).slice(), lv = [], sm = []; let gone = 0; P.cells.forEach(([a, c], n) => { if (l ? X[n] > ax + 1e-6 : X[n] < ax - 1e-6) { const k = c * q.ni + a; mask[k] = 0; deck[k] = 0; gone++; } else { lv.push(q.lv[n]); sm.push(q.sm[n]); } });
+    if (!gone) continue; const [s, t] = toFrame(q, ax, q.o[1]), along = Math.abs(q.u[0]) > 0.7, L = q.lines || [[], []]; q = { ...q, mask: rle(mask), deck: rle(deck), lv, sm, lines: [along ? [...L[0], +s.toFixed(6)] : L[0], along ? L[1] : [...L[1], +t.toFixed(6)]] };
+  }
+  return q;
+}
+
+// a slab up to those cast at its level before (a row's first section, 446): without the cells that lie on theirs — over the walls between them, in their openings too
+export function slabMinus(b, others) {
+  const P = plan(b), mask = P.mask.slice(), deck = deckOf(b).slice(), lv = [], sm = []; let gone = 0;
+  P.cells.forEach(([i, j], n) => { const k = j * b.ni + i, [x, z] = toWorld(b, (i + 0.5) * b.c, (j + 0.5) * b.c); if (others.some((q) => beltContains(q, x, z) || (q.holes || []).some((h) => { const [a, c] = toFrame(q, x, z); return a > h[0] * q.c && a < h[2] * q.c && c > h[1] * q.c && c < h[3] * q.c; }))) { mask[k] = 0; deck[k] = 0; gone++; } else { lv.push(b.lv[n]); sm.push(b.sm[n]); } });
+  return gone ? { ...b, mask: rle(mask), deck: rle(deck), lv, sm } : b;
+}
+
 // the cantilever as words: «консоль 1,5 м»
 // (an overhang under 1 m reads as «свес … мм», a longer one — «консоль … м»; the numbers change — written in the language itself)
 const EN_ = () => LANG === 'en';

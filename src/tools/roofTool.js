@@ -3,7 +3,7 @@ import { MODEL_SCALE } from '../config.js';
 import { beltContains, toFrame } from './belt.js';
 import { isSlab } from './slab.js';
 import { FitJob, drill, drive } from './fitJob.js';
-import { buildRoof, ROOF, ROOF_LAYERS, roofArea, cellsOf, coverage, done, drainOf, parapetLines, upgrade, COP_COLOURS } from '../world/roof.js';
+import { buildRoof, ROOF, ROOF_LAYERS, roofArea, cellsOf, coverage, done, drainsOf, parapetLines, upgrade, COP_COLOURS } from '../world/roof.js';
 
 // The flat roof laid by hand (roof.js): the rolls (the vapour barrier, the membrane) are
 // rolled out by dragging a finger over the slab; the boards (XPS, the wedges) and the
@@ -77,8 +77,8 @@ export class RoofWork {
     if (L === 'green') {
       if (!d.cells.size) return;
       // (500 mm from the parapet and the drain: gravel, no plants — the rest sedum)
-      const b = d.R.b, free = Math.round(ROOF.greenFree / 1000 / MODEL_SCALE / b.c), dr = d.R.rec.drain || drainOf(b, d.R.area);
-      const near = (k) => { const i = k % b.ni, j = (k - i) / b.ni; if (dr && Math.hypot((i + 0.5) * b.c - dr[0], (j + 0.5) * b.c - dr[1]) < ROOF.greenFree / 1000 / MODEL_SCALE) return true; for (let dj = -free; dj <= free; dj++) for (let di = -free; di <= free; di++) if (!d.R.area.on(i + di, j + dj)) return true; return false; };
+      const b = d.R.b, free = Math.round(ROOF.greenFree / 1000 / MODEL_SCALE / b.c), dr = d.R.rec.drains || (d.R.rec.drain ? [d.R.rec.drain] : (({ drain, drains }) => drains || [drain])(drainsOf(b, d.R.area)));
+      const near = (k) => { const i = k % b.ni, j = (k - i) / b.ni; if (dr.some((q) => Math.hypot((i + 0.5) * b.c - q[0], (j + 0.5) * b.c - q[1]) < ROOF.greenFree / 1000 / MODEL_SCALE)) return true; for (let dj = -free; dj <= free; dj++) for (let di = -free; di <= free; di++) if (!d.R.area.on(i + di, j + dj)) return true; return false; };
       const gr = [...d.cells].filter(near), gn = [...d.cells].filter((k) => !near(k));
       const oldG = d.R.rec.grav === 'all' ? [] : d.R.rec.grav || [], oldN = d.R.rec.green || [];
       this._save(d.R, { grav: [...new Set([...oldG, ...gr])], green: [...new Set([...oldN, ...gn])] }, 'roof-green');
@@ -225,7 +225,7 @@ export class RoofWork {
     }
     this._fit(P, { [L]: [P.piece], ...(L === 'wedge' ? { xps: [P.piece] } : {}) }, () => {
       const R = this._fresh(P.R), patch = { [L]: [...(R.rec[L] || []), P.piece] };
-      if (L === 'wedge' && !R.rec.drain) patch.drain = drainOf(R.b, R.area);
+      if (L === 'wedge' && !R.rec.drain) Object.assign(patch, drainsOf(R.b, R.area));
       this._save(R, patch, L === 'xps' ? 'roof-xps' : 'roof-wedge');
       const left = done(R.b, R.area, patch[L]);
       app.ui.toast(`${L === 'xps' ? 'Лист XPS' : 'Клиновидная плита'} ${P.size[0]} × ${P.size[1]} мм${P.cut ? ' — подрезан по месту' : ''}; ${left.full ? 'слой закрыт' : `осталось ${Math.round(left.left / left.of * 100)} %`}`);
@@ -236,7 +236,7 @@ export class RoofWork {
   // fitting (fitJob.js): a board of XPS / a wedge lowered onto the roof, two telescopic
   // fasteners drilled and driven through it; a coping set on the parapet, screwed every 500
   _fit(P, piece, save) {
-    const app = this.app, R = P.R, rec = { slab: R.b.id, vap: [], xps: [], wedge: [], memS: [], copS: [], grav: [], ...(R.rec.drain ? { drain: R.rec.drain } : {}), ...piece };
+    const app = this.app, R = P.R, rec = { slab: R.b.id, vap: [], xps: [], wedge: [], memS: [], copS: [], grav: [], ...(R.rec.drain ? { drain: R.rec.drain } : {}), ...(R.rec.drains ? { drains: R.rec.drains } : {}), ...piece };
     if (piece.wedge) rec.xps = [];   // (the wedge on its own: the board under it is there already)
     const g = buildRoof(R.b, R.units, rec, null);
     if (!g) { save(); return; }

@@ -9,7 +9,8 @@ import { placeLintel, placeProp, placeLintelForm, uRun, cageRec, uStrength } fro
 import { Squeeze, FAT } from './mortarSqueeze.js';
 import { findBelt, beltContains, beltCage, beltsOverlap, toWorld, toFrame, beltStuds, rle } from './belt.js';
 import { COL_SECS, secOf, castDone } from '../world/columns.js';
-import { findSlab, slabCage, isSlab, cantText, roundText, cantsOf, SLAB, slabHole } from './slab.js';
+import { findSlab, slabCage, isSlab, cantText, roundText, cantsOf, SLAB, slabHole, slabEdge } from './slab.js';
+import { projectOf } from '../core/projects.js';
 import { findUpstand, UPSTAND } from './upstand.js';
 import { PALLETS } from '../core/budget.js';
 import { findOpenings, findCorners, openingAt, recessAt, recessThrough, bayRejects, cornerLeg } from './windowFit.js';
@@ -183,7 +184,7 @@ export class WallTool {
         if (cn && cn[1] <= MM(1200)) {
           const Rw = Math.max(0, st.slabRound || 0), list = this._roundKeep(sl).filter((e) => !(e[3] === cn[0][2] && e[4] === cn[0][3] && Math.hypot(e[0] - cn[0][0], e[1] - cn[0][1]) < MM(1600)));
           if (Rw > 0) list.push([cn[0][0], cn[0][1], Rw, cn[0][2], cn[0][3]]);
-          const B = findSlab(app, p0, null, null, 0, { ...G, roundAt: list, fcants: [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, had(a, b)]) });
+          const B = this._secEdge(findSlab(app, p0, null, null, 0, { ...G, roundAt: list, fcants: [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, had(a, b)]) }));
           if (!B) return false;
           const got = (B.rec.round || []).find((q) => { const [cx, cz] = toWorld(B.rec, q[0] + q[3] * q[2], q[1] + q[4] * q[2]); return Math.hypot(cx - cn[0][0], cz - cn[0][1]) < MM(400); });
           app.sfx?.seq?.(['plank', 'plank', 'hammer_nail']); app.journal.act('slab-form', {}, app.clock, () => { app.objects.remove(sl.id); app.objects.add(B.rec); });
@@ -195,7 +196,7 @@ export class WallTool {
       const reshape = (sl.shape || 'walls') !== G.shape || (!one && (sl.roundR || 0) !== G.round);
       const f = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, reshape ? had(a, b) : all ? mm : a === side[0] && b === side[1] ? mm : had(a, b)]);
       if (!reshape && f.every(([a, b, v]) => v === had(a, b))) { app.ui.toast(mm ? `Здесь уже ${cantText(sl)} — другая длина: ползунок «Свес»` : 'Здесь свеса нет — длина свеса: ползунок «Свес»'); return true; }
-      const B = findSlab(app, p0, null, null, 0, { ...G, fcants: f });
+      const B = this._secEdge(findSlab(app, p0, null, null, 0, { ...G, fcants: f }));
       if (!B) return false;
       app.sfx?.seq?.(['plank', 'plank', 'hammer_nail']); app.journal.act('slab-form', {}, app.clock, () => { app.objects.remove(sl.id); app.objects.add(B.rec); });
       app.ui.toast(reshape ? `Перекрытие ${G.shape === 'solid' ? 'прямоугольником' : 'по контуру стен'}: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}${roundText(B.rec, G.round)}` : `Свес перекрытия изменён: ${B.area.toFixed(1).replace('.', ',')} м², ${cantText(B.rec)}${roundText(B.rec, G.round)}`);
@@ -212,7 +213,10 @@ export class WallTool {
   // выступом с некоторых сторон / со всех сторон»): settings.slabCant — the overhang (mm, 0 — flush with the walls' outer faces),
   // slabSides 'one' — on the side nearest the finger (a touch on a slab's formwork not yet with its cage or concrete changes that
   // side only: the others stay as they were), 'all' — all round, the corners filled
-  _slabAt(p, scr, fing) {
+  _slabAt(p, scr, fing) { return this._secEdge(this._slabAt0(p, scr, fing)); }
+  // (a row of sections: slabEdge)
+  _secEdge(B) { const q = B?.rec && !B.rec.piles && projectOf(this.app); if (!q?.secs) return B; const rec = slabEdge(B.rec, q.secs.map((e) => e.map((v) => (q.cx + v) / MODEL_SCALE))); return rec === B.rec ? B : { ...B, rec, area: rec.lv.length * (rec.c * MODEL_SCALE) ** 2 }; }
+  _slabAt0(p, scr, fing) {
     const app = this.app, mm = app.settings.slabCant || 0, all = app.settings.slabSides === 'all', G = this._slabOpts();
     const B0 = findSlab(app, p, scr, fing, 0, G);
     if (!B0 || B0.rec.piles) return B0 && mm > 0 ? findSlab(app, p, scr, fing, mm) : B0;   // (on columns: its cantilever as before)

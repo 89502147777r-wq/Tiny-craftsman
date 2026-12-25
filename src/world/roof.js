@@ -223,8 +223,14 @@ export function drainOf(b, area) {
   if (!area.on(di, dj)) for (let j = 0; j < b.nj; j++) for (let i = 0; i < b.ni; i++) if (area.on(i, j)) { const d = Math.hypot(i - si / n, j - sj / n); if (d < bd) { bd = d; di = i; dj = j; } }
   return [(di + 0.5) * b.c, (dj + 0.5) * b.c];
 }
+// (a roof parted by parapets across it — a row's sections, 446: a drain in each field; { drain, drains? } for the record)
+export function drainsOf(b, area) {
+  const { ni, nj } = b, seen = new Uint8Array(ni * nj), out = [];
+  for (let k0 = 0; k0 < ni * nj; k0++) { if (seen[k0] || !area.on(k0 % ni, (k0 / ni) | 0)) continue; const F = new Uint8Array(ni * nj), st = [k0]; let n = 0; seen[k0] = 1; while (st.length) { const k = st.pop(), i = k % ni, j = (k - i) / ni; F[k] = 1; n++; for (const [a, c] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (area.on(a, c) && !seen[c * ni + a]) { seen[c * ni + a] = 1; st.push(c * ni + a); } } if (n * (b.c / S / 1000) ** 2 > 4) out.push(drainOf(b, { on: (i, j) => i >= 0 && j >= 0 && i < ni && j < nj && !!F[j * ni + i] })); }
+  return out.length > 1 ? { drain: out[0], drains: out } : { drain: drainOf(b, area) };
+}
 // the thickness of the tapered layer at (s, t) of the frame (mm)
-export const wedgeAt = (r, s, t) => ROOF.minWedge + ROOF.slope * Math.max(Math.abs(s - r.drain[0]), Math.abs(t - r.drain[1])) / S;
+export const wedgeAt = (r, s, t) => { let m = Infinity; for (const q of r.drains || [r.drain]) m = Math.min(m, Math.max(Math.abs(s - q[0]), Math.abs(t - q[1]))); return ROOF.minWedge + ROOF.slope * m / S; };
 
 // an older roof (BUILD 88: stage / look): its layers as whole sheets
 export function upgrade(r, b, area) {
@@ -240,7 +246,9 @@ export function buildRoof(b, units, rec, live) {
   const area = roofArea(b, units);
   if (!area.n) return null;
   const r = upgrade(rec, b, area), top0 = b.top + b.H, c = b.c;
-  if (!r.drain) r.drain = drainOf(b, area);
+  if (!r.drain) Object.assign(r, drainsOf(b, area));
+  // (the membrane welded over the whole of it and turned up all round: what is under it is seen from nowhere — not drawn; it glimmered white through it, 446)
+  const shut = !live && (r.upS ?? 4) >= 4 && !area.terrace && done(b, area, r.memS).left === 0;
   const L = (k, rk = k) => [...(Array.isArray(r[rk]) ? r[rk] : []), ...(live && live.layer === k && live.rect ? [live.rect] : [])];
   const group = new THREE.Group();
   const W = (s, t, hmm) => { const [x, z] = toWorld(b, ...snapS(b, s, t)); return [x, top0 + MM(hmm), z]; };
@@ -286,7 +294,7 @@ export function buildRoof(b, units, rec, live) {
     CURE_BOARDS.set(r.id, parts.length);   // (as many go to the stack when it is taken off — the realist)
     if (parts.length) add(mergeGeometries(parts, false), new THREE.MeshStandardMaterial({ map: photo('raw_plank_wall', 'diff.jpg', true), normalMap: photo('raw_plank_wall', 'nor_gl.jpg'), roughness: 0.85 }));
   }
-  const vap = L('vap');
+  const vap = shut ? [] : L('vap');
   if (vap.length) { const t = vapTex(); add(sheet(vap, () => 0.5, (s, t2) => [mmS(s) / 1.5, mmS(t2) / 1.5], 0.25), new THREE.MeshStandardMaterial({ ...t, roughness: 0.4, metalness: 0.15, side: THREE.DoubleSide }), false); }
   // the boards (XPS, the wedges): boxes, cut to the roof; the top textured per board
   const boards = (rects, base, hTop, tex, size, sheetTop = false) => {
@@ -308,13 +316,13 @@ export function buildRoof(b, units, rec, live) {
     }
     if (parts.length) add(mergeGeometries(parts, false), new THREE.MeshStandardMaterial({ ...tex, roughness: 0.75, side: THREE.DoubleSide }));
   };
-  const xps = L('xps');
+  const xps = shut ? [] : L('xps');
   if (xps.length) boards(xps, ROOF.vap, () => ROOF.vap + ROOF.xps, xpsTex(), [ROOF.xpsL / 1000, ROOF.xpsW / 1000]);
-  const wedge = L('wedge'), base = ROOF.vap + ROOF.xps;
+  const wedge = shut ? [] : L('wedge'), base = ROOF.vap + ROOF.xps;
   if (wedge.length) boards(wedge, base, (s, t) => base + wedgeAt(r, s, t), wedgeTex(), [1, 1], true);
   // (a separating fleece under the PVC membrane — PVC on polystyrene loses its plasticiser: glass fleece / geotextile 150 g/m², white,
   // rolled ahead of the membrane over the whole roof once the membrane starts — the realist)
-  if ((r.memS?.length || (live && live.layer === 'mem')) && (r.wedge?.length || r.xps?.length)) add(sheet(r.wedge?.length ? r.wedge : r.xps, (s, t2) => (r.wedge?.length ? base + wedgeAt(r, s, t2) : base) + 0.6, (s, t2) => [mmS(s), mmS(t2)], 0), new THREE.MeshStandardMaterial({ color: 0xf1f1ec, roughness: 1, normalMap: photo('', 'film_nor.jpg'), normalScale: new THREE.Vector2(0.25, 0.25), side: THREE.DoubleSide }), false);
+  if (!shut && (r.memS?.length || (live && live.layer === 'mem')) && (r.wedge?.length || r.xps?.length)) add(sheet(r.wedge?.length ? r.wedge : r.xps, (s, t2) => (r.wedge?.length ? base + wedgeAt(r, s, t2) : base) + 0.6, (s, t2) => [mmS(s), mmS(t2)], 0), new THREE.MeshStandardMaterial({ color: 0xf1f1ec, roughness: 1, normalMap: photo('', 'film_nor.jpg'), normalScale: new THREE.Vector2(0.25, 0.25), side: THREE.DoubleSide }), false);
   // the membrane: strips over the wedges, the welds along their overlaps
   const memS = L('mem', 'memS'), memDone = done(b, area, r.memS).full, mc = MEM_COLOURS[r.mem] || MEM_COLOURS.grey;
   const top = (s, t) => base + wedgeAt(r, s, t);
@@ -354,6 +362,8 @@ export function buildRoof(b, units, rec, live) {
         const [s0, t0] = [e0[0] * c, e0[1] * c], [s1, t1] = [e1[0] * c, e1[1] * c];
         const h0 = top(s0, t0) + ROOF.mem, h1 = top(s1, t1) + ROOF.mem;
         const A = W(s0, t0, Math.max(h0, up)), B = W(s1, t1, Math.max(h1, up)), C = W(s0, t0, 0), D = W(s1, t1, 0);
+        // (4 mm off the masonry it is turned up: on its very face the white block glittered through it, 446)
+        if (up) { const ds = (i - q[0]) * MM(4), dt = (j - q[1]) * MM(4); for (const e of [A, B, C, D]) { e[0] += ds * b.u[0] - dt * b.u[1]; e[2] += ds * b.u[1] + dt * b.u[0]; } }
         pos.push(...A, ...C, ...B, ...B, ...C, ...D);
         // (on a terrace's upstand the membrane's edge under an aluminium termination bar 40 × 3 on dowels every 200, sealed — the realist)
         if (onUp) bars.push([s0, t0, s1, t1, Math.max(h0, up) - 25]);
@@ -396,7 +406,7 @@ export function buildRoof(b, units, rec, live) {
       if (glass.length) { const gm = new THREE.Mesh(mergeGeometries(glass, false), winMats().glass); gm.renderOrder = 2; group.add(gm); }
     }
     // the drain: a collar welded to the membrane, the strainer dome with its ribs
-    const [ds, dt] = r.drain, P0 = W(ds, dt, top(ds, dt) + ROOF.mem);
+    for (const [ds, dt] of r.drains || [r.drain]) { const P0 = W(ds, dt, top(ds, dt) + ROOF.mem);
     const dm = new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: 0.55 }), dark = new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.6 });
     const col = new THREE.Mesh(new THREE.CylinderGeometry(MM(210), MM(230), MM(10), 32), dm); col.position.set(P0[0], P0[1] + MM(5), P0[2]);
     const hole = new THREE.Mesh(new THREE.CylinderGeometry(MM(110), MM(110), MM(4), 24), dark); hole.position.set(P0[0], P0[1] + MM(11), P0[2]);
@@ -404,7 +414,7 @@ export function buildRoof(b, units, rec, live) {
     for (let k = 0; k < 8; k++) {
       const rib = new THREE.Mesh(new THREE.TorusGeometry(MM(100), MM(5), 4, 16, Math.PI), dm);
       rib.position.set(P0[0], P0[1] + MM(12), P0[2]); rib.rotation.set(0, k * Math.PI / 8, 0); group.add(rib);
-    }
+    } }
   }
   // the ballast
   const grav = r.grav === 'all' ? null : new Set(r.grav || []), gl = live && live.layer === 'grav' ? live.cells : null;
@@ -493,8 +503,12 @@ export function buildRoof(b, units, rec, live) {
   // the coping
   const cop = r.copS === 'all' ? parapetLines(b, units).map((l) => [...l.p0, ...l.p1, l.y, l.w]) : [...(r.copS || []), ...(live && live.layer === 'cop' && live.seg ? [live.seg] : [])];
   if (cop.length) {
-    const cc = COP_COLOURS[r.cop] || COP_COLOURS.zinc, parts = [];
-    for (const [x0, z0, x1, z1, y, w] of cop) {
+    const cc = COP_COLOURS[r.cop] || COP_COLOURS.zinc, parts = [], bs = onSlab(units, b), hi = units.filter((u) => u.p && u.s && u.q && u.kind !== 'prop' && cop.some((q) => Math.abs(u.p[1] + u.s[1] / 2 - q[4]) < MM(60))).map(boxOf); hi.push(...bs.filter((x) => cop.some((q) => Math.abs(x.top - q[4]) < MM(60)) && !hi.includes(x)));
+    // (an end with no masonry past it — a corner, a free end: the cap out over it 50, its fold down that face too, 446)
+    const free = (x, z) => !hi.some((u) => { const dx = x - u.x, dz = z - u.z; return Math.abs(dx * u.ux + dz * u.uz) < u.hl + MM(8) && Math.abs(-dx * u.uz + dz * u.ux) < u.hw + MM(8); });
+    for (let [x0, z0, x1, z1, y, w] of cop) {
+      { const l = Math.hypot(x1 - x0, z1 - z0), ex = (x1 - x0) / l, ez = (z1 - z0) / l, o = MM(30), k = MM(50), e0 = free(x0 - ex * o, z0 - ez * o), e1 = free(x1 + ex * o, z1 + ez * o); if (e0) { x0 -= ex * k; z0 -= ez * k; } if (e1) { x1 += ex * k; z1 += ez * k; }
+        for (const [on, x, z, sg] of [[e0, x0, z0, 1], [e1, x1, z1, -1]]) if (on) for (const [th, hh, dy, off] of [[2, 45, -20, 1], [12, 3, -42, 6]]) { const g = new THREE.BoxGeometry(MM(th), MM(hh), w + MM(100)); g.rotateY(Math.atan2(-ez, ex)); g.translate(x + ex * sg * MM(off), y + MM(dy), z + ez * sg * MM(off)); g.deleteAttribute('uv'); parts.push(g.toNonIndexed()); } }
       const L2 = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W2 = w + MM(100);
       const nx = -(z1 - z0) / L2, nz = (x1 - x0) / L2;
       const put = (geo, ox, oy, oz) => { geo.rotateY(yaw); geo.translate(cx + ox, y + oy, cz + oz); geo.deleteAttribute('uv'); parts.push(geo.toNonIndexed()); };
@@ -538,7 +552,10 @@ export function parapetLines(b, units) {
   for (const l of lines) {
     l.iv.sort((p, q) => p[0] - q[0]);
     const m = []; for (const v of l.iv) { if (m.length && v[0] <= m.at(-1)[1] + MM(30)) m.at(-1)[1] = Math.max(m.at(-1)[1], v[1]); else m.push([...v]); }
-    for (const [a0, a1] of m) out.push({ p0: [l.ux * a0 - l.uz * l.d, l.uz * a0 + l.ux * l.d], p1: [l.ux * a1 - l.uz * l.d, l.uz * a1 + l.ux * l.d], a0, a1, y: l.y, w: l.w, ux: l.ux, uz: l.uz, d: l.d });
+    for (let [a0, a1] of m) {
+      // (several slabs at one level — a row's sections: each the parapet over itself; an end past its edge no more than a wall's thickness is its own)
+      { const F = (a) => toFrame(b, l.ux * a - l.uz * l.d, l.uz * a + l.ux * l.d), P0 = F(a0), P1 = F(a1), ex = [b.ni * b.c, b.nj * b.c], tol = MM(400); let u0 = 0, u1 = 1; for (const k of [0, 1]) { const d = P1[k] - P0[k]; for (const [lim, sg] of [[0, -1], [ex[k], 1]]) { const p0 = (P0[k] - lim) * sg, p1 = (P1[k] - lim) * sg; if (p0 <= tol && p1 <= tol) continue; if (Math.abs(d) < 1e-9 || (p0 > 0 && p1 > 0)) { u1 = -1; continue; } const f = (lim - P0[k]) / d; if (p0 > 0) u0 = Math.max(u0, f); else u1 = Math.min(u1, f); } } if (u1 - u0 < 1e-6) continue; const D = a1 - a0; a1 = a0 + D * u1; a0 += D * u0; }
+      out.push({ p0: [l.ux * a0 - l.uz * l.d, l.uz * a0 + l.ux * l.d], p1: [l.ux * a1 - l.uz * l.d, l.uz * a1 + l.ux * l.d], a0, a1, y: l.y, w: l.w, ux: l.ux, uz: l.uz, d: l.d }); }
   }
   return out;
 }
