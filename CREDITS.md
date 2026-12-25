@@ -559,6 +559,8 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/dog.glb` — собака (цвета материалов переписаны, шесть окрасов и поза лёжа — в коде) | Shiba Inu Doggy | aaadragon | CC BY 4.0 | https://sketchfab.com/3d-models/shiba-inu-doggy-87a3ef91e9074ba996176d91f6863e6b |
 | `assets/models/shorts/horse.glb` — лошадь | Horse | MAXDESIGN-3D | CC BY 4.0 | https://sketchfab.com/3d-models/horse-6d0f9c1ce82f41048a282b6c47a50684 |
 | `assets/models/shorts/goat.glb` — коза | Goat | GerardoA400 | CC BY 4.0 | https://sketchfab.com/3d-models/goat-5d7431517b634f4e9e8c0f3729cd9c59 |
+| `assets/models/shorts/goldfish.glb` — золотая рыбка (ужата) | Comet goldfish | somitsu | CC BY 4.0 | https://sketchfab.com/3d-models/comet-goldfish-5adcbf784df540a0b46dae8950bd3ec6 |
+| `assets/models/shorts/heron.glb` — цапля (ужата; шея, ноги и салфетка — в коде) | Great blue heron | faerbogdan99 | CC BY 4.0 | https://sketchfab.com/3d-models/great-blue-heron-52cffc22bf2441468739ac3ba6d599aa |
 | `assets/sounds/shorts/march.mp3` — музыка ролика (первые 45 с) | Children's March Theme | Cleyton Kauffman | CC0 | https://opengameart.org/content/childrens-march-theme |
 | `assets/sounds/shorts/meow.mp3` — мяуканье | Meow | IgnasD | CC0 | https://opengameart.org/content/meow |
 | `assets/sounds/shorts/kitten.mp3` — мяуканье котёнка | Kitten Mew | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/kitten-mew |
