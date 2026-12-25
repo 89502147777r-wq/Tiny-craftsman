@@ -43,3 +43,5 @@
 За рамками ролика: 70 м³ из садового шланга — 33–47 часов, а не «к вечеру»; свет отключают до первой воды. Голос не меняли, оговорка в описании.
 Цвет готового ролика (образцовый 0.90 на всём ролике давал чёрные провалы на доме соседа): `curves=all='0/0.02 0.08/0.115 0.25/0.275 0.5/0.5 0.8/0.82 1/1',eq=saturation=1.16,colorbalance=rm=0.02:bm=-0.02`.
 Смех соседа: `assets/sounds/shorts/laugh.mp3`, плечи в такт (хозяин 2026-12-25).
+Авторы в описание (CC BY): Daniel Zhabotinsky (truck), PremModel (door), AleixoAlonso (windows), bloodmeat08 (sofa), dylanheyes (fridge), andriano82 (lamp). Звуки CC BY — по списку ниже.
+Sounds: Artninja, Clearwavsound, DanielMarais
