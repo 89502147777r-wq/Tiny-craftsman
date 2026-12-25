@@ -45,3 +45,15 @@
 1) The Heron Gave Up. The Neighbor Didn't. (Цапля сдалась. Сосед — нет.) 2) He Built a Fish Pond. Everyone Showed Up for Lunch. (Он построил пруд. На обед пришли все.) 3) Why Is This Man Laying a Blanket Under His Pond? (Зачем он стелет одеяло под пруд?)
 
 Проверено 2026-12-25 (по выдаче поиска): укрытие на дне от цапли советует служба дикой природы Теннесси (tn.gov/twra, Great Blue Herons), куски труб ПВХ 6–8 дюймов — Pittsburgh Post-Gazette 2011-06-19; самое надёжное — сетка (UGA Extension). Кислород от водопада — Oklahoma State Extension, Water Gardens (вода насыщается, когда её перемешивают ветер или водопад); при большом числе рыб одного водопада может не хватить. Проверок самой трубы опытом не нашёл.
+
+## Название и описание (к загрузке)
+- Названия: 1) **He Dug a Fish Pond and His Lawn Drank It** (Он выкопал пруд для рыбок, а газон его выпил); 2) He Put a Drainpipe in His Pond So the Fish Could Hide (Он положил в пруд трубу, чтобы рыбки прятались); 3) Why Is This Man Putting a Blanket Under His Pond? (Зачем этот человек стелет одеяло под пруд?)
+- Описание: He dug a hole, filled it with a hose, and dropped in his goldfish. By morning the ground had drunk it all. Then a stone, a thirsty lawn, green water, and a visitor who walked in for lunch. Who stole more fish: the heron or the neighbor?
+- Оговорка: Time is compressed: a filter needs weeks for its bacteria, tap water needs its chlorine removed before fish go in, and a net protects fish from herons better than a pipe.
+- Хэштеги: #pond #goldfish #backyard #howitworks #shorts
+- Теги: fish pond, backyard pond, how to build a pond, pond liner, pond underlayment, goldfish pond, green pond water, pond filter, pond waterfall, water lilies, heron, garden pond, pond mistakes, 3d animation, how it works
+- Закреплённый комментарий: Who stole more fish: the heron or the neighbor? (Кто украл больше рыбы: цапля или сосед?)
+
+## Реалист, один круг, 20 пунктов (2026-12-25)
+Сделаны, кроме: Тини не ведёт рулон плёнки вдоль ямы; рыбки сами перелетают в таз (не ведром); складок на сгибах меньше, чем он просил; кувшинки не посажены в корзины; второй кучи земли нет (одна куча около 3 м³ из вынутых 7).
+

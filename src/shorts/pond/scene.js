@@ -21,7 +21,7 @@ export const at = (a, q) => V(Math.cos(a) * r0(a) * q, 0, Math.sin(a) * r0(a) * 
 const D1 = (q) => 0.46 * (1 - ss(0.30, 1.0, q)), D2 = (q) => (q > 1 ? 0 : 0.30 * (1 - ss(0.91, 1.0, q)) + 0.72 * (1 - ss(0.50, 0.73, q)) + 0.03 * (1 - q));
 const vn = (x, z) => 0.5 * Math.sin(x * 5.3 + 1.7 * Math.sin(z * 3.1)) * Math.sin(z * 4.7 + 1.3 * Math.sin(x * 2.9)) + 0.25 * Math.sin(x * 13.1 + z * 7.7) * Math.sin(z * 11.3 - x * 5.1);
 export const soil = (q, x, z) => { const a = D1(q) * P.d1, b = D2(q), d = Math.max(a, mix(a, b, P.d2)); return -0.022 - d + (0.020 * vn(x * 1.6, z * 1.6) * cl(d * 5)) + P.lift * 0.075 * ss(0.97, 1.02, q) * (1 - ss(1.10, 1.20, q)); };
-export const liner = (q, x, z) => { const a = Math.atan2(z, x), d = cl(-soil(q, x, z) * 3); return soil(q, x, z) + 0.016 + 0.034 * P.felt + d * (0.017 * Math.sin(a * 23 + 5 * q) * ss(0.5, 0.9, q) + 0.006 * Math.sin(a * 41 - 9 * q) * ss(0.35, 0.65, q)) + P.lift * 0.055 * ss(1.09, 1.15, q); };
+export const liner = (q, x, z) => { const a = Math.atan2(z, x), d = cl(-soil(q, x, z) * 3); return soil(q, x, z) + 0.016 + 0.034 * P.felt + d * (0.017 * (1 + Math.sin(a * 23 + 5 * q)) * ss(0.5, 0.9, q) + 0.006 * (1 + Math.sin(a * 41 - 9 * q)) * ss(0.35, 0.65, q)) + P.lift * 0.055 * ss(1.09, 1.15, q); };
 
 export async function buildScene(renderer) {
   const W = await base(renderer), { scene } = W, E = W.E, add = (...o) => { scene.add(...o); return o[0]; }, TL = new THREE.TextureLoader();
