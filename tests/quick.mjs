@@ -4667,6 +4667,15 @@ if (want("2rd")) {
     const PR = await import('/src/core/projects.js'), CH = await import('/src/core/clientHouse.js'), hp = Object.values(PR.PROJECTS).flat().find((q) => (q.key || q.id) === 'h1'); out.big = { found: !!hp, beds: 0, bare: 0, street: 0 };
     if (hp) { for (const c of ['unit', 'window', 'belt', 'stair', 'roof', 'dpc', 'cage', 'interior']) for (const r of tc.objects.all(c).slice()) tc.objects.remove(r.id); CH.clientHouse(tc, { cx: 0, cz: 0, ...hp, belt: false, roof: null }); tc.wallView.dirty = true; for (let i = 0; i < 6; i++) tc.simulate(1 / 30);
       const doors = I.roomsOf(tc).filter((r) => r.kind === 'bed' && r.door && Object.values(r.walls).flatMap((w) => w.open).filter((q) => q[4]).length >= 3); out.big.street = doors.length;
+      // (450: a bathroom on each floor of it — a shower, a basin, a toilet, a bath; the toilet 380 mm and more from what stands beside it, none over another)
+      const wet = out.wet = { n: 0, floors: 0, miss: {}, hits: {} }; { const rs2 = I.roomsOf(tc); wet.floors = new Set(rs2.map((r) => r.lv)).size; wet.n = rs2.filter((r) => r.kind === 'bath').length; }
+      for (let s = 1; s <= 6; s++) { const H3 = I.buildInterior(tc, s * 104729); for (const R of H3.children) if (R.userData.kind === 'bath') {
+        const f = R.children.filter((q) => q.name.startsWith('F:')).map((q) => { const k = q.name.slice(2), E = F[k], x = Math.abs(Math.sin(q.rotation.y)) > 0.5; return { k, c: [].concat(E.c)[0], a: q.position.x * K, d: -q.position.z * K, w: (x ? E.s[2] : E.s[0]) * 500, z: (x ? E.s[0] : E.s[2]) * 500 }; });
+        for (const c of ['wc', 'vanity', 'shower', 'tub', 'washer', 'towelrail']) if (!f.some((q) => q.c === c)) add(wet.miss, c);
+        if (!R.userData.ways?.length) add(wet.miss, 'floor kept free'); if (!R.userData.feature || R.userData.feature[2]) add(wet.miss, 'the coloured wall is the window\'s');
+        for (const c of R.userData.ways || []) for (const q of f) if (['wc', 'vanity', 'shower', 'tub', 'washer', 'tubtap'].includes(q.c) && Math.min(q.a + q.w, c[1]) - Math.max(q.a - q.w, c[0]) > 8 && Math.min(q.d + q.z, c[3]) - Math.max(q.d - q.z, c[2]) > 8) add(wet.hits, q.k + ' in the way');
+        const big = f.filter((q) => ['wc', 'vanity', 'shower', 'tub', 'washer'].includes(q.c)); for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) { const p = big[i], q = big[j], gap = Math.max(Math.abs(p.a - q.a) - p.w - q.w, Math.abs(p.d - q.d) - p.z - q.z); if (gap < (p.c === 'wc' || q.c === 'wc' ? 190 : 0)) add(wet.hits, p.k + '+' + q.k); }
+      } if (I.interiorOff) I.interiorOff(H3); }
       for (let s = 1; s <= 3; s++) { const H2 = I.buildInterior(tc, s * 7919); for (const R of H2.children) if (R.userData.kind === 'bed') { out.big.beds++; if (!R.children.some((q) => /^F:(bed|kidbed|bunk)/.test(q.name))) out.big.bare++; } if (I.interiorOff) I.interiorOff(H2); } }
     return out;
   });
@@ -4674,6 +4683,7 @@ if (want("2rd")) {
   check('«Готово»: a small house of two floors — a hall with the stairs on each, one living room with its kitchen, a bedroom and a child\'s room; whatever the dice every room has all it needs', o.on && o.kinds === 'bed,hall,hall,kids,living' && !Object.keys(o.miss).length, JSON.stringify([o.kinds, o.miss]));
   check('«Готово»: at night the lamps are the brightest thing in a lit room, a shade under each piece on the floor, the lamps cut at the ceiling', o.night.lit > 2 && o.night.shine >= 1.3 && o.night.feet && o.night.top <= 5, JSON.stringify(o.night));
   check('«Готово»: a big project — a bed in every bedroom, a room walked through from the street is the hall', o.big.found && o.big.beds >= 3 && !o.big.bare && !o.big.street, JSON.stringify(o.big));
+  check('«Готово»: a bathroom on each floor of a big project — a shower, a basin, a toilet, a bath, a washing machine, clear of one another', !!o.wet && o.wet.n === o.wet.floors && o.wet.n >= 2 && !Object.keys(o.wet.miss).length && !Object.keys(o.wet.hits).length, JSON.stringify(o.wet));
   check('«Готово»: no piece stands in another nor in the stairs', !Object.keys(o.hits).length, JSON.stringify(o.hits));
   check('«Готово»: the floor and the ceiling open over the flight, every room and hall floored and ceiled — the ceiling below the slab, not in its plane —, the reveals plastered', o.well === 0 && o.floors.length === 5 && o.floors.every((q) => q[1] && q[2] >= 8 && q[2] < 40) && /^1+$/.test(o.rev), JSON.stringify([o.well, o.floors, o.rev]));
   check('«Готово»: no console errors', !errors.length, errors.slice(0, 3).join(' | ')); await B.browser.close();

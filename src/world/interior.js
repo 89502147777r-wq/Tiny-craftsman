@@ -240,6 +240,8 @@ export function roomsOf(app) {
   const hs = houseSeed(rooms);
   // (a row of sections, 446: each a home of its own — its living room, its kitchen, its bedrooms)
   const row = projectOf(app), sec = (r) => (row?.secs ? secOf(row, r.o.x + r.u.x * (r.a0 + r.a1) / 2 - r.n.x * r.D / 2) : 0);
+  // (the bathroom, 450: the smallest room with a window that is left on the floor — one a floor, where the home has rooms enough)
+  const bathOf = (rest, m2) => { const b = rest.filter((r) => m2(r) >= 3.5 && !r.keep?.some((q) => q.at !== 'over') && !r.door).sort((p, q) => !!p.big - !!q.big || m2(p) - m2(q))[0]; if (b) b.kind = 'bath'; return rest.filter((r) => r !== b); };
   for (const lv of lvls) for (const home of new Set(rooms.map(sec))) {
     const on = rooms.filter((r) => sec(r) === home && Math.round(r.floor / MM(1500)) === lv).sort((p, q) => !!p.garage - !!q.garage || 0).sort((p, q) => q.glass * (q.a1 - q.a0) * q.D - p.glass * (p.a1 - p.a0) * p.D);
     const m2 = (r) => (r.a1 - r.a0) * r.D / S / S / 1e6, side = (r) => Math.min(r.a1 - r.a0, r.D) / S;
@@ -256,8 +258,10 @@ export function roomsOf(app) {
       if (K) { K.kind = 'kitchen'; rest = rest.filter((r) => r !== K); } else L.open = true;
       // (a room walked through from the street, three doors and more in it: the hall, not a bedroom)
       for (const r of rest) if (r.door && Object.values(r.walls).flatMap((w) => w.open).filter((q) => q[4]).length >= 3) r.kind = 'hall'; rest = rest.filter((r) => !r.kind);
+      if (rest.length > (above ? 0 : 1)) rest = bathOf(rest, m2);
       const next = above ? ['study', 'bed', 'kids'] : ['bed', 'kids', 'study', 'bed']; rest.sort((p, q) => m2(q) - m2(p)).forEach((r, i) => { r.kind = next[i % next.length]; });
     } else {
+      if (rest.length > 2) rest = bathOf(rest, m2);
       const next = hs % 2 ? ['bed', 'kids', 'study', 'kids'] : ['bed', 'kids', 'kids', 'study']; rest.sort((p, q) => m2(q) - m2(p)).forEach((r, i) => { r.kind = next[i % next.length]; });
     }
   }
@@ -331,10 +335,26 @@ function boards(name, tint) {
   }; im.src = `assets/textures/deck/${name}/col.jpg`;
   return t;
 }
+// tiles of a bathroom, 1,2 × 1,2 m of them: on the walls 600 × 300 laid in a running bond, on the floor 600 × 600; joints of 3 mm, each a touch lighter or darker
+const TILES = {};
+function tiles(col, floor) {
+  const key = col + (floor ? 'f' : 'w'); if (TILES[key]) return TILES[key];
+  const c = new THREE.Color(col), dark = c.clone().multiplyScalar(0.78), spread = 0.3126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.6 ? 0.02 : 0.06, n = 512, w = n / 2, h = floor ? n / 2 : n / 4; let s = 17; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  return (TILES[key] = canvasTex(n, n, (g) => {
+    g.fillStyle = '#' + dark.getHexString(); g.fillRect(0, 0, n, n);
+    for (let j = 0; j * h < n; j++) for (let i = -1; i < 2; i++) {
+      const x = i * w + (!floor && j % 2 ? w / 2 : 0), v = 1 - spread + spread * ((((i + 2) % 2) * 3 + j * 5) % 7) / 6; g.fillStyle = '#' + c.clone().multiplyScalar(v).getHexString(); g.fillRect(x + 0.7, j * h + 0.7, w - 1.4, h - 1.4);
+      if (floor) for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},0.035)`; g.fillRect(x + 4 + rnd() * (w - 60), j * h + 4 + rnd() * (h - 20), 10 + rnd() * 40, 2 + rnd() * 8); }
+    }
+  }, true));
+}
 // how a lamp lights a wall and a ceiling: brighter toward its middle, darker in the corners (u along it, v up); by day the corners a little shaded
 let LIT = null, SHADE = null;
 const litTex = () => LIT || (LIT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, w, h); const q = g.createRadialGradient(w / 2, h * 0.42, 4, w / 2, h * 0.42, w * 0.62); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,0.72)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }));
 const shadeTex = () => SHADE || (SHADE = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (const [x0, y0, x1, y1] of [[0, 0, 14, 0], [w, 0, w - 14, 0], [0, 0, 0, 14], [0, h, 0, h - 14]]) { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(0,0,0,0.16)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); } }));
+// the light of a bathroom's spots on its walls (a map of light, 450): a cone under each, brightest a hand under the ceiling, the foot of the wall in half shade
+let CONES = null;
+const coneTex = () => CONES || (CONES = canvasTex(256, 128, (g, w, h) => { const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#a4a4a4'); v.addColorStop(0.35, '#b0b0b0'); v.addColorStop(1, '#7c7c7c'); g.fillStyle = v; g.fillRect(0, 0, w, h); for (const x of [w / 6, w / 2, w * 5 / 6]) { const q = g.createRadialGradient(x, h * 0.13, 2, x, h * 0.32, w * 0.17); q.addColorStop(0, 'rgba(255,255,255,0.95)'); q.addColorStop(0.4, 'rgba(255,255,255,0.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); } }));
 // the parts of the lamps' models that shine
 const SHINE = /ceiling_globe|ceiling_lamp_01_glass|Glass_plafon|Plastico|industrial_lamp_glass|Glass_Clear_Fog|Plafon_vnytri|^Glow$|_Defaultsaf$/;
 // how far apart two colours are to the eye (0…1, sRGB)
@@ -359,22 +379,24 @@ export function buildRoom(r) {
   // (the furniture on the side walls goes on the left: mirrored so the left is the one with fewer openings)
   const mir = opLen('L') === opLen('R') ? rnd() < 0.5 : opLen('L') > opLen('R'), A = (a) => (mir ? A0 + A1 - a : a), side = (rot) => (mir ? -rot : rot);
   // the shell: the floor in the style's wood, the walls painted, the ceiling white
-  const wallCol = kids ? pick(KIDS.walls) : pick(Y.walls), [fl, ft] = HOME.floor[(r.floorPick || 0) % HOME.floor.length];
-  const gar = r.kind === 'garage';
+  const wallCol = kids ? pick(KIDS.walls) : r.kind === 'bath' ? pick([0xf1efea, 0xe9e5dc, 0xe4e6e6]) : pick(Y.walls), [fl, ft] = HOME.floor[(r.floorPick || 0) % HOME.floor.length];
+  const gar = r.kind === 'garage', wet = r.kind === 'bath';
   const mWall = M({ color: gar ? pick([0xdcdcd8, 0xe6e4df, 0xcfd2d4]) : wallCol }, 1.0), mCeil = M({ color: 0xf6f4f0, map: gar ? null : shadeTex() }, 1.25);
   if (!gar) { mWall.map = shadeTex(); mWall.emissiveMap = mCeil.emissiveMap = litTex(); for (const m of [mWall, mCeil]) m.emissive.copy(WARM).multiply(m.color); }
   const long = D > W;   // (the boards along the room)
   // (the garage's floor: a grey epoxy over the screed, a little shine, the dust of tyres)
-  const mFloor = gar ? M({ map: canvasTex(256, 256, (g) => { g.fillStyle = '#9a9c9e'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 2500; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '30,30,30'},${Math.random() * 0.05})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 1 + Math.random() * 4); } }, true), color: 0xc8cacc, roughness: 0.35 }, 0.6) : M({ map: boards(fl, ft), roughness: 0.55 }, 0.75);
+  const mFloor = gar ? M({ map: canvasTex(256, 256, (g) => { g.fillStyle = '#9a9c9e'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 2500; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '30,30,30'},${Math.random() * 0.05})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 1 + Math.random() * 4); } }, true), color: 0xc8cacc, roughness: 0.35 }, 0.6) : wet ? M({ map: tiles(pick([0xb9b4ab, 0x8f9194, 0xa39c90, 0x6f7275]), true), roughness: 0.6 }, 0.75) : M({ map: boards(fl, ft), roughness: 0.55 }, 0.75);
   if (gar) mFloor.map.repeat.set(Math.max(1, W / 2000), Math.max(1, D / 2000));
   // (the floor and the ceiling: sheets with the stairs' wells cut out of them — 449; the ceiling 14 mm under the slab, not in its plane)
   const keep = r.keep || [], snug = (c) => [c[0] - A0 < 120 ? A0 : c[0], A1 - c[1] < 120 ? A1 : c[1], c[2] < 120 ? 0 : c[2], D - c[3] < 120 ? D : c[3]], wells = (at) => keep.filter((q) => q.at === at).map((q) => (at === 'well' ? snug(q.r) : q.r));
+  // (the tiles laid from the middle of a wall: the cut ones at both its ends alike, none narrower than 150)
+  const offs = (L, step) => { const c = (L / 2) % step; return (L / 2) % step + (c < 150 ? step / 2 : 0); };
   const sheet = (m, y, up, cut) => {
     const xs = [...new Set([A0, A1, ...cut.flatMap((c) => [c[0], c[1]])])].sort((p, q) => p - q), ds = [...new Set([0, D, ...cut.flatMap((c) => [c[2], c[3]])])].sort((p, q) => p - q), P = [], N = [], T = [], I = [];
     for (let i = 0; i + 1 < xs.length; i++) for (let k = 0; k + 1 < ds.length; k++) {
       const [a0, a1, d0, d1] = [xs[i], xs[i + 1], ds[k], ds[k + 1]], ca = (a0 + a1) / 2, cd = (d0 + d1) / 2; if (cut.some((c) => ca > c[0] && ca < c[1] && cd > c[2] && cd < c[3])) continue;
       const n = P.length / 3; for (const [a, d] of [[a0, d0], [a1, d0], [a1, d1], [a0, d1]]) { P.push(MM(a), MM(y), -MM(d)); N.push(0, up ? 1 : 0.35, up ? 0 : 0.937);   // (the ceiling takes the light as the walls do — off the floor and the windows; straight down it had none and stood olive)
-      T.push(...(m === mFloor && !gar ? (long ? [a / 1920, d / 2400] : [d / 1920, a / 2400]) : [(a - A0) / W, d / D])); } I.push(...(up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((v) => v + n));
+      T.push(...(wet && m === mFloor ? [(a - A0 - offs(W, 600)) / 1200, (d - offs(D, 600)) / 1200] : m === mFloor && !gar ? (long ? [a / 1920, d / 2400] : [d / 1920, a / 2400]) : [(a - A0) / W, d / D])); } I.push(...(up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((v) => v + n));
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I);
     const o = new THREE.Mesh(g, m); o.receiveShadow = true; G.add(o);
@@ -386,7 +408,7 @@ export function buildRoom(r) {
     const holes = OW[wall].filter((q) => q[1] > s0 && q[0] < s1 && q[3] > y0 && q[2] < y1).sort((p, q) => p[0] - q[0]);
     const rect = (a, b, c, d) => {
       if (b - a < 2 || d - c < 2) return;
-      const o = wall === 'B' ? box(m, a, b, D - off - th, D - off, c, d) : wall === 'F' ? box(m, a, b, off, off + th, c, d) : wall === 'L' ? box(m, A0 + off, A0 + off + th, a, b, c, d) : box(m, A1 - off - th, A1 - off, a, b, c, d); if (m === mWall) onUv(o, wall);
+      const o = wall === 'B' ? box(m, a, b, D - off - th, D - off, c, d) : wall === 'F' ? box(m, a, b, off, off + th, c, d) : wall === 'L' ? box(m, A0 + off, A0 + off + th, a, b, c, d) : box(m, A1 - off - th, A1 - off, a, b, c, d); if (m === mWall) onUv(o, wall); else if (m.userData.tile) tileUv(o, wall);
     };
     let x = s0;
     for (const q of holes) { rect(x, Math.max(x, q[0]), y0, y1); rect(Math.max(s0, q[0]), Math.min(s1, q[1]), y0, Math.max(y0, q[2])); rect(Math.max(s0, q[0]), Math.min(s1, q[1]), Math.min(y1, q[3]), y1); x = Math.max(x, q[1]); }
@@ -394,12 +416,18 @@ export function buildRoom(r) {
   };
   // (the wall's own shading laid along the whole of it, whatever pieces it is in)
   const onUv = (o, k) => { const p = o.geometry.attributes.position, uv = o.geometry.attributes.uv, [lo, hi] = span(k), side = k === 'L' || k === 'R'; for (let i = 0; i < p.count; i++) { const s = side ? -(p.getZ(i) + o.position.z) / S : (p.getX(i) + o.position.x) / S; uv.setXY(i, (s - lo) / (hi - lo), (p.getY(i) + o.position.y) / S / H); } return o; };
+  // (tiles: a map of 1,2 m, true to size on each face of a box, the joints running on from the wall; the wall's light in the second map)
+  const tileUv = (o, k) => {
+    onUv(o, k); const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, [lo, hi] = span(k), side = k === 'L' || k === 'R', u0 = lo + offs(hi - lo, 300); g.setAttribute('uv1', uv.clone());
+    for (let i = 0; i < p.count; i++) { const a = (p.getX(i) + o.position.x) / S, d = -(p.getZ(i) + o.position.z) / S, y = (p.getY(i) + o.position.y) / S, s = side ? d : a, q = side ? a : d, thru = Math.abs(side ? n.getZ(i) : n.getX(i)) > 0.5; uv.setXY(i, (thru ? q : s - u0) / 1200, (Math.abs(n.getY(i)) > 0.5 ? q : y) / 1200); }
+    return o;
+  };
   const span = (wall) => (wall === 'F' || wall === 'B' ? [A0, A1] : [0, D]);
   // the walls: the house's own painted (a hair in front of its face, whichever finish is on it), the
   // partitions of plasterboard (half of each here, the other half the next room's)
   for (const k of ['F', 'B', 'L', 'R']) { const [s0, s1] = span(k); if (EXT[k]) panel(k, mWall, s0, s1, 0, H); else panel(k, mWall, s0, s1, 0, H, 0, 50); }
   const mSkirt = M({ color: 0xf4f2ee }, 0.6);
-  for (const k of ['F', 'B', 'L', 'R']) { const [s0, s1] = span(k); panel(k, mSkirt, s0, s1, 0, 70, EXT[k] ? 8 : 50, 12); }   // (the skirting)
+  if (!wet) for (const k of ['F', 'B', 'L', 'R']) { const [s0, s1] = span(k); panel(k, mSkirt, s0, s1, 0, 70, EXT[k] ? 8 : 50, 12); }   // (the skirting)
   // along a wall k: s along it, q out from it into the room → a / d; a box there; a piece's turn (th 0: facing out from the wall, + toward +s)
   const KS = ['B', 'L', 'R', 'F'], ROT = { B: 0, F: Math.PI, L: Math.PI / 2, R: -Math.PI / 2 }, HAND = { B: 1, L: 1, F: -1, R: -1 };
   const at = (k, s, q) => (k === 'B' ? [s, D - q] : k === 'F' ? [s, q] : k === 'L' ? [A0 + q, s] : [A1 - q, s]);
@@ -493,15 +521,17 @@ export function buildRoom(r) {
   };
 
   // (how the windows are dressed: known before the furniture — it keeps off the curtains)
-  const how = r.kind === 'kitchen' || r.kind === 'study' ? pick(['roman', 'venetian', 'sheer']) : st === 'minimal' ? pick(['venetian', 'sheer']) : pick(['sheer', 'sheer', 'heavy', 'roman']);
+  const how = wet ? pick(['roman', 'venetian']) : r.kind === 'kitchen' || r.kind === 'study' ? pick(['roman', 'venetian', 'sheer']) : st === 'minimal' ? pick(['venetian', 'sheer']) : pick(['sheer', 'sheer', 'heavy', 'roman']);
   const draped = how === 'sheer' || how === 'heavy';
 
   const cushion = (() => { const L = [...Y.fab, ...Y.paint].filter((c) => apart(c, wallCol) > 0.14); return L.length ? pick(L) : 0x8c9196; })();   // (a white sofa takes a cloth of the style that stands off the wall)
   // the door leaves of the bedrooms, a study, a kitchen: a plain one with two panels, open to 90° into the room by the nearer side wall
   const leaves = () => {
-    if (!['bed', 'kids', 'study'].includes(r.kind)) return;
+    if (!['bed', 'kids', 'study', 'bath'].includes(r.kind)) return;
     for (const k of KS) for (const q of OW[k]) {
-      if (!q[4] || q[6] || q[1] - q[0] > 1000) continue; const [lo, hi] = span(k), e = q[0] - lo < hi - q[1], f = EXT[k] ? 14 : 50, w = q[1] - q[0] - 60, s = e ? q[0] + 20 : q[1] - 60, y1 = q[3] - 26, m = M({ color: 0xefece5, roughness: 0.5 }, 0.6), h = M({ color: 0x2b2b2b, metalness: 0.6, roughness: 0.4 }, 0.3);
+      if (!q[4] || q[6] || q[1] - q[0] > 1000) continue;
+      { const [a, d] = at(k, (q[0] + q[1]) / 2, 0), p = r.o.clone().addScaledVector(r.u, MM(a)).addScaledVector(r.n, -MM(d)).setY(r.floor); if (r.hung?.some((e) => e.distanceTo(p) < MM(700))) continue; r.hung?.push(p); }   // (one leaf in a doorway: the first of its two rooms hangs it)
+      const [lo, hi] = span(k), e = q[0] - lo < hi - q[1], f = EXT[k] ? 14 : 50, w = q[1] - q[0] - 60, s = e ? q[0] + 20 : q[1] - 60, y1 = q[3] - 26, m = M({ color: 0xefece5, roughness: 0.5 }, 0.6), h = M({ color: 0x2b2b2b, metalness: 0.6, roughness: 0.4 }, 0.3);
       boxW(m, k, s, s + 40, f + 14, f + 14 + w, 22, y1); for (const [y0, y2] of [[180, 900], [1060, y1 - 160]]) for (const x of [s - 4, s + 40]) boxW(mSkirt, k, x, x + 4, f + 140, f + 14 + w - 126, y0, y2);
       for (const x of [s - 45, s + 40]) boxW(h, k, x, x + 45, f + w - 60, f + w - 40, 992, 1008); for (const x of [s - 50, s + 78]) boxW(h, k, x, x + 12, f + w - 160, f + w - 40, 992, 1008);
       for (const y of [250, 1100, y1 - 220]) boxW(h, k, e ? s - 8 : s + 40, e ? s : s + 48, f + 8, f + 22, y, y + 90);
@@ -555,7 +585,7 @@ export function buildRoom(r) {
         if (!o.isMesh) return; o.userData.room = 1; o.userData.shared = o.userData.cut ? 0 : 1; o.castShadow = false; o.receiveShadow = true;   // (its geometry the model's own, shared)
         // (a model's material in the few kinds the rooms use: its colour and relief maps kept, the
         // others — roughness, metal, occlusion maps — left out: fewer textures, fewer shaders to build)
-        const one = (m) => { if (!cache.has(m)) { const c = m.clone(); c.roughnessMap = null; c.metalnessMap = null; c.aoMap = null; c.lightMap = null; c.emissiveMap = null; glow(c, 0.45); if (c.transparent && c.opacity > 0.9) c.transparent = false; if (SHINE.test(m.name)) { mats.pop(); shine.push(c); c.emissive.set(0xffcf9a); c.emissiveMap = c.map; c.userData.day = m.name.startsWith('Plastico') ? 0.5 : 0.12; } else if (/^espejo/.test(m.name)) { c.map = c.emissiveMap = null; c.color.set(0xcfd3d6); c.roughness = 0.08; c.metalness = 0; c.emissive.copy(WARM); c.userData.glow = 0.75; } else if (cloth) { c.color.multiply(cloth); c.emissive.multiply(cloth); } cache.set(m, c); } return cache.get(m); };
+        const one = (m) => { if (!cache.has(m)) { const c = m.clone(); if (wet && c.metalnessMap) c.metalness = 0; c.roughnessMap = null; c.metalnessMap = null; c.aoMap = null; c.lightMap = null; c.emissiveMap = null; glow(c, 0.45); if (/^m_glass/.test(m.name)) { c.map = c.emissiveMap = c.normalMap = null; c.color.set(0xdfe9e8); c.transparent = true; c.opacity = 0.2; c.depthWrite = false; c.roughness = 0.05; c.metalness = 0; } else if (wet && /^m_shower|hrome|Nickel|d8443d84|79b33c01/.test(m.name)) { c.map = c.normalMap = c.emissiveMap = null; c.color.set(0xc9ccce); c.metalness = 0.5; c.roughness = 0.2; c.emissive.copy(WARM).multiply(c.color); } else if (c.transparent && c.opacity > 0.9) c.transparent = false; if (SHINE.test(m.name)) { mats.pop(); shine.push(c); c.emissive.set(0xffcf9a); c.emissiveMap = c.map; c.userData.day = m.name.startsWith('Plastico') ? 0.5 : 0.12; } else if (/^espejo/.test(m.name)) { c.map = c.emissiveMap = null; c.color.set(0xcfd3d6); c.roughness = 0.08; c.metalness = 0; c.emissive.copy(WARM); c.userData.glow = 0.75; } else if (cloth) { c.color.multiply(cloth); c.emissive.multiply(cloth); } cache.set(m, c); } return cache.get(m); };
         o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
         if (FURN[key].tint) { const c = new THREE.Color(FURN[key].tint); o.material.color?.multiply(c); o.material.emissive?.multiply(c); }
       });
@@ -599,16 +629,18 @@ export function buildRoom(r) {
     if (sk > 0.1) { const m = Math.max(f.w, f.dep) * (1 + 0.12 * sk); f.w = f.dep = m; }
     return { a, d, f, rot };
   };
+  const ways = [];   // (the floor kept free before what stands there already — the bathroom's: nothing is stood in it)
   const over = (x0, x1, z0, z1, y0, y1) => placed.some((p) => x1 > p[0] + 20 && x0 < p[1] - 20 && z1 > p[2] + 20 && z0 < p[3] - 20 && y1 > p[4] && y0 < p[5]);
   const ok = (k, s0, p) => {
     const { a, d, f } = where(k, s0, p);
     if (p.clear) return a - f.w / 2 >= A0 - 5 && a + f.w / 2 <= A1 + 5 && d - f.dep / 2 >= -5 && d + f.dep / 2 <= D + 5 && !over(a - f.w / 2, a + f.w / 2, d - f.dep / 2, d + f.dep / 2, 0, 1800);
-    return !blocked(a, d, f, p.y || 0, true);
+    return !blocked(a, d, f, p.y || 0, true) && !ways.some((c) => a + f.w / 2 > c[0] + 5 && a - f.w / 2 < c[1] - 5 && d + f.dep / 2 > c[2] + 5 && d - f.dep / 2 < c[3] - 5);
   };
-  const group = (walls, pieces, score = () => 0, qs = [0]) => {
+  // (also: places along a wall to try besides those every 100 mm — a corner)
+  const group = (walls, pieces, score = () => 0, qs = [0], also = () => []) => {
     let best = null; const must = pieces.filter((p) => !p.opt), may = pieces.filter((p) => p.opt);
     const sh = (p, dq) => (dq ? (p.clear ? { clear: [p.clear[0], p.clear[1], p.clear[2] + dq, p.clear[3] + dq] } : { ...p, q: p.q + dq }) : p);
-    for (const k of walls) { const [lo, hi] = span(k); for (const dq of qs) for (let s0 = lo + 200; s0 <= hi - 200; s0 += 100) {
+    for (const k of walls) { const [lo, hi] = span(k); const at0 = also(k); for (let s0 = lo + 200; s0 <= hi - 200; s0 += 100) at0.push(s0); for (const dq of qs) for (const s0 of at0) {
       if (!must.every((p) => ok(k, s0, sh(p, dq)))) continue;
       const v = score(k, s0, dq) + 0.35 * may.filter((p) => ok(k, s0, sh(p, dq))).length; if (!best || v > best.v + 1e-9) best = { v, k, s0, dq };
     } }
@@ -790,6 +822,77 @@ export function buildRoom(r) {
     pendant(cA, D / 2); extras(1);
   };
   // the hall: the shoes' cabinet with a mirror over it, a plant, pictures, its lamps; the way left clear
+  // the bathroom (450): tiled to the ceiling, the wall across from the window in a colour (it is seen through it); the basin with its mirror
+  // there, the shower in a corner away from the window, the toilet hung on its boxed frame, a bath where there is room, the washing machine,
+  // a towel rail, spots, a vent. Before each piece its floor is kept (`ways`): nothing stands in the way to the shower or behind a door.
+  const bath = () => {
+    const tone = pick([0x7d8f8a, 0x9aa79a, 0x6f8391, 0xb79f86, 0x6c7a72]), tile = (c) => { const m = M({ map: tiles(c), roughness: 0.3 }, 0.24); m.userData.tile = 1; m.lightMap = coneTex(); m.lightMap.channel = 1; m.lightMapIntensity = 0; return m; };
+    const mT = tile(wallCol), mA = tile(tone), off = (k) => (EXT[k] ? 8 : 50), skin = (k) => off(k) + 9, OPP = { F: 'B', B: 'F', L: 'R', R: 'L' }, ends = (k) => (k === 'B' || k === 'F' ? ['L', 'R'] : ['F', 'B']);
+    const steel = M({ color: 0xc9ccce, metalness: 0.5, roughness: 0.2 }, 0.45), white = M({ color: 0xf2f1ed, roughness: 0.35 }, 0.55);
+    const win = KS.slice().sort((p, q) => glassOf(q) - glassOf(p))[0], doorOn = (k) => OW[k].some((q) => q[4]);
+    // the doors: the quarter their leaf turns through
+    for (const k of KS) for (const q of OW[k]) if (q[4]) { const [p, e] = [at(k, q[0] - 50, 0), at(k, q[1] + 50, q[1] - q[0])]; ways.push([Math.min(p[0], e[0]), Math.max(p[0], e[0]), Math.min(p[1], e[1]), Math.max(p[1], e[1])]); }
+    // (no window behind what stands over it up to `top`; in a corner to the tile, else clear of it)
+    const bare = (k, s, w, top) => !OW[k].some((o) => o[1] > s - w / 2 - 40 && o[0] < s + w / 2 + 40 && o[2] < top);
+    const gaps = (k, s, w) => { const [lo, hi] = span(k), [p, q] = ends(k); return [s - w / 2 - lo - skin(p), hi - skin(q) - s - w / 2]; };
+    const flush = (w) => (k) => { const [lo, hi] = span(k), [p, q] = ends(k); return [lo + skin(p) + w / 2 + 1, hi - skin(q) - w / 2 - 1]; };
+    const keepWay = (g) => { for (const p of g.must) if (p.clear && p.way) { const { a, d, f } = where(g.k, g.s0, p); ways.push([a - f.w / 2, a + f.w / 2, d - f.dep / 2, d + f.dep / 2]); } };
+    const best = (mk, w, top, score, also) => { let b = null; for (const k of KS) { const g = group([k], mk(k), (kk, s) => score(kk, s) - (bare(kk, s, w, top) && Math.min(...gaps(kk, s, w)) >= -3 ? 0 : 50), [0], also); if (g && g.v > -20 && (!b || g.v > b.v)) b = g; } if (b) { b.got = stand(b); keepWay(b); } return b; };
+    const near = (k, s) => -Math.min(...gaps(k, s, 0)) / 1000;
+    // the basin first, across from the window: the wide one, else the small; a door there — the wall beside
+    let v = null, vf = null; for (const free of [700, 550]) { for (const key of kinds('vanity').sort((p, q) => dims(q).w - dims(p).w)) { vf = dims(key); v = best((k) => [{ key, s: 0, q: skin(k) + 1 + vf.dep / 2 }, { clear: [-vf.w / 2, vf.w / 2, skin(k) + vf.dep + 5, skin(k) + vf.dep + free], way: 1 }], vf.w, 1950, (k, s) => (k === OPP[win] ? 1 : k === win ? -1 : 0) + mid(k, s) * 0.5 - (doorOn(k) ? 0.3 : 0) - (Math.min(...gaps(k, s, vf.w)) < 100 ? 0.5 : 0)); if (v) break; } if (v) break; }
+    // the shower: tight in a corner, its doors free, far from the window
+    const sh = 'shower_cabin', sf = dims(sh), wq = OW[win].find((q) => !q[4]), wp = wq ? at(win, (wq[0] + wq[1]) / 2, 0) : [cA, 0]; let g = null;
+    for (const free of [700, 600]) { g = best((k) => [{ key: sh, s: 0, q: skin(k) + 1 + sf.dep / 2 }, { clear: [-sf.w / 2, sf.w / 2, skin(k) + sf.dep + 5, skin(k) + sf.dep + free], way: 1 }], sf.w, 2300, (k, s) => { const p = at(k, s, 600); return (Math.min(...gaps(k, s, sf.w)) < 5 ? 0 : -30) - (k === win ? 1 : 0) + Math.hypot(p[0] - wp[0], p[1] - wp[1]) / 3000; }, flush(sf.w)); if (g) break; }
+    // the toilet: its frame boxed in and tiled 1,15 m high, the button over it; the box in the corner, or clear of it
+    const wc = kinds('wc')[0], wf = dims(wc); let c = null;
+    for (const free of [600, 530]) { c = best((k) => { const b = skin(k) + 200; return [{ key: wc, s: 0, q: b + wf.dep / 2 + 1 }, { clear: [-400, 400, 60, b] }, { clear: [-330, 330, b + wf.dep + 5, b + wf.dep + free], way: 1 }, { clear: [-330, -wf.w / 2 - 5, b, b + wf.dep], way: 1 }, { clear: [wf.w / 2 + 5, 330, b, b + wf.dep], way: 1 }]; }, 800, 1200, (k, s) => { const e = Math.min(...gaps(k, s, 800)); return (e < 5 || e >= 300 ? 0 : -5) + 0.6 * near(k, s); }, flush(800)); if (c) break; }
+    if (c) {
+      const { k, s0: s } = c, b = skin(k) + 200, [p, e] = [at(k, s - 400, 0), at(k, s + 400, b)]; placed.push([Math.min(p[0], e[0]), Math.max(p[0], e[0]), Math.min(p[1], e[1]), Math.max(p[1], e[1]), 0, 1160]); feet.push([Math.min(p[0], e[0]), Math.max(p[0], e[0]), Math.min(p[1], e[1]), Math.max(p[1], e[1])]);
+      tileUv(boxW(mT, k, s - 400, s + 400, 0, b, 0, 1150), k); boxW(white, k, s - 402, s + 402, 0, b + 6, 1150, 1170);
+      boxW(steel, k, s - 123, s + 123, b, b + 10, 940, 1105); for (const x of [-58, 58]) boxW(white, k, s + x - 48, s + x + 48, b + 10, b + 14, 965, 1080);
+      // (the paper in its holder on the wall or beside the box; the vent high over it)
+      const [l, h] = gaps(k, s, 800), near2 = Math.min(l, h) < 5 ? ends(k)[l < h ? 0 : 1] : null;
+      if (near2) { const q = b + wf.dep + 230, o = k === 'B' ? D - q : k === 'R' ? A1 - q : k === 'F' ? q : A0 + q; if (!OW[near2].some((w) => w[1] > o - 120 && w[0] < o + 120)) { boxW(steel, near2, o - 75, o + 75, skin(near2), skin(near2) + 8, 745, 775); const P = at(near2, o, skin(near2) + 62), roll = new THREE.Mesh(new THREE.CylinderGeometry(MM(52), MM(52), MM(100), 18), white); roll.position.set(MM(P[0]), MM(700), -MM(P[1])); if (near2 === 'L' || near2 === 'R') roll.rotation.x = Math.PI / 2; else roll.rotation.z = Math.PI / 2; roll.userData.merge = 1; G.add(roll); } }
+      if (bare(k, s, 150, H - 100)) { boxW(white, k, s - 80, s + 80, skin(k), skin(k) + 12, H - 280, H - 120); for (let i = 0; i < 6; i++) boxW(M({ color: 0x8d8f90 }, 0.2), k, s - 62, s + 62, skin(k) + 12, skin(k) + 13, H - 262 + i * 22, H - 254 + i * 22); }
+    }
+    // a bath where there is room, best under the window: 150 clear of the walls and of what stands by; its tap on the floor behind it, its mat
+    const tb = kinds('tub')[0], tf = dims(tb), tp = kinds('tubtap')[0], pf = dims(tp), back = 40 + pf.dep;
+    const tub = W * D > 8.5e6 && best((k) => { const b = skin(k) + back; return [{ key: tb, s: 0, q: b - 120 + tf.dep / 2 }, { clear: [-tf.w / 2 - 130, tf.w / 2 + 130, 60, b - 120 + tf.dep] }, { clear: [-tf.w / 2, tf.w / 2, b - 115 + tf.dep, b - 120 + tf.dep + 600], way: 1 }]; }, 0, 0, (k, s) => (Math.min(...gaps(k, s, tf.w)) >= 145 ? 0 : -50) + (k === win ? 1 : 0) + mid(k, s));
+    if (tub) { const { k, s0: s } = tub, t0 = at(k, s, skin(k) + 30 + pf.dep / 2), m0 = at(k, s, skin(k) + back - 120 + tf.dep + 40 + 250), x = k === 'L' || k === 'R'; put(tp, t0[0], t0[1], turn(k, 0), 0, true); rug(m0[0], m0[1], x ? 500 : 800, x ? 800 : 500, false); }
+    if (g) { const [a, d] = at(g.k, g.s0, skin(g.k) + sf.dep + 40 + 240), x = g.k === 'L' || g.k === 'R'; if (!tub || !rugs.some((q) => a + 400 > q[0] && a - 400 < q[1] && d + 400 > q[2] && d - 400 < q[3])) rug(a, d, x ? 480 : 750, x ? 750 : 480, false); }
+    const wk = kinds('washer')[0], kf = dims(wk), wm = best((k) => [{ key: wk, s: 0, q: skin(k) + 60 + kf.dep / 2 }, { clear: [-kf.w / 2, kf.w / 2, skin(k) + kf.dep + 65, skin(k) + kf.dep + 660], way: 1 }], kf.w, 900, near, (k) => flush(kf.w + 60)(k));
+    if (wm) { const tw = kinds('towels')[0], [a, d] = at(wm.k, wm.s0, skin(wm.k) + 60 + kf.dep / 2); for (let i = 0; i < 2; i++) put(tw, a, d, turn(wm.k, i ? 0.06 : -0.04), kf.h + i * 88, true); }
+    // (the towel rail 550 up, its two pipes to the wall, a towel hung over a bar of it)
+    const tr = kinds('towelrail')[0], rf = dims(tr), rr = best((k) => [{ key: tr, s: 0, q: skin(k) + 3 + rf.dep / 2, y: 550 }, { clear: [-rf.w / 2, rf.w / 2, skin(k) + rf.dep + 5, skin(k) + rf.dep + 300] }], rf.w, 1900, (k, s) => mid(k, s) + (k === OPP[win] ? 0.6 : 0));
+    if (rr) {
+      const { k, s0: s } = rr, q0 = skin(k) + 3 + rf.dep; for (const e of [-1, 1]) { boxW(steel, k, s + e * 255 - 11, s + e * 255 + 11, skin(k) + 30, skin(k) + 52, 490, 560); boxW(steel, k, s + e * 255 - 11, s + e * 255 + 11, skin(k), skin(k) + 52, 480, 502); boxW(steel, k, s + e * 255 - 28, s + e * 255 + 28, skin(k), skin(k) + 6, 463, 519); }
+      const c1 = new THREE.Color(cushion), m = M({ roughness: 1, side: THREE.DoubleSide, map: canvasTex(64, 128, (x) => { x.fillStyle = hex(c1); x.fillRect(0, 0, 64, 128); x.fillStyle = hex(c1.clone().lerp(new THREE.Color(1, 1, 1), 0.5)); x.fillRect(0, 112, 64, 5); x.fillStyle = 'rgba(0,0,0,0.05)'; for (let i = 0; i < 128; i += 3) x.fillRect(0, i, 64, 1); }) }, 0.5);
+      const pl = new THREE.PlaneGeometry(1, 1, 16, 26), P = pl.attributes.position, top = 1500;   // (over the bar: 470 behind, 570 before; soft folds toward its foot)
+      for (let i = 0; i < P.count; i++) { const u = P.getX(i), v = (0.5 - P.getY(i)) * 1080, f = v - 480, up = Math.abs(f) < 40 ? Math.cos(f / 40 * Math.PI / 2) * 16 : 0, low = Math.min(1, Math.abs(f) / 400), q = f < 0 ? q0 - 34 * Math.min(1, -f / 40) : q0 + 14 * Math.min(1, f / 40) + low * 8 * (1 + Math.sin(u * 17 + 0.6)); const [a, d] = at(k, s + u * (370 - 14 * low), q); P.setXYZ(i, MM(a), MM(top + up - Math.max(0, Math.abs(f) - 10) + 5 * low * Math.sin(u * 9)), -MM(d)); }
+      pl.computeVertexNormals(); const o = new THREE.Mesh(pl, m); o.userData.merge = 1; G.add(o);
+    }
+    // the colour across from the window, or beside the basin when a door is there; never the window's own wall
+    const blank = (k) => lenW(k) - OW[k].reduce((n, q) => n + q[1] - q[0], 0), feature = [OPP[win], v?.k, ...KS].find((k) => k && !glassOf(k) && blank(k) >= 1500) || OPP[win]; G.userData.feature = [feature, win, glassOf(feature)];
+    for (const k of KS) { const [s0, s1] = span(k); panel(k, k === feature ? mA : mT, s0, s1, 0, H - 14, off(k), 9); }
+    G.userData.ways = ways;
+    for (const k of KS) for (const q of OW[k]) if (q[4] && !q[6]) boxW(steel, k, q[0] + 20, q[1] - 20, -18, 18, 12, 16);   // (a strip where the tiles meet the boards)
+    if (v) {
+      // the mirror over the basin: the wall across from it, the window, the lamp's stripe; a light over it, a soap bottle and a cup
+      const { k, s0: s } = v, w = Math.max(600, vf.w - 60), q = skin(k), y = 1180, far = new THREE.Color(OPP[k] === feature ? tone : wallCol).multiplyScalar(0.86), wd = OW[OPP[k]].find((e) => !e[4]);
+      const glass = (dark) => canvasTex(256, 256, (x) => {
+        x.fillStyle = hex(far); x.fillRect(0, 0, 256, 256); x.fillStyle = 'rgba(0,0,0,0.14)'; for (let j = 0; j < 8; j++) { x.fillRect(0, j * 34, 256, 1); for (let i = 0; i < 5; i++) x.fillRect(i * 68 + (j % 2 ? 34 : 0), j * 34, 1, 34); }
+        const gd = x.createLinearGradient(0, 0, 60, 256); gd.addColorStop(0, 'rgba(255,255,255,0.35)'); gd.addColorStop(0.5, 'rgba(255,255,255,0)'); gd.addColorStop(1, 'rgba(0,0,0,0.3)'); x.fillStyle = gd; x.fillRect(0, 0, 256, 256);
+        if (wd) { x.fillStyle = '#f4f3ee'; x.fillRect(86, 40, 92, 118); x.fillStyle = dark ? '#1b222c' : '#cfe0ea'; x.fillRect(93, 47, 36, 104); x.fillRect(135, 47, 36, 104); x.fillStyle = dark ? '#141a1c' : '#93a88c'; x.fillRect(93, 112, 36, 39); x.fillRect(135, 112, 36, 39); } else { x.fillStyle = '#ebe8e0'; x.fillRect(150, 50, 62, 206); x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(158, 62, 46, 80); }
+        x.fillStyle = 'rgba(255,250,240,0.9)'; x.fillRect(24, 6, 208, 5); x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 5; x.strokeRect(2, 2, 252, 252);
+      });
+      boxW(M({ color: 0x2b2b2b }, 0.3), k, s - w / 2 - 8, s + w / 2 + 8, q, q + 18, y - 8, y + 758); const mg = M({ map: glass(false), roughness: 0.1 }, 0.6); mg.emissiveMap = glass(true); boxW(mg, k, s - w / 2, s + w / 2, q + 18, q + 21, y, y + 750); boxW(steel, k, s - w / 2 + 35, s + w / 2 - 35, q, q + 45, y + 803, y + 820); boxW(lampMat, k, s - w / 2 + 40, s + w / 2 - 40, q + 6, q + 44, y + 790, y + 803);
+      if (vf.w > 700) { const [a, d] = at(k, s + 330, q + 230), [a2, d2] = at(k, s + 335, q + 130); cyl(M({ color: 0x3b3a37, roughness: 0.4 }, 0.4), a, d, 797, 930, 30); cyl(steel, a, d, 930, 968, 8); cyl(white, a2, d2, 797, 895, 34, 38); }
+    }
+    // the spots: a lamp to each 2 m², 600 clear of the walls
+    for (let i = 0, nx = Math.max(1, Math.min(3, Math.round(W / 1400))), nd = Math.max(1, Math.min(3, Math.round(D / 1400))); i < nx * nd; i++) { const e = (L, n, j) => (n > 1 ? 650 + (L - 1300) * j / (n - 1) : L / 2), a = A0 + e(W, nx, i % nx), d = e(D, nd, Math.floor(i / nx)); cyl(white, a, d, H - 19, H - 13, 43); cyl(lampMat, a, d, H - 21, H - 18, 28); }
+    if (W * D > 9e6) corner('plant', 1);
+  };
   const hall = () => {
     if (Math.min(W, D) > 1300) { const c = r.door ? onWall(['sideboard'], { free: 800, fit: (f) => f.w < 1100 && f.dep < 450 }) : (onWall(['shelf', 'bookcase'], { free: 850, fit: (f) => f.w < 1200 && f.dep < 400 }), null); if (c) { const m = kinds('mirror')[0], [a, d] = at(c.k, c.s0, 40); if (m && !OW[c.k].some((o) => o[1] > c.s0 - 450 && o[0] < c.s0 + 450 && o[3] > 1000)) put(m, a, d, turn(c.k, 0), 1050, true); const v = kinds('vase')[0], p = at(c.k, c.s0 - 200, c.f.dep / 2); if (v) put(v, p[0], p[1], 0, c.f.h, true); } }
     const x = W > D, L = x ? W : D, n = Math.max(1, Math.round(L / 3200)), wall = x ? ['F', 'B'] : ['L', 'R'];
@@ -850,9 +953,10 @@ export function buildRoom(r) {
   else if (r.kind === 'kitchen') { kitchen(); curtains(); dining(); extras(1); }
   else if (r.kind === 'kids') nursery();
   else if (r.kind === 'bed') bed();
+  else if (wet) bath();
   else if (r.kind === 'study') study();
   else hall();
-  if (!gar) hang();
+  if (!gar && !wet) hang();
 
   // the shade under each piece that stands on the floor, and along the foot of the walls: one dark mesh, its edges fading out (vertex alpha)
   if (!gar) {
@@ -864,7 +968,7 @@ export function buildRoom(r) {
 
   // the windows: sheers drawn to the sides, heavy curtains, a roman blind or a venetian one
   G.updateMatrixWorld(true);
-  const cc = kids ? pick(KIDS.fab) : pick(Y.curtain), mSheer = glow(new THREE.MeshStandardMaterial({ color: 0xf6f3ee, roughness: 0.9, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), 1.5), mHeavy = M({ color: cc, side: THREE.DoubleSide, roughness: 0.95 }, 1.0);
+  const blind = wet ? 2.8 : 1, cc = kids ? pick(KIDS.fab) : pick(Y.curtain), mSheer = glow(new THREE.MeshStandardMaterial({ color: 0xf6f3ee, roughness: 0.9, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), 1.5), mHeavy = M({ color: cc, side: THREE.DoubleSide, roughness: 0.95 }, blind);
   for (const w of gar || r.kind === 'hall' ? [] : r.wins) {
     const half = w.w / 2, y0 = (w.y - r.floor) / S, y1 = y0 + w.h, out = new THREE.Vector3(Math.sin(w.yaw), 0, Math.cos(w.yaw));
     const Wn = new THREE.Group(); Wn.position.set(w.x, r.floor, w.z).addScaledVector(out, -MM((w.t || 300) / 2)); Wn.rotation.y = w.yaw;
@@ -875,8 +979,8 @@ export function buildRoom(r) {
     const worktop = run && OW[run.k].some((q) => q[7] === w.id && q[1] > run.s - run.w / 2 && q[0] < run.s + run.w / 2);
     if (worktop) { box(mHeavy, -half, half, 50, 70, y1 - (y1 - y0) * 0.22, y1 + 60, Wn); G.attach(Wn); continue; }
     if (how === 'roman' || how === 'venetian') {
-      const down = (y1 - y0) * (0.2 + 0.45 * rnd()), m = how === 'roman' ? mHeavy : M({ color: pick([0xf2f0eb, 0xd8d2c6, 0x2b2b2b, 0xb08a62]) }, 0.8);
-      box(m, -half, half, 50, 70, y1 - down, y1 + 60, Wn);
+      const down = (y1 - y0) * (wet ? 0.15 + 0.1 * rnd() : 0.2 + 0.45 * rnd()), m = how === 'roman' ? mHeavy : M({ color: pick([0xf2f0eb, 0xd8d2c6, 0x2b2b2b, 0xb08a62]) }, 0.8);
+      if (wet && how === 'roman') { const n = 3, h = (down + 60) / n; for (let i = 0; i < n; i++) box(m, -half, half, 44 + 5 * (n - i), 58 + 9 * (n - i), y1 - down + i * h, y1 - down + (i + 1) * h + 12, Wn); } else box(m, -half, half, 50, 70, y1 - down, y1 + 60, Wn);
       if (how === 'venetian') for (let y = y1 - down + 30; y < y1; y += 60) box(m, -half, half, 40, 80, y, y + 6, Wn);
     } else for (const s of [-1, 1]) {
       const heavy = how === 'heavy', cw = Math.min(heavy ? 600 : 750, half * (0.45 + 0.25 * rnd())), hh = H - 75 - 27, g = new THREE.PlaneGeometry(MM(cw), MM(hh), 14, 1), p = g.attributes.position;
@@ -905,7 +1009,7 @@ export function buildRoom(r) {
   // at night: lit or not (most rooms are), how bright
   G.userData.lit = rnd() < 0.75 || r.kind === 'living' || r.kind === 'hall'; G.userData.bright = 0.7 + 0.5 * rnd();
   G.userData.mats = mats; G.userData.lamps = lamps; G.userData.lampMat = lampMat; G.userData.tv = tvMat; G.userData.shine = shine; G.userData.arts = arts.length; G.userData.tvOn = r.kind === 'living' && rnd() < 0.5;
-  G.userData.kind = r.kind; G.userData.open = !!r.open; G.userData.style = st;
+  G.userData.lift = wet ? 1.7 : 1; G.userData.kind = r.kind; G.userData.open = !!r.open; G.userData.style = st;
   return G;
 }
 
@@ -926,7 +1030,7 @@ export function buildInterior(app, seed = 0) {
   const styles = Object.keys(STYLES), base = styles[mix(seed, rooms.length) % styles.length];
   // (the stairs' own wood for the balustrade; the stairs lit with the hall)
   const stairs = [], seenM = new Set(); app.wallView.stairs?.group?.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive && !m.transparent && !seenM.has(m)) { seenM.add(m); stairs.push({ m, was: [m.emissive.clone(), m.emissiveMap, m.emissiveIntensity] }); m.emissive.set(0xffecd6).multiply(m.color); m.emissiveMap = m.map; m.needsUpdate = true; } });
-  G.userData.stairs = stairs; const wd = stairs.find((q) => q.m.map)?.m, railed = app.objects.all('stair').some((q) => q.kind === 'ready'); for (const r of rooms) { r.base = base; r.floorPick = mix(seed, 5) % 7; if (wd) r.stairMat = { map: wd.map, color: wd.color, rail: railed }; }
+  G.userData.stairs = stairs; const wd = stairs.find((q) => q.m.map)?.m, railed = app.objects.all('stair').some((q) => q.kind === 'ready'); const hung = []; for (const r of rooms) { r.hung = hung; r.base = base; r.floorPick = mix(seed, 5) % 7; if (wd) r.stairMat = { map: wd.map, color: wd.color, rail: railed }; }
   for (const r of rooms) {
     r.seed = mix(r.seed, seed);
     // (the house has a style; some rooms their own)
@@ -950,8 +1054,8 @@ export function interiorLight(G, k, time = 0) {
   for (const q of G.userData.stairs || []) q.m.emissiveIntensity = 0.03 * (1 - k) + 0.27 * k;   // (the stairs in the lit hall)
   for (const R of G.children) {
     const u = R.userData; if (!u.mats) continue;
-    const on = u.lit ? k * u.bright * 0.5 : 0, day = 0.07 * (1 - k);
-    for (const m of u.mats) m.emissiveIntensity = m.userData.glow * (day + on);
+    const on = u.lit ? k * u.bright * 0.5 * (u.lift || 1) : 0, day = 0.07 * (1 - k);
+    for (const m of u.mats) { m.emissiveIntensity = m.userData.glow * (day + on); if (m.lightMap) m.lightMapIntensity = on * 2.1; }
     for (const m of u.shine || []) m.emissiveIntensity = Math.max(m.userData.day * (1 - k), u.lit ? 1.5 * k : 0);
     u.lampMat.emissiveIntensity = u.lit ? 0.3 + 2.6 * k : 0.15 * (1 - k);
     u.tv.emissiveIntensity = u.tvOn && u.lit ? k * (0.8 + 0.4 * Math.sin(time * 7) * Math.sin(time * 2.3)) : 0;

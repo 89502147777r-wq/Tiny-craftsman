@@ -377,6 +377,15 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/interior/vase4.glb` | ceramic_vase_04 | Poly Haven | CC0 | https://polyhaven.com/a/ceramic_vase_04 |
 | `assets/models/interior/wardrobe_white.glb` | Modern Wardrobe IKEA Style (White colors) | Relowsky | CC BY 4.0 | https://sketchfab.com/3d-models/b1c75cea276f4239b65d08d34c5eabe5 |
 | `assets/models/interior/wardrobe_wood.glb` | Modern Wooden Wardrobe | M4nt1core | CC BY 4.0 | https://sketchfab.com/3d-models/aff452c30e724283ae2c4f17297e0ef7 |
+| `assets/models/interior/wc_wall.glb` | Wall hung ceramic toilet closed lid - Free 3 | horrd | CC BY 4.0 | https://sketchfab.com/3d-models/518635c3d3e944a680bd957504b4ae9a |
+| `assets/models/interior/vanity_wood.glb` | Designer vessel on wooden vanity unit | attilakozma | CC BY 4.0 | https://sketchfab.com/3d-models/b0b478131827419c8965132a19eb8993 |
+| `assets/models/interior/vanity_white.glb` | Sink with Faucet | blendffnike | CC BY 4.0 | https://sketchfab.com/3d-models/e7c2bddaebe94dd0a28fd89981de5195 |
+| `assets/models/interior/shower_cabin.glb` | Shower Cabin | Heliona | CC BY 4.0 | https://sketchfab.com/3d-models/e2c6a8dd490e4e4398378e1f6c9121a8 |
+| `assets/models/interior/bath_oval.glb` | Angelo Freestanding Bath | tissinouk | CC BY 4.0 | https://sketchfab.com/3d-models/dcd691724f6b4d29a6d16def24d14e6e |
+| `assets/models/interior/bath_tap.glb` | Laufen Kartell 31" Floor-Mounted Bathtub Faucet | usbathstore | CC BY 4.0 | https://sketchfab.com/3d-models/c53e23d9a0d54345a4b767bc6fd1a3c4 |
+| `assets/models/interior/washer.glb` | Game-Ready: Washing Machine | Melonpolygons | CC BY 4.0 | https://sketchfab.com/3d-models/6043c99592764c54b42f0af4a5d89f0c |
+| `assets/models/interior/towel_rail.glb` | MANTIS radiator | termagroup | CC BY 4.0 | https://sketchfab.com/3d-models/e727c16844ad4bb18bc5239754b920d6 |
+| `assets/models/interior/towel_fold.glb` | White Towel | anezka | CC BY 4.0 | https://sketchfab.com/3d-models/35b76b90614d49a3aa92eeeb6afec60f |
 
 ## Звуки (Freesound, CC0 / CC BY)
 
