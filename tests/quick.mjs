@@ -4686,6 +4686,24 @@ if (want("2rd")) {
   check('«Готово»: a bathroom on each floor of a big project — a shower, a basin, a toilet, a bath, a washing machine, clear of one another', !!o.wet && o.wet.n === o.wet.floors && o.wet.n >= 2 && !Object.keys(o.wet.miss).length && !Object.keys(o.wet.hits).length, JSON.stringify(o.wet));
   check('«Готово»: no piece stands in another nor in the stairs', !Object.keys(o.hits).length, JSON.stringify(o.hits));
   check('«Готово»: the floor and the ceiling open over the flight, every room and hall floored and ceiled — the ceiling below the slab, not in its plane —, the reveals plastered', o.well === 0 && o.floors.length === 5 && o.floors.every((q) => q[1] && q[2] >= 8 && q[2] < 40) && /^1+$/.test(o.rev), JSON.stringify([o.well, o.floors, o.rev]));
+  // (451, the owner's house: corner glazing left a hole in the plan, and boxes of 4,2 m stood out through its walls; a step in the wall — a room as big as the whole outline)
+  const step = await page.evaluate(async () => {
+    const tc = window.__tc, O = tc.objects, K = 10465.1, m = 1000 / K, MM = 1 / K, I = await import('/src/world/interior.js'), CH = await import('/src/core/clientHouse.js'), res = {};
+    const W = (side, at, w) => ({ side, at, w, h: 1265, sill: 1012, key: 'pvc2' });
+    for (const [name, nw, nd, glazed] of [['corner', 3, 3.2, true], ['open', 3, 3.2, false], ['bay', 5.5, 1.4, true]]) {
+      for (const c of ['unit', 'window', 'belt', 'stair', 'roof', 'proof', 'dpc', 'cage', 'interior']) for (const r of O.all(c).slice()) O.remove(r.id);
+      const { top, wt } = CH.clientHouse(tc, { belt: false, roof: null, col: 'anth', cx: 0, cz: 0, a: 9, b: 8, courses: 11, notch: { sx: -1, sz: -1, w: nw, d: nd }, inner: [], ops: [W('s', -2, 1800), W('w', 1.5, 1200), W('n', nw > 4 ? 2.8 : 1.5, 1500), { side: 'e', at: -1.5, w: 1000, h: 2277, sill: 0, key: 'door1' }, W('n2', -3, 900)] });
+      const Ox = 4.5 * m, Oz = 4 * m, y0 = top + 20 * MM;
+      for (const u of O.all('unit').slice()) if ((u.p[0] > Ox - 1800 * MM && u.p[2] > Oz - 0.4 * m) || (u.p[2] > Oz - 1800 * MM && u.p[0] > Ox - 0.4 * m)) O.remove(u.id);
+      if (glazed) O.add({ type: 'window', key: 'corner', col: 'anth', corner: { O: [Ox, Oz], dA: [-1, 0], dB: [0, -1], wA: 1800, wB: 1800, floor: true }, w: 1800, h: Math.round((wt - y0) * K), t: 300, x: Ox - 900 * MM, z: Oz - 0.15 * m, yaw: 0, y: y0 });
+      tc.wallView.dirty = true; for (let i = 0; i < 4; i++) tc.simulate(1 / 30);
+      const rooms = I.roomsOf(tc), wins = O.all('window').filter((w) => w.key !== 'door1'), nx = -4.5 + nw, nz = -4 + nd; let out = 0;
+      for (const r of rooms) for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) { const a = r.a0 + (r.a1 - r.a0) * i / 10, d = r.D * j / 10, x = (r.o.x + r.u.x * a - r.n.x * d) / m, z = (r.o.z + r.u.z * a - r.n.z * d) / m; if (Math.abs(x) > 4.45 || Math.abs(z) > 3.95 || (x < nx - 0.05 && z < nz - 0.05)) out++; }
+      res[name] = { out, n: rooms.length, dark: wins.filter((w) => !rooms.some((r) => r.wins.some((q) => q.id === w.id))).length, m2: +rooms.reduce((q, r) => q + (r.a1 - r.a0) * r.D / m / m, 0).toFixed(1), shut: rooms.filter((r) => !Object.values(r.walls).some((w) => w.open.some((q) => q[4]))).length };
+    }
+    return res;
+  });
+  check("«Готово»: a stepped house with corner glazing, with its corner not laid yet, with a shallow bay — every room inside the walls, one behind every window, each with a way in", Object.values(step).every((q) => !q.out && !q.dark && !q.shut && q.n >= 3 && q.m2 > 44), JSON.stringify(step));
   check('«Готово»: no console errors', !errors.length, errors.slice(0, 3).join(' | ')); await B.browser.close();
 }
 
