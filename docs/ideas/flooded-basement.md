@@ -24,3 +24,8 @@
 | 55,0 | That's why flood guides say: don't pump it out until the river goes down. | Поэтому в памятках о наводнении пишут: не откачивай, пока река не уйдёт. |
 | 60,0 | Seven days later, he lets his water out slowly, and the walls are still straight. | Через семь дней он медленно спускает воду, а стены всё такие же ровные. |
 | 66,0 | The neighbor is still pumping. He's also looking for his kitchen. It's down there, too. | Сосед всё ещё качает. И ищет свою кухню. Она тоже там, внизу. |
+
+## Образцовый кадр (2026-12-25, ждёт «да» хозяина)
+Код: `src/shorts/flood/`, `FILM=flood`; новая картинка — `src/shorts/look.js` (`LK.draw()` вместо `renderer.render`): тени в стыках по глубине, дымка и лёгкая нерезкость вдали. Цвет готового кадра:
+`eq=saturation=1.12:contrast=1.06:gamma=0.90,colorbalance=rm=0.02:bm=-0.02`. Замер: рябь 0,028 («Лошадь» с травой — 0,037 и 0,045, Серёга — 0,017–0,018), яркость 0,50 (0,23–0,41; 0,37–0,44), самые тёмные 5 % — 0,15 (0,03–0,10).
+Скорость: 52 кадра в минуту на 3 потока (сцена пока простая). Осталось слабое: струя как палка, ели на том берегу редкие.
