@@ -7,7 +7,7 @@ import { fenceFill, fenceUniforms, fenceGates } from './fence.js';
 import { railRows, stringAndPegs, postsAndConcrete, railsAndWelds, bays2, postA, pegXZ, RAIL_SECS } from './fence2.js';
 import { PLANTS, plantBody, rootBall, mulchDisc, mulchStrip, spotsOf } from './plants.js';
 import { buildLight, lightLevel } from './facadeLights.js';
-import { buildInterior, interiorLight } from './interior.js';
+import { buildInterior, interiorLight, interiorOff } from './interior.js';
 import { mats as winMats } from './windows.js';
 import { numberMesh, skinAt } from './houseNumber.js';
 import { porchConcrete, porchForm, porchTiles, porchUniforms, canopyMesh } from './porch.js';
@@ -128,7 +128,7 @@ export class GardenView {
     this.interior = null; this._intT = 0.2;
     // (only what the rooms are made of: the windows and doors, the masonry, the slabs, the roofs — and
     // built anew only when these have changed: the money, a lawn, a light leave the rooms as they are)
-    objects.on((id, rec) => { if (!rec || ['window', 'unit', 'interior', 'belt', 'wall', 'opening', 'roof', 'proof', 'slab'].includes(rec.type)) this._intT = Math.max(this._intT, 0.6); });
+    objects.on((id, rec) => { if (!rec || ['window', 'unit', 'interior', 'belt', 'wall', 'opening', 'roof', 'proof', 'slab', 'stair'].includes(rec.type)) this._intT = Math.max(this._intT, 0.6); });
     objects.on((id, rec) => { if (rec?.type === 'path' || rec?.type === 'lawn' || rec?.type === 'fence' || rec?.type === 'plant' || rec?.type === 'porch' || rec?.type === 'canopy' || rec?.type === 'number' || (this.hung && (!rec || rec.type === 'facade')) || rec?.type === 'flight' || this.parts.has('X' + id) || this.parts.has('P' + id) || this.parts.has('R' + id) || this.parts.has('C' + id) || this.parts.has(id) || this.parts.has('L' + id) || this.parts.has('F' + id)) this.dirty = true; });
     this.liveLawn = null;   // a lawn being drawn: { poly, g }
   }
@@ -256,10 +256,10 @@ export class GardenView {
       if (this._intT <= 0 || !on) {
         this._intT = 0;
         // (the house as the rooms see it: if it is as it was, they stay)
-        const O = this.objects, sig = on ? JSON.stringify([rec.seed, O.all('window').map((w) => [w.id, w.key, w.x, w.y, w.z, w.w, w.h, w.yaw]), O.all('unit').length, O.all('belt').length, O.all('proof').length]) : '';
+        const O = this.objects, sig = on ? JSON.stringify([rec.seed, O.all('window').map((w) => [w.id, w.key, w.x, w.y, w.z, w.w, w.h, w.yaw]), O.all('unit').length, O.all('belt').length, O.all('proof').length, O.all('stair').map((q) => [q.x, q.z, q.y0, q.y1, q.n, q.w, q.dir]), O.all('belt').map((b) => b.holes || 0)]) : '';
         if (sig !== this._intSig || !on) {
           this._intSig = sig;
-          if (this.interior) { this.group.remove(this.interior); disposeRooms(this.interior); this.interior = null; }
+          if (this.interior) { interiorOff(this.interior); this.group.remove(this.interior); disposeRooms(this.interior); this.interior = null; }
           if (on) {
             app.wallView.group.updateMatrixWorld(true); this.interior = buildInterior(app, rec.seed || 0); this.group.add(this.interior);
             // (its shaders made ready in the background as the furniture comes in — not at the first look in)
