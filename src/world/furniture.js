@@ -3,6 +3,15 @@
 // kind (c), a turn to make it face so (rot: the model's own faces aside), a change of its size (k), a cloth of the style over a white one (cloth) and the styles it goes with (st). Made by scripts from Poly Haven (CC0) and Sketchfab (CC BY,
 // CC0) models — see CREDITS.md.
 export const FURN = {
+  wc_wall: { c: "wc", s: [0.364, 0.457, 0.535], st: ["scandi", "japandi", "loft", "classic", "minimal", "boho"] },
+  vanity_wood: { c: "vanity", s: [0.892, 1.099, 0.619], st: ["scandi", "japandi", "loft", "classic", "minimal", "boho"] },
+  vanity_white: { c: "vanity", s: [0.6, 0.941, 0.45], st: ["scandi", "japandi", "loft", "classic", "minimal", "boho"] },
+  shower_cabin: { c: "shower", s: [1.303, 2.262, 1.049], st: ["scandi", "japandi", "loft", "classic", "minimal", "boho"] },
+  bath_oval: { c: "tub", s: [1.7, 0.57, 0.8], st: ["scandi", "japandi", "loft", "classic", "minimal", "boho"] },
+  bath_tap: { c: "tubtap", s: [0.276, 0.852, 0.316], st: ["scandi", "japandi", "loft", "classic", "minimal", "boho"] },
+  washer: { c: "washer", s: [0.6, 0.85, 0.55], st: ["scandi", "japandi", "loft", "classic", "minimal", "boho"] },
+  towel_rail: { c: "towelrail", s: [0.54, 1.26, 0.072], st: ["scandi", "japandi", "loft", "classic", "minimal", "boho"] },
+  towel_fold: { c: "towels", s: [0.36, 0.09, 0.28], st: ["scandi", "japandi", "loft", "classic", "minimal", "boho"] },
   armchair_wood: { c: "armchair", s: [0.82, 1.023, 0.987], st: ["scandi", "japandi", "boho"] },
   basket: { c: "floordecor", s: [0.347, 0.2, 0.254], st: ["boho", "scandi", "japandi"] },
   cabinet_drawers: { c: "shelf", s: [1.129, 1.876, 0.488], st: ["loft", "japandi"] },
