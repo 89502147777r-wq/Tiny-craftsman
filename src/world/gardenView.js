@@ -9,6 +9,7 @@ import { PLANTS, plantBody, rootBall, mulchDisc, mulchStrip, spotsOf } from './p
 import { buildLight, lightLevel } from './facadeLights.js';
 import { buildInterior, interiorLight } from './interior.js';
 import { mats as winMats } from './windows.js';
+import { numberMesh, skinAt } from './houseNumber.js';
 import { porchConcrete, porchForm, porchTiles, porchUniforms, canopyMesh } from './porch.js';
 
 // The garden drawn (garden.js): the paths — the pegs and the string of the setting-out, the
@@ -128,7 +129,7 @@ export class GardenView {
     // (only what the rooms are made of: the windows and doors, the masonry, the slabs, the roofs — and
     // built anew only when these have changed: the money, a lawn, a light leave the rooms as they are)
     objects.on((id, rec) => { if (!rec || ['window', 'unit', 'interior', 'belt', 'wall', 'opening', 'roof', 'proof', 'slab'].includes(rec.type)) this._intT = Math.max(this._intT, 0.6); });
-    objects.on((id, rec) => { if (rec?.type === 'path' || rec?.type === 'lawn' || rec?.type === 'fence' || rec?.type === 'plant' || rec?.type === 'porch' || rec?.type === 'canopy' || rec?.type === 'flight' || this.parts.has('X' + id) || this.parts.has('P' + id) || this.parts.has('R' + id) || this.parts.has('C' + id) || this.parts.has(id) || this.parts.has('L' + id) || this.parts.has('F' + id)) this.dirty = true; });
+    objects.on((id, rec) => { if (rec?.type === 'path' || rec?.type === 'lawn' || rec?.type === 'fence' || rec?.type === 'plant' || rec?.type === 'porch' || rec?.type === 'canopy' || rec?.type === 'number' || (this.hung && (!rec || rec.type === 'facade')) || rec?.type === 'flight' || this.parts.has('X' + id) || this.parts.has('P' + id) || this.parts.has('R' + id) || this.parts.has('C' + id) || this.parts.has(id) || this.parts.has('L' + id) || this.parts.has('F' + id)) this.dirty = true; });
     this.liveLawn = null;   // a lawn being drawn: { poly, g }
   }
   setLive(l) { this.live = l; this.dirty = true; }
@@ -146,6 +147,7 @@ export class GardenView {
       if (e.plant) { this._plantFrame(e); continue; }
       if (e.porch) { this._porchFrame(e); continue; }
       if (e.canopy) { this._canopyFrame(e); continue; }
+      if (e.number) { this._numberFrame(e); continue; }
       if (e.flight) { this._lightFrame(e); continue; }
       const r = e.rec, a = this.anim[r.id] || {}, U = e.U;
       // (by hand: what is laid shows; the pavers going in now drop into their places; the roll where the finger is)
@@ -221,12 +223,19 @@ export class GardenView {
       this._part(e, 'conc', d.conc || a.fill != null ? geo : null, () => porchConcrete(r, e.U));
       this._part(e, 'tile', d.tile || a.tile != null ? geo + '|' + r.tile : null, () => porchTiles(r, e.U));
     }
+    // (hung on the facade: out by its thickness)
+    const out = (e, r, y) => { const d = skinAt(app, r.o, r.nrm, y); e.g.position.set(r.nrm[0] * d, 0, r.nrm[1] * d); }; this.hung = this.objects.all('canopy').length + this.objects.all('number').length > 0;
+    for (const r of this.objects.all('number')) {
+      const key = 'N' + r.id; seen.add(key); let e = this.parts.get(key);
+      if (!e) { e = { g: new THREE.Group(), keys: {}, sub: {}, number: true }; this.group.add(e.g); this.parts.set(key, e); }
+      e.rec = r; out(e, r, r.y); this._part(e, 'body', [r.o, r.y, r.n, r.nrm].join('|'), () => numberMesh(r));
+    }
     for (const r of this.objects.all('canopy')) {
       const key = 'C' + r.id; seen.add(key);
       let e = this.parts.get(key);
       if (!e) { e = { g: new THREE.Group(), keys: {}, sub: {}, canopy: true }; this.group.add(e.g); this.parts.set(key, e); }
       e.rec = r;
-      this._part(e, 'body', [r.o, r.y, r.W, r.P, r.style, r.nrm].join('|'), () => canopyMesh(r));
+      this._part(e, 'body', [r.o, r.y, r.W, r.P, r.style, r.nrm].join('|'), () => canopyMesh(r)); out(e, r, r.y);
     }
     for (const r of this.objects.all('flight')) {
       const key = 'X' + r.id; seen.add(key);
@@ -281,12 +290,20 @@ export class GardenView {
     const f = e.sub.form;
     if (f) { const k = a.form ?? 1; f.visible = k > 0.02; f.position.y = r.g + (a.strip ? MM(400) * (1 - k) : MM(250) * (1 - k)); }
   }
+  _numberFrame(e) {
+    const a = this.anim['N' + e.rec.id], P = e.sub.body?.userData.parts; if (!P) return;
+    P.posts.count = a ? a.posts ?? 4 : 4; P.plate.visible = !a || (a.plate ?? 1) > 0.01; P.plate.position.z = a ? MM(180) * (1 - (a.plate ?? 1)) : 0;
+  }
   _canopyFrame(e) {
     const a = this.anim['C' + e.rec.id], P = e.sub.body?.userData.parts;
     if (!P) return;
     P.anchors.forEach((o, i) => { o.visible = !a || i < (a.anchors ?? 4); });
-    for (const o of P.brackets) { o.visible = !a || (a.brackets ?? 1) > 0.01; o.scale.setScalar(a ? Math.max(0.01, a.brackets ?? 1) : 1); }
-    P.glass.visible = !a || (a.glass ?? 1) > 0.01; P.glass.position.y = (P.glass.userData.y0 || 0) + (a ? MM(400) * (1 - (a.glass ?? 1)) : 0);
+    // (447: the brackets brought up to the wall whole; the box slid onto them from the front, the others' cover laid on from above; the flashing last)
+    const kb = a ? a.brackets ?? 1 : 1, soft = (k) => 1 - (1 - k) * (1 - k), front = e.rec.style === 'slab';
+    for (const o of P.brackets) { o.userData.z0 ??= o.position.z; o.visible = kb > 0.001; o.position.z = o.userData.z0 + MM(300) * (1 - soft(kb)); }
+    if (P.flash) { P.flash.visible = !a || (a.flash ?? 0) > 0.01; P.flash.position.z = a ? MM(60) * (1 - soft(a.flash ?? 0)) : 0; }
+    if (P.lamp) P.lamp.emissiveIntensity = a ? 0 : 2.2 * Math.max(0, Math.min(1, ((this._night || 0) - 0.08) / 0.45));
+    P.glass.visible = !a || (a.glass ?? 1) > 0.01; P.glass.position.y = (P.glass.userData.y0 || 0) + (a && !front ? MM(400) * (1 - (a.glass ?? 1)) : 0); if (front) P.glass.position.z = a ? MM(500) * (1 - soft(a.glass ?? 1)) : 0;
   }
   // a plant going in: each one dropping into its hole in turn (a: { n (how many in), drop (mm, the
   // one going in), ball, mulch (0…1) }); once planted, all of them in place

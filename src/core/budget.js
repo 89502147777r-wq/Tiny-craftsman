@@ -8,6 +8,7 @@ import { areaOf } from '../world/lawn.js';
 import { GATES, kindOf } from '../world/fence.js';
 import { PLANTS, spotsOf } from '../world/plants.js';
 import { CANOPIES } from '../world/porch.js';
+import { NUMBER } from '../world/houseNumber.js';
 import { FLIGHTS } from '../world/facadeLights.js';
 import { blocksOf as porchBlocks } from '../world/porch.js';
 
@@ -295,7 +296,8 @@ export class Budget {
     } else if (type === 'flight' && isNew) {
       if (a.kind === 'led') { let m = 0; for (let i = 1; i < (a.pts || []).length; i++) m += Math.hypot(a.pts[i][0] - a.pts[i - 1][0], a.pts[i][1] - a.pts[i - 1][1], a.pts[i][2] - a.pts[i - 1][2]) * M1; add(18 * m + 40, `Светодиодная лента · ${m.toFixed(1)} м с профилем и блоком питания`); }
       else add(a.kind === 'steps' ? 40 * 8 : (FLIGHTS[a.kind]?.usd || 60), 'Светильник');
-    } else if (type === 'canopy' && isNew) add((CANOPIES[a.style] || CANOPIES.glass).usd * a.W / 1000 * a.P / 1000 + 160, `Козырёк: ${(CANOPIES[a.style] || CANOPIES.glass).name.toLowerCase()}, анкеры`);
+    } else if (type === 'number' && isNew) add(NUMBER.usd, 'Номер дома, стойки');
+    else if (type === 'canopy' && isNew) add((CANOPIES[a.style] || CANOPIES.glass).usd * a.W / 1000 * a.P / 1000 + 160, `Козырёк: ${(CANOPIES[a.style] || CANOPIES.glass).name.toLowerCase()}, анкеры`);
     else if (type === 'plant' && isNew) {
       const K = PLANTS[a.kind], n = spotsOf(a).length;
       if (K) add((K.usd + 6) * n, `${K.name} · ${n} шт с корой для мульчи`);

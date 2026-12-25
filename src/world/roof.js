@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { capGeo } from './capping.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODEL_SCALE } from '../config.js';
 import { plan, toWorld, toFrame, snapS, beltContains } from '../tools/belt.js';
@@ -242,7 +243,7 @@ export function upgrade(r, b, area) {
 
 // ---- the mesh -------------------------------------------------------------------------------
 // live: a piece being laid { layer, rect } (drawn as if laid)
-export function buildRoof(b, units, rec, live) {
+export function buildRoof(b, units, rec, live, skin = null) {   // (skin(piece): the facade under a piece of the coping — capping.js skinOf)
   const area = roofArea(b, units);
   if (!area.n) return null;
   const r = upgrade(rec, b, area), top0 = b.top + b.H, c = b.c;
@@ -503,22 +504,11 @@ export function buildRoof(b, units, rec, live) {
   // the coping
   const cop = r.copS === 'all' ? parapetLines(b, units).map((l) => [...l.p0, ...l.p1, l.y, l.w]) : [...(r.copS || []), ...(live && live.layer === 'cop' && live.seg ? [live.seg] : [])];
   if (cop.length) {
-    const cc = COP_COLOURS[r.cop] || COP_COLOURS.zinc, parts = [], bs = onSlab(units, b), hi = units.filter((u) => u.p && u.s && u.q && u.kind !== 'prop' && cop.some((q) => Math.abs(u.p[1] + u.s[1] / 2 - q[4]) < MM(60))).map(boxOf); hi.push(...bs.filter((x) => cop.some((q) => Math.abs(x.top - q[4]) < MM(60)) && !hi.includes(x)));
-    // (an end with no masonry past it — a corner, a free end: the cap out over it 50, its fold down that face too, 446)
+    const cc = COP_COLOURS[r.cop] || COP_COLOURS.zinc, bs = onSlab(units, b), hi = units.filter((u) => u.p && u.s && u.q && u.kind !== 'prop' && cop.some((q) => Math.abs(u.p[1] + u.s[1] / 2 - q[4]) < MM(60))).map(boxOf); hi.push(...bs.filter((x) => cop.some((q) => Math.abs(x.top - q[4]) < MM(60)) && !hi.includes(x)));
+    // (an end with no masonry past it — a corner, a free end: the cap out over it 50, its fold down that face too, 446; over a facade — wider: capping.js)
     const free = (x, z) => !hi.some((u) => { const dx = x - u.x, dz = z - u.z; return Math.abs(dx * u.ux + dz * u.uz) < u.hl + MM(8) && Math.abs(-dx * u.uz + dz * u.ux) < u.hw + MM(8); });
-    for (let [x0, z0, x1, z1, y, w] of cop) {
-      { const l = Math.hypot(x1 - x0, z1 - z0), ex = (x1 - x0) / l, ez = (z1 - z0) / l, o = MM(30), k = MM(50), e0 = free(x0 - ex * o, z0 - ez * o), e1 = free(x1 + ex * o, z1 + ez * o); if (e0) { x0 -= ex * k; z0 -= ez * k; } if (e1) { x1 += ex * k; z1 += ez * k; }
-        for (const [on, x, z, sg] of [[e0, x0, z0, 1], [e1, x1, z1, -1]]) if (on) for (const [th, hh, dy, off] of [[2, 45, -20, 1], [12, 3, -42, 6]]) { const g = new THREE.BoxGeometry(MM(th), MM(hh), w + MM(100)); g.rotateY(Math.atan2(-ez, ex)); g.translate(x + ex * sg * MM(off), y + MM(dy), z + ez * sg * MM(off)); g.deleteAttribute('uv'); parts.push(g.toNonIndexed()); } }
-      const L2 = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W2 = w + MM(100);
-      const nx = -(z1 - z0) / L2, nz = (x1 - x0) / L2;
-      const put = (geo, ox, oy, oz) => { geo.rotateY(yaw); geo.translate(cx + ox, y + oy, cz + oz); geo.deleteAttribute('uv'); parts.push(geo.toNonIndexed()); };
-      // the cap, a slight fall inward, the drips both sides, the joint strip at its end
-      put(new THREE.BoxGeometry(L2, MM(2), W2), 0, MM(3), 0);
-      for (const sd of [-1, 1]) put(new THREE.BoxGeometry(L2, MM(45), MM(2)), nx * sd * W2 / 2, -MM(20), nz * sd * W2 / 2);
-      for (const sd of [-1, 1]) put(new THREE.BoxGeometry(L2, MM(3), MM(12)), nx * sd * (W2 / 2 - MM(6)), MM(-42), nz * sd * (W2 / 2 - MM(6)));
-      const ex = (x1 - x0) / L2, ez = (z1 - z0) / L2; put(new THREE.BoxGeometry(MM(30), MM(3), W2), ex * (L2 / 2 - MM(15)), MM(5), ez * (L2 / 2 - MM(15)));
-    }
-    add(mergeGeometries(parts, false), new THREE.MeshStandardMaterial({ color: cc[1], roughness: 0.32, metalness: cc[2], normalMap: metalNormal() }));
+    const skins = cop.map((q) => (skin ? skin(q) : null)), geo = capGeo(cop, skins, free); add(geo, new THREE.MeshStandardMaterial({ color: cc[1], roughness: 0.32, metalness: cc[2], normalMap: metalNormal(), side: THREE.DoubleSide }));
+    const m = group.children.at(-1); m.userData.cap = { pieces: cop, free, skins };
   }
   // the roll at the end of the strip being rolled out
   if (live?.roll && live.rect) {

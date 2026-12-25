@@ -47,6 +47,10 @@ export const TALL = {
 // its stair, its yard. secs: the sections, from the plan's −x — [x0, x1], to the middles of the walls between them; wells: the stair's opening in each. Sold section by section
 const SEC = [[-8.85, -3.2], [-2.9, 2.9], [3.2, 8.85]], R1 = (up) => [...SEC.flatMap(([l, r]) => (up ? [W('n', l + 1.75, 1800), W('n', r - 1.15, 1200), W('s', l + 1.75, 1800), W('s', r - 1.2, 1200)] : [D(r - 1.15), W('n', l + 1.75, 1800), F('s', l + 2, 2400)]).map((o) => ({ ...o, at: +o.at.toFixed(2) }))), W('w', -1.9, 1200), W('e', -2.4, 1200)];
 TALL.r1 = T('r1', ['Таунхаусы', 'Town houses'], 18.3, 9, 'flat', [{ ops: R1(false) }, { ops: R1(true) }], { inner: [I(-3.05, -4.2, 4.2), I(3.05, -4.2, 4.2, 'i2')], secs: [[-9.15, -3.05], [-3.05, 3.05], [3.05, 9.15]], wells: SEC.map(([, r]) => [+(r - 1.1).toFixed(2), -0.55, +(r - 0.05).toFixed(2), 3.3]), base: 'strip', col: 'anth', rooms: ['3 секции: в каждой гостиная-кухня, лестница и 2–3 спальни', '3 sections, each with a living kitchen, a stair and 2–3 bedrooms'] });
+// (447, the owner: each section its own colour) the plaster of each: calm tones that part from one another in the sun and in the shade; over every door a canopy, by it a number
+export const SEC_COLS = ['white', 'olive', 'beige'], SEC_CANOPY = 'slab';
+export const hangOf = (p) => (p?.secs ? p.secs.length * 1140 : 0);   // (what those cost, bought by the facade crew as it hangs them: the canopy 1600 × 1300 with its anchors, the number)
+export const secNear = (p, x) => { let b = 0, d = 1e9; p.secs.forEach(([l, r], i) => { const v = Math.abs(x * MODEL_SCALE - p.cx - (l + r) / 2); if (v < d) { d = v; b = i; } }); return b; };   // (the nearest one: a point past the ends of the row too)
 export const secOf = (p, x) => { const i = (p.secs || []).findIndex(([a, b]) => x * MODEL_SCALE - p.cx >= a && x * MODEL_SCALE - p.cx < b); return i; };   // (which section a thing at x, model units, is in)
 // (what is offered with each plot; OLD: 424's bigger one-storey ones, for a site begun then)
 const one = (p) => ({ storeys: 1, rooms: ['', ''], ...p });

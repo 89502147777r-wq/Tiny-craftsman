@@ -1695,6 +1695,8 @@ export default {
 "Гаражные подъёмные, белые": "Up-and-over garage door, white",
 "Гаражные секционные, антрацит с остеклением": "Sectional garage door, anthracite with glazing",
 "Козырьки": "Canopies",
+"Номер дома": "House number",
+"Номер дома, стойки": "House number, spacers",
 "Стеклянный над входом": "Glass, over the entrance",
 "✕ Убрать интерьер": "✕ Remove the interior",
 "Готово": "Done",

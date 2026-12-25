@@ -1590,7 +1590,7 @@ export class WallTool {
       roof: () => this.roof.remove(r.id), facade: (_, e) => this.facade.remove(r.id, e), blind: () => this.blind.remove(r.id),
       pool: () => this.pool.remove(r.id), path: () => this.land.remove(r.id), lawn: () => this.land.removeLawn(r.id), plant: () => this.land.removePlant(r.id),
       fence: () => (r.v === 2 && app.lastPick?.point ? this.fence.removePart(r, app.lastPick.point) : this.land.removeFence(r.id)),
-      porch: () => this.ext.remove(r.id), canopy: () => this.ext.remove(r.id), flight: () => this.ext.remove(r.id),
+      porch: () => this.ext.remove(r.id), canopy: () => this.ext.remove(r.id), number: () => this.ext.remove(r.id), flight: () => this.ext.remove(r.id),
       column: () => this.col.remove(r.id), stair: () => this.stair.remove(r.id), stock: () => app.budget.remove(r.id), proof: () => this.proof.remove(r.id),
     }[r.type] || null;
   }
