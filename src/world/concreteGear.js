@@ -294,8 +294,8 @@ export class ConcreteGear {
   }
 
   update(dt, camPos) {
-    const k = 1 - Math.exp(-dt * 20);
-    this.pos.lerp(this.goal, k);
+    // (a job's own tool is where its trail is, not a step behind it — up to 0,9 m at the crew's triple pace, 452; the finger's follows softly)
+    if (this.tight) this.pos.copy(this.goal); else this.pos.lerp(this.goal, 1 - Math.exp(-dt * 20));
     let dy = this.yawGoal - this.yaw;
     while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
     this.yaw += dy * (1 - Math.exp(-dt * 12));

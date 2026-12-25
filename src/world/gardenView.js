@@ -272,7 +272,9 @@ export class GardenView {
     // solar-control glass that mirrors the site)
     const gl = winMats().glass, lived = !!this.interior;
     if (gl.userData.lived !== lived) { gl.userData.lived = lived; Object.assign(gl, lived ? { metalness: 0.15, envMapIntensity: 0.55, opacity: 0.22, color: gl.color.setHex(0x8fa0a6) } : { metalness: 0.6, envMapIntensity: 1.6, opacity: 0.36, color: gl.color.setHex(0x6f838d) }); gl.needsUpdate = true; }
-    if (this.interior) interiorLight(this.interior, Math.max(0, Math.min(1, ((this._night || 0) - 0.05) / 0.4)), (this._t = (this._t || 0) + (dt || 0.016)));
+    // (at dusk the glass mirrors a dark sky: nothing over the lit rooms behind it — its four faces kept two thirds of their light, 452)
+    const dk = Math.max(0, Math.min(1, ((this._night || 0) - 0.05) / 0.4)); if (lived) gl.opacity = 0.22 - 0.165 * dk;
+    if (this.interior) interiorLight(this.interior, dk, (this._t = (this._t || 0) + (dt || 0.016)));
   }
   // a light: on at dusk (the lens, the light it throws); going in: the fixture growing to its place, a
   // strip shown along as far as it is stuck

@@ -1,3 +1,4 @@
+import { plateOver, plateLanes, bayWay, tongue, streamAt } from '../core/pourWay.js';
 import * as THREE from 'three';
 import { MODEL_SCALE, TRAY, M_G20, M_SAND } from '../config.js';
 import { uStrength } from './lintels.js';
@@ -291,16 +292,14 @@ export class PoolWork {
     steps.push([0, () => { rk.setPose({ pos: rpos, dir: rdir, lift: rlift }, true); rk.root.visible = rvis; }]);
     // the plate over it: lane after lane on a serpentine (it heads where it goes, turns at the ends);
     // the stone rammed where it has passed
-    { const lanes = 6, pts = [], m = 250;
-      for (let k = 0; k < lanes; k++) { const tt = t0 + (t1 - t0) * (k + 0.5) / lanes; if (k % 2) pts.push([s1 - m, tt], [s0 + m, tt]); else pts.push([s0 + m, tt], [s1 - m, tt]); }
-      const path = this._path(r, pts), yP = y0 + MM(POOL.gravel), wide = MM(450);
-      steps.push([path.total / 1000 * 0.11, (u) => {
+    { const LN = plateLanes(t0, t1, 1000), pts = [], m = 250;
+      for (let k = 0; k < LN.length; k++) { const tt = LN[k]; if (k % 2) pts.push([s1 - m, tt], [s0 + m, tt]); else pts.push([s0 + m, tt], [s1 - m, tt]); }
+      const path = this._path(r, pts), yP = y0 + MM(POOL.gravel), wide = MM(226); let was = 0;
+      steps.push([path.total / 1000 * 0.125, (u) => {
         const q = path.at(u * path.total), [x, z] = PW(r, q.s, q.t);
         app.sfx?.engine?.('compactor', u < 1 ? 0.7 : 0);   // (the owner: the plate was silent)
         app.concreteGear.plateOn = true; app.concreteGear.set('plate', new THREE.Vector3(x, yP, z), q.yaw, u === 0);
-        const ix0 = Math.max(0, Math.floor(t.toCellX(x - wide))), ix1 = Math.min(t.rx, Math.ceil(t.toCellX(x + wide))), iz0 = Math.max(0, Math.floor(t.toCellZ(z - wide))), iz1 = Math.min(t.rz, Math.ceil(t.toCellZ(z + wide)));
-        for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) if (Math.hypot(t.toWorldX(ix) - x, t.toWorldZ(iz) - z) < wide && inPit(t.toWorldX(ix), t.toWorldZ(iz))) t.comp[iz * t.nx + ix] = 1;
-        t._touch(ix0, iz0, ix1, iz1);
+        plateOver(t, (s) => { const e = path.at(s), [X, Z] = PW(r, e.s, e.t); return [X, Z, e.yaw]; }, was, u * path.total, wide, (i, X, Z) => { if (inPit(X, Z)) t.comp[i] = 1; }, MM(240), Math.ceil(Math.abs(u * path.total - was) / 100)); was = u * path.total;
         if (u >= 1) { cells((i) => { t.comp[i] = 1; }); app.concreteGear.plateOn = false; app.concreteGear.set(null); }
       }]);
     }
@@ -309,18 +308,16 @@ export class PoolWork {
     { const lean = MM(POOL.lean), ix0 = Math.max(0, Math.floor(t.toCellX(box[0]))), ix1 = Math.min(t.rx, Math.ceil(t.toCellX(box[2]))), iz0 = Math.max(0, Math.floor(t.toCellZ(box[1]))), iz1 = Math.min(t.rz, Math.ceil(t.toCellZ(box[3])));
       const list = []; cells((i, x, z) => { const [ss, tt] = PF(r, x, z); list.push([i, ss, tt]); });
       steps.push([0, () => app.concreteGear.set('hose', new THREE.Vector3(...(() => { const [x, z] = PW(r, s0, (t0 + t1) / 2); return [x, y0 + MM(POOL.gravel), z]; })()), 0, true)]);
-      steps.push([2.4, (u) => {
-        const front = s0 - 600 + (s1 - s0 + 1200) * u;
-        for (const [i, ss, tt] of list) {
-          // (thickest behind the front, a tongue running out ahead of it; never more than 100)
-          const k = Math.max(0, Math.min(1, (front - ss) / 900 + 0.12 * Math.sin(tt * 0.004 + ss * 0.002)));
-          const want = lean * k; if (want > t.conc[i]) { t.conc[i] = want; t.cTime[i] = app.clock; t.cSm[i] = 0.6; t.cBase[i] = 0; }
-        }
-        t._touch(ix0, iz0, ix1, iz1);
-        const sw = Math.sin(u * Math.PI * 7) * (t1 - t0) * 0.38, [x, z] = PW(r, Math.max(s0, Math.min(s1, front - 300)), (t0 + t1) / 2 + sw);
-        app.concreteGear.set('hose', new THREE.Vector3(x, y0 + MM(POOL.gravel) + lean, z));
+      // (452: bay after bay, the concrete where the stream falls — pourWay.js)
+      const way = bayWay(MM(s0), MM(s1), MM(t0), MM(t1), { pitch: 1.7, v: 2.3 }), lie = tongue(list.map(([, ss, tt]) => [MM(ss), MM(tt)]), { full: 0.95, foot: 1.6 }), T1 = way.T + 0.5;
+      const grow = (L) => { for (const k of L) { const [i] = list[k], want = lean * lie.k[k]; if (want > t.conc[i]) { t.conc[i] = want; t.cTime[i] = app.clock; t.cSm[i] = 0.6; t.cBase[i] = 0; } } t._touch(ix0, iz0, ix1, iz1); };
+      let pu = 0; steps.push([T1, (u) => {
+        const [a, c] = way.at(u * T1), [x, z] = PW(r, a / S, c / S), q = new THREE.Vector3(x, y0 + MM(POOL.gravel) + lean, z), p = streamAt(app, q, () => q.y); if (p) { const [ss, tt] = PF(r, p[0], p[1]); grow(lie.to(MM(ss), MM(tt), Math.max(0, u - pu) * T1)); } else lie.stop(); pu = u;
+        if (Math.random() < 0.05) app.sfx?.pour?.(0.4, 'concrete_splat');
+      }]);
+      steps.push([0.8, (u) => {
+        if (!u) return; app.concreteGear.pump?.setStream(false); app.concreteGear.set(null); grow(lie.rest(u));
         if (u >= 1) { for (const [i] of list) { t.conc[i] = lean; t.cTime[i] = app.clock; t.cSm[i] = 0.6; t.cBase[i] = 0; } t._touch(ix0, iz0, ix1, iz1); app.concreteGear.set(null); }
-        if (Math.random() < 0.2) app.sfx?.pour?.(0.4, 'concrete_splat');
       }]);
     }
     new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); app.concreteGear.set(null); rk.setPose({ pos: rpos, dir: rdir, lift: rlift }, true); rk.root.visible = rvis; }, commit: () => {
@@ -389,6 +386,8 @@ export class PoolWork {
     const low = Math.min(...cells.map(([i]) => t.hAt(i))), layers = Math.max(1, Math.ceil((r.g - low) / MM(300))), steps = [];
     // the way round the pool in the gap (550 out from the water's edge), corner to corner
     const m = -550, ring = this._path(r, [[m, m], [r.L - m, m], [r.L - m, r.W - m], [m, r.W - m], [m, m + 1]]);
+    // (the plate: as many times round as the gap is wide — three)
+    const rounds = this._path(r, plateLanes(m - 550, m + 550, 1000).flatMap((e) => [[e, e], [r.L - e, e], [r.L - e, r.W - e], [e, r.W - e], [e, e + 1]]));
     const perim = (x, z) => { const [s2, t2] = PF(r, x, z), w = r.L + 1100, h = r.W + 1100, a = s2 - m, b = t2 - m;
       // (how far round the way a cell lies: by its nearest side)
       const d0 = Math.abs(t2 - m), d1 = Math.abs(s2 - (r.L - m)), d2 = Math.abs(t2 - (r.W - m)), d3 = Math.abs(s2 - m), k = [d0, d1, d2, d3].indexOf(Math.min(d0, d1, d2, d3));
@@ -409,15 +408,13 @@ export class PoolWork {
         if (u < 1 && Math.random() < 0.9) app.particles?.emit(new THREE.Vector3(x, r.g + MM(500), z), new THREE.Vector3(0, -0.15, 0), 0, MM(18 + Math.random() * 20), 0, 0, 1);
         if (Math.random() < 0.15) app.sfx?.pour?.(0.4, 'gravel_pour');
       }]);
-      steps.push([ring.total / 1000 * 0.05, (u) => {
+      let was = 0; steps.push([rounds.total / 1000 * 0.125, (u) => {
         // (the plate round it after, heading the way it goes, turning at the corners; the sand
         // rammed where it has been)
-        const q = ring.at(u * ring.total), [x, z] = PW(r, q.s, q.t), wide = MM(380);
+        const q = rounds.at(u * rounds.total), [x, z] = PW(r, q.s, q.t), wide = MM(226);
         app.sfx?.engine?.('compactor', u < 1 ? 0.7 : 0);
         app.concreteGear.plateOn = true; app.concreteGear.set('plate', new THREE.Vector3(x, lv, z), q.yaw, u === 0);
-        const ix0b = Math.max(0, Math.floor(t.toCellX(x - wide))), ix1b = Math.min(t.rx, Math.ceil(t.toCellX(x + wide))), iz0b = Math.max(0, Math.floor(t.toCellZ(z - wide))), iz1b = Math.min(t.rz, Math.ceil(t.toCellZ(z + wide)));
-        for (let iz = iz0b; iz <= iz1b; iz++) for (let ix = ix0b; ix <= ix1b; ix++) if (inBand(t.toWorldX(ix), t.toWorldZ(iz)) && Math.hypot(t.toWorldX(ix) - x, t.toWorldZ(iz) - z) < wide) t.comp[iz * t.nx + ix] = 1;
-        t._touch(ix0b, iz0b, ix1b, iz1b);
+        plateOver(t, (s) => { const e = rounds.at(s), [X, Z] = PW(r, e.s, e.t); return [X, Z, e.yaw]; }, was, u * rounds.total, wide, (i, X, Z) => { if (inBand(X, Z)) t.comp[i] = 1; }, MM(240), Math.ceil(Math.abs(u * rounds.total - was) / 100)); was = u * rounds.total;
         if (u >= 1) { for (const [i] of cells) t.comp[i] = 1; app.concreteGear.plateOn = false; }
       }]);
     }
