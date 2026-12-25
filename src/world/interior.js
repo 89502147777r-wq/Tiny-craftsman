@@ -419,6 +419,13 @@ function tiles(col, floor) {
     }
   }, true));
 }
+// how much of a model's material is metal (the mean of its map × its factor), once a map: its map goes, and what is not metal must not stay so — black (452)
+const METAL = new WeakMap();
+function metalOf(m) {
+  const T = m.metalnessMap, I = T?.image; if (!I) return m.metalness; if (METAL.has(I)) return METAL.get(I) * m.metalness;
+  let v = 0; try { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(I, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data; for (let i = 2; i < d.length; i += 4) v += d[i] / 255 / 256; } catch { v = 0; }
+  METAL.set(I, v); return v * m.metalness;
+}
 // how a lamp lights a wall and a ceiling: brighter toward its middle, darker in the corners (u along it, v up); by day the corners a little shaded
 let LIT = null, SHADE = null;
 const litTex = () => LIT || (LIT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, w, h); const q = g.createRadialGradient(w / 2, h * 0.42, 4, w / 2, h * 0.42, w * 0.62); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,0.72)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }));
@@ -631,17 +638,19 @@ export function buildRoom(r) {
     for (const q of OW.R) if (q[4] && ov(z0, z1, q[0], q[1]) && x1 > A1 - way) return true;
     return false;
   };
+  const ways = [];   // (the floor kept free before what stands there already — the way to a bed, a wardrobe, a sink: nothing is stood in it)
+  const taken = (a, d, f, y, solid) => blocked(a, d, f, y, solid) || (solid && y < 300 && inWay(a - f.w / 2, a + f.w / 2, d - f.dep / 2, d + f.dep / 2));
   const put = (key, a, d, rot = 0, y = 0, exact = false) => {
     if (!key || !FURN[key]) return null;
     // (chairs go under their table, the small things on others: not kept apart)
     const solid = ![].concat(FURN[key].c).some((c) => ['dchair', 'barstool', 'ochair', 'kidchair', 'toy', 'vase', 'pend', 'gsmall', 'tube'].includes(c)) && y < 300;
     const drive = [].concat(FURN[key].c).includes('car');   // (the car stands in the way in: the garage door's)
     { const f = dims(key, rot);
-      if (!exact && !drive && blocked(a, d, f, y, solid)) {
+      if (!exact && !drive && taken(a, d, f, y, solid)) {
         // (along the wall it stands at: the nearest free place)
         const byAB = Math.min(d, D - d) <= Math.min(a - A0, A1 - a);
         let ok = false;
-        for (let k = 1; k <= 30 && !ok; k++) for (const sg of [1, -1]) { const s2 = sg * k * 100; if (byAB ? !blocked(a + s2, d, f, y, solid) : !blocked(a, d + s2, f, y, solid)) { if (byAB) a += s2; else d += s2; ok = true; break; } }
+        for (let k = 1; k <= 30 && !ok; k++) for (const sg of [1, -1]) { const s2 = sg * k * 100; if (byAB ? !taken(a + s2, d, f, y, solid) : !taken(a, d + s2, f, y, solid)) { if (byAB) a += s2; else d += s2; ok = true; break; } }
         if (!ok) return null;
       }
       if (solid || (exact && y < 300)) placed.push([a - f.w / 2, a + f.w / 2, d - f.dep / 2, d + f.dep / 2, y, y + f.h]); }
@@ -656,7 +665,7 @@ export function buildRoom(r) {
         if (!o.isMesh) return; o.userData.room = 1; o.userData.shared = o.userData.cut ? 0 : 1; o.castShadow = false; o.receiveShadow = true;   // (its geometry the model's own, shared)
         // (a model's material in the few kinds the rooms use: its colour and relief maps kept, the
         // others — roughness, metal, occlusion maps — left out: fewer textures, fewer shaders to build)
-        const one = (m) => { if (!cache.has(m)) { const c = m.clone(); if (wet && c.metalnessMap) c.metalness = 0; c.roughnessMap = null; c.metalnessMap = null; c.aoMap = null; c.lightMap = null; c.emissiveMap = null; glow(c, 0.45); if (/^m_glass/.test(m.name)) { c.map = c.emissiveMap = c.normalMap = null; c.color.set(0xdfe9e8); c.transparent = true; c.opacity = 0.2; c.depthWrite = false; c.roughness = 0.05; c.metalness = 0; } else if (wet && /^m_shower|hrome|Nickel|d8443d84|79b33c01/.test(m.name)) { c.map = c.normalMap = c.emissiveMap = null; c.color.set(0xc9ccce); c.metalness = 0.5; c.roughness = 0.2; c.emissive.copy(WARM).multiply(c.color); } else if (c.transparent && c.opacity > 0.9) c.transparent = false; if (SHINE.test(m.name)) { mats.pop(); shine.push(c); c.emissive.set(0xffcf9a); c.emissiveMap = c.map; c.userData.day = m.name.startsWith('Plastico') ? 0.5 : 0.12; } else if (/^espejo/.test(m.name)) { c.map = c.emissiveMap = null; c.color.set(0xcfd3d6); c.roughness = 0.08; c.metalness = 0; c.emissive.copy(WARM); c.userData.glow = 0.75; } else if (cloth) { c.color.multiply(cloth); c.emissive.multiply(cloth); } cache.set(m, c); } return cache.get(m); };
+        const one = (m) => { if (!cache.has(m)) { const c = m.clone(); if (c.metalnessMap) c.metalness = metalOf(c) > 0.75 ? 0.45 : 0; else if (c.metalness > 0.45) c.metalness = /met[ae]l|chrom|crom|alum|steel|inox|iron|brass|gold/i.test(c.name) ? 0.45 : 0;   /* (a bunk bed's wood and linen said to be all metal, with no map: no such map in the file means 1) */  c.roughnessMap = null; c.metalnessMap = null; c.aoMap = null; c.lightMap = null; c.emissiveMap = null; glow(c, 0.45); if (/^m_glass/.test(m.name)) { c.map = c.emissiveMap = c.normalMap = null; c.color.set(0xdfe9e8); c.transparent = true; c.opacity = 0.2; c.depthWrite = false; c.roughness = 0.05; c.metalness = 0; } else if (wet && /^m_shower|hrome|Nickel|d8443d84|79b33c01/.test(m.name)) { c.map = c.normalMap = c.emissiveMap = null; c.color.set(0xc9ccce); c.metalness = 0.5; c.roughness = 0.2; c.emissive.copy(WARM).multiply(c.color); } else if (c.transparent && c.opacity > 0.9) c.transparent = false; if (SHINE.test(m.name)) { mats.pop(); shine.push(c); c.emissive.set(0xffcf9a); c.emissiveMap = c.map; c.userData.day = m.name.startsWith('Plastico') ? 0.5 : 0.12; } else if (/^espejo/.test(m.name)) { c.map = c.emissiveMap = null; c.color.set(0xcfd3d6); c.roughness = 0.08; c.metalness = 0; c.emissive.copy(WARM); c.userData.glow = 0.75; } else if (cloth) { c.color.multiply(cloth); c.emissive.multiply(cloth); } cache.set(m, c); } return cache.get(m); };
         o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
         if (FURN[key].tint) { const c = new THREE.Color(FURN[key].tint); o.material.color?.multiply(c); o.material.emissive?.multiply(c); }
       });
@@ -700,12 +709,12 @@ export function buildRoom(r) {
     if (sk > 0.1) { const m = Math.max(f.w, f.dep) * (1 + 0.12 * sk); f.w = f.dep = m; }
     return { a, d, f, rot };
   };
-  const ways = [];   // (the floor kept free before what stands there already — the bathroom's: nothing is stood in it)
+  const inWay = (x0, x1, z0, z1) => ways.some((c) => x1 > c[0] + 5 && x0 < c[1] - 5 && z1 > c[2] + 5 && z0 < c[3] - 5);
   const over = (x0, x1, z0, z1, y0, y1) => placed.some((p) => x1 > p[0] + 20 && x0 < p[1] - 20 && z1 > p[2] + 20 && z0 < p[3] - 20 && y1 > p[4] && y0 < p[5]);
   const ok = (k, s0, p) => {
     const { a, d, f } = where(k, s0, p);
     if (p.clear) return a - f.w / 2 >= A0 - 5 && a + f.w / 2 <= A1 + 5 && d - f.dep / 2 >= -5 && d + f.dep / 2 <= D + 5 && !over(a - f.w / 2, a + f.w / 2, d - f.dep / 2, d + f.dep / 2, 0, 1800);
-    return !blocked(a, d, f, p.y || 0, true) && !ways.some((c) => a + f.w / 2 > c[0] + 5 && a - f.w / 2 < c[1] - 5 && d + f.dep / 2 > c[2] + 5 && d - f.dep / 2 < c[3] - 5);
+    return !blocked(a, d, f, p.y || 0, true) && !inWay(a - f.w / 2, a + f.w / 2, d - f.dep / 2, d + f.dep / 2);
   };
   // (also: places along a wall to try besides those every 100 mm — a corner)
   const group = (walls, pieces, score = () => 0, qs = [0], also = () => []) => {
@@ -717,7 +726,8 @@ export function buildRoom(r) {
     } }
     return best && { ...best, may: may.map((p) => sh(p, best.dq)).filter((p) => ok(best.k, best.s0, p)), must: must.map((p) => sh(p, best.dq)) };
   };
-  const stand = (g) => { const out = {}; for (const p of [...g.must, ...g.may]) if (!p.clear) { const { a, d, rot } = where(g.k, g.s0, p); out[p.as || p.key] = put(p.key, a, d, rot, p.y || 0, true); } return out; };
+  // (what is stood keeps its clear floor from then on: [a0, a1, d0, d1, how many pieces stood before])
+  const stand = (g) => { const out = {}; for (const p of [...g.must, ...g.may]) if (!p.clear) { const { a, d, rot } = where(g.k, g.s0, p); out[p.as || p.key] = put(p.key, a, d, rot, p.y || 0, true); } if (!wet) for (const p of g.must) if (p.clear) { const { a, d, f } = where(g.k, g.s0, p); ways.push([a - f.w / 2, a + f.w / 2, d - f.dep / 2, d + f.dep / 2, G.children.reduce((n, q) => n + q.name.startsWith('F:'), 0)]); } return out; };
   const mid = (k, s) => { const [lo, hi] = span(k); return -Math.abs(s - (lo + hi) / 2) / (hi - lo); };
   // the pieces of a kind that suit the style first, then the others, in the dice's order
   const kinds = (cat, fit = () => true) => { const all = cand(cat).filter((k) => fit(dims(k))), own = all.filter((k) => (FURN[k].st || []).includes(kids ? 'kids' : st)), mix2 = (L) => L.map((k) => [rnd(), k]).sort((p, q) => p[0] - q[0]).map((p) => p[1]); return [...mix2(own), ...mix2(all.filter((k) => !own.includes(k)))]; };
@@ -846,7 +856,7 @@ export function buildRoom(r) {
       g = group(KS, P, (k, s) => -2 * mid(k, s) - (glassOf(k) ? 0.4 : 0)); if (g) { g.len = len; break; } } if (g) break; }
     if (g) { accentAt(g.k, g.s0, lenW(g.k)); const got = stand(g); if (got.n) tableLamp(got.n.a, got.n.d, got.n.h + 12); if (f.h < 1300) art(g.k, g.s0, 1250, g.len * 0.8); }
     if (!onWall('wardrobe', { free: 650, score: (k, s) => -mid(k, s) }) && !onWall('wardrobe', { free: 450, score: (k, s) => -mid(k, s) })) onWall('dresser', { free: 450 });
-    const dk = kinds('desk')[0], df = dims(dk), oc = kinds('ochair')[0], q = group(KS, [{ key: dk, s: 0, q: df.dep / 2 + 25 }, { key: oc, s: 0, q: df.dep + 330, th: Math.PI }], (k, s) => -mid(k, s) * 0.6 + (glassOf(k) ? 0.3 : 0)); if (q) stand(q); else { const kt = kinds('kidtable')[0], z = group(KS, [{ key: kt, s: 0, q: dims(kt).dep / 2 + 100 }]); if (z) stand(z); }
+    const oc = kinds('ochair')[0]; let q = null; for (const dk of kinds('desk')) { const df = dims(dk); q = group(KS, [{ key: dk, s: 0, q: df.dep / 2 + 25 }, { key: oc, s: 0, q: df.dep + 330, th: Math.PI }], (k, s) => -mid(k, s) * 0.6 + (glassOf(k) ? 0.3 : 0)); if (q) break; } if (q) stand(q); else { const kt = kinds('kidtable')[0], z = group(KS, [{ key: kt, s: 0, q: dims(kt).dep / 2 + 100 }]); if (z) stand(z); }
     onWall('shelf', { free: 500, fit: (e) => e.h < 1600 && e.w < 1600, score: (k, s) => -mid(k, s) });
     const qs = []; for (let i = 0; i < 40; i++) qs.push(i * 150);
     for (const z of [1900, 1500, 1200]) { const p = group(['F'], [{ clear: [-z / 2, z / 2, -z / 2, z / 2] }], (k, s, d) => -Math.hypot(s - cA, d - D / 2) / 1000, qs); if (!p) continue; rug(p.s0, p.dq, z, z, true); for (let i = 0; i < 2; i++) { const ty = kinds('toy')[i]; if (ty) put(ty, p.s0 + (i ? 0.55 : -0.55) * z * 0.6, p.dq + (i ? -0.3 : 0.3) * z, 0.7 - i, 0, true); } pendant(p.s0, p.dq); break; }
@@ -946,7 +956,6 @@ export function buildRoom(r) {
     // the colour across from the window, or beside the basin when a door is there; never the window's own wall
     const blank = (k) => lenW(k) - OW[k].reduce((n, q) => n + q[1] - q[0], 0), feature = [OPP[win], v?.k, ...KS].find((k) => k && !glassOf(k) && blank(k) >= 1500) || OPP[win]; G.userData.feature = [feature, win, glassOf(feature)];
     for (const k of KS) { const [s0, s1] = span(k); panel(k, k === feature ? mA : mT, s0, s1, 0, H - 14, off(k), 9); }
-    G.userData.ways = ways;
     for (const k of KS) for (const q of OW[k]) if (q[4] && !q[6]) boxW(steel, k, q[0] + 20, q[1] - 20, -18, 18, 12, 16);   // (a strip where the tiles meet the boards)
     if (v) {
       // the mirror over the basin: the wall across from it, the window, the lamp's stripe; a light over it, a soap bottle and a cup
@@ -1039,7 +1048,7 @@ export function buildRoom(r) {
 
   // the windows: sheers drawn to the sides, heavy curtains, a roman blind or a venetian one
   G.updateMatrixWorld(true);
-  const blind = wet ? 2.8 : 1, cc = kids ? pick(KIDS.fab) : pick(Y.curtain), mSheer = glow(new THREE.MeshStandardMaterial({ color: 0xf6f3ee, roughness: 0.9, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), 1.5), mHeavy = M({ color: cc, side: THREE.DoubleSide, roughness: 0.95 }, blind);
+  const blind = wet ? 2.2 : 1.6, cc = kids ? pick(KIDS.fab) : pick(Y.curtain), mSheer = glow(new THREE.MeshStandardMaterial({ color: 0xf6f3ee, roughness: 0.9, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), 1.5), mHeavy = M({ color: cc, side: THREE.DoubleSide, roughness: 0.95 }, blind);
   for (const w of gar || r.kind === 'hall' ? [] : r.wins) {
     const half = w.w / 2, y0 = (w.y - r.floor) / S, y1 = y0 + w.h, out = new THREE.Vector3(Math.sin(w.yaw), 0, Math.cos(w.yaw));
     const Wn = new THREE.Group(); Wn.position.set(w.x, r.floor, w.z).addScaledVector(out, -MM((w.t || 300) / 2)); Wn.rotation.y = w.yaw;
@@ -1050,8 +1059,8 @@ export function buildRoom(r) {
     const worktop = run && OW[run.k].some((q) => q[7] === w.id && q[1] > run.s - run.w / 2 && q[0] < run.s + run.w / 2);
     if (worktop) { box(mHeavy, -half, half, 50, 70, y1 - (y1 - y0) * 0.22, y1 + 60, Wn); G.attach(Wn); continue; }
     if (how === 'roman' || how === 'venetian') {
-      const down = (y1 - y0) * (wet ? 0.15 + 0.1 * rnd() : 0.2 + 0.45 * rnd()), m = how === 'roman' ? mHeavy : M({ color: pick([0xf2f0eb, 0xd8d2c6, 0x2b2b2b, 0xb08a62]) }, 0.8);
-      if (wet && how === 'roman') { const n = 3, h = (down + 60) / n; for (let i = 0; i < n; i++) box(m, -half, half, 44 + 5 * (n - i), 58 + 9 * (n - i), y1 - down + i * h, y1 - down + (i + 1) * h + 12, Wn); } else box(m, -half, half, 50, 70, y1 - down, y1 + 60, Wn);
+      const down = (y1 - y0) * (G.userData.down = 0.15 + 0.1 * rnd()), m = how === 'roman' ? mHeavy : M({ color: pick([0xf2f0eb, 0xd8d2c6, 0x2b2b2b, 0xb08a62]) }, 0.8);
+      if (how === 'roman') { const n = 3, h = (down + 60) / n; for (let i = 0; i < n; i++) box(m, -half, half, 44 + 5 * (n - i), 58 + 9 * (n - i), y1 - down + i * h, y1 - down + (i + 1) * h + 12, Wn); } else box(m, -half, half, 50, 70, y1 - down, y1 + 60, Wn);
       if (how === 'venetian') for (let y = y1 - down + 30; y < y1; y += 60) box(m, -half, half, 40, 80, y, y + 6, Wn);
     } else for (const s of [-1, 1]) {
       const heavy = how === 'heavy', cw = Math.min(heavy ? 600 : 750, half * (0.45 + 0.25 * rnd())), hh = H - 75 - 27, g = new THREE.PlaneGeometry(MM(cw), MM(hh), 14, 1), p = g.attributes.position;
@@ -1080,7 +1089,7 @@ export function buildRoom(r) {
   // at night: lit or not (most rooms are), how bright
   G.userData.lit = rnd() < 0.75 || r.kind === 'living' || r.kind === 'hall'; G.userData.bright = 0.7 + 0.5 * rnd();
   G.userData.mats = mats; G.userData.lamps = lamps; G.userData.lampMat = lampMat; G.userData.tv = tvMat; G.userData.shine = shine; G.userData.arts = arts.length; G.userData.tvOn = r.kind === 'living' && rnd() < 0.5;
-  G.userData.lift = wet ? 1.7 : 1; G.userData.kind = r.kind; G.userData.open = !!r.open; G.userData.style = st;
+  G.userData.ways = ways; G.userData.lift = wet ? 1.5 : 1.25; G.userData.kind = r.kind; G.userData.open = !!r.open; G.userData.style = st;
   return G;
 }
 
@@ -1127,7 +1136,7 @@ export function interiorLight(G, k, time = 0) {
     const u = R.userData; if (!u.mats) continue;
     const on = u.lit ? k * u.bright * 0.5 * (u.lift || 1) : 0, day = 0.07 * (1 - k);
     for (const m of u.mats) { m.emissiveIntensity = m.userData.glow * (day + on); if (m.lightMap) m.lightMapIntensity = on * 2.1; }
-    for (const m of u.shine || []) m.emissiveIntensity = Math.max(m.userData.day * (1 - k), u.lit ? 1.5 * k : 0);
+    for (const m of u.shine || []) m.emissiveIntensity = Math.max(m.userData.day * (1 - k), u.lit ? 1.5 * k * 1.4 : 0);
     u.lampMat.emissiveIntensity = u.lit ? 0.3 + 2.6 * k : 0.15 * (1 - k);
     u.tv.emissiveIntensity = u.tvOn && u.lit ? k * (0.8 + 0.4 * Math.sin(time * 7) * Math.sin(time * 2.3)) : 0;
     for (const q of u.spills || []) q.material.opacity = u.lit ? 0.55 * k : 0;

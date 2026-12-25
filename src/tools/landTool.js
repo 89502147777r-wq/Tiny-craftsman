@@ -1,3 +1,4 @@
+import { plateOver } from '../core/pourWay.js';
 import * as THREE from 'three';
 import { MODEL_SCALE, M_G20, M_SAND, M_SOIL } from '../config.js';
 import { FitJob } from './fitJob.js';
@@ -126,18 +127,15 @@ export class LandWork {
   }
   // the plate compactor along the path: down one side, back the other (heading where it goes)
   _plate(r, y, passes, onAt = null) {
-    const app = this.app, t = app.terrain, L = lengthOf(r) / S, h = half(r) / S, lanes = r.W > 900 ? [-(h - 230), h - 230] : [0];
+    const app = this.app, t = app.terrain, L = lengthOf(r) / S, h = half(r) / S, n = h > 245 ? Math.ceil((r.W - 60) / 390) : 1, lanes = n > 1 ? Array.from({ length: n }, (_, k) => (h - 230) * (2 * k / (n - 1) - 1)) : [0];   // (lanes 390 mm apart at most: two left the middle of a wide path loose, 452)
     const legs = [];
     for (let p = 0; p < passes; p++) lanes.forEach((c, k) => legs.push({ c, back: (p * lanes.length + k) % 2 === 1 }));
-    const wide = MM(240), dur = legs.length * Math.max(1.2, L / 1000 * 0.32);
+    const wide = MM(230), dur = legs.length * Math.max(0.8, L / 1000 * 0.18);
+    let was = 0; const place = (q) => { const k = Math.min(legs.length - 1, Math.floor(q)), f = q - k, lg = legs[k], s = Math.max(150, Math.min(L - 150, (lg.back ? 1 - f : f) * L)), P = pointAt(r, s), n = [-P[3], P[2]]; return [P[0] + n[0] * MM(lg.c), P[1] + n[1] * MM(lg.c), Math.atan2(P[2] * (lg.back ? -1 : 1), P[3] * (lg.back ? -1 : 1)), s]; }, spot = place;
     return [dur, (u) => {
-      const q = u * legs.length, k = Math.min(legs.length - 1, Math.floor(q)), f = q - k, lg = legs[k];
-      const s = Math.max(150, Math.min(L - 150, (lg.back ? 1 - f : f) * L)), P = pointAt(r, s), n = [-P[3], P[2]];
-      const x = P[0] + n[0] * MM(lg.c), z = P[1] + n[1] * MM(lg.c), yaw = Math.atan2(P[2] * (lg.back ? -1 : 1), P[3] * (lg.back ? -1 : 1));
+      const q = u * legs.length, [x, z, yaw, s] = place(q);
       app.concreteGear.plateOn = true; app.concreteGear.set('plate', new THREE.Vector3(x, y, z), yaw, u === 0);
-      const ix0 = Math.max(0, Math.floor(t.toCellX(x - wide))), ix1 = Math.min(t.rx, Math.ceil(t.toCellX(x + wide))), iz0 = Math.max(0, Math.floor(t.toCellZ(z - wide))), iz1 = Math.min(t.rz, Math.ceil(t.toCellZ(z + wide)));
-      for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) if (Math.hypot(t.toWorldX(ix) - x, t.toWorldZ(iz) - z) < wide) t.comp[iz * t.nx + ix] = 1;
-      t._touch(ix0, iz0, ix1, iz1);
+      if (u < was) was = 0; plateOver(t, spot, was, q, wide, (i) => { t.comp[i] = 1; }, MM(240), Math.ceil(Math.abs(q - was) * L / 100)); was = q;
       onAt?.(s);
       app.sfx?.engine?.('compactor', 0.6);
       if (u >= 1) { app.concreteGear.plateOn = false; app.concreteGear.set(null); }

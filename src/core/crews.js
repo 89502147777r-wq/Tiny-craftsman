@@ -19,6 +19,7 @@ import { beltContains } from '../tools/belt.js';
 import { uStrength } from '../tools/lintels.js';
 import { roofArea, parapetLines, ROOF } from '../world/roof.js';
 import { PALLETS } from './budget.js';
+import { bayWay, tongue, pokes, poked, ruleAt, streamAt } from './pourWay.js';
 import { projectOf, footOf, facadeOf, secOf } from './projects.js';
 import { plansOf, bareRects, bareStrips, digRoom } from './ownPlan.js';
 import { stripStep, stripSoil, stripLeft, STRIP_K } from './crewStrip.js';
@@ -274,27 +275,26 @@ export class Crews {
   // the slab: the hose going to and fro ahead of a sloping front, the concrete level behind it (12 m³ in 14 s)
   // (T: how thick, mm; top: the level it is cast to — a floor between strips, to theirs; done: told of in the same entry)
   pour(o, { thick = 250, top: lvl = null, skin = false, done = null } = {}) {   // (skin: a thin slab on insulation — a vibrating rule there and back, no poker: its nose would be through the boards)
-    const app = this.app, t = app.terrain, G = app.concreteGear, long = o.x1 - o.x0 >= o.z1 - o.z0, A0 = long ? o.x0 : o.z0, A1 = long ? o.x1 : o.z1, C0 = long ? o.z0 : o.x0, C1 = long ? o.z1 : o.x1, T = thick * MM, slope = 1.3 * M, len = A1 - A0 + slope, cells = [];
+    const app = this.app, t = app.terrain, G = app.concreteGear, long = o.x1 - o.x0 >= o.z1 - o.z0, A0 = long ? o.x0 : o.z0, A1 = long ? o.x1 : o.z1, C0 = long ? o.z0 : o.x0, C1 = long ? o.z1 : o.x1, T = thick * MM, cells = [];
     const ix0 = Math.max(0, Math.floor(t.toCellX(o.x0))), ix1 = Math.min(t.rx, Math.ceil(t.toCellX(o.x1))), iz0 = Math.max(0, Math.floor(t.toCellZ(o.z0))), iz1 = Math.min(t.rz, Math.ceil(t.toCellZ(o.z1)));
     for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) { const x = t.toWorldX(ix), z = t.toWorldZ(iz); if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1 && !(lvl != null && t.conc[iz * t.nx + ix] > 1e-6)) cells.push([iz * t.nx + ix, long ? x : z, long ? z : x]); }
     const base = cells.map(([i]) => t.nat[i] + t.loose[i]).sort((a, b) => a - b)[cells.length >> 1], top = lvl ?? base + T, off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('pump', 0); app.sfx?.engine?.('vibro', 0); };
-    app.journal.begin('crew-pour', { id: o.id }, app.clock); let ph = 0, last = 0; const wide = C1 - C0, at = (a, b, y) => new V(long ? a : b, y, long ? b : a), bump = (a, b) => (Math.sin(a * 63 + b * 29) + Math.sin(b * 87 - a * 41)) * 6 * MM;
+    app.journal.begin('crew-pour', { id: o.id }, app.clock); const wide = C1 - C0, at = (a, b, y) => new V(long ? a : b, y, long ? b : a), way = bayWay(A0, A1, C0, C1),
+      // (as the hose leaves it: waves of about a metre, a ridge along each of its bays, lumps — half of it gone under the poker, all under the rule; the realist, 452)
+      HV = Math.min(1, thick / 200), bump = (a, b) => { const x = a / M, z = b / M; let r = 9; for (const l of way.lines) r = Math.min(r, Math.abs(a - l) / M); return ((Math.sin(a * 63 + b * 29) + Math.sin(b * 87 - a * 41)) * 4 + (Math.sin(5.9 * x + 1.7 * Math.sin(1.9 * z)) + Math.sin(6.7 * z + 1.9 * Math.sin(2.3 * x) + 1)) * 9 + 10 * Math.exp(-r * r / 0.08) - 4) * HV * MM; }, work = new Float32Array(cells.length);
     // (the ground told of the cells that changed alone: the front, the strip under the rule — not of the whole slab at every frame, 444)
     let bx = null; const mark = (i) => { const ix = i % t.nx, iz = (i / t.nx) | 0; if (!bx) bx = [ix, iz, ix, iz]; else { if (ix < bx[0]) bx[0] = ix; if (iz < bx[1]) bx[1] = iz; if (ix > bx[2]) bx[2] = ix; if (iz > bx[3]) bx[3] = iz; } }, tell = () => { if (bx) t._touch(...bx); bx = null; };
-    const lay = (i, a, b, k, flat) => { const want = Math.max(0, (top - t.nat[i] - t.loose[i]) * (k >= 1 ? 1 : k * (2 - k)) + (k > 0.2 ? bump(a, b) * (1 - flat) : 0)); if (t.conc[i] <= 1e-6) { t.cBase[i] = 0; t.cY[i] = 0; t.cTime[i] = app.clock; } t.conc[i] = want; };
-    const T1 = Math.max(9, (A1 - A0) * wide / M / M * 0.27), rows = Math.max(2, Math.ceil(wide / (1.9 * M)));
+    const lay = (i, a, b, k, flat) => { const want = Math.max(0, (top - t.nat[i] - t.loose[i]) * (k >= 1 ? 1 : k * (2 - k)) + bump(a, b) * Math.max(0, Math.min(1, (k - 0.2) / 0.5)) * (1 - flat)); if (t.conc[i] <= 1e-6) { t.cBase[i] = 0; t.cY[i] = 0; t.cTime[i] = app.clock; } t.conc[i] = want; };
+    // (452: bay after bay, the concrete where the stream falls — pourWay.js; the poker put in, held, taken out; its nose 50 mm off the bed)
+    const rows = Math.max(2, Math.ceil(wide / (1.9 * M))), flatC = cells.map(([, a, b]) => [a, b]), lie = tongue(flatC), dip = pokes(A0, A1, C0, C1), touch = poked(dip), TAIL = 0.9, T1 = way.T + 0.5, NOSE = 240 * MM; let pu = 0;
+    const grow = (list) => { for (const n of list) { const [i, a, b] = cells[n]; lay(i, a, b, lie.k[n], 0); t.cSm[i] = 0.3; t.cY[i] = 0.001; mark(i); } };
     new FitJob(app, {
       steps: [[0.1, () => { app.sfx?.engine?.('pump', 0.5); }], [T1, (u) => {
-        // (the hose across and back at ≤ 3,5 m/s, the front's edge in tongues)
-        const f = A0 + len * u; ph += Math.max(0, u - last) * T1 * Math.min(2.2, 3.3 * M / (wide * 0.42)); last = u; const c = (C0 + C1) / 2 + Math.sin(ph) * wide * 0.42;
-        for (const [i, a, b] of cells) { const wob = (Math.sin(b * 23) * 0.6 + Math.sin(b * 51 + 2) * 0.4) * 0.14 * M, k = Math.max(0, Math.min(1, (f + (u < 1 ? wob : 0) - a) / slope)); if (k <= 0 || (k >= 1 && t.cY[i] === Math.fround(0.001))) continue; lay(i, a, b, k, 0); mark(i); if (k >= 1) t.cY[i] = 0.001; t.cSm[i] = 0.3; }
-        tell();
-        const a = Math.max(A0 + 0.2 * M, Math.min(A1 - 0.2 * M, f - slope * 0.35)), q = at(a, c, 0); q.y = t.heightAt(q.x, q.z);
-        if (u < 1) { G.set('hose', q, 0); if (G.pump?.ready) G.pump.setStream(true, (x, z) => (t.inside(x, z) ? t.heightAt(x, z) : q.y), app.clock, 1 / 40); }
-      }], [0.2, () => off()],
-      // (the poker, put in every half a metre; then the rule from end to end: flat to 3 mm)
-      ...(skin ? [] : [[3.4, (u) => { const f = u * 9.999, r2 = Math.floor(f), d = (r2 % 2 ? 1 - (f - r2) : f - r2), a = A0 + (A1 - A0) * (r2 + 0.5) / 10, dip = Math.abs(Math.sin(f * wide / (0.5 * M) * Math.PI)); G.set('vibro', at(a, C0 + wide * (0.06 + 0.88 * d), top - 60 * MM * dip), 0); app.sfx?.engine?.('vibro', 0.35); }]]),
-      [skin ? rows * 2 * (A1 - A0) / M / 1.5 : Math.max(2.6, rows * 1.1), (u) => { const f = u * rows * 0.9999, w = Math.floor(f), g = skin ? 1 - Math.abs(1 - 2 * (f - w)) : f - w, back = skin && f - w > 0.5, a = A0 + (A1 - A0) * g; app.sfx?.engine?.('vibro', skin && u < 1 ? 0.4 : 0); G.set('screed', at(a, C0 + wide * (w + 0.5) / rows, top), long ? Math.PI / 2 : 0); for (const [i, p, b] of cells) { const l = Math.floor((b - C0) / wide * rows); if (l < w || (l === w && (back || p <= a)) || u >= 1) { if (t.cSm[i] < 0.7) { lay(i, p, b, 1, 1); mark(i); t.cSm[i] = 0.75; } } } if (u >= 1) t._touch(ix0, iz0, ix1, iz1); else tell(); app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
+        const [a, c] = way.at(u * T1), q = at(a, c, 0); q.y = t.heightAt(q.x, q.z); const p = streamAt(app, q, (x, z) => (t.inside(x, z) ? t.heightAt(x, z) : q.y)); if (p) grow(lie.to(long ? p[0] : p[1], long ? p[1] : p[0], Math.max(0, u - pu) * T1)); else lie.stop(); pu = u; tell();
+      }], [0, () => off()], [TAIL, (u) => { grow(lie.rest(u)); tell(); }],
+      ...(skin ? [] : [[dip.T, (u) => { const p = dip.at(u * dip.T), low = top - T + 50 * MM; G.set('vibro', at(p.a, p.c, low + (top + 90 * MM - low) * p.out + NOSE), 0, true); app.sfx?.engine?.('vibro', u < 1 ? 0.35 : 0);
+        touch(flatC, u * dip.T, (n, v) => { if (v <= work[n]) return; work[n] = v; const [i, a, b] = cells[n]; lay(i, a, b, 1, 0.5 * v); t.cSm[i] = 0.3 + 0.22 * v; mark(i); }); tell(); }]]),
+      [skin ? rows * 2 * (A1 - A0) / M / 1.5 : Math.max(2.6, rows * (A1 - A0) / M / 3.4), (u) => { const f = u * rows * 0.9999, S = ruleAt(u, rows), w = S.w, g = skin ? 1 - Math.abs(1 - 2 * (f - w)) : S.g, back = skin && f - w > 0.5, a = A0 + (A1 - A0) * g; app.sfx?.engine?.('vibro', skin && u < 1 ? 0.4 : 0); G.set('screed', at(a, C0 + wide * ((skin ? w : S.b) + 0.5) / rows, top), long ? Math.PI / 2 : 0); for (const [i, p, b] of cells) { const l = Math.floor((b - C0) / wide * rows); if (skin ? l < w || (l === w && (back || p <= a)) || u >= 1 : S.has(l, (p - A0) / (A1 - A0))) { if (t.cSm[i] < 0.7) { lay(i, p, b, 1, 1); mark(i); t.cSm[i] = 0.75; } } } if (u >= 1) t._touch(ix0, iz0, ix1, iz1); else tell(); app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
       onAbort: () => { off(); app.journal.cancel(); }, commit: () => { off(); for (const [i, a, b] of cells) { lay(i, a, b, 1, 1); t.cSm[i] = 1; t.cY[i] = 0; } t.cActive = null; done?.(); app.journal.commit(app.clock); },
     });
   }
@@ -409,15 +409,17 @@ export class Crews {
   }
   // the concrete of a floor: the hose to and fro ahead of its sloping front, then the rule
   slabPour(b) {
-    const app = this.app, ch = new BeltChannel(app, b), G = app.concreteGear, n = ch.h.length, cap = b.H / MM, C = ch.P.cells, long = b.ni >= b.nj, A = long ? b.ni : b.nj, B = long ? b.nj : b.ni, sl = 1.1 * M / b.c, T1 = Math.max(8, Math.min(16, n * b.c * b.c / M / M * 0.16)), rows = Math.max(2, Math.ceil(B * b.c / (1.8 * M))), off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('vibro', 0); app.sfx?.engine?.('pump', 0); }; let ph = 0, last = 0, shown = -1;
+    const app = this.app, ch = new BeltChannel(app, b), G = app.concreteGear, n = ch.h.length, cap = b.H / MM, C = ch.P.cells, long = b.ni >= b.nj, A = long ? b.ni : b.nj, B = long ? b.nj : b.ni, rows = Math.max(2, Math.ceil(B * b.c / (1.8 * M))), off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('vibro', 0); app.sfx?.engine?.('pump', 0); }; let shown = -1;
     const tip = (a, c) => { const [x, z] = toWorld(b, (long ? a : c) * b.c, (long ? c : a) * b.c); return new V(x, b.top + b.H * 0.8, z); };
+    // (452: as the slab on the ground — bay after bay, the concrete where the stream falls; over an opening of it the stream is shut off)
+    const way = bayWay(0, A * b.c, 0, B * b.c), XY = C.map(([i, j]) => (long ? [(i + 0.5) * b.c, (j + 0.5) * b.c] : [(j + 0.5) * b.c, (i + 0.5) * b.c])), lie = tongue(XY), dip = pokes(0, A * b.c, 0, B * b.c), touch = poked(dip), T1 = way.T + 0.5, NOSE = 240 * MM; let pu = 0;
+    const grow = (list, now) => { for (const k of list) { const g = lie.k[k]; ch.h[k] = Math.max(ch.h[k], cap * (g >= 1 ? 1 : g * (2 - g))); ch.sm[k] = 0.35; } if (now) ch.show(app.wallView); };
     new FitJob(app, { steps: [[T1, (u) => {
-      const f = (A + sl) * u; ph += Math.max(0, u - last) * T1 * Math.min(2.2, 3.3 * M / (B * b.c * 0.42)); last = u; const c = B / 2 + Math.sin(ph) * B * 0.42;
-      if (Math.floor(u * 90) !== shown || u >= 1) { shown = Math.floor(u * 90); for (let k = 0; k < n; k++) { const a = long ? C[k][0] : C[k][1], q = long ? C[k][1] : C[k][0], g = Math.max(0, Math.min(1, (f + (u < 1 ? Math.sin(q * 0.7) * 1.2 : 0) - a) / sl)); if (g > 0) { ch.h[k] = Math.max(ch.h[k], cap * (g >= 1 ? 1 : g * (2 - g))); ch.sm[k] = 0.35; } } ch.show(app.wallView); }
-      const q = tip(Math.max(1, Math.min(A - 1, f - sl * 0.4)), c); if (u < 1) { G.set('hose', q, 0); app.sfx?.engine?.('pump', 0.45); if (G.pump?.ready) G.pump.setStream(true, () => q.y, app.clock, 1 / 40); }
-    }], [0.1, () => off()], [3.2, (u) => { const f = u * 7.999, w = Math.floor(f), g = w % 2 ? 1 - (f - w) : f - w, len = B * b.c / (0.5 * M); G.set('vibro', tip(A * (w + 0.5) / 8, B * (0.05 + 0.9 * g)).setY(b.top + b.H - 60 * MM * Math.abs(Math.sin((f - w) * len * Math.PI / 2))), 0); app.sfx?.engine?.('vibro', 0.35); }],
+      const [a, c] = way.at(u * T1), q = tip(a / b.c, c / b.c), over = beltContains(b, q.x, q.z); app.sfx?.engine?.('pump', 0.45); let p = null; if (over) p = streamAt(app, q, () => q.y); else { G.set('hose', q, 0); G.pump?.setStream(false); }
+      if (p) { const [i, j] = toFrame(b, p[0], p[1]); grow(lie.to(long ? i : j, long ? j : i, Math.max(0, u - pu) * T1), false); } else lie.stop(); pu = u; if (Math.floor(u * T1 * 12) !== shown || u >= 1) { shown = Math.floor(u * T1 * 12); ch.show(app.wallView); }
+    }], [0, () => off()], [0.9, (u) => grow(lie.rest(u), true)], [dip.T, (u) => { const p = dip.at(u * dip.T), q = tip(p.a / b.c, p.c / b.c), low = b.top + 40 * MM, hole = !beltContains(b, q.x, q.z), out = hole ? 1 : p.out; q.y = low + (b.top + b.H + 90 * MM - low) * out + NOSE; G.set('vibro', q, 0, true); app.sfx?.engine?.('vibro', u < 1 ? 0.35 : 0); touch(XY, u * dip.T, (k, v) => { ch.sm[k] = Math.max(ch.sm[k], 0.35 + 0.17 * v); }); if (Math.floor(u * dip.T * 12) !== shown || u >= 1) { shown = Math.floor(u * dip.T * 12); ch.show(app.wallView); } }],
       // (the 2 m straightedge: as many passes as the slab is wide, 1,8 m each; smooth only where it has been)
-      [Math.max(3, rows * 0.9), (u) => { const f = u * rows * 0.9999, w = Math.floor(f), a = (f - w) * A; app.sfx?.engine?.('vibro', 0); G.set('screed', tip(a, B * (w + 0.5) / rows).setY(b.top + b.H), Math.atan2(long ? b.u[0] : -b.u[1], long ? b.u[1] : b.u[0])); for (let k = 0; k < n; k++) { const q = long ? C[k][1] : C[k][0], l = Math.floor(q / B * rows); if (l < w || (l === w && (long ? C[k][0] : C[k][1]) <= a) || u >= 1) ch.sm[k] = 0.9; } if (Math.floor(u * 40) !== shown || u >= 1) { shown = Math.floor(u * 40); ch.show(app.wallView); } app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
+      [Math.max(3, rows * A * b.c / M / 3.4), (u) => { const S = ruleAt(u, rows), w = S.w, a = S.g * A; app.sfx?.engine?.('vibro', 0); G.set('screed', tip(a, B * (S.b + 0.5) / rows).setY(b.top + b.H), Math.atan2(long ? b.u[0] : -b.u[1], long ? b.u[1] : b.u[0])); for (let k = 0; k < n; k++) { const q = long ? C[k][1] : C[k][0], l = Math.floor(q / B * rows); if (S.has(l, (long ? C[k][0] : C[k][1]) / A)) ch.sm[k] = 0.9; } if (Math.floor(u * 40) !== shown || u >= 1) { shown = Math.floor(u * 40); ch.show(app.wallView); } app.sfx?.play?.('rake', { vol: 0.25, gap: 0.5 }); }], [0.1, () => off()]],
     onAbort: () => { off(); app.wallView.beltLive?.delete(b.id); app.wallView.fillDirty = true; }, commit: () => { off(); app.journal.act('slab-pour', {}, app.clock, () => ch.write(app)); } });
   }
   // the empty pallets piled up, ten high at most, as on site — not left all over the plot (the first empty one stays, the others onto it)
@@ -498,7 +500,7 @@ export class Crews {
   beltPour(b) {
     const app = this.app, ch = new BeltChannel(app, b), G = app.concreteGear, n = ch.h.length, cap = b.H / MM, mid = [b.ni / 2, b.nj / 2], ang = ch.P.cells.map(([i, j]) => round1(i - mid[0], j - mid[1], mid[0], mid[1])), ord = ang.map((a, i) => [a, i]).sort((x, y) => x[0] - y[0]);
     const off = () => { G.pump?.setStream(false); G.set(null); app.sfx?.engine?.('pump', 0); };
-    new FitJob(app, { steps: [[Math.max(5, Math.min(10, n / 180)), (u) => {
+    new FitJob(app, { steps: [[Math.max(5, 2 * (b.ni + b.nj) * b.c / M / 2.2), (u) => {   // (no faster than the hose is walked, 452)
       const f = u * 1.06; for (let k = 0; k < n; k++) { const g = Math.max(0, Math.min(1, (f - ang[k]) / 0.06)); if (g > 0) { ch.h[k] = Math.max(ch.h[k], cap * (u >= 1 ? 1 : g)); ch.sm[k] = g >= 1 ? 0.8 : 0.4; } } ch.show(app.wallView);
       const at = ord[Math.min(n - 1, Math.max(0, ord.findIndex((q) => q[0] >= Math.min(0.999, f - 0.02))))], q = at && ch.point(at[1]); if (q && u < 1) { G.set('hose', q, 0); app.sfx?.engine?.('pump', 0.4); if (G.pump?.ready) G.pump.setStream(true, () => q.y, app.clock, 1 / 40); }
     }], [0.2, () => off()], [1.3, (u) => { const at = ord[Math.min(n - 1, Math.floor(u * n))], q = ch.point(at[1]); G.set('ktrowel', q, u * 6.28); if (u >= 1) for (let k = 0; k < n; k++) ch.sm[k] = 1; }], [0.1, () => off()]], onAbort: () => { off(); app.wallView.beltLive?.delete(b.id); app.wallView.fillDirty = true; }, commit: () => { off(); app.journal.act('belt-pour', {}, app.clock, () => ch.write(app)); } });

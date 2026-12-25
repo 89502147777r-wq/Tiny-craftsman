@@ -1,3 +1,4 @@
+import { plateOver } from '../core/pourWay.js';
 import * as THREE from 'three';
 import { MODEL_SCALE, M_G20 } from '../config.js';
 import { FitJob, drill } from './fitJob.js';
@@ -163,14 +164,15 @@ export class ExtWork {
   _grav(r) {
     const app = this.app, t = app.terrain, cells = this._cells(r, 150), y = r.g - MM(PORCH.grav), D1 = footprint(r)[3];
     app.journal.begin('porch-grav', {}, app.clock);
+    const inn = new Set(Array.from(cells, (c) => c[0])), spot = (q) => { const k = Math.min(3, Math.floor(q)), f = q - k, s = k % 2 ? -1 : 1; return [...PW(r, s * r.W / 4, (k % 2 ? 1 - f : f) * (D1 - 200) + 100), Math.atan2(r.nrm[0] * s, r.nrm[1] * s)]; }; let was = 0;
     const steps = [[1.6, (u) => {
       const front = -200 + (D1 + 500) * u;
       for (const c of cells) if (c[3] < front) { const h = t.hAt(c[0]); if (h < y) t._push(c[0], y - h, M_G20); }
       t._touch(...cells.ib);
     }], [2, (u) => {
-      const k = Math.floor(u * 4), f = u * 4 - k, a = (k % 2 ? -1 : 1) * r.W / 4, d = (k % 2 ? 1 - f : f) * (D1 - 200) + 100, [x, z] = PW(r, a, d);
+      const k = Math.floor(u * 4), [x, z] = spot(u * 4);
       app.concreteGear.plateOn = u < 1; app.concreteGear.set(u < 1 ? 'plate' : null, new THREE.Vector3(x, y, z), Math.atan2(r.nrm[0] * (k % 2 ? -1 : 1), r.nrm[1] * (k % 2 ? -1 : 1)), u === 0);
-      for (const c of cells) if (Math.hypot(c[1] - x, c[2] - z) < MM(300)) t.comp[c[0]] = 1;
+      plateOver(t, spot, was, Math.min(3.999, u * 4), MM(r.W / 4 + 150), (i) => { if (inn.has(i)) t.comp[i] = 1; }, MM(240), Math.ceil((u * 4 - was) * D1 / 100)); was = Math.min(3.999, u * 4);
       app.sfx?.engine?.('compactor', u < 1 ? 0.6 : 0);
     }]];
     steps.push([0, () => { this._done(r, 'grav'); }]);

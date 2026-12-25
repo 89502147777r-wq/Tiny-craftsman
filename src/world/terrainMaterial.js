@@ -180,7 +180,7 @@ const FRAG_DECL = `
         varying vec2 vExtra;
         uniform float uClock;
         uniform vec3 uBounce;
-        vec2 tcStoneN = vec2(0.0); float tcSide = 0.0, tcFix = 0.0, tcCut = 0.0;   // (tcCut: an upright cut in the ground)
+        vec2 tcStoneN = vec2(0.0); float tcSl = 0.0, tcSide = 0.0, tcFix = 0.0, tcCut = 0.0;   // (tcCut: an upright cut in the ground)
         uniform float uCure;
         uniform vec4 uWallMean;
         uniform vec4 uLoamMean;
@@ -290,13 +290,14 @@ const FRAG_SOIL = `
           // two sizes of aggregate (5–10 and 10–20 mm real), half-buried in the paste
           vec3 st = tcStones(cq * 240.0), st2 = tcStones(cq * 115.0 + 17.0);
           float sink = 0.45 + 0.5 * sm;
-          float stone = max(smoothstep(sink, sink + 0.2, st.x) * step(0.45, tcHash(floor(cq * 240.0))),
-                            smoothstep(sink + 0.05, sink + 0.25, st2.x) * step(0.55, tcHash(floor(cq * 115.0 + 17.0))));
-          float shade = fract(sin(dot(floor(cq * 240.0), vec2(41.3, 289.1))) * 9631.7);
+          float far1 = (1.0 - smoothstep(0.35, 0.9, length(fwidth(cq * 240.0)))), far2 = (1.0 - smoothstep(0.35, 0.9, length(fwidth(cq * 115.0))));   // (stones smaller than a pixel: their mean)
+          float stone = max(smoothstep(sink, sink + 0.2, st.x) * step(0.45, tcHash(floor(cq * 240.0))) * far1,
+                            smoothstep(sink + 0.05, sink + 0.25, st2.x) * step(0.55, tcHash(floor(cq * 115.0 + 17.0))) * far2);
+          float shade = mix(0.5, fract(sin(dot(floor(cq * 240.0), vec2(41.3, 289.1))) * 9631.7), far1);
           vec3 paste = vec3(0.062, 0.062, 0.06) * mix(0.92, 1.05, big) * mix(1.0, 0.82, smoothstep(0.2, 1.0, sm));
           vec3 rock = vec3(0.092, 0.09, 0.086) * mix(0.8, 1.25, shade);   // stones still under a film of paste
           vec4 ph = tcPhoto(vWPos.xz);
-          vec3 fresh = mix(paste, rock, stone * 0.5) * mix(1.0, ph.x, 0.85);   // (the photo's lumps and grain in the wet paste)
+          vec3 fresh = mix(paste, rock, stone * 0.5) * mix(1.0, ph.x, 0.35);   // (the photo's bright grains soft in the wet paste: they glittered like salt — the realist, 452)
           vec3 setC = vec3(0.19, 0.187, 0.178) * mix(0.94, 1.03, mix(big, 0.6, vConc.z * 0.6)) * mix(1.0, ph.x, 0.9) * mix(vec3(1.0), ph.yzw, 0.3);
           float pore = step(0.982, tcHash(floor(cq * 1100.0))) * (1.0 - 0.7 * vConc.z);
           setC *= 1.0 - pore * 0.35;
@@ -328,6 +329,9 @@ const FRAG_SOIL = `
             vec3 bitC = vec3(0.012, 0.011, 0.01) * (0.85 + 0.3 * bn) + vec3(0.02, 0.012, 0.005) * (1.0 - smoothstep(0.4, 1.0, vExtra.x));
             cc = mix(cc, bitC, smoothstep(0.0, 0.6, vExtra.x));
           }
+          // (a slope of fresh concrete: as dark and wet as the level — its low gloss mirrored the sun, it read as dry plaster; the realist, 452)
+          tcSl = (1.0 - smoothstep(0.90, 0.998, wn.y)) * (1.0 - cside) * concW * (1.0 - smoothstep(0.05, 1.0, cure));
+          cc *= mix(1.0, 0.72, tcSl);
           soilC = mix(soilC, cc, concW);
         }
         // the tray bottom shows through where everything has been dug out
@@ -367,6 +371,7 @@ const ROUGH_TAIL = `
           float cw = smoothstep(0.00008, 0.0006, vConc.x * (0.5 + tcSNoise(vWPos.xz * ${RESCALE.toFixed(5)} * 9.0))), cu = clamp((uClock - vConc.y) / uCure, 0.0, 1.0);
           float wetR = mix(0.8, 0.32, vConc.z), dryR = mix(0.9, 0.72, vConc.z);   // moist and matt as poured, the worked paste glistens
           roughnessFactor = mix(roughnessFactor, mix(wetR, dryR, smoothstep(0.1, 0.8, cu)), cw);
+          roughnessFactor = mix(roughnessFactor, 0.85, tcSl);
           // bitumen on a face shines
           roughnessFactor = mix(roughnessFactor, 0.28, smoothstep(0.0, 0.6, vExtra.x) * cw);
         }
@@ -459,13 +464,13 @@ export function makeTerrainMaterial(tex) {
             vec2 sq = vWPos.xz * ${RESCALE.toFixed(5)};
             vec3 st = tcStones(sq * 240.0), st2 = tcStones(sq * 115.0 + 17.0);
             float sink = 0.45 + 0.5 * vConc.z;
-            float w1 = smoothstep(sink - 0.1, sink + 0.25, st.x) * step(0.45, tcHash(floor(sq * 240.0)));
-            float w2 = smoothstep(sink - 0.05, sink + 0.3, st2.x) * step(0.55, tcHash(floor(sq * 115.0 + 17.0)));
+            float w1 = smoothstep(sink - 0.1, sink + 0.25, st.x) * step(0.45, tcHash(floor(sq * 240.0))) * (1.0 - smoothstep(0.35, 0.9, length(fwidth(sq * 240.0))));
+            float w2 = smoothstep(sink - 0.05, sink + 0.3, st2.x) * step(0.55, tcHash(floor(sq * 115.0 + 17.0))) * (1.0 - smoothstep(0.35, 0.9, length(fwidth(sq * 115.0))));
             vec2 rq = vWPos.xz * (700.0 * ${RESCALE.toFixed(5)});
             float r0 = tcNoise(rq), rx = tcNoise(rq + vec2(0.4, 0.0)), rz = tcNoise(rq + vec2(0.0, 0.4));
             vec2 pn = tcPhotoN(vWPos.xz) * (0.75 - 0.45 * vConc.z);   // (the photo's relief: sharper as poured, softer worked)
             vec3 g = vec3(pn.x, 0.0, -pn.y) + vec3(f0 - fx, 0.0, f0 - fz) * rough * 0.45 - vec3(st.y, 0.0, st.z) * w1 * 0.12 - vec3(st2.y, 0.0, st2.z) * w2 * 0.06
-                   + vec3(r0 - rx, 0.0, r0 - rz) * (1.0 - 0.85 * vConc.z) * 0.25;
+                   + vec3(r0 - rx, 0.0, r0 - rz) * (1.0 - 0.85 * vConc.z) * 0.25 * (1.0 - smoothstep(0.35, 0.9, length(fwidth(rq))));
             vec3 cn = normalize(normalize(vNormal) * faceDirection + (viewMatrix * vec4(g, 0.0)).xyz);
             normal = normalize(mix(normal, cn, cw * smoothstep(0.35, 0.7, normalize(vWNrm).y)));   // (not on a stripped side: it would streak)
             normal = normalize(mix(normal, normalize(vNormal) * faceDirection, cw * (1.0 - smoothstep(0.35, 0.7, normalize(vWNrm).y))));   // a cast face is smooth
@@ -476,11 +481,12 @@ export function makeTerrainMaterial(tex) {
       .replace('#include <roughnessmap_fragment>', `${ch.rough}${ROUGH_TAIL}`)
       // (a cast side in the shade: lit by the sunlit ground before it — grey, not the sky's black-blue; the realist, 439. Down a trench less)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directSpecular *= mix(1.0, 0.35, tcSl); reflectedLight.indirectSpecular *= mix(1.0, 0.35, tcSl);
         { float shade = 1.0 - smoothstep(0.02, 0.25, dot(reflectedLight.directDiffuse, vec3(0.333)) / max(1e-4, dot(diffuseColor.rgb, vec3(0.333))));
           reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * tcSide * shade * smoothstep(${(TRAY.soil - 0.096).toFixed(4)}, ${TRAY.soil.toFixed(4)}, vWPos.y); }`)
       .replace('#include <dithering_fragment>', FRAG_CORNER);
   };
-  mat.customProgramCacheKey = () => 'tc-terrain-27';
+  mat.customProgramCacheKey = () => 'tc-terrain-28';
   return mat;
 }
 
@@ -505,11 +511,12 @@ export function makeLightTerrainMaterial(tex) {
         ${FRAG_SOIL}`)
       // (a cast side in the shade: lit by the sunlit ground before it — grey, not the sky's black-blue; the realist, 439. Down a trench less)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directSpecular *= mix(1.0, 0.35, tcSl); reflectedLight.indirectSpecular *= mix(1.0, 0.35, tcSl);
         { float shade = 1.0 - smoothstep(0.02, 0.25, dot(reflectedLight.directDiffuse, vec3(0.333)) / max(1e-4, dot(diffuseColor.rgb, vec3(0.333))));
           reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * tcSide * shade * smoothstep(${(TRAY.soil - 0.096).toFixed(4)}, ${TRAY.soil.toFixed(4)}, vWPos.y); }`)
       .replace('#include <dithering_fragment>', FRAG_CORNER);
   };
-  mat.customProgramCacheKey = () => 'tc-terrain-light-18';
+  mat.customProgramCacheKey = () => 'tc-terrain-light-19';
   return mat;
 }
 
@@ -540,6 +547,7 @@ export function makeCastConcreteMaterial(uniforms, { steel = false } = {}) {
         varying vec3 vCWPos;
         varying vec3 vCWNrm;
         float tcUnder = 0.0;
+        float tcSl = 0.0;
         float tcHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         ${CONC_NOISE_GLSL}
         #define TCFB(p) (tcSNoise(p) * 0.5 + tcSNoise((p) * 2.13 + 5.0) * 0.3 + tcSNoise((p) * 4.7 + 9.0) * 0.2)
@@ -551,9 +559,10 @@ export function makeCastConcreteMaterial(uniforms, { steel = false } = {}) {
           float big = tcSNoise(cq * 7.0) * 0.6 + tcSNoise(cq * 19.0 + 3.0) * 0.4;
           vec3 st = tcStones(cq * 240.0), st2 = tcStones(cq * 115.0 + 17.0);
           float sink = 0.45 + 0.5 * sm;
-          float stone = max(smoothstep(sink, sink + 0.2, st.x) * step(0.45, tcHash(floor(cq * 240.0))),
-                            smoothstep(sink + 0.05, sink + 0.25, st2.x) * step(0.55, tcHash(floor(cq * 115.0 + 17.0))));
-          float shade = fract(sin(dot(floor(cq * 240.0), vec2(41.3, 289.1))) * 9631.7);
+          float far1 = (1.0 - smoothstep(0.35, 0.9, length(fwidth(cq * 240.0)))), far2 = (1.0 - smoothstep(0.35, 0.9, length(fwidth(cq * 115.0))));   // (stones smaller than a pixel: their mean)
+          float stone = max(smoothstep(sink, sink + 0.2, st.x) * step(0.45, tcHash(floor(cq * 240.0))) * far1,
+                            smoothstep(sink + 0.05, sink + 0.25, st2.x) * step(0.55, tcHash(floor(cq * 115.0 + 17.0))) * far2);
+          float shade = mix(0.5, fract(sin(dot(floor(cq * 240.0), vec2(41.3, 289.1))) * 9631.7), far1);
           vec3 paste = vec3(0.062, 0.062, 0.06) * mix(0.92, 1.05, big) * mix(1.0, 0.82, smoothstep(0.2, 1.0, sm));
           vec3 rock = vec3(0.092, 0.09, 0.086) * mix(0.8, 1.25, shade);
           vec4 ph = tcPhoto(p);
@@ -575,7 +584,7 @@ export function makeCastConcreteMaterial(uniforms, { steel = false } = {}) {
           float w2 = smoothstep(sink - 0.05, sink + 0.3, st2.x) * step(0.55, tcHash(floor(sq * 115.0 + 17.0)));
           vec2 rq = p * (700.0 * ${RESCALE.toFixed(5)});
           float r0 = tcSNoise(rq), rx = tcSNoise(rq + vec2(0.4, 0.0)), rz = tcSNoise(rq + vec2(0.0, 0.4));
-          return tcPhotoN(p) * vec2(1.0, -1.0) * (0.75 - 0.45 * sm) + vec2(f0 - fx, f0 - fz) * rough * 0.8 - st.yz * w1 * 0.12 - st2.yz * w2 * 0.06 + vec2(r0 - rx, r0 - rz) * (1.0 - 0.85 * sm) * 0.25;
+          return tcPhotoN(p) * vec2(1.0, -1.0) * (0.75 - 0.45 * sm) + vec2(f0 - fx, f0 - fz) * rough * 0.8 - st.yz * w1 * 0.12 - st2.yz * w2 * 0.06 + vec2(r0 - rx, r0 - rz) * (1.0 - 0.85 * sm) * 0.25 * (1.0 - smoothstep(0.35, 0.9, length(fwidth(rq))));
         }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float cure = clamp((uClock - vPour) / uCure, 0.0, 1.0);
@@ -603,6 +612,8 @@ export function makeCastConcreteMaterial(uniforms, { steel = false } = {}) {
             vec3 sm = tcConcCol(vCWPos.xz * 0.15 + 11.0, 1.0, cure) * shade * (1.0 - 0.18 * joint) * (1.0 - 0.35 * pore);
             cc = mix(cc, sm, tcUnder);
           }
+          tcSl = (1.0 - smoothstep(0.90, 0.998, wn.y)) * step(0.0, wn.y) * (1.0 - cside) * (1.0 - smoothstep(0.05, 1.0, cure));
+          cc *= mix(1.0, 0.72, tcSl);
           diffuseColor.rgb *= cc * vColor;
         }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -618,9 +629,12 @@ export function makeCastConcreteMaterial(uniforms, { steel = false } = {}) {
         // (a soffit lit from below by the warm sand: its light less coloured — grey concrete, not wood)
         if (tcUnder > 0.001) { float ly = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(ly) * 1.04, 0.5 * tcUnder); }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(mix(0.88, 0.72, vSm), mix(0.9, 0.72, vSm), smoothstep(0.1, 0.8, cure));   // (fresh and heaped: matt — no sky in it; worked: a satin sheen)`);
+        roughnessFactor = mix(mix(0.88, 0.72, vSm), mix(0.9, 0.72, vSm), smoothstep(0.1, 0.8, cure));   // (fresh and heaped: matt — no sky in it; worked: a satin sheen)
+        roughnessFactor = mix(roughnessFactor, 0.85, tcSl);`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directSpecular *= mix(1.0, 0.35, tcSl); reflectedLight.indirectSpecular *= mix(1.0, 0.35, tcSl);`);
   };
-  m.customProgramCacheKey = () => 'tc-cast-concrete' + (steel ? '-steel' : '');
+  m.customProgramCacheKey = () => 'tc-cast-concrete-2' + (steel ? '-steel' : '');
   return m;
 }
 

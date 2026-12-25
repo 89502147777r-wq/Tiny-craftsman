@@ -4644,6 +4644,7 @@ if (want("2rd")) {
       const t0 = performance.now(), G = I.buildInterior(tc, s * 7919); out.ms = Math.max(out.ms, Math.round(performance.now() - t0)); G.updateMatrixWorld(true); if (I.interiorOff) I.interiorOff(G); out.kinds = G.userData.list.map((q) => q.split(':')[0]).sort().join();
       for (const R of G.children) {
         const u = R.userData; if (!u.mats) continue; const f = R.children.filter((q) => q.name.startsWith('F:')).map((q) => ({ k: q.name.slice(2), x: q.position.x * K, z: q.position.z * K, y: q.position.y * K, r: q.rotation.y, p: q.getWorldPosition(new V()) }));
+        out.down = Math.max(out.down || 0, u.down || 0); (out.metal ||= new Set()); for (const c of u.kind === 'bath' ? [] : u.ways || []) f.slice(c[4]).forEach((q) => { if (q.y > 60 || ['dchair', 'barstool', 'ochair', 'kidchair', 'toy', 'vase', 'pend', 'plantS'].some((e) => is(q.k, e))) return; const [w, , d] = F[q.k].s.map((v) => v * 1000), T = Math.abs(Math.sin(q.r)) > 0.5, W2 = (T ? d : w) / 2, D2 = (T ? w : d) / 2; if (Math.min(q.x + W2, c[1]) - Math.max(q.x - W2, c[0]) > 25 && Math.min(-q.z + D2, c[3]) - Math.max(-q.z - D2, c[2]) > 25) add(out.hits, q.k + ' in the way before a piece of the ' + u.kind); }); out.wayN = (out.wayN || 0) + (u.kind === 'bath' ? 0 : (u.ways || []).length);
         if (!u.arts) add(out.miss, u.kind + ' no picture'); if (u.kind === 'living' && f.filter((q) => is(q.k, 'dchair')).length < 4) add(out.miss, 'fewer than 4 chairs');
         for (const c of need[u.kind] || []) if (!f.some((q) => is(q.k, c))) add(out.miss, u.kind + '-' + c);
         const B2 = f.filter((q) => q.y < 60 && !small.some((c) => is(q.k, c))).map((q) => { const [w, , d] = F[q.k].s.map((v) => v * 1000), t = Math.abs(Math.sin(q.r)) > 0.5; return { ...q, w: t ? d : w, d: t ? w : d }; });
@@ -4662,7 +4663,9 @@ if (want("2rd")) {
     const G = tc.gardenView.interior; for (let i = 0; i < 100 && !G.children.some((R) => R.userData.shine?.length); i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 1500)); I.interiorLight(G, 1, 0); G.updateMatrixWorld(true);
     const Box = (await import('three')).Box3, rs = I.roomsOf(tc), lum = (m) => (m.emissive.r * 0.21 + m.emissive.g * 0.72 + m.emissive.b * 0.07) * m.emissiveIntensity, N2 = { lit: 0, shine: 9, feet: true, top: -1e4 };
     G.children.filter((R) => R.userData.mats).forEach((R, i) => { const u = R.userData, sh = R.children.find((q) => q.userData.contact); if (!sh || sh.userData.contact < 1) N2.feet = false; if (u.lit) { N2.lit++; const wall = Math.max(...u.mats.filter((m) => m.color.r > 0.55 && m.emissiveIntensity >= 0.3).map(lum)); for (const m of u.shine || []) N2.shine = Math.min(N2.shine, lum(m) / wall); } for (const q of R.children) if (q.name.startsWith('F:pend')) N2.top = Math.max(N2.top, Math.round((new Box().setFromObject(q).max.y - rs[i].ceil) * K)); });
-    N2.shine = +N2.shine.toFixed(2); out.night = N2;
+    N2.shine = +N2.shine.toFixed(2); out.night = N2; delete out.metal;
+    // (452: what a model's map of metal said must not stay when the map goes — wood and cloth were black mirrors)
+    { let n = 0, bad = 0; for (const R of G.children) for (const q of R.children) if (q.name.startsWith('F:')) q.traverse((e) => { if (e.isMesh) for (const m of [].concat(e.material)) { n++; if (!m.metalnessMap && m.metalness > 0.6) { bad++; (out.metals ||= []).push(q.name + ':' + m.name + ':' + m.metalness + ':' + m.color.getHexString() + (m.map ? '+map' : '')); } } }); out.mats = [n, bad]; }
     // the big project (h1): no bedroom without a bed, the room walked through from the street a hall
     const PR = await import('/src/core/projects.js'), CH = await import('/src/core/clientHouse.js'), hp = Object.values(PR.PROJECTS).flat().find((q) => (q.key || q.id) === 'h1'); out.big = { found: !!hp, beds: 0, bare: 0, street: 0 };
     if (hp) { for (const c of ['unit', 'window', 'belt', 'stair', 'roof', 'dpc', 'cage', 'interior']) for (const r of tc.objects.all(c).slice()) tc.objects.remove(r.id); CH.clientHouse(tc, { cx: 0, cz: 0, ...hp, belt: false, roof: null }); tc.wallView.dirty = true; for (let i = 0; i < 6; i++) tc.simulate(1 / 30);
@@ -4684,7 +4687,8 @@ if (want("2rd")) {
   check('«Готово»: at night the lamps are the brightest thing in a lit room, a shade under each piece on the floor, the lamps cut at the ceiling', o.night.lit > 2 && o.night.shine >= 1.3 && o.night.feet && o.night.top <= 5, JSON.stringify(o.night));
   check('«Готово»: a big project — a bed in every bedroom, a room walked through from the street is the hall', o.big.found && o.big.beds >= 3 && !o.big.bare && !o.big.street, JSON.stringify(o.big));
   check('«Готово»: a bathroom on each floor of a big project — a shower, a basin, a toilet, a bath, a washing machine, clear of one another', !!o.wet && o.wet.n === o.wet.floors && o.wet.n >= 2 && !Object.keys(o.wet.miss).length && !Object.keys(o.wet.hits).length, JSON.stringify(o.wet));
-  check('«Готово»: no piece stands in another nor in the stairs', !Object.keys(o.hits).length, JSON.stringify(o.hits));
+  check('«Готово»: a roman or venetian blind over a quarter of the window at most; no furniture black for want of its map of metal', o.down > 0.1 && o.down <= 0.25 && o.mats[0] > 20 && !o.mats[1], JSON.stringify([o.down, o.mats, o.metals]));
+  check('«Готово»: no piece stands in another nor in the stairs, nor in the way kept before a bed, a wardrobe, a table', !Object.keys(o.hits).length && o.wayN > 100, JSON.stringify([o.hits, o.wayN]));
   check('«Готово»: the floor and the ceiling open over the flight, every room and hall floored and ceiled — the ceiling below the slab, not in its plane —, the reveals plastered', o.well === 0 && o.floors.length === 5 && o.floors.every((q) => q[1] && q[2] >= 8 && q[2] < 40) && /^1+$/.test(o.rev), JSON.stringify([o.well, o.floors, o.rev]));
   // (451, the owner's house: corner glazing left a hole in the plan, and boxes of 4,2 m stood out through its walls; a step in the wall — a room as big as the whole outline)
   const step = await page.evaluate(async () => {
@@ -5061,6 +5065,45 @@ if (want("2cr")) {
   check('crews: undone, opened again in the middle of the walls — they go on and finish: every block once', o.undone[1] < o.undone[0] && q.on && q.walls.every(Boolean) && q.units >= 440 && q.units <= 470, JSON.stringify([o.undone, q.on, q.walls, q.units]));
   check('crews: the whole house by hired hands — three stars, the project\'s estimate holds (±10 %), the wages paid once, a profit left', q.stars.every(Boolean) && Object.values(q.q).every((v) => v === true) && Math.abs(q.spent - q.est) < q.est * 0.1 && q.wages === -(o.f.wage + o.half.wage + q.r.wage + q.w.wage) && ((x) => x >= 1.4 && x <= 1.6)(+q.sale.replace(/\D/g, '') / (10000 + q.spent - q.wages)), JSON.stringify([q.stars, q.q, q.spent, q.est, q.wages, q.sale]));
   check('crews: no console errors', !errors.length && !q.err, errors.slice(0, 3).join(' | ') + (q.err || '')); await B.browser.close();
+}
+// ---- 2pw. the plate and the hose of the crew (452, the owner: «вот какие следы после виброплиты … шланг идёт в сторону, а бетон идёт полосой на всю площадь»): the plate leaves an
+// unbroken strip as wide as its lane, the concrete grows by the stream and nowhere else — at the crew's own pace and at three times it ----
+if (want("2pw")) {
+  const run = async (rate) => {
+    const B = await crewOpen(), { page, errors } = B; await crewSite(B, 'a1');
+    const o = await page.evaluate(async (rate) => {
+      const tc = window.__tc, t = tc.terrain, G = tc.concreteGear, K = 10.4651, out = { rate, far: 0, max: 0, laid: 0, tail: 0, gaps: 0, tried: 0, plateMax: 0, lag: 0, jump: 0, poke: 0, dip: 0, surge: 0, spread: {}, sm: 0 }; let prev = null, p0 = null, l0 = null, said = '', was = null, w0 = null, vols = [], j0 = null;
+      // (how uneven the top is, mm: the 5th…95th of its cells 0,4 m in from its edge)
+      const uneven = () => { const o = tc.objects.all('outline')[0], m = 0.4 / K, h = []; let n = 0, s = 0; for (let k = 0; k < t.conc.length; k++) { if (!(t.conc[k] > 1e-6)) continue; const x = t.toWorldX(k % t.nx), z = t.toWorldZ(Math.floor(k / t.nx)); if (x < o.x0 + m || x > o.x1 - m || z < o.z0 + m || z > o.z1 - m) continue; h.push(t.hAt(k)); n++; if (t.cSm[k] >= 0.45) s++; } h.sort((a, b) => a - b); return [+((h[Math.floor(h.length * 0.95)] - h[Math.floor(h.length * 0.05)]) * K * 1000).toFixed(1), +(s / Math.max(1, n)).toFixed(3)]; };
+      tc.crews.fast = rate > 1; const r = await window.crewRun('concrete', 1, null, () => {
+        const now = tc.crews.now || ''; if (now !== said) { said = now; p0 = prev = l0 = null; }
+        // the plate: between two moments of it on one lane every spot of its strip (±200 mm) is pressed
+        if (/Песчаная|Щебень/.test(now) && G.show === 'plate') { const g = G.goal.clone(); if (p0) { const d = Math.hypot(g.x - p0.x, g.z - p0.z) * K; if (d < 2.5) { out.plateMax = Math.max(out.plateMax, d); const al = Math.abs(g.x - p0.x) > Math.abs(g.z - p0.z); if (Math.min(Math.abs(g.x - p0.x), Math.abs(g.z - p0.z)) * K < 0.02) for (const f of [0, 0.25, 0.5, 0.75, 1]) for (const e of [-0.2, 0, 0.2]) { const x = p0.x + (g.x - p0.x) * f + (al ? 0 : e / K), z = p0.z + (g.z - p0.z) * f + (al ? e / K : 0); out.tried++; if (!(t.comp[t.index(x, z)] > 0.9)) out.gaps++; } } } p0 = g; }
+        if (G.show === 'plate') out.lag = Math.max(out.lag, G.pos.distanceTo(G.goal) * K * 1000);
+        if (/Льют бетон/.test(now)) {
+          // (the page's own frames run between two of ours: speeds by the job's clock)
+          const J = tc.physJob, jt = J?.steps ? J.steps.slice(0, J.k).reduce((s, q) => s + q[0], 0) + J.t : 0, dj = Math.max(1e-3, jt - (j0 ?? jt)); j0 = jt;
+          if (G.show !== was) { if (G.show === 'vibro' && !out.spread.hose) out.spread.hose = uneven(); if (was === 'vibro') out.spread.poker = uneven(); if (was === 'screed') out.spread.rule = uneven(); was = G.show; w0 = null; }
+          if (w0) { const d = Math.hypot(G.pos.x - w0.x, G.pos.z - w0.z) * K, y = Math.abs(G.pos.y - w0.y) * K; if (was === 'screed') out.jump = Math.max(out.jump, d / dj); if (was === 'vibro') { out.poke = Math.max(out.poke, d / dj); out.dip = Math.max(out.dip, y / dj); } } w0 = G.pos.clone();
+          const L = G.pump?.landing?.clone() || null, live = G.show === 'hose';
+          let vol = 0; if (prev) for (let k = 0; k < prev.length; k++) { const h = t.conc[k] - prev[k]; if (h <= 1e-7) continue; if (!live) { out.tail += h; continue; } out.laid += h; vol += h; const x = t.toWorldX(k % t.nx), z = t.toWorldZ(Math.floor(k / t.nx)), d = Math.min(...[L, l0].filter(Boolean).map((p) => Math.hypot(p.x - x, p.z - z) * K), 99); out.max = Math.max(out.max, d); if (d > 2.2) out.far++; } if (vol > 0) vols.push([vol, dj]);
+          if (G.show !== 'screed' && G.show !== 'vibro') prev = t.conc.slice(); else prev = null; l0 = L;
+        }
+        return false;
+      });
+      out.err = r.err; out.log = r.log?.length; out.share = +(out.laid / (out.laid + out.tail)).toFixed(3); { const mean = vols.reduce((a, b) => a + b[0], 0) / vols.reduce((a, b) => a + b[1], 0), W = []; let v0 = 0, d0 = 0; for (const [v, d] of vols) { v0 += v; d0 += d; if (d0 >= 0.099) { W.push(v0 / d0); v0 = d0 = 0; } } out.surge = Math.max(...W) / mean;   /* (over 0,1 s) */  } for (const k of ['max', 'plateMax', 'lag', 'jump', 'poke', 'dip', 'surge']) out[k] = +out[k].toFixed(2); return out;
+    }, rate);
+    await B.browser.close(); return { ...o, errors };
+  };
+  for (const o of await Promise.all([run(1), run(3)])) {
+    console.log('   the plate and the hose', JSON.stringify(o));
+    check(`crews: the plate's trail an unbroken strip (×${o.rate})`, o.tried > 300 && !o.gaps, JSON.stringify([o.tried, o.gaps, o.plateMax]));
+    // (the realist, 452: the trail under the plate itself, not ahead of it; the heap under a stream just opened grows, never there at once; the rule on a serpentine, the poker carried over, not flung;
+    // waves as the hose leaves them, half of them after the poker and its smooth patches everywhere, level after the rule)
+    check(`crews: the plate over its own trail, the rule and the poker carried, never flung (×${o.rate})`, o.lag < 50 && o.jump > 0 && o.jump <= 9 && o.poke > 0 && o.poke <= 6 && o.dip <= 2.4, JSON.stringify([o.lag, o.jump, o.poke, o.dip]));
+    check(`crews: the slab wavy from the hose, calmer from the poker, level from the rule (×${o.rate})`, o.surge <= 2.6 && o.spread.hose?.[0] >= 25 && o.spread.hose[0] <= 45 && o.spread.poker?.[0] >= 8 && o.spread.poker[0] <= 24 && o.spread.poker[1] > 0.9 && o.spread.rule?.[0] <= 3, JSON.stringify([o.surge, o.spread]));
+    check(`crews: the slab's concrete grows by the hose's stream alone, the most of it there (×${o.rate})`, !o.far && o.max > 0.5 && o.max < 2.2 && o.share > 0.93 && !o.err && !o.errors.length, JSON.stringify([o.far, o.max, o.share, o.err, o.errors]));
+  }
 }
 // the houses of storeys (the owner, 2026-12-22: «делай двух и трёхэтажные дома, с разными крышами и разными планировками»): built from the slab up by crews —
 // every floor, a stair to each, the windows of one storey over another's; the flights clear of the walls; the empty pallets piled up
