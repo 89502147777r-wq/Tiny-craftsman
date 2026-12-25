@@ -7,22 +7,23 @@
 
 | Секунда | Голос | Перевод |
 |---|---|---|
-| 0 | This man wants a fish pond, so he digs a hole, fills it up, and drops in his goldfish. | Этот человек хочет пруд с рыбками: копает яму, наливает воду и пускает туда золотых рыбок. |
-| 6 | By morning, the ground has drunk it all, and his fish are flopping in the mud. | К утру земля всё выпила, и рыбки бьются в грязи. |
+| 0 | This man wants a fish pond, so he digs a hole, fills it, and drops in his goldfish. | Этот человек хочет пруд с рыбками: копает яму, наливает воду и пускает туда золотых рыбок. |
+| 6 | By morning, the ground drank it all, and his fish are flopping in the mud. | К утру земля всё выпила, и рыбки бьются в грязи. |
 | 11 | Easy! He digs it deeper, leaves a shelf for plants, and covers it with a rubber sheet. | Легко! Он копает глубже, оставляет полку для растений и застилает яму резиновой плёнкой. |
 | 16 | But one sharp stone pokes a hole in it, and by lunch it's empty again. | Но один острый камень протыкает её, и к обеду пруд снова пустой. |
-| 20 | So he lays a thick felt blanket first, and now no stone can reach the rubber. | Тогда он сначала стелет толстый войлок, и теперь камню до резины не достать. |
+| 20 | So he lays a thick felt blanket under it, and stones can't reach the rubber. | Тогда он сначала стелет толстый войлок, и теперь камню до резины не достать. |
 | 25 | Then his lawn starts drinking the pond, because the grass touches the water. | Потом пруд начинает пить газон, потому что трава касается воды. |
 | 29 | So he lifts the edge, sets flat stones on it, and the water stays in. | Он поднимает край, кладёт на него плоские камни, и вода остаётся внутри. |
-| 33 | One week later, the water is green, and full of what fish leave behind. | Через неделю вода зелёная и полна того, что оставляют после себя рыбки. |
-| 38 | Easy! A pump pushes it through a box of sponges, where bacteria turn that poison into plant food. | Легко! Насос гонит её через ящик с губками, где бактерии превращают этот яд в удобрение. |
-| 44 | The fish still can't breathe, so the clean water runs down a pile of rocks, and every splash brings air. | Рыбкам всё ещё нечем дышать, поэтому чистая вода бежит по камням, и каждый всплеск приносит воздух. |
-| 50 | But algae love plant food, too, so he adds water lilies to eat it first. | Но водоросли тоже любят удобрение, поэтому он сажает кувшинки: они съедают его первыми. |
-| 55 | Finally, it's perfect, so a heron walks in and orders lunch. | Наконец всё идеально, и тут заходит цапля и заказывает обед. |
-| 59 | Easy! He sinks a wide pipe, and all his fish hide inside. | Легко! Он кладёт на дно широкую трубу, и все рыбки прячутся в ней. |
-| 64 | The heron gives up and goes home. The neighbor doesn't. He brought a fishing rod. | Цапля сдаётся и улетает. А сосед нет. Он пришёл с удочкой. |
+| 33 | The neighbor likes it so much, he'd subscribe, but he already lives here. | Соседу так нравится, что он бы подписался, но он и так тут живёт. |
+| 37 | One week later, the water is green, and full of what fish leave behind. | Через неделю вода зелёная и полна того, что оставляют после себя рыбки. |
+| 41 | Easy! A pump pushes it through a box of sponges, where bacteria turn poison into plant food. | Легко! Насос гонит её через ящик с губками, где бактерии превращают яд в удобрение. |
+| 47 | The fish still can't breathe, so clean water runs down a pile of rocks, and every splash brings air. | Рыбкам всё ещё нечем дышать, поэтому чистая вода бежит по камням, и каждый всплеск приносит воздух. |
+| 53 | But algae love plant food, too, so he adds water lilies to eat it first. | Но водоросли тоже любят удобрение, поэтому он сажает кувшинки: они съедают его первыми. |
+| 58 | Finally, it's perfect, so a heron walks in and orders lunch. | Наконец всё идеально, и тут заходит цапля и заказывает обед. |
+| 62 | Easy! He sinks a wide pipe, and all his fish hide inside. | Легко! Он кладёт на дно широкую трубу, и все рыбки прячутся в ней. |
+| 67 | The heron gives up and goes home. The neighbor doesn't. He brought a fishing rod. | Цапля сдаётся и улетает. А сосед нет. Он пришёл с удочкой. |
 
-Сосед без слов, три раза: 6 с — ставит стул у забора; 33 с — ест попкорн и зажимает нос; 55 с — сидит рядом с цаплей. Поэтому удочка в конце подготовлена.
+Сосед-зритель (договорились с хозяином 2026-12-25: намёк на лайк и подписку шуткой, один раз, до 4 с): 6 с — ставит стул у забора; 33 с — шутка диктора, сосед с попкорном поднимает большой палец; 58 с — сидит рядом с цаплей. Комментарий — не голосом, а закреплённым вопросом: «Who stole more fish: the heron or the neighbor?» (Кто украл больше рыбы: цапля или сосед?). Поэтому удочка в конце подготовлена.
 
 ## Проверка 8.0: смысл, значение, правда
 | Беда | Правда | Причина видна | Решение | Связь |
