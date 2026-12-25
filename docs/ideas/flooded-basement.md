@@ -1,7 +1,7 @@
 # «Затопил свой подвал» — переделка хита по секундам, v1 (2026-12-25, ЖДЁТ «да» хозяина)
 Источник — I (rMmG7s-IIMQ, @mildlyelsewhere, 14.11, 72 с, 50,8 млн на 25.12); сцены и 28 движений камеры по секундам — `docs/razbor-shorts/zhurnal.md`, раздел I. Склеек 0.
 Копии на 25.12: испанская 27,4 млн (Arko Explica, 18.11), арабская 4,8 (16.12), индонезийская 4,0, польская 1,3, английская 1,16 (Francesco, 6 тыс. подписчиков, 16.12), португальские 0,71 и 0,35 (1 тыс. подписчиков, 21.12). Слабые есть: 70 тыс.
-Берём факты, порядок, время сцен, движения камеры. Своё: слова (совпадений по 5 слов подряд — 0), Тини, сосед, дома, краски, шутки. Слов 205 (у них 222).
+Берём факты, порядок, время сцен, движения камеры. Своё: слова (совпадений по 5 слов подряд — 0), Тини, сосед, дома, краски, шутки. Слов 202 (у них 222).
 Названия: 1) Why He Flooded His Own Basement Before the Flood (Почему он затопил свой подвал до потопа) 2) His Neighbor Bought Three Pumps. He Bought a Hose. (Сосед купил три насоса. Он купил шланг.) 3) The Dry Basement Is the One That Collapses (Рушится как раз сухой подвал)
 Правда: вода внутри выравнивает давление, стены рушатся гораздо реже (FEMA, Mitigation Basement Flooding 2008); не откачивать, пока вода снаружи не спала, и медленно (King County, FEMA). Наливать ЧИСТУЮ воду заранее — источник не найден, проверить до описания; в описании: не инструкция, звонить в местную службу.
 Модели: новых не нужно (диван, кухня, грузовик, дом, шланг есть; насосы, мешки, банка — из своих деталей).
@@ -11,7 +11,7 @@
 | 0,0 | The river is coming tomorrow, so he floods his own basement today. | Река придёт завтра, поэтому он топит свой подвал сегодня. |
 | 4,0 | Everyone else is piling up sandbags, and he's filling his basement with a hose. | Все складывают мешки с песком, а он наливает подвал из шланга. |
 | 8,0 | The neighbor has three pumps ready, and he laughs over the fence: "The flood's tomorrow, buddy. You're early!" | У соседа наготове три насоса, он смеётся через забор: «Потоп завтра, приятель. Рано начал!» |
-| 14,0 | Easy! The couch goes up, the power goes off, and the water goes all the way to the last step. | Легко! Диван наверх, электричество выключить, воду налить до последней ступеньки. |
+| 14,0 | Easy! He takes the couch up, cuts the power, and lets the water climb to the last step. | Легко! Он уносит диван наверх, выключает электричество и наливает воду до последней ступеньки. |
 | 19,0 | By evening, the neighbors are asking for swimming lessons. | К вечеру соседи просятся на уроки плавания. |
 | 22,0 | Then the river spills over, and now two houses are standing in brown water. | Потом река разливается, и теперь в бурой воде стоят уже два дома. |
 | 26,0 | The neighbor's pumps keep his basement dry, and he yells, "How's the swimming?" | Насосы держат подвал соседа сухим, и он кричит: «Как плавается?» |
