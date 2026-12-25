@@ -1429,6 +1429,36 @@ class Geo {
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m;
   }
 }
+// A reveal's own light from the sky (448). The sky's picture lights a face by the way it looks only: a jamb looking along the wall towards the bright
+// side of the sky shone as in the sun on a wall in the shade (it was not the shadow map — the sun did not reach it). In truth the leaf closes that half
+// of the sky: a reveal sees only what is before the wall. So it takes the sky's light the wall takes (aOut.xyz — the way the wall looks), less of it
+// the deeper it lies (aOut.w — REV_SKY at the frame and at the wall's face). The sun and its shadow stay as they were.
+export const REV_SKY = [0.55, 0.9];
+const REVM = new Map();
+function revMat(m) {
+  let r = REVM.get(m); if (r) return r;
+  // (wet in the rain with its wall — sky.js darkens the wall's own colour and roughness: these are the same ones, not a copy taken in the rain)
+  r = m.clone(); r.name = 'reveal'; r.color = m.color; r.userData.noWet = true; Object.defineProperty(r, 'roughness', { get: () => m.roughness, set() {} });
+  r.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aOut; varying vec4 vOut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOut = vec4(normalize(normalMatrix * aOut.xyz), aOut.w);');
+    // (the coat's own relief kept: the bump of its normal added to the way the wall looks)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vOut;')
+      .replace('#include <lights_fragment_maps>', '{ vec3 ownN = geometryNormal; geometryNormal = normalize(normalize(vOut.xyz) + ownN - nonPerturbedNormal);\n' + THREE.ShaderChunk.lights_fragment_maps + '\ngeometryNormal = ownN; }\n#if defined( USE_ENVMAP ) && defined( STANDARD )\niblIrradiance *= vOut.w; radiance *= vOut.w;\n#endif');
+  };
+  r.customProgramCacheKey = () => 'reveal';
+  REVM.set(m, r); return r;
+}
+// a mesh of an opening's reveals (its quads turned into the opening), from rv in to o1 out of the wall's face
+function revMesh(geo, F, m, rv, o1) { const h = geo.mesh(m); return h && revLit(h, F, rv, o1); }
+function revLit(h, F, rv, o1) {
+  h.material = revMat(h.material);
+  const p = h.geometry.attributes.position, q = h.geometry.attributes.normal, a = new Float32Array(p.count * 4), P0 = W(F, 0, 0, 0), P1 = W(F, 0, 0, 1), n = P1.map((v, i) => v - P0[i]);   // (W: a face turned in its place too)
+  for (let i = 0; i < p.count; i++) {
+    const own = q.getX(i) * n[0] + q.getY(i) * n[1] + q.getZ(i) * n[2] > 0.5 || q.getY(i) > 0.5, off = (p.getX(i) - P0[0]) * n[0] + (p.getY(i) - P0[1]) * n[1] + (p.getZ(i) - P0[2]) * n[2], k = Math.max(0, Math.min(1, (off + rv) / (o1 + rv)));
+    a.set(own ? [q.getX(i), q.getY(i), q.getZ(i), 1] : [...n, REV_SKY[0] + (REV_SKY[1] - REV_SKY[0]) * k], i * 4);
+  }
+  h.geometry.setAttribute('aOut', new THREE.BufferAttribute(a, 4)); return h;
+}
 const MATS = {};
 function mat(key, make) { return MATS[key] || (MATS[key] = make()); }
 function stdMat(t, extra = {}, po = 0) {
@@ -1881,7 +1911,7 @@ export function buildFacade(F, rec, live, recG = null) {
     if (!F.topAt || h[3] < F.topAt((h[0] + h[2]) / 2) - MM(30)) boxUV(gf, F, h[0] + MM(1), h[2] - MM(1), -rv, OFF.vent, h[3] - MM(1) - t, h[3] - MM(1), R0);
     const ys = h[1];
     if (ys > F.y0 + MM(50)) { boxUV(gf, F, h[0] - MM(20), h[2] + MM(20), -REVEAL, OFF.vent + MM(40), ys, ys + t * 1.5, R0); boxUV(gf, F, h[0] - MM(20), h[2] + MM(20), OFF.vent + MM(38), OFF.vent + MM(40), ys - MM(25), ys, R0); }
-    group.add(gf.mesh(mat('reveal' + near[4], () => new THREE.MeshStandardMaterial({ color: cols[0], metalness: 0.35, roughness: 0.5 }))));
+    group.add(revMesh(gf, F, mat('reveal' + near[4], () => new THREE.MeshStandardMaterial({ color: cols[0], metalness: 0.35, roughness: 0.5 })), rv, OFF.vent));
   }
   // a free end of the face (no corner: by a porch's opening, a pier): the panels' end closed with an
   // end trim from the wall's face out to the panels' face — the wool and the membrane not left showing
@@ -1919,7 +1949,7 @@ export function buildFacade(F, rec, live, recG = null) {
         const sd = h[5] || { lo: true, hi: true }, y1 = h[3] - H30, jt = MM(33);
         if (sd.lo && h.rv0) revBox(gc, F, h[0], h[0] + jt, -rvH, OFF.glue, h[1], y1, 'lo', MM(COAT[0]));
         if (sd.hi && h.rv1) revBox(gc, F, h[2] - jt, h[2], -rvH, OFF.glue, h[1], y1, 'hi', MM(COAT[0]));
-        add(gc.mesh(lay)); }
+        add(revMesh(gc, F, lay, rvH, OFF.glue)); }
     }
     if (h[1] > F.y0 + MM(50) && (m || (rec.hd && !F.frame && eps.some((q) => q[1] < h[1] && q[3] > h[1] - MM(60) && q[0] < h[2] && q[2] > h[0])))) {
       // (falling 5° out from the frame to 40 past the finish, a drip 25 down its edge, its ends turned up the jambs under the plaster)
@@ -1949,7 +1979,7 @@ export function buildFacade(F, rec, live, recG = null) {
       slopeUV(gs, F, ca0, ca1, -rv, o1, h[1], yIn, yOut, tile);
       boxUV(gr, F, ca0, ca1, o1, o1 + MM(3), yOut - MM(12), yOut, [0, 0, (ca1 - ca0) / tile, 0.02]);
     }
-    group.add(gr.mesh(m));
+    group.add(revMesh(gr, F, m, rv, o1));
   }
   // (a frame's top face with nothing on its slab yet: the coat turned over the insulation's top and 50 onto the slab — the realist)
   if (F.capTop && !F.flash?.length) {   // (a flashing over it: that closes the top — the coat's turn stood out through it, 434)
@@ -1988,6 +2018,8 @@ export function buildFacade(F, rec, live, recG = null) {
   }
   // the tool in the hand: the spatula, the float, the roll
   if (live?.tool) group.add(toolMesh(F, live));
+  // (a jamb that is a face of its own — its boards, its glue, its coats: in the opening of the wall F.revOf)
+  if (F.isRev && F.revOf) for (const h of group.children) if (h.isMesh && !h.isInstancedMesh && h.material.isMeshStandardMaterial && h.material.map && !h.material.transparent && !h.userData.noPick && h.material.name !== 'reveal') revLit(h, F.revOf, REVEAL, OFF.fin);
   for (const q of live?.rolls || []) group.add(toolMesh(F, { ...live, ...q, tool: { kind: 'roll' } }));
   return group;
 }
