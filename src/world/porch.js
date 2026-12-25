@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 
@@ -244,11 +245,15 @@ export function canopyMesh(r, U) {
     const tri = new THREE.Shape(); tri.moveTo(MM(-half), 0); tri.lineTo(MM(half), 0); tri.lineTo(0, MM(rise)); tri.closePath();
     const gab = new THREE.Mesh(new THREE.ShapeGeometry(tri), new THREE.MeshStandardMaterial({ color: 0xb98a56, roughness: 0.8, side: THREE.DoubleSide })); gab.position.set(0, MM(50), MM(P + 70)); parts.glass.add(gab);
   } else {
-    // a flat box of composite panels 140 thick, cantilevered on a hidden steel frame; downlights under it
-    const pan = new THREE.MeshStandardMaterial({ color: 0x33363a, roughness: 0.35, metalness: 0.4 }), lit = new THREE.MeshStandardMaterial({ color: 0xfff4e0, emissive: 0xffd9a0, emissiveIntensity: 0.6 });
+    // a flat box of composite panels, cantilevered on a hidden steel frame; downlights under it. Its top falls 2 % from the wall (166 there, 140 at the front), a drip groove
+    // under its front edge; an angle over its top against the wall with a bead of sealant (447, the realist). Powder coat: no mirror
+    const pan = new THREE.MeshStandardMaterial({ color: 0x383e42, roughness: 0.55, metalness: 0.05 }), dark = new THREE.MeshStandardMaterial({ color: 0x141516, roughness: 0.9 }), lit = new THREE.MeshStandardMaterial({ color: 0xd8d8d4, roughness: 0.6, emissive: 0xffc98a, emissiveIntensity: 0 });
     for (const x of xs) { B(bar([x, 40, 0], [x, 40, P - 60], 60, 100, blk)); B(new THREE.Mesh(new THREE.BoxGeometry(MM(140), MM(120), MM(12)), blk)).position.set(MM(x), MM(40), MM(6)); anchor(x, 0, blk); anchor(x, 80, blk); }
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(MM(W + 200), MM(140), MM(P)), pan); slab.position.set(0, MM(40), MM(P / 2)); parts.glass.add(slab);
-    for (const x of [-W / 4, W / 4]) { const d = new THREE.Mesh(new THREE.CircleGeometry(MM(40), 18), lit); d.rotation.x = Math.PI / 2; d.position.set(MM(x), MM(-31), MM(P * 0.55)); parts.glass.add(d); }
+    const w2 = W + 200, box = new THREE.BoxGeometry(MM(w2), MM(140), MM(P - 5)), bp = box.attributes.position; box.translate(0, MM(40), MM((P + 5) / 2)); for (let i = 0; i < bp.count; i++) if (bp.getY(i) > 0) bp.setY(i, MM(110 + 26 * (1 - bp.getZ(i) / MM(P)))); box.computeVertexNormals();
+    const flat = (w, h, d, x, y, z) => new THREE.BoxGeometry(MM(w), MM(h), MM(d)).translate(MM(x), MM(y), MM(z)), join = (list, m) => new THREE.Mesh(mergeGeometries(list, false), m), lx = [-W / 4, W / 4];
+    const ring = (r, h, y) => lx.map((x) => new THREE.CylinderGeometry(MM(r), MM(r), MM(h), 24).translate(MM(x), MM(y), MM(P * 0.55)));
+    parts.glass.add(join([box, ...ring(47.5, 3, -31)], pan), join([flat(w2, 2, 10, 0, -30.5, P - 25)], dark), join(ring(40, 2, -32.5), lit)); parts.lamp = lit;
+    parts.flash = new THREE.Group(); parts.flash.add(join([flat(w2, 60, 2, 0, 166, 1.5), flat(w2, 2, 40, 0, 137, 20)], pan), join([flat(w2, 7, 5, 0, 199, 2.5)], dark)); G.add(parts.flash);
   }
   G.add(parts.glass); parts.glass.userData.y0 = parts.glass.position.y;
   G.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

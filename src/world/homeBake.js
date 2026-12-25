@@ -31,7 +31,7 @@ function slabOf(app) {
 function meshesOf(app) {
   const W = app.wallView, off = new Set([W.hlMesh, W.hlMore, W.cord, W.stream, W.spreadG, W.squeeze, W.studs, W.wood, W.frames, W.beltBoards, app.gardenView.group, app.poolView.group]), out = [];
   const go = (o) => { if (!o.visible || off.has(o)) return; if (o.isMesh && (!o.isInstancedMesh || o.count)) out.push(o); o.children.forEach(go); }; go(W.group);
-  for (const e of app.gardenView.parts.values()) if (e.porch || e.canopy || e.flight) shown(e.g, out);   // (the porch, the canopy, the lights on the walls go with the house)
+  for (const e of app.gardenView.parts.values()) if (e.porch || e.canopy || e.number || e.flight) shown(e.g, out);   // (the porch, the canopy, the lights on the walls go with the house)
   return out;
 }
 // (the soft discs of light on the ground are for the night: left out)

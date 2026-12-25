@@ -5,7 +5,9 @@ import { isDoor, DOORS } from '../world/doors.js';
 import { PORCH, PORCH_LAYERS, PORCH_TILES, porchFor, blocksOf, footprint, inPorch, PW, canopyFor, canopyMesh, CANOPIES } from '../world/porch.js';
 import { houseOutside } from './pitchedTool.js';
 import { FLIGHTS, FLIGHT_TEMPS } from '../world/facadeLights.js';
-const _ray = new THREE.Raycaster();
+import { LANG } from '../i18n/i18n.js';
+import { NUMBER, numberFor, numberMesh, numberOf, skinAt } from '../world/houseNumber.js';
+const _ray = new THREE.Raycaster(), L = (ru, en) => (LANG === 'en' ? en : ru);
 
 // The house's outside (porch.js): «Экстерьер» → the porch at a door, stage by stage, and the canopy over
 // it. A touch near a door starts its porch (the pit dug); each next stage — a touch on the porch.
@@ -14,7 +16,7 @@ const NAME = Object.fromEntries(PORCH_LAYERS), ORDER = PORCH_LAYERS.map(([k]) =>
 
 export class ExtWork {
   constructor(app) { this.app = app; this.drag = null; }
-  get what() { const w = this.app.settings.extWhat; return w === 'canopy' || w === 'porch' ? w : 'light'; }   // (the porch: off the menu for now)
+  get what() { const w = this.app.settings.extWhat; return w === 'canopy' || w === 'number' || w === 'porch' ? w : 'light'; }   // (the porch: off the menu for now)
   get lightKind() { return FLIGHTS[this.app.settings.flKind] ? this.app.settings.flKind : 'sconce'; }
   get lightTemp() { return FLIGHT_TEMPS[this.app.settings.flTemp] ? this.app.settings.flTemp : 'warm'; }
   // the house's surface under the finger: the point and its normal (the walls, the facades, the slabs, the roofs)
@@ -47,6 +49,7 @@ export class ExtWork {
   down(p, e) {
     if (this.app.physJob) return true;
     if (this.what === 'canopy') { this._canopy(p); return true; }
+    if (this.what === 'number') { this._number(p); return true; }
     if (this.what === 'light') return this._lightDown(p, e);
     const L = this.layer;
     let r = this._porch(p);
@@ -210,30 +213,56 @@ export class ExtWork {
     const steps = [[Math.max(2, n * 0.7), (u, job) => { this.view.setAnim('R' + r.id, { tile: u * (n + 0.999) }); const k = Math.floor(u * n * 4); if (k !== job._k) { job._k = k; app.sfx?.play?.('tile'); } }], [0, () => this._done(r, 'tile')]];
     this._job(steps, r, `Облицовка «${PORCH_TILES[tile][0]}» на клею, на ступенях — противоскользящая полоса${r.n > 3 ? '; поручни из нержавейки с двух сторон' : ''}. Крыльцо готово`);
   }
+  // the wall by a door: { o, u, nrm, … } (porch.js canopyFor), its out side away from the house — a door's turn may look in
+  _wall(door, style) {
+    const rec = canopyFor(door, style), out = houseOutside(this.app), tx = rec.o[0] + rec.nrm[0] * MM(800), tz = rec.o[1] + rec.nrm[1] * MM(800);
+    if (out && out(tx, tz) !== true && out(rec.o[0] - rec.nrm[0] * MM(1100), rec.o[1] - rec.nrm[1] * MM(1100)) === true) { const th = MM(door.t || 300); rec.nrm = rec.nrm.map((v) => -v); rec.u = rec.u.map((v) => -v); rec.o = [+(rec.o[0] + rec.nrm[0] * th).toFixed(6), +(rec.o[1] + rec.nrm[1] * th).toFixed(6)]; }
+    return rec;
+  }
+  hung(type, door) { return this.app.objects.all(type).some((q) => q.door === door.id); }
   // the canopy over a door: the anchors drilled, the brackets bolted, the glass laid on
   _canopy(p) {
-    const app = this.app, door = this._door(p);
+    const door = this._door(p);
     if (!door) { this.toast('Коснитесь у входной двери — козырёк вешают над ней'); return; }
-    if (app.objects.all('canopy').some((q) => q.door === door.id)) { this.toast('Над этой дверью козырёк уже есть'); return; }
-    const style = CANOPIES[app.settings.canopyStyle] ? app.settings.canopyStyle : 'glass', rec = { type: 'canopy', door: door.id, ...canopyFor(door, style) };
-    // (its out side: away from the house — a door's turn may look in)
-    const out = houseOutside(app), tx = rec.o[0] + rec.nrm[0] * MM(800), tz = rec.o[1] + rec.nrm[1] * MM(800);
-    if (out && out(tx, tz) !== true && out(rec.o[0] - rec.nrm[0] * MM(1100), rec.o[1] - rec.nrm[1] * MM(1100)) === true) { const th = MM(door.t || 300); rec.nrm = rec.nrm.map((v) => -v); rec.u = rec.u.map((v) => -v); rec.o = [+(rec.o[0] + rec.nrm[0] * th).toFixed(6), +(rec.o[1] + rec.nrm[1] * th).toFixed(6)]; }
+    if (this.hung('canopy', door)) { this.toast('Над этой дверью козырёк уже есть'); return; }
+    this.hangCanopy(door, CANOPIES[this.app.settings.canopyStyle] ? this.app.settings.canopyStyle : 'glass');
+  }
+  hangCanopy(door, style, quiet = false) {
+    const app = this.app, rec = { type: 'canopy', door: door.id, ...this._wall(door, style) }, n = new THREE.Vector3(rec.nrm[0], 0, rec.nrm[1]), skin = skinAt(app, rec.o, rec.nrm, rec.y);
     app.journal.begin('canopy', {}, app.clock);
-    const r = app.objects.add(rec), key = 'C' + r.id, n = new THREE.Vector3(rec.nrm[0], 0, rec.nrm[1]), steps = [];
-    this.view.setAnim(key, { anchors: 0, brackets: 0, glass: 0 });
-    // (the holes where its anchors go: drilled one by one)
-    const tmp = canopyMesh(rec); tmp.updateMatrixWorld(true);
+    const r = app.objects.add(rec), key = 'C' + r.id, steps = [];
+    this.view.setAnim(key, { anchors: 0, brackets: 0, glass: 0, flash: 0 });
+    // (the holes where its anchors go: drilled one by one, through the facade into the wall)
+    const tmp = canopyMesh(rec); tmp.position.addScaledVector(n, skin); tmp.updateMatrixWorld(true);
     tmp.userData.parts.anchors.forEach((o, i) => { const p0 = o.getWorldPosition(new THREE.Vector3()); steps.push(drill(app, p0, n, 0.4, 90), [0, () => this.view.setAnim(key, { anchors: i + 1 })]); });
     const nA = tmp.userData.parts.anchors.length;
     steps.push([1, (u) => this.view.setAnim(key, { anchors: nA, brackets: u })]);
     steps.push([1.2, (u) => this.view.setAnim(key, { anchors: nA, brackets: 1, glass: u })]);
+    if (tmp.userData.parts.flash) steps.push([0.4, (u) => this.view.setAnim(key, { anchors: nA, brackets: 1, glass: 1, flash: u })]);
     new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); this.view.setAnim(key, null); }, commit: () => {
       app.journal.commit(app.clock); this.view.setAnim(key, null);
-      this.toast(`${CANOPIES[style].name} ${(rec.W / 1000).toFixed(1)} × ${(rec.P / 1000).toFixed(1)} м: ${({ glass: 'кронштейны из нержавейки с тягами, триплекс 8+8 мм', arch: 'стальные арки, поликарбонат 8 мм', metal: 'каркас из трубы 40 × 40, металлочерепица', gable: 'брус, подкосы, гибкая черепица', slab: 'скрытый стальной каркас, композитные панели, подсветка' })[style]}; химические анкеры М12`.replace(/(\d)\.(\d)/g, '$1,$2'));
+      if (!quiet) this.toast(`${CANOPIES[style].name} ${(rec.W / 1000).toFixed(1)} × ${(rec.P / 1000).toFixed(1)} м: ${({ glass: 'кронштейны из нержавейки с тягами, триплекс 8+8 мм', arch: 'стальные арки, поликарбонат 8 мм', metal: 'каркас из трубы 40 × 40, металлочерепица', gable: 'брус, подкосы, гибкая черепица', slab: 'скрытый стальной каркас, композитные панели, подсветка' })[style]}; химические анкеры М12`.replace(/(\d)\.(\d)/g, '$1,$2'));
     } });
   }
+  // the house's number by a door: four holes, the spacers in, the plate on them (houseNumber.js)
+  _number(p) {
+    const door = this._door(p);
+    if (!door) { this.toast(L('Коснитесь у входной двери: номер вешают рядом с ней', 'Tap by the entrance door: the number goes beside it')); return; }
+    if (this.hung('number', door)) { this.toast(L('У этой двери номер уже есть', 'This door has its number already')); return; }
+    if (!this.hangNumber(door)) this.toast(L('Рядом с дверью нет свободной стены', 'There is no free wall beside the door'));
+  }
+  hangNumber(door, quiet = false) {
+    const app = this.app, at = numberFor(app, door, this._wall(door)); if (!at) return false;
+    const rec = { type: 'number', door: door.id, n: numberOf(app, door), ...at }, n = new THREE.Vector3(at.nrm[0], 0, at.nrm[1]), skin = skinAt(app, at.o, at.nrm, at.y), steps = [];
+    app.journal.begin('number', {}, app.clock); const r = app.objects.add(rec), key = 'N' + r.id; this.view.setAnim(key, { posts: 0, plate: 0 });
+    const tmp = numberMesh(rec); tmp.position.addScaledVector(n, skin); tmp.updateMatrixWorld(true);
+    const pm = new THREE.Matrix4(); [0, 1, 2, 3].forEach((i) => { tmp.userData.parts.posts.getMatrixAt(i, pm); const p0 = new THREE.Vector3().setFromMatrixPosition(pm).applyMatrix4(tmp.matrixWorld).addScaledVector(n, -MM(NUMBER.gap / 2)); steps.push(drill(app, p0, n, 0.3, 60), [0, () => this.view.setAnim(key, { posts: i + 1, plate: 0 })]); });
+    steps.push([0.6, (u) => this.view.setAnim(key, { posts: 4, plate: u * (2 - u) })]);
+    new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); this.view.setAnim(key, null); }, commit: () => { app.journal.commit(app.clock); this.view.setAnim(key, null); if (!quiet) this.toast(L(`Номер ${rec.n}: табличка на четырёх стойках`, `Number ${rec.n}: a plate on four spacers`)); } });
+    return true;
+  }
   next(r = this.app.objects.all('porch').at(-1)) {
+    if (this.what === 'number') return [null, this.status()];
     if (this.what === 'canopy') return [null, 'Коснитесь у двери — козырёк над входом'];
     if (this.what === 'light') return [null, this.status()];
     if (!r) return ['dig', 'Коснитесь у входной двери — начнём крыльцо'];
@@ -242,6 +271,7 @@ export class ExtWork {
     return [null, 'Крыльцо готово'];
   }
   status() {
+    if (this.what === 'number') return L('Коснитесь у входной двери: рядом повесят номер дома', 'Tap by the entrance door: the house number goes beside it');
     if (this.what === 'canopy') return `Коснитесь у входной двери — над ней повесят козырёк: ${(CANOPIES[this.app.settings.canopyStyle] || CANOPIES.glass).name.toLowerCase()}`;
     if (this.what === 'light') return { sconce: 'Коснитесь стены — бра светит вверх и вниз', cube: 'Коснитесь стены — настенный куб светит вниз', downlight: 'Коснитесь низа свеса или плиты — врежут точечный светильник', uplight: 'Коснитесь стены у земли — прожектор в землю подсветит фасад снизу', led: 'Ведите пальцем по фасаду, под свесом или по краю плиты — ляжет светодиодная лента', steps: 'Коснитесь крыльца — свет в каждый подступенок' }[this.lightKind] || 'Коснитесь стены дома — туда повесят светильник (дрель, анкеры, провод в стене)';
     return {
@@ -273,6 +303,6 @@ export class ExtWork {
   remove(id) {
     const app = this.app, r = app.objects.get(id); if (!r) return;
     app.journal.act(r.type + '-remove', {}, app.clock, () => app.objects.remove(id));
-    this.toast(r.type === 'canopy' ? 'Козырёк сняли' : r.type === 'flight' ? 'Светильник сняли' : 'Крыльцо убрали');
+    this.toast(r.type === 'canopy' ? 'Козырёк сняли' : r.type === 'number' ? L('Номер сняли', 'The number is off') : r.type === 'flight' ? 'Светильник сняли' : 'Крыльцо убрали');
   }
 }

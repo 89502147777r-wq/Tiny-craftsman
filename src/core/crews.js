@@ -166,7 +166,7 @@ export class Crews {
     if (!d.job && ['fence', 'pool', 'garden'].includes(kind)) { const [x, z, far] = yardLook(app, kind, opt); g.target.set(x * M, 0.08, z * M); g.dist = far * M; g.pitch = 0.62; g.yaw = kind === 'pool' && z > 0 ? 0.35 : Math.PI - 0.5; app.poke?.(); return; } if (!p) { if (d.job === 'fence') return; g.target.set(0, 0.1, 0); g.dist = 20 * M; g.pitch = 0.5; return; }
     const up = ((p.storeys || 1) - 1) * 3 * (kind === 'roof' ? 1 : kind === 'window' ? 0.5 : 0); g.target.set(p.cx * M, ((kind === 'concrete' ? 0 : kind === 'roof' ? 2.6 : 1.2) + up) * M + 0.02, p.cz * M); g.dist = (kind === 'concrete' ? 20 : 23) * M * Math.max(1, Math.min(1.6, p.a / 9), 0.85 + 0.17 * (p.storeys || 1)); g.pitch = kind === 'roof' ? 0.62 : 0.5; app.poke?.();
   }
-  dismiss() { const r = this.rec; if (r) this.app.objects.remove(r.id); this.fast = false; this.bar(); this.app.scheduleSave?.(); this.app.levels.refresh(true); }
+  dismiss() { const r = this.rec; if (r) this.app.objects.remove(r.id); for (const t of this._tapes?.values() || []) this.app.scene.remove(t); this._tapes = null; if (r?.kind === 'facade') this.app.wallView.roofDirty = true; this.fast = false; this.bar(); this.app.scheduleSave?.(); this.app.levels.refresh(true); }
 
   // ---- every frame: the next piece of work when the last is done and the hand is free ----
   update(dt) {

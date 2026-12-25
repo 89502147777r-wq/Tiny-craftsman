@@ -1,4 +1,5 @@
 import { faceRegion } from './coatRegion.js';
+import { skinOf } from './capping.js';
 import { StairView } from './stair.js';
 import * as THREE from 'three';
 import { boxOf } from '../tools/freeBrick.js';
@@ -1279,6 +1280,10 @@ export class WallView {
   }
 
   // the roofs: rebuilt with the masonry (the parapet may change)
+  // (447) the facade under the pieces of a parapet's cap: a piece is wide once the plaster is up to it — while the crew is at the facade only when it has put
+  // the wide one on itself (r.capW)
+  _capSkin(r) { const app = this.app; if (!app || !this.objects.all('facade').some((q) => q.pl || q.pan?.length || q.vp?.length) || (!r.capW && app.crews?.rec?.kind === 'facade')) return null; return (q) => skinOf(app, q); }
+  _capKey() { return this.roofs.children.map((g) => g.children.find((o) => o.userData.cap)).filter(Boolean).map((o) => { const r = this.objects.get(o.userData.uOwner), f = r && this._capSkin(r); return o.userData.cap.pieces.map((q) => (f && f(q)?.d ? 1 : 0)).join(''); }).join('|'); }
   _buildRoofs() {
     this.roofDirty = false;
     for (const g of [...this.roofs.children]) { this.roofs.remove(g); g.traverse((o) => { o.geometry?.dispose(); }); }
@@ -1287,11 +1292,12 @@ export class WallView {
     for (const r of recs) {
       const b = this.objects.get(r.slab);
       if (!b) continue;
-      const g = buildRoof(b, units, r, live && live.slab === r.slab ? live : null);
+      const g = buildRoof(b, units, r, live && live.slab === r.slab ? live : null, this._capSkin(r));
       if (!g) continue;
       g.traverse((o) => { if (o.isMesh) o.userData.uOwner = r.id ?? null; });
       this.roofs.add(g);
     }
+    this._capWas = this.roofs.children.map((g) => g.children.find((o) => o.userData.cap)).filter(Boolean).map((o) => o.userData.cap.skins.map((q) => (q?.d ? 1 : 0)).join('')).join('|');
   }
 
   _buildProofs() {
@@ -1390,6 +1396,7 @@ export class WallView {
       g.traverse((o) => { if (o.isMesh && !o.userData.noPick) o.userData.uOwner = r?.id ?? null; });
       this.facades.add(g);
     }
+    if (!live && !this.roofDirty && this.roofs.children.length && this._capKey() !== this._capWas) this.roofDirty = true;   // (the plaster has come up to a parapet, or is gone from it)
   }
 
   // (380) units shoved by a machine before they are written back: their instances moved where they are now — `moved` id → { p, q } (the

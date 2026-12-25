@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { LANG } from '../i18n/i18n.js';
+import { SEC_CANOPY, SEC_COLS, secNear } from './projects.js';
+import { frontDoors } from '../world/houseNumber.js';
+import { capGeo, skinOf } from '../world/capping.js';
 import { FitJob } from '../tools/fitJob.js';
 import { houseOutside } from '../tools/pitchedTool.js';
 import { CELL, FACADE, OFF, cellsOf, ck, cutPiece, ext, recOf, runsOf } from '../world/facade.js';
@@ -66,6 +69,8 @@ export function facadeWork(crews, r) {
   const foot = Math.min(...order.map(({ F }) => F.y0)), track = ({ F, lo, hi }) => (!F.coatOnly && F.y0 < foot + 60 * MM ? { sp: [lo > F.a0 ? +lo.toFixed(6) : -1e3, hi < F.a1 ? +hi.toFixed(6) : 1e3] } : {});
   const keep = app.settings.facLayer, as = (l, f) => { app.settings.facLayer = l; try { return f(); } finally { app.settings.facLayer = keep; } };
   const say = (ru, en, n) => (order.length > 1 ? `${L(ru, en)}: ${n + 1} ${L('из', 'of')} ${order.length}` : L(ru, en));
+  // (a row of town houses: each section its own colour, parted on the middle of the wall between them, its reveals as its wall)
+  const row = crews.spec()?.secs ? crews.spec() : null, tex = app.settings.facTex || 'bark', part = (F, a) => (row ? secNear(row, F.ux * a + F.nx * F.P) : 0), tone = (i) => (row ? `${tex}:${SEC_COLS[i % SEC_COLS.length]}` : T.variant);
   // (what was laid, written down in one entry — with the same coat on the reveals of the wall's windows)
   const revs = revealsOf(app, Q), boards = (F, r4) => as('eps', () => T._areaSlots(F, r4).slots), cellsLeft = (F, a, b) => { const e = rec(F), have = cellsOf(e?.glue); return e?.eps?.length ? under(T, F, e, a, b).filter((k) => !have.has(k)) : []; };
   const put = (F, patch) => { const q = rec(F), v = { ux: F.ux, uz: F.uz, sg: F.sg, P: F.P, y0: F.y0, ...(F.isRev ? { rev: 1 } : {}), ...(q || {}), ...patch }; delete v.id; if (q) O.update(q.id, v); else O.add({ type: 'facade', ...v }); };
@@ -73,9 +78,9 @@ export function facadeWork(crews, r) {
     const e = rec(R), more = (k, add) => runsOf(new Set([...cellsOf(e[k]), ...add])); if (l === 'eps') { if (e?.eps?.length) return null; const s = boards(R, [R.a0, R.y0, R.a1, R.y1]); return s.length ? { eps: s, bare: false } : null; }
     if (!e?.eps?.length || e.bare || l === 'dow') return null; if (l === 'glue') { const c = cellsLeft(R, R.a0, R.a1); return c.length ? { glue: more('glue', c) } : null; }
     const g = [...cellsOf(e.glue)]; if (!g.length) return null; if (l === 'mesh') { const s = meshStrips(R, R.a0, R.a1, e.mesh || [], g); return s.length ? { mesh: [...(e.mesh || []), ...s] } : null; }
-    if (l === 'emb') return { emb: more('emb', g) }; const v = T.variant; if (l === 'pl') return Object.keys(e.pl || {}).length ? null : { pl: { [v]: e.glue } }; return { fl: { v: e.glue, h: e.fl?.h || [] } };
+    if (l === 'emb') return { emb: more('emb', g) }; const v = tone(part(R, (R.a0 + R.a1) / 2)); if (l === 'pl') return Object.keys(e.pl || {}).length ? null : { pl: { [v]: e.glue } }; return { fl: { v: e.glue, h: e.fl?.h || [] } };
   };
-  const save = (q, l, patch, label) => app.journal.act(label, {}, app.clock, () => { put(q.F, patch); for (const R of revs.get(q) || []) { const v = revPatch(R, l); if (v) put(R, v); } });
+  const save = (q, l, patch, label, sec = null) => app.journal.act(label, {}, app.clock, () => { put(q.F, patch); for (const R of revs.get(q) || []) { if (sec != null && row && part(R, (R.a0 + R.a1) / 2) !== sec) continue; const v = revPatch(R, l); if (v) put(R, v); } });
   // 1 — the boards, all round (the corners toothed: each wall's ends lie on the next one's; at an inner corner of the house a board's length
   // more is asked for — its rows' first boards have their middles past the corner — and cut at it)
   for (let n = 0; n < order.length; n++) {
@@ -105,15 +110,37 @@ export function facadeWork(crews, r) {
     return crews.rain('glue', true) || [say('Вдавливают сетку в клей', 'Pressing the mesh in', n), () => coat(crews, down[n], 'emb', left, () => save(down[n], 'emb', { emb: runsOf(new Set([...emb, ...left])) }, 'crew-facade-emb'))];
   }
   // 3 — the plaster: all of a side of the house in one go, storey after storey from the top (no cold joint at the slab), floated after it the same way
-  for (const sd of [...new Set(down.map(side))]) for (const step of ['pl', 'fl']) for (let n = 0; n < down.length; n++) {
+  // (447, the realist: two colours side by side — every other section first, a day, then the ones between; masking tape on the line, off while it is fresh)
+  const secs = row ? [...row.secs.keys()].sort((a, b) => (a % 2) - (b % 2) || a - b) : [0], sides = [...new Set(down.map(side))], tapes = (crews._tapes ||= new Map()), begun = (i) => O.all('facade').some((e) => cellsOf(e.pl?.[tone(i)]).size);
+  for (const sec of secs) for (const sd of sides) for (const step of ['tape', 'pl', 'fl', 'off']) for (let n = 0; n < down.length; n++) {
     if (side(down[n]) !== sd) continue; const { F } = down[n], e = rec(F); if (!e?.glue?.length) continue;
-    const on = new Set(Object.values(e.pl || {}).flatMap((s) => [...cellsOf(s)])), v = T.variant;
-    if (step === 'pl') {
-      const left = [...cellsOf(noMesh ? e.glue : e.emb)].filter((k) => !on.has(k)); if (left.length * CELL * CELL * S * S < 0.05) continue;
-      return crews.rain('glue', down.some((q) => side(q) === sd && Object.keys(rec(q.F)?.pl || {}).length)) || [say('Наносят штукатурку', 'Putting the plaster on', n), () => { if (!recs.some((q) => Object.keys(q.pl || {}).length)) days(L('Прошло три дня: базовый слой высох', 'Three days later: the base coat is dry')); coat(crews, down[n], 'pl', left, () => { const q = rec(F); save(down[n], 'pl', { pl: { ...(q.pl || {}), [v]: runsOf(new Set([...cellsOf(q.pl?.[v]), ...left])) } }, 'crew-facade-plaster'); }, v); }];
+    if (step === 'tape' || step === 'off') {
+      const key = `${sec}|${sd}`, on1 = tapes.get(key); if (!row || n !== down.findIndex((q) => side(q) === sd)) continue;
+      if (step === 'off') { if (on1) return [L('Снимают малярную ленту', 'Pulling the masking tape off'), () => tapeJob(crews, down[n], on1, true, () => { app.scene.remove(on1); tapes.delete(key); })]; continue; }
+      const mine = (k, G) => part(G, ((k % 60000) - 30000 + 0.5) * CELL) === sec, bare = down.filter((q) => side(q) === sd).some((q) => { const v = rec(q.F), have = new Set(Object.values(v?.pl || {}).flatMap((s) => [...cellsOf(s)])); return [...cellsOf(noMesh ? v?.glue : v?.emb)].some((k) => mine(k, q.F) && !have.has(k)); });
+      const fresh = down.filter((q) => side(q) === sd).every((q) => ![...cellsOf(rec(q.F)?.pl?.[tone(sec)])].some((k) => mine(k, q.F))), G = !on1 && bare && fresh ? tapesFor(row, sec, down.filter((q) => side(q) === sd).map((q) => q.F)) : null; if (!G) continue;
+      return crews.rain('glue') || [L('Клеят малярную ленту по границе цветов', 'Masking tape along the line between the colours'), () => {
+        if (!begun(sec) && sec % 2 && secs.some((i) => i % 2 === 0 && begun(i))) crews.wait(1, L('Прошли сутки: соседняя штукатурка схватилась', 'A day later: the plaster beside it has set')); else if (!recs.some((q) => Object.keys(q.pl || {}).length)) days(L('Прошло три дня: базовый слой высох', 'Three days later: the base coat is dry'));
+        app.scene.add(G); tapes.set(key, G); tapeJob(crews, down[n], G, false, () => {}); }];
     }
-    const fl = new Set([...cellsOf(e.fl?.v), ...cellsOf(e.fl?.h)]), wet = [...on].filter((k) => !fl.has(k)); if (wet.length * CELL * CELL * S * S < 0.05) continue;
-    return crews.rain('glue', true) || [say('Затирают фактуру', 'Floating the texture', n), () => coat(crews, down[n], 'fl', wet, () => { const q = rec(F); save(down[n], 'fl', { fl: { v: runsOf(new Set([...cellsOf(q.fl?.v), ...wet])), h: q.fl?.h || [] } }, 'crew-facade-float'); })];
+    const on = new Set(Object.values(e.pl || {}).flatMap((s) => [...cellsOf(s)])), v = tone(sec), mine = (k) => !row || part(F, ((k % 60000) - 30000 + 0.5) * CELL) === sec;
+    if (step === 'pl') {
+      const left = [...cellsOf(noMesh ? e.glue : e.emb)].filter((k) => !on.has(k) && mine(k)); if (left.length * CELL * CELL * S * S < 0.05) continue;
+      return crews.rain('glue', down.some((q) => side(q) === sd && Object.keys(rec(q.F)?.pl || {}).length)) || [say('Наносят штукатурку', 'Putting the plaster on', n), () => { if (!tapes.size && !recs.some((q) => Object.keys(q.pl || {}).length)) days(L('Прошло три дня: базовый слой высох', 'Three days later: the base coat is dry')); coat(crews, down[n], 'pl', left, () => { const q = rec(F); save(down[n], 'pl', { pl: { ...(q.pl || {}), [v]: runsOf(new Set([...cellsOf(q.pl?.[v]), ...left])) } }, 'crew-facade-plaster', sec); }, v); }];
+    }
+    const fl = new Set([...cellsOf(e.fl?.v), ...cellsOf(e.fl?.h)]), wet = [...on].filter((k) => !fl.has(k) && mine(k)); if (wet.length * CELL * CELL * S * S < 0.05) continue;
+    return crews.rain('glue', true) || [say('Затирают фактуру', 'Floating the texture', n), () => coat(crews, down[n], 'fl', wet, () => { const q = rec(F); save(down[n], 'fl', { fl: { v: runsOf(new Set([...cellsOf(q.fl?.v), ...wet])), h: q.fl?.h || [] } }, 'crew-facade-float', sec); })];
+  }
+  // (the parapet's cap over the whole of the facade: its narrow one came down on the masonry before the insulation — capping.js)
+  const caps = app.wallView.roofs.children.map((g) => g.children.find((o) => o.userData.cap)).filter((m) => { const v = m && O.get(m.userData.uOwner); return v && !v.capW && m.userData.cap.pieces.some((q) => skinOf(app, q)); });
+  if (caps.length) return [L('Ставят широкую крышку парапета', 'Fitting the wider parapet cap'), () => capJob(crews, caps)];
+  // 4 — the row: over each door its canopy, beside it its number, the plaster dry (screwed on over it, on spacers through the insulation)
+  if (row) {
+    const X = app.wallTool.ext, doors = frontDoors(app).sort((a, b) => b.x - a.x), dry = () => { if (!O.all('canopy').length && !O.all('number').length) days(L('Прошло три дня: штукатурка высохла', 'Three days later: the plaster is dry')); }, of = (q) => `: ${q + 1} ${L('из', 'of')} ${doors.length}`;
+    for (const [q, d] of doors.entries()) {
+      if (!X.hung('canopy', d)) return crews.rain('drill') || [L('Вешают козырёк', 'Hanging a canopy') + of(q), () => { dry(); X.hangCanopy(d, SEC_CANOPY, true); }];
+      if (!X.hung('number', d) && !(crews._noNum ||= new Set()).has(d.id)) return crews.rain('drill') || [L('Вешают номер дома', 'Putting up a house number') + of(q), () => { dry(); if (!X.hangNumber(d, true)) crews._noNum.add(d.id); }];
+    }
   }
   return null;
 }
@@ -138,6 +165,29 @@ function meshStrips(F, lo, hi, have, cells) {
     for (let a = a0; a < a1 - FACADE.meshLap * MM; a += step) { const b = Math.min(a1, a + W), top = F.topAt ? Math.min(y1, Math.max(F.topAt(a), F.topAt(b), ...F.top.filter(([p]) => p > a && p < b).map(([, y]) => y))) : y1; if (top - y0 > MIN) out.push(fix([a, y0, b, top])); }
   }
   return out.filter((r) => !have.some((q) => q[0] <= r[0] + MM && q[1] <= r[1] + MM && q[2] >= r[2] - MM && q[3] >= r[3] - MM));
+}
+// the tape of a section on one side of the house: on its neighbours' side of the line, from the plinth to the cap; null — the side has no such line
+function tapesFor(p, sec, Fs) {
+  const F = Fs.find((f) => Math.abs(f.ux) > 0.99); if (!F) return null; const y0 = Math.min(...Fs.map((f) => f.y0)), y1 = Math.max(...Fs.map((f) => f.y1)), G = new THREE.Group(), [l, r] = p.secs[sec], w = 50 * MM, c = F.P + F.sg * (OFF.fin + 1.5 * MM), m = new THREE.MeshStandardMaterial({ color: 0x2f6fb4, roughness: 0.8 });
+  for (const [x, s] of [[l, -1], [r, 1]]) { if (!p.secs.some((q) => Math.abs((s > 0 ? q[0] : q[1]) - x) < 0.01)) continue; const g = new THREE.BoxGeometry(w, y1 - y0, 0.4 * MM).translate(0, -(y1 - y0) / 2, 0), t = new THREE.Mesh(g, m), X = (p.cx + x) * M + s * w / 2; t.position.set(X, y1, F.nz * c); t.receiveShadow = true; G.add(t); }
+  return G.children.length ? G : null;
+}
+function tapeJob(crews, q, G, off, commit) {
+  const app = crews.app; look(crews, q); app.sfx?.play?.('fabric', { vol: 0.35 });
+  new FitJob(app, { steps: [[1.4, (u) => { const k = Math.max(0.001, off ? 1 - u : u); for (const t of G.children) t.scale.y = k; }]], commit });   // (stuck from the top down, pulled off from the bottom up)
+}
+// the cap's pieces one after another round the house, each let down 200 mm onto the parapet
+function capJob(crews, caps) {
+  const app = crews.app, O = app.objects, all = [], G = new THREE.Group(), W = app.wallView;
+  const sets = caps.map((m) => { const { pieces, free } = m.userData.cap, s = { m, pieces, free, skins: pieces.map((q) => skinOf(app, q)), on: new Set(), rest: new THREE.Mesh(new THREE.BufferGeometry(), m.material), fall: new THREE.Mesh(new THREE.BufferGeometry(), m.material) }; for (const o of [s.rest, s.fall]) { o.castShadow = o.receiveShadow = true; G.add(o); } pieces.forEach((q, i) => { if (s.skins[i]) all.push([s, i, (q[0] + q[2]) / 2, (q[1] + q[3]) / 2]); }); return s; });
+  const cx = all.reduce((a, q) => a + q[2], 0) / all.length, cz = all.reduce((a, q) => a + q[3], 0) / all.length; all.sort((a, b) => Math.atan2(a[3] - cz, a[2] - cx) - Math.atan2(b[3] - cz, b[2] - cx));
+  const geo = (o, g) => { o.geometry.dispose(); o.geometry = g || new THREE.BufferGeometry(); o.visible = !!g; }, draw = (s, i = -1) => geo(s.rest, capGeo(s.pieces, s.pieces.map((_, k) => (s.on.has(k) ? s.skins[k] : null)), s.free, new Set(s.pieces.map((_, k) => k).filter((k) => k !== i))));
+  for (const s of sets) { s.m.visible = false; draw(s); } let cur = -1;
+  const g = app.rig.goal; if (performance.now() - crews.touchT > 4000) g.pitch = 0.6;
+  new FitJob(app, { parts: [G], steps: all.map(([s, i], n) => [0.25, (u) => {
+    if (cur !== n) { cur = n; draw(s, i); s.on.add(i); geo(s.fall, capGeo(s.pieces, s.skins, s.free, new Set([i]))); app.sfx?.play?.('tile', { vol: 0.5, gap: 0.2 }); }
+    s.fall.position.y = 200 * MM * (1 - u) * (1 - u); if (u >= 1) { draw(s); s.fall.visible = false; }
+  }]), cleanup: () => { for (const s of sets) s.m.visible = true; }, commit: () => { app.journal.act('crew-cap', {}, app.clock, () => { for (const s of sets) O.update(s.m.userData.uOwner, { capW: 1 }); }); W._buildRoofs(); } });
 }
 // ---- played out: a few pieces / a patch at a time (each step redraws only this face) --------------------------------------------
 const area2 = (n) => n * (CELL * S) ** 2;

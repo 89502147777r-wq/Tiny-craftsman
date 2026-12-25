@@ -14,7 +14,7 @@ import { planOf, leftOf } from '../world/blind.js';
 export const YARD_K = 1.5;
 const M1 = MODEL_SCALE, clamp = (v) => Math.max(0, Math.min(1, v || 0));
 // a good crew's work (USD): a metre of fence (crews.js), m² of water, of a deck, of a path, of a lawn, of a blind area, a plant by its size, a lamp
-export const WORK = { fence: 38, pool: 80, deck: 15, path: 27, turf: 4, seed: 2, blind: 28, tree: 60, bush: 15, flower: 8, pot: 5, lamp: 35, porch: 90, canopy: 120 };
+export const WORK = { fence: 38, pool: 80, deck: 15, path: 27, turf: 4, seed: 2, blind: 28, tree: 60, bush: 15, flower: 8, pot: 5, lamp: 35, porch: 90, canopy: 120, number: 25 };
 export const YARD_NAMES = { fence: ['Забор', 'Fence'], pool: ['Бассейн', 'Pool'], path: ['Дорожки', 'Paths'], lawn: ['Газон', 'Lawn'], plants: ['Деревья и кусты', 'Trees and shrubs'], lights: ['Светильники', 'Lamps'], blind: ['Отмостка', 'Blind area'], porch: ['Крыльцо и козырёк', 'Porch and canopy'] };
 
 export function yardOf(app) {
@@ -46,7 +46,7 @@ export function yardOf(app) {
   each('flight', (r) => put('lights', till(r), WORK.lamp));
   each('blind', (r) => { const A = planOf(r).cells.size * 0.01, on = (k) => 1 - leftOf(r, k), g = on('geo'), m = on('mesh'), f = on('fin'); put('blind', A * (PRICE.blindM2 * (g + m + f) + 5.5 * f), WORK.blind * A * (0.3 * g + 0.2 * m + 0.5 * f)); });
   each('porch', (r) => { const d = r.done || {}; put('porch', till(r), WORK.porch * (r.D || 1200) * (r.W || 1600) / 1e6 * (0.3 * !!d.form + 0.3 * !!d.conc + 0.4 * !!d.tile)); });
-  each('canopy', (r) => put('porch', till(r), WORK.canopy));
+  each('canopy', (r) => put('porch', till(r), WORK.canopy)); each('number', (r) => put('porch', till(r), WORK.number));
   // what a buyer finds wrong on the plot (null — nothing to judge by): the fence's posts, the pool's coats under its mosaic, the fabric under the pavers
   const q = {}, fences = O.all('fence').filter((r) => (r.pegs || []).some((e) => e.post)), pools = O.all('pool').filter((r) => (r.tile || []).join('').replace(/0/g, '')), paved = O.all('path').filter((r) => r.v === 2 && r.done?.pave);
   try {
