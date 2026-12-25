@@ -43,3 +43,5 @@
 
 ## Названия
 1) The Heron Gave Up. The Neighbor Didn't. (Цапля сдалась. Сосед — нет.) 2) He Built a Fish Pond. Everyone Showed Up for Lunch. (Он построил пруд. На обед пришли все.) 3) Why Is This Man Laying a Blanket Under His Pond? (Зачем он стелет одеяло под пруд?)
+
+Проверено 2026-12-25 (по выдаче поиска): укрытие на дне от цапли советует служба дикой природы Теннесси (tn.gov/twra, Great Blue Herons), куски труб ПВХ 6–8 дюймов — Pittsburgh Post-Gazette 2011-06-19; самое надёжное — сетка (UGA Extension). Кислород от водопада — Oklahoma State Extension, Water Gardens (вода насыщается, когда её перемешивают ветер или водопад); при большом числе рыб одного водопада может не хватить. Проверок самой трубы опытом не нашёл.
