@@ -1,4 +1,4 @@
-import { plateOver, plateLanes, bayWay, tongue, streamAt } from '../core/pourWay.js';
+import { plateOver, plateLanes, settle, SINK, bayWay, tongue, streamAt } from '../core/pourWay.js';
 import * as THREE from 'three';
 import { MODEL_SCALE, TRAY, M_G20, M_SAND } from '../config.js';
 import { uStrength } from './lintels.js';
@@ -287,7 +287,7 @@ export class PoolWork {
       rk.setPose({ pos: new THREE.Vector3(x, y0 + MM(POOL.gravel) + MM(10), z), dir: new THREE.Vector2(r.u[0], r.u[1]).multiplyScalar(k % 2 ? -1 : 1), lift: 0.55 }, u === 0);   // (pulled along its lane toward the man — the handle that way; it went sideways: the owner)
       // (what the rake has passed over: the lane level)
       const a = k % 2 ? ss : s0 - 1, b = k % 2 ? s1 + 1 : ss, lo = t0 + (t1 - t0) * k / lanes, hi = t0 + (t1 - t0) * (k + 1) / lanes;
-      cells((i, cx, cz) => { const [s2, t2] = PF(r, cx, cz); if (s2 >= a && s2 <= b && t2 >= lo && t2 <= hi) { const want = MM(POOL.gravel); if (Math.abs(t.loose[i] - want) > 1e-7) { if (t.loose[i] > want) t._pop(i, t.loose[i] - want); else t._push(i, want - t.loose[i], M_G20); } } });
+      cells((i, cx, cz) => { const [s2, t2] = PF(r, cx, cz); if (s2 >= a && s2 <= b && t2 >= lo && t2 <= hi) { const want = MM(POOL.gravel * (1 + SINK)); if (Math.abs(t.loose[i] - want) > 1e-7) { if (t.loose[i] > want) t._pop(i, t.loose[i] - want); else t._push(i, want - t.loose[i], M_G20); } } });
     }]);
     steps.push([0, () => { rk.setPose({ pos: rpos, dir: rdir, lift: rlift }, true); rk.root.visible = rvis; }]);
     // the plate over it: lane after lane on a serpentine (it heads where it goes, turns at the ends);
@@ -299,8 +299,8 @@ export class PoolWork {
         const q = path.at(u * path.total), [x, z] = PW(r, q.s, q.t);
         app.sfx?.engine?.('compactor', u < 1 ? 0.7 : 0);   // (the owner: the plate was silent)
         app.concreteGear.plateOn = true; app.concreteGear.set('plate', new THREE.Vector3(x, yP, z), q.yaw, u === 0);
-        plateOver(t, (s) => { const e = path.at(s), [X, Z] = PW(r, e.s, e.t); return [X, Z, e.yaw]; }, was, u * path.total, wide, (i, X, Z) => { if (inPit(X, Z)) t.comp[i] = 1; }, MM(240), Math.ceil(Math.abs(u * path.total - was) / 100)); was = u * path.total;
-        if (u >= 1) { cells((i) => { t.comp[i] = 1; }); app.concreteGear.plateOn = false; app.concreteGear.set(null); }
+        plateOver(t, (s) => { const e = path.at(s), [X, Z] = PW(r, e.s, e.t); return [X, Z, e.yaw]; }, was, u * path.total, wide, (i, X, Z) => { if (inPit(X, Z)) { settle(t, i, yP); t.comp[i] = 1; } }, MM(240), Math.ceil(Math.abs(u * path.total - was) / 100)); was = u * path.total;
+        if (u >= 1) { cells((i) => { settle(t, i, yP); t.comp[i] = 1; }); app.concreteGear.plateOn = false; app.concreteGear.set(null); }
       }]);
     }
     // the lean concrete: 100 over the stone, poured from one end to the other — the hose at the
@@ -400,7 +400,7 @@ export class PoolWork {
         // down ahead of it, all round once)
         const front = u * (ring.total + 1500);
         for (const [i, d] of pc) {
-          const e = Math.max(0, Math.min(1, (front - d) / 1500)), y = y0 + (lv - y0) * e, h = t.hAt(i);
+          const e = Math.max(0, Math.min(1, (front - d) / 1500)), y = y0 + (lv + MM(300 * SINK) - y0) * e, h = t.hAt(i);
           if (h < y) t._push(i, y - h, M_SAND);
         }
         t._touch(ix0, iz0, ix1, iz1);
@@ -414,8 +414,8 @@ export class PoolWork {
         const q = rounds.at(u * rounds.total), [x, z] = PW(r, q.s, q.t), wide = MM(226);
         app.sfx?.engine?.('compactor', u < 1 ? 0.7 : 0);
         app.concreteGear.plateOn = true; app.concreteGear.set('plate', new THREE.Vector3(x, lv, z), q.yaw, u === 0);
-        plateOver(t, (s) => { const e = rounds.at(s), [X, Z] = PW(r, e.s, e.t); return [X, Z, e.yaw]; }, was, u * rounds.total, wide, (i, X, Z) => { if (inBand(X, Z)) t.comp[i] = 1; }, MM(240), Math.ceil(Math.abs(u * rounds.total - was) / 100)); was = u * rounds.total;
-        if (u >= 1) { for (const [i] of cells) t.comp[i] = 1; app.concreteGear.plateOn = false; }
+        plateOver(t, (s) => { const e = rounds.at(s), [X, Z] = PW(r, e.s, e.t); return [X, Z, e.yaw]; }, was, u * rounds.total, wide, (i, X, Z) => { if (inBand(X, Z)) { settle(t, i, lv); t.comp[i] = 1; } }, MM(240), Math.ceil(Math.abs(u * rounds.total - was) / 100)); was = u * rounds.total;
+        if (u >= 1) { for (const [i] of cells) { settle(t, i, lv); t.comp[i] = 1; } app.concreteGear.plateOn = false; }
       }]);
     }
     steps.push([0, () => app.concreteGear.set(null)]);

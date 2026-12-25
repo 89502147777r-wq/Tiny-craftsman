@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODEL_SCALE } from '../config.js';
 import { mats, box, glazing } from './windows.js';
 import { GARAGES, GARAGE_SIZE, buildGarage, garageKit } from './garage.js';
-import { wantKit, fitKit, kitMat, mergeParts } from './openingKits.js';
+import { wantKit, fitKit, kitMat, mergeParts, onePane } from './openingKits.js';
 
 // Doors, built to the opening like the windows (windows.js): the frame (коробка) round the
 // top and the sides, the leaf (полотно) in it with a 3 mm gap, its panels / grooves / glass,
@@ -229,7 +229,7 @@ export function buildDoor(key, w, h, t = 300) {
     const by = new Map();
     for (const q of kitParts) {
       const mat = q.role === 'glass' ? M.glass : q.role === 'frosted' ? D.frosted : kitMat(q.mat, null, q.role === 'metal' ? { roughness: 0.3 } : {});
-      (by.get(mat) || by.set(mat, []).get(mat)).push(q.geo);
+      (by.get(mat) || by.set(mat, []).get(mat)).push(q.role === 'glass' ? onePane(q.geo) : q.geo);
     }
     for (const [mat, list] of by) {
       const mesh = new THREE.Mesh(mergeParts(list, mergeGeometries), mat);

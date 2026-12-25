@@ -1040,7 +1040,7 @@ if (want("2c")) {
       if (!ok || !model) out.bad.push(`${key} ${w}x${h} ${ok ? '' : 'box ' + [b.min.x, b.max.x, b.min.y, b.max.y].map(Math.round)} ${model ? '' : 'drawn'}`);
     }
     // the frame keeps its width: the band along the left edge of a 1000 and a 2000 window only moves
-    const a1 = K.fitKit('w_tilt', -500, 500, 0, 1400, 0), a2 = K.fitKit('w_tilt', -1000, 1000, 0, 1400, 0);
+    const a1 = K.fitKit('w_tilt', -500, 500, 0, 1400, 0, { seen: [100, 65, 100, 100] }), a2 = K.fitKit('w_tilt', -1000, 1000, 0, 1400, 0, { seen: [100, 65, 100, 100] });
     for (let p = 0; p < a1.length; p++) { const x1 = a1[p].geo.attributes.position, x2 = a2[p].geo.attributes.position; for (let i = 0; i < x1.count; i++) if (x1.getX(i) < -500 + 100 && Math.abs(x2.getX(i) - x1.getX(i) + 500) > 0.01) out.band++; }
     // a door's handle stays at the height of a hand on a taller door
     const hy = (h) => { const q = K.fitKit('d_steel_grey', -500, 500, 0, h, 0).filter((x) => x.role === 'metal'); const bb = new T.Box3(); for (const x of q) { x.geo.computeBoundingBox(); bb.union(x.geo.boundingBox); } return Math.round((bb.min.y + bb.max.y) / 2); };
@@ -5066,6 +5066,31 @@ if (want("2cr")) {
   check('crews: the whole house by hired hands — three stars, the project\'s estimate holds (±10 %), the wages paid once, a profit left', q.stars.every(Boolean) && Object.values(q.q).every((v) => v === true) && Math.abs(q.spent - q.est) < q.est * 0.1 && q.wages === -(o.f.wage + o.half.wage + q.r.wage + q.w.wage) && ((x) => x >= 1.4 && x <= 1.6)(+q.sale.replace(/\D/g, '') / (10000 + q.spent - q.wages)), JSON.stringify([q.stars, q.q, q.spent, q.est, q.wages, q.sale]));
   check('crews: no console errors', !errors.length && !q.err, errors.slice(0, 3).join(' | ') + (q.err || '')); await B.browser.close();
 }
+// ---- 2wg. the windows (453, the owner: «рамы слишком широкие на первых трёх … некоторые стёкла не затемнены, сделай их все затемнёнными и немного зеркальными»): a ray through every
+// pane of every kind goes through one sheet of the one glass; the PVC frames seen as wide as real ones; at night a dark room's window keeps its tint, a lit one's lets the light out ----
+if (want("2wg")) {
+  const S = await import('../scripts/closeups/windows.mjs'), B = await crewOpen(), { page, errors } = B;
+  await B.go(() => { localStorage.setItem('tc-career', JSON.stringify({ cash: 400000, n: 5, k: 5, top: 5, site: null, sold: [] })); localStorage.setItem('tc-slot', 'c5'); localStorage.setItem('tc-levels-seen', '1'); setTimeout(() => location.reload(), 30); });
+  const o = await page.evaluate(async () => {
+    const W = await import('/src/world/windows.js'), K = await import('/src/world/openingKits.js'), T = await import('three'), M = W.mats(), R = new T.Raycaster(), out = { sheets: {}, seen: {} }; await K.loadKits();
+    const look = (g, x, y) => { R.set(new T.Vector3(x, y, 2000), new T.Vector3(0, 0, -1)); return R.intersectObject(g, true).filter((h) => h.object.material !== M.foam); };
+    for (const [key, w, h] of [['pvc1', 1000, 1400], ['pvc2', 1500, 1400], ['pvc3', 2100, 1400], ['pvc3', 3000, 2200], ['pano', 1500, 1400], ['pano', 4000, 3600], ['portal', 3000, 2200], ['floor', 2400, 2600], ['door4', 1000, 2200], ['door1', 1000, 2200], ['door7', 1000, 2200]]) {
+      const g = /^door/.test(key) ? (await import('/src/world/doors.js')).buildDoor(key, w, h, 300, 'white') : W.buildWindow(key, w, h, 300, 'white'); g.scale.setScalar(1); g.updateMatrixWorld(true); const n = {}, row = []; let run = null;
+      for (let x = -w / 2 + 25; x < w / 2 - 25; x += 5) { const H = look(g, x, h * 0.62), first = H[0]?.object.material, gl = first === M.glass ? H.filter((q) => q.object.material === M.glass).length : 0; if (gl) n[gl] = (n[gl] || 0) + 1; if (run && run[0] === !!gl) run[1] += 5; else row.push((run = [!!gl, 5])); }
+      out.sheets[key + w] = Object.keys(n).join(); out.seen[key + w] = row.filter((q) => !q[0]).map((q) => q[1]);
+      if (key === 'pvc2') { const L = []; for (let y = 40; y < h; y += 5) L.push(look(g, -w / 4, y)[0]?.object.material === M.glass); out.low = L.indexOf(true) * 5; out.high = (L.length - 1 - L.lastIndexOf(true)) * 5; }
+    }
+    const c = W.buildCorner({ wA: 1800, wB: 1500, dA: [1, 0], dB: [0, 1], O: [0, 0], floor: true }, 2600); let q = 0; c.updateMatrixWorld(true); c.matrixWorld.identity(); c.traverse((m) => { if (m.isMesh && m.material === M.glass) q += m.geometry.attributes.position.count / 6; }); out.corner = q; return out;
+  });
+  await page.evaluate(S.setup); const r = await page.evaluate(async () => { const tc = window.__tc; window.__draw = () => {}; await window.__press(); const W = (await import('/src/world/windows.js')), M = W.mats(), of = () => { const s = {}; for (const [id, e] of tc.wallView._win) e.group.traverse((m) => { if (m.material === M.glass) s[id] = 'dark'; if (m.material === M.glassLit) s[id] = 'lit'; }); return s; };
+    const day = [M.glass.opacity, M.glassLit.opacity]; await window.__dark(); const I = tc.gardenView.interior, st = of(), bad = [], n = [0, 0]; for (const R of I.children) for (const id of R.userData.winIds || []) { if (!st[id]) continue; n[R.userData.lit ? 1 : 0]++; if ((st[id] === 'lit') !== !!R.userData.lit) bad.push(id); } const night = [M.glass.opacity, M.glassLit.opacity];
+    for (const q of tc.objects.all('interior')) tc.objects.remove(q.id); for (let i = 0; i < 60; i++) tc.simulate(1 / 30); return { day, night, n, bad, off: Object.values(of()).filter((q) => q === 'lit').length }; });
+  await B.browser.close(); console.log('   the windows', JSON.stringify({ ...o, ...r }));
+  check('windows: a ray through any pane of any kind goes through one sheet of the same tinted glass', Object.entries(o.sheets).every(([k, v]) => v === '1' || (k.startsWith('door') && !v)) && o.corner === 2, JSON.stringify([o.sheets, o.corner]));
+  const P = ['pvc11000', 'pvc21500', 'pvc32100', 'pvc33000'].map((k) => o.seen[k]);
+  check('windows: a PVC frame with its sash is seen ≤ 115 mm at the opening, a mullion ≤ 150, whatever the window\'s size (the owner: «рамы слишком широкие»)', P.every((s, i) => s.length === [2, 3, 4, 4][i] && s[0] <= 115 && s.at(-1) <= 115 && s.slice(1, -1).every((v) => v >= 90 && v <= 150)) && o.low <= 115 && o.high <= 125, JSON.stringify([P, o.low, o.high]));
+  check('windows: tinted alike by day, lived in or not; at night a dark room\'s stays tinted, a lit one\'s lets the light out; «Готово» off — all alike', r.day[0] === r.day[1] && r.day[0] >= 0.7 && r.night[0] === r.day[0] && r.night[1] < 0.3 && r.n[0] > 0 && r.n[1] > 0 && !r.bad.length && !r.off && !errors.length, JSON.stringify([r, errors]));
+}
 // ---- 2pw. the plate and the hose of the crew (452, the owner: «вот какие следы после виброплиты … шланг идёт в сторону, а бетон идёт полосой на всю площадь»): the plate leaves an
 // unbroken strip as wide as its lane, the concrete grows by the stream and nowhere else — at the crew's own pace and at three times it ----
 if (want("2pw")) {
@@ -5079,6 +5104,7 @@ if (want("2pw")) {
         const now = tc.crews.now || ''; if (now !== said) { said = now; p0 = prev = l0 = null; }
         // the plate: between two moments of it on one lane every spot of its strip (±200 mm) is pressed
         if (/Песчаная|Щебень/.test(now) && G.show === 'plate') { const g = G.goal.clone(); if (p0) { const d = Math.hypot(g.x - p0.x, g.z - p0.z) * K; if (d < 2.5) { out.plateMax = Math.max(out.plateMax, d); const al = Math.abs(g.x - p0.x) > Math.abs(g.z - p0.z); if (Math.min(Math.abs(g.x - p0.x), Math.abs(g.z - p0.z)) * K < 0.02) for (const f of [0, 0.25, 0.5, 0.75, 1]) for (const e of [-0.2, 0, 0.2]) { const x = p0.x + (g.x - p0.x) * f + (al ? 0 : e / K), z = p0.z + (g.z - p0.z) * f + (al ? e / K : 0); out.tried++; if (!(t.comp[t.index(x, z)] > 0.9)) out.gaps++; } } } p0 = g; }
+        if (G.show === 'plate' && /Песчаная/.test(now)) { const o = tc.objects.all('outline')[0], m = 0.35 / K, h = [[], []]; for (let k = 0; k < t.comp.length; k += 7) { const x = t.toWorldX(k % t.nx), z = t.toWorldZ(Math.floor(k / t.nx)); if (x > o.x0 + m && x < o.x1 - m && z > o.z0 + m && z < o.z1 - m) h[t.comp[k] >= 1 ? 1 : 0].push(t.hAt(k)); } const md = (a) => a.sort((p, q) => p - q)[a.length >> 1]; if (h[0].length > 200 && h[1].length > 200) out.sink = +((md(h[0]) - md(h[1])) * K * 1000).toFixed(1); }
         if (G.show === 'plate') out.lag = Math.max(out.lag, G.pos.distanceTo(G.goal) * K * 1000);
         if (/Льют бетон/.test(now)) {
           // (the page's own frames run between two of ours: speeds by the job's clock)
@@ -5100,6 +5126,7 @@ if (want("2pw")) {
     check(`crews: the plate's trail an unbroken strip (×${o.rate})`, o.tried > 300 && !o.gaps, JSON.stringify([o.tried, o.gaps, o.plateMax]));
     // (the realist, 452: the trail under the plate itself, not ahead of it; the heap under a stream just opened grows, never there at once; the rule on a serpentine, the poker carried over, not flung;
     // waves as the hose leaves them, half of them after the poker and its smooth patches everywhere, level after the rule)
+    check(`crews: the sand goes down under the plate, 8–12 mm of 150 (×${o.rate})`, o.sink >= 8 && o.sink <= 12, String(o.sink));
     check(`crews: the plate over its own trail, the rule and the poker carried, never flung (×${o.rate})`, o.lag < 50 && o.jump > 0 && o.jump <= 9 && o.poke > 0 && o.poke <= 6 && o.dip <= 2.4, JSON.stringify([o.lag, o.jump, o.poke, o.dip]));
     check(`crews: the slab wavy from the hose, calmer from the poker, level from the rule (×${o.rate})`, o.surge <= 2.6 && o.spread.hose?.[0] >= 25 && o.spread.hose[0] <= 45 && o.spread.poker?.[0] >= 8 && o.spread.poker[0] <= 24 && o.spread.poker[1] > 0.9 && o.spread.rule?.[0] <= 3, JSON.stringify([o.surge, o.spread]));
     check(`crews: the slab's concrete grows by the hose's stream alone, the most of it there (×${o.rate})`, !o.far && o.max > 0.5 && o.max < 2.2 && o.share > 0.93 && !o.err && !o.errors.length, JSON.stringify([o.far, o.max, o.share, o.err, o.errors]));

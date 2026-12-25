@@ -34,7 +34,7 @@ const M = {
   clad: (hex) => mat('clad' + hex, () => new THREE.MeshStandardMaterial({ color: hex, metalness: 0.55, roughness: 0.38, roughnessMap: brushed(), envMapIntensity: 1.2 })),
   rubber: () => mat('rubber', () => new THREE.MeshStandardMaterial({ color: 0x101112, roughness: 0.75 })),
   spacer: () => mat('spacer', () => new THREE.MeshStandardMaterial({ color: 0x1b1c1e, metalness: 0.6, roughness: 0.4 })),
-  glass: () => mat('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x3e4c55, metalness: 0.65, roughness: 0.03, transparent: true, opacity: 0.8, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false })),
+  glass: () => mat('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x7c868b, metalness: 0.9, roughness: 0, transparent: true, opacity: 0.88, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false })),
   lining: () => mat('lining', () => new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.45 })),
   pine: () => mat('pine', () => new THREE.MeshStandardMaterial({ color: 0xd9b27c, roughness: 0.55 })),
   apron: (hex) => mat('apron' + hex, () => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex).multiplyScalar(0.6), metalness: 0.05, roughness: 0.75, side: THREE.DoubleSide })),

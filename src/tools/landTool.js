@@ -1,4 +1,4 @@
-import { plateOver } from '../core/pourWay.js';
+import { plateOver, settle, SINK } from '../core/pourWay.js';
 import * as THREE from 'three';
 import { MODEL_SCALE, M_G20, M_SAND, M_SOIL } from '../config.js';
 import { FitJob } from './fitJob.js';
@@ -126,7 +126,7 @@ export class LandWork {
     }];
   }
   // the plate compactor along the path: down one side, back the other (heading where it goes)
-  _plate(r, y, passes, onAt = null) {
+  _plate(r, y, passes, onAt = null, sink = null) {   // (sink: the cells of a bed it sets down to y)
     const app = this.app, t = app.terrain, L = lengthOf(r) / S, h = half(r) / S, n = h > 245 ? Math.ceil((r.W - 60) / 390) : 1, lanes = n > 1 ? Array.from({ length: n }, (_, k) => (h - 230) * (2 * k / (n - 1) - 1)) : [0];   // (lanes 390 mm apart at most: two left the middle of a wide path loose, 452)
     const legs = [];
     for (let p = 0; p < passes; p++) lanes.forEach((c, k) => legs.push({ c, back: (p * lanes.length + k) % 2 === 1 }));
@@ -135,7 +135,7 @@ export class LandWork {
     return [dur, (u) => {
       const q = u * legs.length, [x, z, yaw, s] = place(q);
       app.concreteGear.plateOn = true; app.concreteGear.set('plate', new THREE.Vector3(x, y, z), yaw, u === 0);
-      if (u < was) was = 0; plateOver(t, spot, was, q, wide, (i) => { t.comp[i] = 1; }, MM(240), Math.ceil(Math.abs(q - was) * L / 100)); was = q;
+      if (u < was) was = 0; plateOver(t, spot, was, q, wide, (i) => { t.comp[i] = 1; if (sink?.has(i)) settle(t, i, y); }, MM(240), Math.ceil(Math.abs(q - was) * L / 100)); was = q;
       onAt?.(s);
       app.sfx?.engine?.('compactor', 0.6);
       if (u >= 1) { app.concreteGear.plateOn = false; app.concreteGear.set(null); }
@@ -146,7 +146,7 @@ export class LandWork {
   _grav(r) {
     const app = this.app, t = app.terrain, y = r.g + MM(TOPS.grav), cells = this._cells(r, paveQuads(r));
     app.journal.begin('path-grav', {}, app.clock);
-    const L = lengthOf(r) / S, steps = [this._spread(r, M_G20, y, Math.max(2, L / 1000 * 0.45)), this._plate(r, y, 1), [0, () => { for (const c of cells) t.comp[c[0]] = 1; t._touch(...cells.box); }]];
+    const L = lengthOf(r) / S, steps = [this._spread(r, M_G20, y + MM(200 * SINK), Math.max(2, L / 1000 * 0.45)), this._plate(r, y, 1, null, new Set(cells.map((c) => c[0]))), [0, () => { for (const c of cells) { settle(t, c[0], y); t.comp[c[0]] = 1; } t._touch(...cells.box); }]];
     new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); app.concreteGear.set(null); }, commit: () => {
       app.objects.update(r.id, { done: { ...(app.objects.get(r.id).done || {}), grav: 1 } });
       app.journal.commit(app.clock);

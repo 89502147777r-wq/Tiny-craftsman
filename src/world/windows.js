@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODEL_SCALE } from '../config.js';
-import { wantKit, fitKit, kitMat, mergeParts } from './openingKits.js';
+import { wantKit, fitKit, kitMat, mergeParts, onePane, sheets } from './openingKits.js';
 
 // Windows, built to the opening they go into (a model of a fixed size would stretch its
 // profiles): the frame and the sashes swept along real cross-sections of the profiles
@@ -61,9 +61,20 @@ const PROF = {
 // by default, each window its own
 export const WIN_COLOURS = { white: ['Белый', 0xf1f1ec], anth: ['Антрацит', 0x383b3f], black: ['Чёрный', 0x1d1e20], grey: ['Серый', 0x8a8d91], brown: ['Шоколад', 0x4a3328], oak: ['Золотой дуб', 0x9a6638] };
 const MATS = {};
+export const GLASS = 0.88;   // (how much of what is behind a pane its tint takes)
 function frameMat(col, alu) {
   const k = 'f' + col + (alu ? 'a' : '');
   return MATS[k] || (MATS[k] = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: (WIN_COLOURS[col] || WIN_COLOURS.white)[1], roughness: alu ? 0.36 : 0.32, metalness: alu ? 0.45 : 0 }));
+}
+// (what a pane mirrors: looked at from above, as the player does, it would be the bare ground, level — the dark wood: no mirror to the eye.
+// The ray is lifted to the sky: its blue, the clouds, the ridge low in it — the owner, 453: «почти не зеркалят»)
+function skyMirror(m) {
+  m.onBeforeCompile = (sh) => {
+    const k = 'reflectVec = inverseTransformDirection( reflectVec, viewMatrix );', C = THREE.ShaderChunk.envmap_physical_pars_fragment;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', C.replace(k, k + ' reflectVec = normalize( vec3( reflectVec.x, abs( reflectVec.y ) * 0.6 + 0.5, reflectVec.z ) );'));
+  };
+  m.customProgramCacheKey = () => 'sky-mirror-2';
+  return m;
 }
 export function mats() {
   if (MATS.pvc) return MATS;
@@ -79,9 +90,12 @@ export function mats() {
   MATS.foam = std({ color: 0xe6cf78, roughness: 0.95 });
   MATS.tapeOut = std({ color: 0x4a4d52, roughness: 0.9 });
   MATS.tapeIn = std({ color: 0xc9ccd0, roughness: 0.4, metalness: 0.6 });
-  // solar-control glazing: a little mirrored, ~35–40 % of the light through (two panes:
-  // ≈ 0,64² ≈ 0,4), the sky and the site in it
-  MATS.glass = new THREE.MeshPhysicalMaterial({ color: 0x6f838d, roughness: 0.03, metalness: 0.6, transparent: true, opacity: 0.36, ior: 1.6, specularIntensity: 1, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide });
+  // solar-control glazing: tinted and a little mirrored, ~12 % of the light through, the sky and the site in it; every pane is ONE sheet
+  // (glazing, onePane), so all of them are alike. glassLit — the same of a lit room's window: at dusk its tint goes (gardenView.js)
+  const tint = { color: 0x7c868b, roughness: 0, metalness: 0.9, transparent: true, opacity: GLASS, ior: 1.6, specularIntensity: 1, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide };
+  MATS.glass = skyMirror(new THREE.MeshPhysicalMaterial(tint)); MATS.glassLit = skyMirror(new THREE.MeshPhysicalMaterial(tint)); MATS.glass.userData.pane = MATS.glassLit.userData.pane = true;
+  // (a skylight's pane, drawn as a box: seen through two faces)
+  MATS.glassBox = new THREE.MeshPhysicalMaterial({ ...tint, opacity: 1 - Math.sqrt(1 - GLASS) });
   return MATS;
 }
 
@@ -116,8 +130,7 @@ export function box(out, cx, cy, cz, sx, sy, sz, rx = 0) {
 }
 // a glazing unit: two panes, the spacer along the edges between them, the seals over it
 export function glazing(G, x0, y0, x1, y1, z, gap = 16) {
-  const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  for (const dz of [-gap / 2 - 2, gap / 2 + 2]) box(G.glass, cx, cy, z + dz, w, h, 4);
+  G.glass.push(sheets([[x0, x1, y0, y1, z + gap / 2 + 2]]));
   sweep(G.spacer, x0 + 2, y0 + 2, x1 - 2, y1 - 2, [[0, -gap / 2], [0, gap / 2], [9, gap / 2], [9, -gap / 2]], z);
 }
 
@@ -302,6 +315,9 @@ export function windowKit(key) {
 // the modelled window over [X0, X1] × [Y0, Y1], its outer face at the drawn frame's (zF + 35):
 // one model a sash (a PVC window of three: three of them side by side, their frames together
 // the mullions), the narrow aluminium one a pane of up to 1600, the portal a pair of panels to 3 m
+// (how wide a PVC window's profiles are seen, mm: 100 at the opening — frame 63 + sash 37 —, a mullion between two sashes 130,
+// a pane that does not open 70, no sash round it)
+const seenOf = (cols, i) => { const s = cols[i] ? 100 : 70, m = cols[i] ? 65 : 45; return [i ? m : s, i < cols.length - 1 ? m : s, s, s]; };
 function kitWindow(g, kit, P, X0, X1, Y0, Y1, zF, col, M) {
   const W = X1 - X0, n = kit === 'w_tilt' ? P.cols.length : kit === 'w_alu' ? Math.max(1, Math.round(W / 1800)) : Math.max(1, Math.round(W / 3200));
   const hex = (WIN_COLOURS[col] || WIN_COLOURS.white)[1], alu = P.mat === 'alu';
@@ -309,13 +325,13 @@ function kitWindow(g, kit, P, X0, X1, Y0, Y1, zF, col, M) {
   const by = new Map();
   for (let i = 0; i < n; i++) {
     const a = X0 + W * i / n, b = X0 + W * (i + 1) / n;
-    for (const q of fitKit(kit, a, b, Y0, Y1, zF + 35 - depth / 2, { split: !alu, depth })) {
+    for (const q of fitKit(kit, a, b, Y0, Y1, zF + 35 - depth / 2, { split: !alu, depth, seen: kit === 'w_tilt' ? seenOf(P.cols, i) : null })) {
       const mat = q.role === 'frame' ? kitMat(q.mat, hex, { roughness: alu ? 0.36 : 0.34, metalness: alu ? 0.45 : 0 })
         : q.role === 'frameIn' ? kitMat(q.mat, 0xf1f1ec, { roughness: 0.34, metalness: 0 })   // (white inside: the face toward the room)
         : q.role === 'glass' || q.role === 'frosted' ? M.glass
         : q.role === 'seal' ? M.seal
         : kitMat(q.mat, null, q.role === 'metal' ? { roughness: 0.3 } : {});
-      (by.get(mat) || by.set(mat, []).get(mat)).push(q.geo);
+      (by.get(mat) || by.set(mat, []).get(mat)).push(mat === M.glass ? onePane(q.geo) : q.geo);
     }
   }
   for (const [mat, list] of by) {
@@ -360,9 +376,9 @@ export function buildCorner(c, h, col = 'anth') {
       const e0 = k ? edges[k] + F / 2 + 2 : null, e1 = (k < nF - 1 ? edges[k + 1] - F / 2 : a1) - 2;
       for (const [y0, y1] of rows) {
         // the corner field: leg A's outer pane runs on over the corner, leg B's stops at its inner face; the inner panes butt
-        for (const dn of [-12, 12]) {
+        for (const dn of [-12]) {
           const s0 = e0 ?? (dn < 0 ? (B ? Q - 9 : Q - 15) : (B ? Q + 15 : Q + 9));
-          put(G.glass, s0, e1, y0, y1, dn - 3, dn + 3);
+          const q = sheets([[s0, e1, y0, y1, 0]]); if (B) q.rotateY(-Math.PI / 2).translate(Q + dn, 0, 0); else q.translate(0, 0, Q + dn); G.glass.push(q);   // (one sheet, 453)
         }
         // the spacers: at the support / the mullions, and along the inner pane's corner edge
         put(G.spacer, e1 - 8, e1, y0, y1, -8, 8);
