@@ -404,7 +404,7 @@ export function buildRoof(b, units, rec, live, skin = null) {   // (skin(piece):
       if (curb.length) add(mergeGeometries(curb, false), memMat);
       if (cap.length) add(mergeGeometries(cap, false), copMat);
       if (frame.length) add(mergeGeometries(frame, false), alu);
-      if (glass.length) { const gm = new THREE.Mesh(mergeGeometries(glass, false), winMats().glass); gm.renderOrder = 2; group.add(gm); }
+      if (glass.length) { const gm = new THREE.Mesh(mergeGeometries(glass, false), winMats().glassBox); gm.renderOrder = 2; group.add(gm); }
     }
     // the drain: a collar welded to the membrane, the strainer dome with its ribs
     for (const [ds, dt] of r.drains || [r.drain]) { const P0 = W(ds, dt, top(ds, dt) + ROOF.mem);

@@ -17,7 +17,9 @@ import { tameGlass } from './machines/models.js';
 
 // each kit: its frame band across x / y (mm, in the model) — what keeps its width
 export const KITS = {
-  w_tilt: { mx: 115, my: 115 },   // a PVC tilt-and-turn window, one sash
+  // a PVC tilt-and-turn window, one sash. (cx, cy: how wide its frame and sash are in the model, each side — far wider than a real
+  // profile, 160–177; `opts.seen` squeezes them to what a real one shows. The owner, 453: «рамы слишком широкие на первых трёх»)
+  w_tilt: { mx: 160, my: 178, cx: [160, 161], cy: [135, 177], hw: true },
   w_alu: { mx: 70, my: 70 },      // a narrow aluminium window: a fixed pane and three sashes
   w_slide: { mx: 120, my: 120 },  // a PVC lift-and-slide portal, two panels
   d_black: { mx: 140, my: 150, holdY: true },        // entrance, black steel with four lights and a pull bar
@@ -100,7 +102,7 @@ function prepare(name, gltf) {
       geo.boundingBox = b;
     }
     box.union(geo.boundingBox);
-    parts.push({ geo, role, mat, pc: role === 'metal' ? pieces(geo) : null });
+    parts.push({ geo, role, mat, pc: role === 'metal' || (K.hw && role === 'frame') ? pieces(geo) : null });
   });
   kits.set(name, { name, parts, box, ...KITS[name] });
 }
@@ -138,14 +140,35 @@ function slicer(b0, b1, t0, t1, m) {
   return (v) => (v <= b0 + m ? t0 + (v - b0) : v >= b1 - m ? t1 - (b1 - v) : t0 + m + (v - b0 - m) * k);
 }
 
+// one axis with the bands c = [near, far] of the model squeezed to s = [near, far] (mm), the middle over the rest
+function squeezer(b0, b1, t0, t1, c, s) {
+  const T = t1 - t0, q = Math.min(1, (T - 60) / (s[0] + s[1])), a = s[0] * q, e = s[1] * q, k = (T - a - e) / (b1 - b0 - c[0] - c[1]);
+  return (v) => (v <= b0 + c[0] ? t0 + (v - b0) * a / c[0] : v >= b1 - c[1] ? t1 - (b1 - v) * e / c[1] : t0 + a + (v - b0 - c[0]) * k);
+}
+// the glass of a kit as one sheet a pane: some of the models have two panes of two faces each, some a single face — through four of them
+// the tint was four times as deep as through one (the owner, 453: «некоторые стёкла не затемнены»)
+export function onePane(geo) {
+  const all = [...pieces(geo).boxes.values()].sort((a, b) => (b.max.x - b.min.x) * (b.max.y - b.min.y) - (a.max.x - a.min.x) * (a.max.y - a.min.y)), out = [];
+  for (const b of all) {
+    const o = out.find((p) => { const w = Math.min(p.max.x, b.max.x) - Math.max(p.min.x, b.min.x), h = Math.min(p.max.y, b.max.y) - Math.max(p.min.y, b.min.y); return w > 0 && h > 0 && w * h > 0.5 * (b.max.x - b.min.x) * (b.max.y - b.min.y); });
+    if (o) { o.min.z = Math.min(o.min.z, b.min.z); o.max.z = Math.max(o.max.z, b.max.z); } else out.push(b.clone());
+  }
+  return sheets(out.map((b) => [b.min.x, b.max.x, b.min.y, b.max.y, (b.min.z + b.max.z) / 2]));
+}
+// upright sheets [x0, x1, y0, y1, z] — one face each
+export function sheets(list) {
+  const pos = [], nor = []; for (const [a, b, c, d, z] of list) { pos.push(a, c, z, b, c, z, b, d, z, a, c, z, b, d, z, a, d, z); for (let i = 0; i < 6; i++) nor.push(0, 0, 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
+}
+
 // The kit `name` fitted to [x0, x1] × [y0, y1], the middle of its depth at z: → its parts
 // [{ geo, role, mat }] (new geometries; the caller gives them materials). opts: flip — mirrored
 // (the left-hand of a pair), split — the frame's outer half apart from its inner (role
-// 'frameIn': a laminated PVC profile is coloured outside only), depth — its depth to (mm)
+// 'frameIn': a laminated PVC profile is coloured outside only), depth — its depth to (mm), seen — [left, right, bottom, top]: how wide the frame with its sash is seen (a kit with cx, cy)
 export function fitKit(name, x0, x1, y0, y1, z, opts = {}) {
   const K = kits.get(name);
   if (!K) return null;
-  const B = K.box, sx = slicer(B.min.x, B.max.x, x0, x1, K.mx), sy = slicer(B.min.y, B.max.y, y0, y1, K.my);
+  const B = K.box, V = K.cx && opts.seen, sx = V ? squeezer(B.min.x, B.max.x, x0, x1, K.cx, [V[0], V[1]]) : slicer(B.min.x, B.max.x, x0, x1, K.mx), sy = V ? squeezer(B.min.y, B.max.y, y0, y1, K.cy, [V[2], V[3]]) : slicer(B.min.y, B.max.y, y0, y1, K.my);
   const zc = (B.min.z + B.max.z) / 2, kz = opts.depth ? opts.depth / (B.max.z - B.min.z) : 1;
   const out = [];
   for (const P of K.parts) {

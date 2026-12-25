@@ -64,4 +64,7 @@ export function plateOver(t, at, s0, s1, half, each, nose = 0.24 * M, steps = 0)
 
 // the lanes of a plate 450 mm wide over a strip c0…c1: the outer ones along its edges, each over the last by 60 mm at least → the lanes' middles
 export const PLATE = 0.45;
+// (a bed goes down under the plate — 7 % of its thickness: 150 mm of sand 10, 200 of stone 14; the realist, 452. Spread so much higher, then set)
+export const SINK = 0.07;
+export const settle = (t, i, y) => { const h = t.nat[i] + t.loose[i]; if (h > y + 1e-7) t._pop(i, Math.min(h - y, t.loose[i])); };
 export function plateLanes(c0, c1, m = M) { const W = (c1 - c0) / m, n = W <= PLATE + 0.02 ? 1 : Math.ceil((W - PLATE) / 0.39) + 1, h = PLATE / 2 * m; return n === 1 ? [(c0 + c1) / 2] : Array.from({ length: n }, (_, k) => c0 + h + (c1 - c0 - 2 * h) * k / (n - 1)); }

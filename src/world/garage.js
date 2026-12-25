@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { wantKit, fitKit, kitMat, mergeParts, kitSize } from './openingKits.js';
+import { wantKit, fitKit, kitMat, mergeParts, onePane, kitSize } from './openingKits.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODEL_SCALE } from '../config.js';
 import { canvas, normalOf } from './roof.js';
@@ -209,7 +209,7 @@ export function buildGarage(key, w, h, t = 300, wood = null) {
   (P.kind === 'roller' ? roller : P.kind === 'swing' ? swing : sectional)(G, w, h, t, !!P.flush, kit);
   const g = new THREE.Group();
   const by = new Map();
-  for (const q of G.kit) { const mat = q.role === 'glass' ? winMats().glass : kitMat(q.mat, null, q.role === 'metal' ? { roughness: 0.3 } : {}); (by.get(mat) || by.set(mat, []).get(mat)).push(q.geo); }
+  for (const q of G.kit) { const mat = q.role === 'glass' ? winMats().glass : kitMat(q.mat, null, q.role === 'metal' ? { roughness: 0.3 } : {}); (by.get(mat) || by.set(mat, []).get(mat)).push(q.role === 'glass' ? onePane(q.geo) : q.geo); }
   for (const [mat, list] of by) { const mesh = new THREE.Mesh(mergeParts(list, mergeGeometries), mat); mesh.castShadow = !mat.transparent; mesh.receiveShadow = true; if (mat.transparent) mesh.renderOrder = 2; g.add(mesh); }
   for (const [k, list] of Object.entries(G)) {
     if (!list.length || k === 'kit') continue;

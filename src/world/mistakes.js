@@ -217,7 +217,7 @@ export class Mistake {
       if (!best || b.max.y > best.b.max.y) best = { r, g: e.group, b, c };
     }
     if (!best) return;
-    const glass = []; best.g.traverse((o) => { if (o.isMesh && o.material?.transparent && o.material.opacity < 0.6) glass.push(o); });
+    const glass = []; best.g.traverse((o) => { if (o.isMesh && o.material?.transparent && (o.material.opacity < 0.6 || o.material.userData.pane)) glass.push(o); });
     const tex = crackTexture(), cracks = [];
     for (const o of glass) {
       const gb = new THREE.Box3().setFromObject(o), gc = gb.getCenter(new THREE.Vector3()), gs = gb.getSize(new THREE.Vector3());

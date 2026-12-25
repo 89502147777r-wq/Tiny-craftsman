@@ -36,7 +36,7 @@ function tex(folder, file, srgb, rep = 1) {
 // what the house is made of, to look round in (not the garden, not the glass)
 function solids(app) {
   const out = [];
-  app.wallView.group.traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && !o.userData.glow && !o.userData.noPick && o.material && !(o.material.transparent && o.material.opacity < 0.6) && !o.userData.room) out.push(o); });
+  app.wallView.group.traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && !o.userData.glow && !o.userData.noPick && o.material && !(o.material.transparent && (o.material.opacity < 0.6 || o.material.userData.pane)) && !o.userData.room) out.push(o); });
   return out;
 }
 function cast(objs, from, dir, far) {
@@ -1116,7 +1116,7 @@ export function buildInterior(app, seed = 0) {
     // (the house has a style; some rooms their own)
     r.style = rnd1(r.seed) < 0.6 ? base : styles[mix(r.seed, 3) % styles.length];
     const R = buildRoom(r); G.add(R);
-    R.userData.spills = [];
+    R.userData.spills = []; R.userData.winIds = r.wins.map((w) => w.id);
     for (const w of r.wins) {
       if (r.floor > ground + MM(1500)) continue;
       const out = new THREE.Vector3(Math.sin(w.yaw), 0, Math.cos(w.yaw)), gx = w.x + out.x * MM(800), gz = w.z + out.z * MM(800);

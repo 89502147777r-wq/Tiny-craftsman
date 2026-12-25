@@ -8,7 +8,7 @@ import { railRows, stringAndPegs, postsAndConcrete, railsAndWelds, bays2, postA,
 import { PLANTS, plantBody, rootBall, mulchDisc, mulchStrip, spotsOf } from './plants.js';
 import { buildLight, lightLevel } from './facadeLights.js';
 import { buildInterior, interiorLight, interiorOff } from './interior.js';
-import { mats as winMats } from './windows.js';
+import { mats as winMats, GLASS } from './windows.js';
 import { numberMesh, skinAt } from './houseNumber.js';
 import { porchConcrete, porchForm, porchTiles, porchUniforms, canopyMesh } from './porch.js';
 
@@ -268,12 +268,11 @@ export class GardenView {
         }
       }
     }
-    // (a lived-in house's glass: clear double glazing, the rooms seen through it; a house being built: the
-    // solar-control glass that mirrors the site)
-    const gl = winMats().glass, lived = !!this.interior;
-    if (gl.userData.lived !== lived) { gl.userData.lived = lived; Object.assign(gl, lived ? { metalness: 0.15, envMapIntensity: 0.55, opacity: 0.22, color: gl.color.setHex(0x8fa0a6) } : { metalness: 0.6, envMapIntensity: 1.6, opacity: 0.36, color: gl.color.setHex(0x6f838d) }); gl.needsUpdate = true; }
-    // (at dusk the glass mirrors a dark sky: nothing over the lit rooms behind it — its four faces kept two thirds of their light, 452)
-    const dk = Math.max(0, Math.min(1, ((this._night || 0) - 0.05) / 0.4)); if (lived) gl.opacity = 0.22 - 0.165 * dk;
+    // (every pane tinted and a little mirrored alike, lived in or being built — the owner, 453. At dusk the windows of the lit rooms let their
+    // light out — the tint took two thirds of it, 452; those of dark rooms stay a dark mirror of the sky and the lamps)
+    const gm = winMats(), dk = Math.max(0, Math.min(1, ((this._night || 0) - 0.05) / 0.4)), lit = new Set();
+    if (this.interior) { for (const R of this.interior.children) if (R.userData.lit) for (const id of R.userData.winIds || []) lit.add(id); gm.glassLit.opacity = GLASS + (0.2 - GLASS) * dk; }
+    for (const [id, e] of app.wallView._win) { const on = lit.has(id); if (!!e.lit === on) continue; e.lit = on; e.group.traverse((o) => { if (o.material === gm.glass || o.material === gm.glassLit) o.material = on ? gm.glassLit : gm.glass; }); }
     if (this.interior) interiorLight(this.interior, dk, (this._t = (this._t || 0) + (dt || 0.016)));
   }
   // a light: on at dusk (the lens, the light it throws); going in: the fixture growing to its place, a

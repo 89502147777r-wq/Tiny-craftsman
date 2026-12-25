@@ -36,10 +36,10 @@ function meshesOf(app) {
 }
 // (the soft discs of light on the ground are for the night: left out)
 // (userData.glow, .ball, .lens: the part itself, or a mark on the part)
-function shown(o, out, skip = new Set()) { const u = o.userData; for (const q of [u.glow, u.ball]) if (q?.isObject3D) skip.add(q); if (u.lens?.isObject3D) u.lens.userData.lit = true; if (!o.visible || skip.has(o) || u.glow === true || u.noPick) return out; if (o.isMesh && !(o.material?.transparent && o.material.opacity < 0.2) && (!o.isInstancedMesh || o.count)) out.push(o); o.children.forEach((c) => shown(c, out, skip)); return out; }
+function shown(o, out, skip = new Set()) { const u = o.userData; for (const q of [u.glow, u.ball]) if (q?.isObject3D) skip.add(q); if (u.lens?.isObject3D) u.lens.userData.lit = true; if (!o.visible || skip.has(o) || u.glow === true || u.noPick) return out; if (o.isMesh && !(o.material?.transparent && o.material.opacity < 0.2 && !o.material.userData.pane) && (!o.isInstancedMesh || o.count)) out.push(o); o.children.forEach((c) => shown(c, out, skip)); return out; }
 // (the blocks on their pallets are drawn with the walls' own: left out)
 function loose(app) { const W = app.wallView, out = new Map(); for (const k of ['blocks', 'bricks', 'cinders', 'ublocks']) { const own = W.owner[k]; for (let i = 0; i < W[k].count; i++) if (app.objects.get(own[i])?.type !== 'unit') (out.get(W[k]) || out.set(W[k], new Set()).get(W[k])).add(i); } return out; }
-const glassy = (m) => m.transparent && m.opacity < 0.75;
+const glassy = (m) => m.transparent && (m.opacity < 0.75 || m.userData.pane);
 
 export async function bakeHome(app, n = 1, lot) {
   const P = placeOf(app); if (!P) return null; const W = app.wallView, t0 = performance.now();

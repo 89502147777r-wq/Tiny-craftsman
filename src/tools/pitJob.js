@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MODEL_SCALE, M_G20, M_G5, M_SAND } from '../config.js';
 import { FitJob } from './fitJob.js';
 import { LANG } from '../i18n/i18n.js';
-import { plateOver, plateLanes, PLATE } from '../core/pourWay.js';
+import { plateOver, plateLanes, PLATE, SINK } from '../core/pourWay.js';
 import { gradeY, contains, bbox, linesOf } from '../world/outlines.js';
 
 // A marked pit dug by itself («Разметка» → a pit chosen → «Выкопать»; the films' foundations): the pool's way of digging
@@ -83,7 +83,7 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0
   { const m = MM(400); app.particles?.clearIn?.(x0 - m, z0 - m, x1 + m, z1 + m); }   // (the bottom and its edge cleaned before the bed)
   const base = cells.map((c) => t.nat[c[0]]).sort((a, b) => a - b)[cells.length >> 1], want = MM(thick), yTop = base + want;
   const long = x1 - x0 >= z1 - z0, A0 = long ? x0 : z0, A1 = long ? x1 : z1, C0 = long ? z0 : x0, C1 = long ? z1 : x1, W = (p, c) => (long ? [p, c] : [c, p]);
-  const soft = edge ? 0.13 * (want - MM(from)) : 0, area = (x1 - x0) * (z1 - z0), vol = area * (want - MM(from) + soft), heaps = [], steps = [];
+  const soft = edge ? 0.13 * (want - MM(from)) : ram ? SINK * (want - MM(from)) : 0, area = (x1 - x0) * (z1 - z0), vol = area * (want - MM(from) + soft), heaps = [], steps = [];
   // (the heaps: barrowfuls — none wider than the pit, so nothing runs over its edge into a neighbour's; the realist)
   const tanA = Math.tan((mat === 'sand' ? 33 : 39) * Math.PI / 180), rH = Math.min(MM(900), 0.4 * (C1 - C0)), vH = Math.PI * rH ** 3 * tanA / 3, nH = Math.max(2, Math.min(80, Math.ceil(vol / vH)));
   const nC = Math.max(1, Math.min(Math.floor((C1 - C0) / (2.2 * rH)), Math.ceil(Math.sqrt(nH * (C1 - C0) / (A1 - A0))))), nA = Math.ceil(nH / nC), tH = Math.max(0.05, Math.min(0.4, 3.2 / nH));
@@ -115,15 +115,15 @@ export function bedPit(app, o, thick = 200, mat = 'g20', done = null, { from = 0
   if (ram) { const n7 = Math.max(1, Math.round((C1 - C0) / MM(700))), LN = edge ? Array.from({ length: n7 }, (_, k) => C0 + (C1 - C0) * (k + 0.5) / n7) : plateLanes(C0, C1), pts = [], m = MM(edge ? 335 : 250);   // (by a strip: half the plate's length and 60 mm)
     for (let k = 0; k < LN.length; k++) { const c = LN[k]; if (k % 2) pts.push(W(A1 - m, c), W(A0 + m, c)); else pts.push(W(A0 + m, c), W(A1 - m, c)); }
     const seg = []; let total = 0; for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); seg.push([total, l]); total += l; }
-    const wide = MM(450), G = app.concreteGear, half = MM(PLATE * 500) + 1e-6, inn = new Set(cells.map((c) => c[0])); let was = 0;
+    const wide = MM(450), G = app.concreteGear, half = MM(PLATE * 500) + 1e-6, inn = new Map(cells.map((c) => [c[0], c])); let was = 0;
     const at = (s) => { let k = seg.findIndex(([a, l]) => s <= a + l); if (k < 0) k = seg.length - 1; const [a, l] = seg[k], f = l > 0 ? Math.min(1, (s - a) / l) : 0, p = pts[k], q = pts[k + 1]; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, Math.atan2(q[0] - p[0], q[1] - p[1])]; };
     steps.push([Math.max(0.8, total / MM(1000) * (edge ? 0.4 : 0.125)), (u) => {
       const s = u * total; let k = seg.findIndex(([a, l]) => s <= a + l); if (k < 0) k = seg.length - 1;
       const [a, l] = seg[k], f = l > 0 ? Math.min(1, (s - a) / l) : 0, x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, z = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f;
       app.sfx?.engine?.('compactor', u < 1 ? 0.7 : 0);
       G.plateOn = true; G.set('plate', new THREE.Vector3(x, yTop + soft * 0.3, z), Math.atan2(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]), u === 0);
-      if (edge) press(x, z, wide); else { plateOver(t, at, was, s, half, (i) => { if (inn.has(i)) t.comp[i] = 1; }); was = s; }   // (a strip as wide as a lane, however fast it is shown: it was a disc a frame — the owner, 452)
-      if (u >= 1) { t._touch(ix0, iz0, ix1, iz1); for (const c of cells) { if (edge) lay(c, 1); t.comp[c[0]] = 1; } G.plateOn = false; G.set(null); }
+      if (edge) press(x, z, wide); else { plateOver(t, at, was, s, half, (i) => { const c = inn.get(i); if (c && t.comp[i] < 1) { lay(c, 1); t.comp[i] = 1; } }); was = s; }   // (a strip as wide as a lane, however fast it is shown: it was a disc a frame — the owner, 452)
+      if (u >= 1) { t._touch(ix0, iz0, ix1, iz1); for (const c of cells) { lay(c, 1); t.comp[c[0]] = 1; } G.plateOn = false; G.set(null); }
     }]);
   }
   new FitJob(app, { steps, parts: [], onAbort: () => { app.journal.cancel(); app.concreteGear.set(null); app.sfx?.engine?.('compactor', 0); }, commit: () => {
