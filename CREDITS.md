@@ -118,6 +118,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 |---|---|---|---|---|
 | `assets/models/tools/drill_01/` — аккумуляторная дрель-шуруповёрт | Drill 01 | Fernando Quinn | CC0 | https://polyhaven.com/a/Drill_01 |
 | `assets/models/tools/cross_pein_hammer/` — слесарный молоток | Cross Pein Hammer | Tics | CC0 | https://polyhaven.com/a/cross_pein_hammer |
+| `assets/models/tools/angle_grinder/` — болгарка (угловая шлифмашина; надпись на корпусе закрашена) | Angle Grinder | Damian Tkaczyk (iDamian) | CC BY 4.0 | https://sketchfab.com/3d-models/angle-grinder-428ba3a0e8cd4571809367d2cab3b319 |
 | `assets/models/tools/staple_gun/` — строительный степлер | PBR Staple Gun | ivankurniawangg | CC BY 4.0 | https://sketchfab.com/3d-models/pbr-staple-gun-ef40061823a447f192414512dba0b965 |
 
 ## Текстуры площадки у бассейна (ambientCG, CC0 1.0)

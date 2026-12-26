@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { FitJob, ease, wait } from './fitJob.js';
+import { tameGlass } from '../world/machines/models.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LANG } from '../i18n/i18n.js';
 import { MODEL_SCALE } from '../config.js';
 import { PILE, DEP, mats, pileGroup, headGroup, leverGroup, groundPatch, heapMesh, spotsOf, beamsOf, tubeTop, topMax } from '../world/screwPiles.js';
@@ -60,6 +63,7 @@ export class ScrewPileTool {
     const gs = out.map((q) => q.g), hi = Math.max(...gs), lo = Math.min(...gs), by = O.all('spfield').find((o) => f.x0 < o.x1 + MM(60) && f.x1 > o.x0 - MM(60) && f.z0 < o.z1 + MM(60) && f.z1 > o.z0 - MM(60));
     const top = by ? by.top : hi + MM(this.up0);
     if (!why && by && (top - hi) / S < PILE.ups[0] - 5) why = T('Земля здесь выше: до соседней обвязки меньше 300 мм — сначала срежьте её', 'The ground is higher here: under 300 mm to the level next door — cut it down first');
+    if (!why && by && O.all('sill').some((q) => { const x = q.d === 'x', s = Math.max(q.s0, Math.min(q.s1, x ? by.x0 : by.z0)); return (x ? q.c : s) > by.z0 - MM(300) && (x ? q.c : s) < by.z1 + MM(300) && (x ? s : q.c) > by.x0 - MM(300) && (x ? s : q.c) < by.x1 + MM(300); })) why = T('Здесь уже лежит обвязка: сначала снимите её («Обвязка → Удалить») — углы и стыки разметят заново', 'The bottom beams lie here already: take them off first (“Bottom beams → Delete”) — the corners and joints will be set out anew');
     const L = PILE.lens.find((v) => v >= DEP + (top - lo) / S + PILE.over); if (!why && !L) why = T('Слишком большой перепад земли — выровняйте участок', 'The ground falls too much — level the plot');
     return { f: { ...f, top }, w, d, list: out, L: L || PILE.lens.at(-1), why, by };
   }
@@ -141,7 +145,7 @@ export class ScrewPileTool {
       fill: T('Ствол заполнен: внутри нет воздуха и воды — нет ржавчины.', 'The tube is full: no air or water inside — no rust.') + (rest || T(' Дальше «Оголовки»', ' Next “Heads”')),
       head: T('Оголовок приварен сплошным швом, шов под цинковой грунтовкой.', 'The head is welded all round, the seam under a zinc primer.') + (rest || T(' Свайный фундамент готов — под нижний брус', ' The pile foundation is ready for the bottom beams')) }[L];
   }
-  _in(J, o, x, y, z) { o.position.set(x, y, z); o.traverse((q) => { if (q.isMesh) q.userData.keepGeo = false; }); J.parts.push(o); return o; }
+  _in(J, o, x, y, z) { o.position.set(x, y, z); o.traverse((q) => { if (q.isMesh && !q.userData.shared) q.userData.keepGeo = false; }); J.parts.push(o); return o; }
   // the tube standing (stages 1…): from the tip up to y1
   _tube(J, r, y1) { const h = y1 - (r.g - MM(50)), g = new THREE.Group(), o = new THREE.Mesh(new THREE.CylinderGeometry(MM(PILE.d / 2), MM(PILE.d / 2), h, 24, 1, true), mats().tube); o.position.y = h / 2; o.castShadow = o.receiveShadow = true; g.add(o); return this._in(J, g, r.x, r.g - MM(50), r.z); }
   _level(r, y, dur) { return [dur, (u) => { const s = u > 0.5 ? 1 : 0, n = new THREE.Vector3(s ? 1 : 0, 0, s ? 0 : 1); if (u >= 1) this.app.handTools.hide(); else this.app.handTools.set('level', new THREE.Vector3(r.x, y, r.z).addScaledVector(n, MM(PILE.d / 2 + 1)), n, new THREE.Vector3(s ? 0 : 1, 0, s ? -1 : 0)); }]; }
@@ -183,8 +187,11 @@ export class ScrewPileTool {
     const edge = this._in(J, rim(), r.x, r.top + MM(0.4), r.z), blue = this._in(J, new THREE.Mesh(new THREE.CylinderGeometry(R + MM(0.4), R + MM(0.4), MM(4), 28, 1, true), m.blued), r.x, r.top - MM(2), r.z), dark = this._in(J, new THREE.Mesh(new THREE.CircleGeometry(R * 0.94, 20), m.dark), r.x, r.top - MM(70), r.z); dark.rotation.x = -Math.PI / 2; edge.visible = blue.visible = false;
     const gr = this._in(J, grinder(), r.x, r.top, r.z), sp = new Sparks(260); J.parts.push(sp.mesh); gr.visible = false; const drop = Math.sqrt(2 * ((r.top - r.g) / MM(1000)) / 9.81), low = r.g + R - r.top;
     J.steps.push([0.6 * k, () => {}],
-      [2.6 * k, (u) => { const a = u * 2 * Math.PI, go = u > 0.01 && u < 0.99; gr.visible = u < 1; gr.rotation.y = -a; gr.userData.disc.rotation.y += 1.7; app.sfx?.engine?.('grinder', go ? 0.4 : 0); kerf.geometry.setDrawRange(0, Math.floor(u * 48) * 6);
+      // (brought up turning, into the wall, round — its far end no faster than 1,5 m/s — and away)
+      [0.4, (u) => { gr.visible = true; gr.rotation.y = 0; gr.children[0].position.x = MM(150 - 140 * ease(u)); gr.userData.disc.rotation.y += 1.7; app.sfx?.engine?.('grinder', 0.25); }], [0.2, (u) => { gr.children[0].position.x = MM(10 * (1 - u)); gr.userData.disc.rotation.y += 1.7; sp.step(u > 0.7 ? new THREE.Vector3(r.x + R, r.top, r.z) : null, new THREE.Vector3(0, 0.05, 1), 6, 12000); }],
+      [Math.max(1.95, 2.6 * k), (u) => { const a = u * 2 * Math.PI, go = u > 0.01 && u < 0.99; gr.rotation.y = -a; gr.userData.disc.rotation.y += 1.7; app.sfx?.engine?.('grinder', go ? 0.4 : 0); kerf.geometry.setDrawRange(0, Math.floor(u * 48) * 6);
         sp.step(go ? new THREE.Vector3(r.x + Math.cos(a) * R, r.top, r.z + Math.sin(a) * R) : null, new THREE.Vector3(-Math.sin(a), 0.05, Math.cos(a)), 16, 12000); }],
+      [0.3, (u) => { gr.children[0].position.x = MM(150 * ease(u)); gr.userData.disc.rotation.y += 1.7; gr.visible = u < 1; sp.step(null); }],
       [drop, (u) => { edge.visible = blue.visible = true; line.visible = kerf.visible = false; sp.step(null); off.position.set(r.x + MM(130) * u, r.top + low * u * u, r.z); off.rotation.z = -Math.PI / 2 * u; if (u >= 1) app.sfx?.play?.('metal_hit'); }],
       [0.5, (u) => { const s = MM(150) * (1 - (1 - u) ** 2); off.position.z = r.z + s; off.rotation.set(0, 0, -Math.PI / 2); o.rotation.y = s / R; }], wait(k < 1 ? 0.3 : 1));
   }
@@ -230,6 +237,7 @@ export class ScrewPileTool {
   }
 
   status() {
+    loadGrinder();
     const L = this.stage, n = this.waiting(L).length, H = { mark: T('Проведите от угла до угла дома — сваи встанут по осям стен. Г-образный дом — второй прямоугольник от любой сваи', 'Drag from corner to corner of the house — the piles go along the walls’ axes. An L-shaped house — a second rectangle from any pile'),
       screw: T('Коснитесь колышка — сваю завинтят вдвоём рычагами по уровню. «Всё поле» — одну за другой', 'Tap a peg — the pile is screwed in by two with levers, plumb. “Whole field” — one after another'), cut: T('Коснитесь сваи — болгарка срежет её по лазеру', 'Tap a pile — the grinder cuts it to the laser'),
       fill: T('Коснитесь сваи — через воронку войдёт 18 л цементно-песчаной смеси (показано последнее ведро)', 'Tap a pile — 18 l of a sand-cement mix go in through a funnel (the last bucket is shown)'), head: T('Коснитесь сваи — оголовок поставят, выверят и приварят', 'Tap a pile — the head is set, levelled and welded'), del: T('Коснитесь колышка или сваи — уберут', 'Tap a peg or a pile — it is taken away') };
@@ -238,8 +246,16 @@ export class ScrewPileTool {
 }
 
 // an angle grinder with a 125 mm disc: the disc's edge at the tube (its centre out along +x), the body on outwards
+// (its model — CREDITS.md; the drawn one till it has come)
+let _gr = null;
+export function loadGrinder() {
+  if (_gr) return; _gr = 1; const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+  L.load('assets/models/tools/angle_grinder/angle_grinder.glb', (g) => { _gr = tameGlass(g.scene); _gr.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.userData.shared = q.userData.keepGeo = true; } }); }, undefined, () => {});
+}
 function grinder() {
-  const m = mats(), g = new THREE.Group(), h = new THREE.Group(), R = PILE.d / 2 + 56, add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(MM(x), MM(y), MM(z)); o.castShadow = true; h.add(o); return o; }, C = (a, b, l) => new THREE.CylinderGeometry(MM(a), MM(b), MM(l), 20);
+  loadGrinder(); const m = mats(), g = new THREE.Group(), h = new THREE.Group(), R = PILE.d / 2 + 56;
+  if (_gr?.isObject3D) { const o = _gr.clone(); o.scale.setScalar(MM(1000)); o.position.x = MM(R); h.add(o); g.add(h); g.userData.disc = o.getObjectByName('disc'); g.userData.model = true; return g; }
+  const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(MM(x), MM(y), MM(z)); o.castShadow = true; h.add(o); return o; }, C = (a, b, l) => new THREE.CylinderGeometry(MM(a), MM(b), MM(l), 20);
   const disc = add(C(62, 62, 2), m.dark, R, 0, 0); g.userData.disc = disc; add(new THREE.CylinderGeometry(MM(68), MM(68), MM(24), 20, 1, false, 0.2, Math.PI - 0.4), m.steel, R, 12, 0);
   add(C(24, 28, 46), m.steel, R, 34, 0); for (const [a, b, l, x, mt] of [[30, 34, 130, R + 90, m.body], [27, 30, 120, R + 215, m.black]]) add(C(a, b, l), mt, x, 45, 0).rotation.z = Math.PI / 2;
   const hd = add(C(15, 15, 120), m.black, R + 5, 45, 85); hd.rotation.x = Math.PI / 2; g.add(h); return g;
@@ -267,8 +283,8 @@ class Sparks {
   constructor(n = 70) { this.p = []; this.n = n; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); this.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffb347, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.mesh.frustumCulled = false; }
   step(at, dir, k = 5, v0 = 4500) {
     const A = this.mesh.geometry.attributes.position, dt = 1 / 45; this.p = this.p.filter((q) => (q.t -= dt) > 0);
-    if (at) for (let i = 0; i < k && this.p.length < this.n; i++) { const R = () => (Math.random() - 0.5) * (v0 > 9000 ? 0.3 : 0.7); this.p.push({ x: at.clone(), v: dir.clone().add(new THREE.Vector3(R(), R() * 0.6, R())).multiplyScalar(MM(v0 * (0.8 + Math.random() * 0.45))), t: v0 > 9000 ? 0.04 + Math.random() * 0.05 : 0.12 + Math.random() * 0.25 }); }
-    A.array.fill(0); this.p.forEach((q, i) => { q.v.y -= MM(9810) * dt; q.x.addScaledVector(q.v, dt); A.setXYZ(i * 2, q.x.x, q.x.y, q.x.z); const e = q.x.clone().addScaledVector(q.v, -0.008); A.setXYZ(i * 2 + 1, e.x, e.y, e.z); });
+    if (at) for (let i = 0; i < k && this.p.length < this.n; i++) { const R = () => (Math.random() - 0.5) * (v0 > 9000 ? 0.3 : 0.7); const q = { o: at.clone(), x: at.clone(), v: dir.clone().add(new THREE.Vector3(R(), R() * 0.6, R())).multiplyScalar(MM(v0 * (0.8 + Math.random() * 0.45))), t: v0 > 9000 ? 0.04 + Math.random() * 0.05 : 0.12 + Math.random() * 0.25 }; q.x.addScaledVector(q.v, (i ? Math.random() : 0.15) * dt - dt); this.p.push(q); }
+    A.array.fill(0); this.p.forEach((q, i) => { q.v.y -= MM(9810) * dt; q.x.addScaledVector(q.v, dt); A.setXYZ(i * 2, q.x.x, q.x.y, q.x.z); const e = q.x.clone().addScaledVector(q.v, -Math.min(0.008, q.x.distanceTo(q.o) / q.v.length())); A.setXYZ(i * 2 + 1, e.x, e.y, e.z); });
     this.mesh.geometry.setDrawRange(0, this.p.length * 2); A.needsUpdate = true;
   }
 }

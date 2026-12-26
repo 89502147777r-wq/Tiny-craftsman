@@ -176,8 +176,8 @@ export class HandTools {
 // tip (the screwdriver's bit, the drill's), its axis on the bit's; the hammer's face on the origin
 const DRILL = 'assets/models/tools/drill_01/Drill_01.gltf';
 const TOOL_MODELS = {
-  driver: { url: DRILL, rotY: -Math.PI / 2, shift: [0, -142, 178] },
-  drill: { url: DRILL, rotY: -Math.PI / 2, shift: [0, -142, 290] },
+  driver: { url: DRILL, rotY: -Math.PI / 2, shift: [-2.6, -156.5, 178] },
+  drill: { url: DRILL, rotY: -Math.PI / 2, shift: [-2.6, -156.5, 290] },
   stapler: { url: 'assets/models/tools/staple_gun/staple_gun.glb' },
   hammer: { url: 'assets/models/tools/cross_pein_hammer/cross_pein_hammer.gltf', rotY: Math.PI / 2, shift: [0, -165, 55] },
 };

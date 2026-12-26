@@ -59,6 +59,8 @@ function scuffs() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
+// (the plate's holes: eight, so that along either beam four lie ≥ 35 mm from its edges — a lag screw nearer splits the timber)
+export const HOLES = [[70, 40], [70, -40], [-70, 40], [-70, -40], [40, 70], [-40, 70], [40, -70], [-40, -70]];
 const cyl = (r0, r1, h, seg = 20, open = false) => new THREE.CylinderGeometry(r0, r1, h, seg, 1, open);
 // the blade: one turn of a helix, welded round the tube over its point; its lower end at y = 0
 export function bladeGeo() {
@@ -72,11 +74,11 @@ export function bladeGeo() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-// the head: the plate with its four holes for the lag screws, the sleeve under it welded to the tube (y = 0: the plate's underside)
+// the head: the plate with its holes for the lag screws, the sleeve under it welded to the tube (y = 0: the plate's underside)
 function headGroup() {
   const m = mats(), g = new THREE.Group(), h = MM(PILE.plate / 2), sh = new THREE.Shape();
   sh.moveTo(-h, -h); sh.lineTo(h, -h); sh.lineTo(h, h); sh.lineTo(-h, h); sh.closePath();
-  for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const p = new THREE.Path(); p.absarc(a * MM(70), b * MM(70), MM(5.5), 0, Math.PI * 2, true); sh.holes.push(p); }
+  for (const [a, b] of HOLES) { const p = new THREE.Path(); p.absarc(MM(a), MM(b), MM(5.5), 0, Math.PI * 2, true); sh.holes.push(p); }
   const pl = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: MM(PILE.plateT), bevelEnabled: false, curveSegments: 10 }), m.plate); pl.rotation.x = -Math.PI / 2; g.add(pl);
   const r = MM(PILE.sleeve / 2), sl = new THREE.Mesh(cyl(r, r, MM(PILE.sleeveH), 28, true), m.plate); sl.position.y = -MM(PILE.sleeveH / 2); g.add(sl);
   const w = new THREE.Mesh(primerGeo(), m.zinc); w.position.y = -MM(PILE.sleeveH); w.userData.weld = true; g.add(w);
