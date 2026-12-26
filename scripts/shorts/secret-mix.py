@@ -21,7 +21,7 @@ for i in range(5):put('plaster-0',E(5)+.02+.26*i,-14,rate=1.6,ln=.2,fi=.04,fo=.0
 put('screwdriver-0',at(5,'hinges')-.05,-15,ln=.35,fo=.1);put('creak-1',at(5,'spring')+.05,-16,rate=1.4,ln=.35,fo=.1);put('plank-1',at(5,'spring')+.42,-9,rate=.8,ln=.3,fo=.2);put('tape-0',at(5,'seal'),-15,ln=.5,fo=.15)
 # 6-9: no air, the pipe, the sneeze, the roof
 steps(E(6)+.05,E(6)+.9,-19,.3,1.1);put('pipe-0',at(7,'run')+.05,-13,ln=.45,fo=.2);put('pipe-1',at(7,'pipe')+.25,-9,ln=.5,fo=.3);put('wind-0',at(7,'pipe')+.35,-19,rate=1.4,ln=E(8)-at(7,'pipe'),fi=.2,fo=.3);steps(at(8,'carries'),at(8,'one'),-18,.3,1.1)
-sn=at(8,'sneeze');put('shorts/sneeze',sn-SNOFF,-2,fo=.1);put('metal_hit-0',sn+.12,-19,rate=.8,ln=.5,fo=.3)
+sn=at(8,'sneeze');put('shorts/sneeze',sn-0.60,-2,fo=.1);put('metal_hit-0',sn+.12,-19,rate=.8,ln=.5,fo=.3)
 put('pipe-0',at(9,'turn')-.02,-9,ln=.4,fo=.2);put('metal_hit-1',at(9,'up'),-15,ln=.35,fo=.2);put('tile_cut-0',at(9,'up')+.12,-20,ln=.45,fi=.05,fo=.15);put('pipe-1',at(9,'roof')+.02,-10,ln=.5,fo=.3)
 # 10-12: they search and go; the handle; he pounds
 steps(at(10,'search'),at(10,'nothing'),-18,.31,1.1);put('door-1',at(10,'leave')+1.25,-9,ln=.5,fo=.3)
