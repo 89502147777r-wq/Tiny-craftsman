@@ -156,3 +156,12 @@
 **Статус (2026-12-26): чистовой mp4 отдан хозяину (61,07 с, −14,1 LUFS). Занятость развязки «грабители заперты» не проверена: YouTube API отвечал 429. После выкладки смотреть удержание на последних 5 секундах (конец без «Поздравляю») и на 34–36-й секунде (ложная победа «leave → But» без паузы).**
 
 **Название (2026-12-26): прежние три хозяину не понравились, предложено новое — «Burglars Found His Secret Room. Big Mistake.». Почему — `docs/nazvaniya.md`, «Поправка хозяина».**
+
+## ДЛЯ ВЫКЛАДКИ (2026-12-26, главнее всех прежних вариантов выше)
+- Название: **Burglars Found His Secret Room. Big Mistake.** (хозяин: «намного лучше»)
+- Описание: «Burglars searched his house all night and walked right past him. He was standing behind the bookcase, in a secret room nobody could find. The next night, they came back. One of them pulled the red book, and the hidden door opened. So why was that the worst thing they could have done?»
+- Оговорка: «The story is made up. Don't try it at home: a real hidden room needs fresh air and a safe way out.»
+- Авторы: строка Credits выше, без изменений.
+- Хэштеги: #secretroom #hiddendoor #burglars #homealone #shorts
+- Теги: secret room, hidden room, hidden door, bookcase door, secret bookcase, burglars, burglars caught, burglar trap, home alone, secret passage, panic room, home security, red book, 3d animation, animated story
+- Комментарий: Would you have pulled the red book?

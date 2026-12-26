@@ -92,3 +92,12 @@
 - Настройки склейки голоса — `src/shorts/kittens/join.json` (раньше не записывались, пришлось восстанавливать). Старый mp4 (84,9 с) не выкладывать.
 
 **Название (2026-12-26): прежние три хозяину не понравились, предложено новое — «If These Kittens Make One Sound, It's Over». Почему — `docs/nazvaniya.md`, «Поправка хозяина».**
+
+## ДЛЯ ВЫКЛАДКИ (2026-12-26, главнее всех прежних вариантов выше)
+- Название: **If These Kittens Make One Sound, It's Over** (хозяин: «намного лучше»)
+- Описание: «Four kittens are hiding inside a wall. A raccoon is sitting right above them, listening. It can't see them, and it can't smell them anymore. But it knows this house, and it isn't leaving. One squeak is all it needs. Will all four make it out?»
+- Оговорка: «The story is made up, but raccoons really do reach into gaps and climb downspouts. If you find kittens, watch from a distance first: their mother is usually close.»
+- Авторы: строка Credits выше, без изменений.
+- Хэштеги: #kittens #raccoon #cat #animals #shorts
+- Теги: kittens, raccoon, raccoon vs cat, raccoon and kittens, mother cat, mother cat saves kittens, cat hides kittens, kittens in wall, hidden kittens, stray cat, raccoon hands, animal rescue story, animal story, 3d animation, animated story
+- Комментарий: Who were you rooting for: the kittens or the raccoon?
