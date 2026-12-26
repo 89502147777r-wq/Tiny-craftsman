@@ -84,7 +84,7 @@
 - Теги: raccoon, kittens, mother cat, cat hides kittens, raccoon vs cat, raccoon under porch, stray cat, kittens in wall, raccoon hands, gutter, downspout, unfinished house, animal story, 3d animation, how it works
 - Закреплённый комментарий: Who really owns this house: the man, the cats, or the raccoon? (Чей это на самом деле дом: человека, кошек или енота?)
 
-**Статус (2026-12-26): чистовой mp4 отдан хозяину (84,9 с, −14,1 LUFS). После выкладки сравнить удержание с «Прудом»: новое здесь — голос с напряжением и звуки на поворотах, оба сразу, поэтому по отдельности их вклад этот ролик не покажет.**
+**Статус (2026-12-26): чистовой mp4 с новым концом отдан хозяину (77,0 с, −13,9 LUFS). Старый (84,9 с) не выкладывать. После выкладки сравнить удержание с «Прудом», отдельно — последние 5 секунд: конец без «Поздравляю».**
 
 ## Новый конец (хозяин 2026-12-26: «Хорошо, но убирай слово поздравляю»; ролик ещё не выложен)
 - Енотят и «Поздравляю» нет, строк 17: 16 «The raccoon guards one, and they climb out of the others.» 17 «So the man built a house for five cats.» (Вот человек и построил дом для пяти кошек.)
