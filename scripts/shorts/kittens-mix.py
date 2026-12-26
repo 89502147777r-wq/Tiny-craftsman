@@ -45,7 +45,7 @@ night(E(12)+.25,E(14)-.2,-22)
 for i in range(9):put('pipe-1' if i%2 else 'pipe-0',at(12,'pipe')-.5+.17*i,-19,rate=1.6+.15*(i%3),ln=.12,fo=.07)
 put('plank-0',at(12,'sits')-.02,-14,rate=.9,ln=.25,fo=.15);sq=at(13,'squeak');put(KI,sq-.02,-3,rate=1.45,ln=.7,fo=.2)
 pu=at(13,'pulling')
-for i in range(3):put('creak-%d'%(i%2),pu+.02+.42*i,-9,rate=1.1+.1*i,ln=.4,fo=.12);put('wood_crack-%d'%i,pu+.18+.42*i,-9,rate=1.1,ln=.35,fo=.2)
+for i,d in enumerate((.02,.36,.72)):put('creak-%d'%(i%2),pu+d-.04,-11,rate=1.1+.1*i,ln=.3,fo=.12);put('wood_crack-%d'%i,pu+d,-9,rate=1.1,ln=.32,fo=.2)      # the three jerks of film.js
 put(CO,at(13,'boards'),-11,rate=.85)
 # 14-15: they have grown
 day(E(14)-.2,E(18)-.2,-22);ru,cl=at(14,'run'),at(14,'climb');steps(E(14)+.1,cl,-20,.12,2.0);put(KI,at(14,'weeks')+.1,-12,ln=.8,fo=.2)
@@ -54,7 +54,7 @@ put(KI,at(14,"don't"),-14,rate=1.1,ln=.7,fo=.2);put(CA,at(15,'moves')-.1,-12);st
 for i in range(3):put('tap-0',at(15,'seven')+.16*i,-22,rate=1.5,ln=.1,fo=.05)
 # 16-17
 put(CO,at(16,'guards')+.15,-12,rate=.95);c16=at(16,'climb')
-for i in range(4):put('plank-%d'%(i%3),c16+.02+.17*i,-14,rate=1.6+.1*i,ln=.14,fo=.08)
+for i in range(4):put('fabric-1',c16-.55+.262*i,-20,rate=2,ln=.2,fo=.1);put('plank-%d'%(i%3),c16+.36+.262*i,-14,rate=1.6+.1*i,ln=.14,fo=.08)      # up over the sill, down on the boards: O16 of film.js
 put(KI,c16+.35,-10,rate=1.1,ln=.7,fo=.2);put(CO,at(17,'gives')+.05,-13,rate=.75);steps(at(17,'gives')+.3,at(17,'under'),-18,.25,1.15);put('turf-0',at(17,'under')+.26,-13,ln=.4,fo=.2);straw(at(17,'porch')+.1,.6,-16)
 # 18-19
 day(E(18)-.2,E(19),-22,1);put(CA,at(18,'house'),-10);put(KI,at(18,'five')+.15,-10,rate=1.05,ln=.9,fo=.2);night(E(19)-.2,DUR,-22);put(CB,at(19,'raccoon')+.5,-9,fi=.1,fo=.3);straw(E(19)+.2,.6,-18)
