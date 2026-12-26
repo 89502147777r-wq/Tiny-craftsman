@@ -195,7 +195,7 @@ select { font: inherit; color: var(--ink); background: rgba(255,255,255,.08); bo
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 13px;
 }
 .joy-r { left: auto; right: calc(var(--safe-r) + 18px); }
-#ui.driving .toolrow, #ui.driving .tools, #ui.driving .subbar, #ui.driving .hint, #ui.driving #stats, #ui.driving .stats-btn { display: none !important; }
+#ui.driving .toolrow, #ui.driving .tools, #ui.driving .subbar, #ui.driving .picks, #ui.driving .hint, #ui.driving #stats, #ui.driving .stats-btn { display: none !important; }
 #ui.driving .joy { bottom: calc(var(--safe-b) + 28px); }
 #ui.driving .mbtns { bottom: auto; top: calc(var(--safe-t) + 56px); }
 .mbtns.up { bottom: calc(var(--safe-b) + 262px); grid-auto-flow: row; }
@@ -603,3 +603,28 @@ body.rec #view, body.rec #film { left: var(--rec-l); top: var(--rec-t); width: v
 .lv-sum .lv-minus { color: #ff9b86; }
 #task-panel .lv-foot span { white-space: nowrap; }
 .lv-card .lv-sum b { font-size: 14px; }
+
+/* ---- sizes as sliders, windows and doors as cards (458): over the row of modes; what stands there moves up by their height ---- */
+.picks { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 54px); z-index: 3; width: min(420px, calc(100vw - 16px)); max-height: 44vh; overflow-y: auto; scrollbar-width: none;
+  padding: 5px 8px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.picks[hidden], #ui:not(.nav-chips):not(.quiet) .picks { display: none; }
+.pick > div:first-child { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 6px 0; font-size: 12.5px; line-height: 16px; }
+.pick span { color: var(--ink-dim); white-space: nowrap; }
+.pick b { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; color: var(--accent); }
+.pick output { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick i { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .45); }
+.pick i[hidden] { display: none; }
+.pick > div:last-child { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; }
+.pick button { height: 32px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 22px; line-height: 1; }
+.pick input { width: 100%; height: 32px; margin: 0; accent-color: var(--accent); touch-action: none; }
+.pick.none input { opacity: .45; }
+#ui.nav-chips:not(.quiet) :is(.hint:not(.top), .wall-tray, .wall-row, .wall-turn, .wall-del, .mbtns, .crew-bar) { margin-bottom: var(--picks, 0px); }
+#ui.quiet:not(.driving) .picks:not([hidden]) { z-index: 23; top: calc(var(--safe-t) + 56px); bottom: auto; }
+#ui.quiet:not(.driving).has-toolrow .picks:not([hidden]) { top: calc(var(--safe-t) + 106px); }
+#ui.quiet:not(.driving) .params:not([hidden]) { margin-top: var(--picks, 0px); }
+#ui.nav-chips:not(.quiet) .hint:not(.top) { width: max-content; max-width: min(420px, calc(100vw - 150px)); }
+.picks .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.picks .cards button { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; min-height: 70px; padding: 3px 1px 4px; border: 1px solid transparent; border-radius: 9px; background: rgba(255, 255, 255, .06); color: var(--ink); }
+.picks .cards button.on { border-color: var(--accent); background: rgba(240, 166, 58, .18); }
+.picks .cards img { width: 100%; max-width: 68px; height: 48px; padding: 2px; object-fit: contain; border-radius: 6px; background: #aeb6bb; }
+.picks .cards span { font-size: 9px; line-height: 11px; letter-spacing: -.1px; text-align: center; }
