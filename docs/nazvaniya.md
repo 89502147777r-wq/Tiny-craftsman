@@ -133,6 +133,8 @@
 | Z | 5.3 млн | How A Piece Of Glass Becomes A Glass  Bottom Bridge Over A Canyon In Your Backyard.. | только хэштеги |
 | Y | 3.5 млн | How A Pile of Rocks Becomes A Waterfall In Your Backyard.. | только хэштеги |
 | X | 3.3 млн | How a Hole In Your Roof Turns to A Three Story Waterfall In Your House.. | только хэштеги |
+| AN | 1.87 млн за 16 ч | Зачем Серёга построил целую крепость в автобусе? 😂 | завязка без ответа |
+| AM | 1.34 млн за 28 ч | How a Shipping Container House Actually Works (3D Explained) | есть, с тегами |
 | AB | 95 тыс. | Como funciona um SATÉLITE DE INTERNET? | 472 зн. |
 | AH | 41 тыс. | Оазис в яме: лес, который никто не поливает | ответ раскрыт в описании |
 | AC | 39 тыс. | How to Stop Molehills on Your Lawn | 309 зн. |
