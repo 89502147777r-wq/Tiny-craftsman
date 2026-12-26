@@ -37,7 +37,7 @@
 Модели (Sketchfab, CC BY), ЖДУТ согласия: `04505bad99204796a40e711f066b8f37` Trampoline — 350rdlc.sl; `cbc0270ba3454167aeb8f9d460942f5e` 1992 Kumatsu Pickup with snowplow — aduong278; `41b6ad9f8848441e9347f129531b7366` Cartoon Girl Character — dpducphong (дочка; она же, выше ростом и в другой одежде, — мама). Собака, кухня, сосед — наши.
 Занятость сюжета не проверена: поиск YouTube — 429.
 
-## v4 (2026-12-26): БЕЗ ДЕТЕЙ И БЕЗ «ЗАКОПАЛ СЕМЬЮ», ждёт «да» хозяина
+## v4 (2026-12-26): БЕЗ ДЕТЕЙ И БЕЗ «ЗАКОПАЛ СЕМЬЮ» (хук заменён в v5)
 Хозяин: «Не будет ли претензий из-за жестокого обращения?» Сверено с правилами YouTube (support.google.com/youtube/answer/2801999, 2801964, 6162278): нельзя ребёнка в опасном деле, «content simulating parental abuse», занятия, ведущие к удушью; реклама режется за удушье. Поэтому: только взрослые (он и жена), закапывает батут, трубу ставят ДО ночёвки, никто не задыхается. Заменённые строки v3 (остальные прежние, полный текст — `src/shorts/snow/delivery.json`):
 
 | № | Голос | Перевод |
@@ -52,3 +52,17 @@
 | 17 | He didn't lose his mind. He built them an igloo. | Он не сошёл с ума. Он построил им иглу. |
 
 Всего 235 слов, ~69 с. Название: **Why Is He Burying His Trampoline in a Blizzard?** (Зачем он закапывает батут в буран?) Модель девочки не нужна; нужна взрослая женщина (не найдена).
+
+## v5 (2026-12-26): вернули напряжение, ждёт «да» хозяина
+Хозяин про v4: «Но теперь пропало то напряжение». Причина: ушла ставка (жизнь), осталась ссора. Теперь угроза от холода, а не от героя: взрослые, срок — полночь. Заменяет строки v4:
+
+| № | Голос | Перевод |
+|---|---|---|
+| 1 | This couple will freeze by midnight, and he's outside burying a trampoline in snow. | Эта пара замёрзнет к полуночи, а он на улице закапывает в снег батут. |
+| 2 | A tree came through their roof, the power is out, and it's twenty below. | Дерево пробило им крышу, света нет, и на улице минус двадцать девять. |
+| 3 | The trampoline is their only shelter, but the wind blows right through. | Батут — их единственное укрытие, но ветер дует насквозь. |
+| 12 | His wife is asleep inside, and the driver can't hear him shout. | Внутри спит его жена, а водитель не слышит, как он кричит. |
+| 13 | The noise wakes her up, so she ties her red scarf to a broom, and pushes it up through the pipe. | Её будит шум, она привязывает к метле красный шарф и высовывает его через трубу. |
+| 17 | They were supposed to freeze by midnight. Instead, he built them an igloo. | Они должны были замёрзнуть к полуночи. А он построил им иглу. |
+
+Всего 238 слов, ~70 с. В кадре с первой секунды до полуночи — часы и градусник (второй слой). Название: **They Had Until Midnight. He Started Burying a Trampoline.** (У них было время до полуночи. Он начал закапывать батут.)
