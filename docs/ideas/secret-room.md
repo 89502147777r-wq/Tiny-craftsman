@@ -152,3 +152,5 @@
 - Хэштеги: #secretroom #hiddendoor #burglars #howitworks #shorts
 - Теги: secret room, hidden room, hidden door, bookcase door, secret bookcase, burglars, home security, panic room, safe room, home alone, red book, secret passage, diy build, 3d animation, how it works
 - Закреплённый комментарий: What would you hide behind a bookcase? (Что бы ты спрятал за книжным шкафом?)
+
+**Статус (2026-12-26): чистовой mp4 отдан хозяину (61,07 с, −14,1 LUFS). Занятость развязки «грабители заперты» не проверена: YouTube API отвечал 429. После выкладки смотреть удержание на последних 5 секундах (конец без «Поздравляю») и на 34–36-й секунде (ложная победа «leave → But» без паузы).**
