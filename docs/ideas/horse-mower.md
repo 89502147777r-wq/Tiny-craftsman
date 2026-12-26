@@ -16,7 +16,7 @@
 - Now the horse leaves the barn alone.
 - But goats like bushes better than hay, so she climbs the bales, hops the fence, and eats the neighbor's roses.
 - And the horse leans over the fence, and starts mowing his lawn.
-- Congratulations! You built a horse barn, and you'll never mow your lawn again, because you don't have one.
+- You built a horse barn, and you'll never mow your lawn again, because you don't have one.
 - And the neighbor isn't even mad, because he hated mowing, too.
 
 ## Проверка 8.0
@@ -46,6 +46,9 @@
 ## Правки хозяина 2026-12-24 (версия 2)
 - Начало: лошади в первом кадре нет. Тини косит, лошадь — в облачке его мыслей (`dream` в film.js); на слове «buy» — склейка: он ведёт купленную, на шее табличка SOLD («продано»).
 - Шея лошади и козы выгибалась горбом: обратная кинематика гнула все позвонки поровну. Теперь (`Beast.reach`) шея наклоняется целиком от холки, передние ноги стоят на месте; лошадь у стойла, сетки и забора отодвинута на длину своей шеи, забор 0,90 м.
+
+## Версия 4 (2026-12-26, хозяин: «В ролике про лошадь надо переделать»): без «Congratulations» и без аплодисментов
+Причина — кривая «Въезда»: на этом слове за 4 с ушло с 95 до 58 % (`docs/formula-svodnaya.md`). Исходного голоса и кадров не осталось, весь текст прочитан заново: `src/shorts/horse/delivery.json`; после последнего слова 0,5 с (было 0,75).
 
 ## Название и описание (к загрузке)
 - Название: He Bought a Horse So He'd Never Mow Again (Он купил лошадь, чтобы больше никогда не косить). Запасные: His New Lawn Mower Ate the Whole Yard and the Barn (Его новая косилка съела весь двор и конюшню); How a Horse Becomes a Lawn Mower (Как лошадь становится газонокосилкой).

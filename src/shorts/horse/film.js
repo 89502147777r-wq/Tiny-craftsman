@@ -3,7 +3,7 @@ import * as THREE from 'three';
 { let s = 11; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 import { V, PI, cl, ss, lin, mix, back, voice, stage, cameraPath, arms, captioner, run } from '../kit.js';
 import { buildScene, G, R, TS, F, paint, sync, noise, FX, FH, PAD, PD, B, BALES } from './scene.js';
-const q = new URLSearchParams(location.search), { L, words, at } = await voice('src/shorts/horse/voice.json'), S = L.map((l) => l && l[0]), DUR = L[14][1] + 0.75;
+const q = new URLSearchParams(location.search), { L, words, at } = await voice('src/shorts/horse/voice.json'), S = L.map((l) => l && l[0]), DUR = L[14][1] + 0.5;
 const T = { just: at(1, 'just'), buy: at(1, 'buy'), horse: at(1, 'horse'), tech: at(1, 'and'), mower: at(1, 'mower'), grass: at(1, 'grass'), two: at(2, 'and'), down: at(2, 'down'), dirt: at(2, 'dirt'), one3: at(3, 'one'), two3: at(3, 'two'), acres: at(3, 'acres'),
   he4: at(4, 'he'), load: at(4, 'truckload'), hay4: at(4, 'hay'), hold: at(5, 'holding'), tog: at(5, 'together'), so5: at(5, 'so'), rains: at(5, 'rains'), thou: at(5, 'thousand'), stomps: at(5, 'stomps'), deep: at(5, 'deep'), mud5: at(5, 'mud'),
   digs: at(6, 'digs'), rolls: at(6, 'rolls'), packs: at(6, 'packs'), on6: at(6, 'on'), builds: at(6, 'and'), little: at(6, 'little'), barn6: at(6, 'barn'), drains: at(7, 'drains'), feet: at(7, 'and'), dry: at(7, 'dry'),
@@ -208,5 +208,5 @@ function world(t, dt, last) {
   G.rain.value = st; W.mudH.value = inS(t, C5b, C6) ? 0.12 + 0.12 * ss(C5b, C5c, t) : inS(t, C6b, C7) ? 0.06 : -9; W.mudT.value = inS(t, C5b, C6) ? 0.10 : inS(t, C6, C7) ? 0.09 - (t < C6r ? 0 : t < C6p ? PD : 0) : -9;
   ground(t); tools(t); things(t); rain(t); caps(t);
 }
-const caps = captioner(cap, words, DUR, /^(mowing|horse|mower|grass|never|eats|whole|dirt|two|acres|truckload|hay|rains|thousand|stomps|deep|mud|digs|fabric|gravel|barn|drains|dry|nothing|bored|alone|friend|goat|net|climbs|bales|hops|fence|roses|leans|congratulations|hated|easy)$/i);
+const caps = captioner(cap, words, DUR, /^(mowing|horse|mower|grass|never|eats|whole|dirt|two|acres|truckload|hay|rains|thousand|stomps|deep|mud|digs|fabric|gravel|barn|drains|dry|nothing|bored|alone|friend|goat|net|climbs|bales|hops|fence|roses|leans|hated|easy)$/i);
 run(q, DUR, world, () => renderer.render(scene, camera), { T, S, L, W, G, camera, renderer, H, horse, goat, tiny });

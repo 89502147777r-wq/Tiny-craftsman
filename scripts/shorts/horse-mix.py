@@ -1,6 +1,6 @@
 # The sound of the film of the horse instead of a mower: python3 scripts/shorts/horse-mix.py <voice.wav> <out.wav> (numpy, soundfile). The voice is not in the repository.
 import sys,os,json,subprocess,numpy as np,soundfile as sf
-SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/horse/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[14][1]+.75;N=int(DUR*SR)
+SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/horse/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[14][1]+.5;N=int(DUR*SR)
 def at(n,w,k=0):
   import re
   x=[a[0] for a in W if L[n][0]-.12<=a[0]<L[n][1] and re.sub("[^a-z'-]","",a[2].lower())==w];return x[k]
@@ -82,7 +82,6 @@ for i in range(9):put(g('snap-0'),at(11,'eats')-.2+.21*i,-17-q.uniform(0,4),rate
 goat(at(11,'roses')+.35,-15,1.1)
 for i in range(3):hoof(E(12)-.05+.3*i,-15,.8)
 put(g('creak-0'),at(12,'leans')+.1,-15,ln=.7,fo=.3);chew(at(12,'and',1),E(13)-.1,-10,.3)
-put(g('applause-0'),E(13)+.05,-18,ln=1.8,fi=.05,fo=.8)
 put(g('grinder-0'),at(13,'and'),-32,rate=.35,ln=at(13,'because')-at(13,'and')-.2,fi=.2,fo=.4);put(g('wind-0'),at(13,'because'),-18,ln=E(14)-at(13,'because'),fi=.2,fo=.2)
 put(g('birds-0'),E(14)-.1,-22,ln=DUR-E(14)+.1,fi=.1,fo=.1);chew(E(14)-.1,DUR,-12);goat(at(14,'mad')+.35,-17,.95)
 def wh(t,d=.55,db=-20):   # a soft whoosh for a fast flight: filtered noise
