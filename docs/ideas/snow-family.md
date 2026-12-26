@@ -92,3 +92,30 @@
 | 68 | They were supposed to freeze by midnight. Instead, he built an igloo for the whole street. | Они должны были замёрзнуть к полуночи. А он построил иглу на всю улицу. |
 
 248 слов, ~73 с, фраза 11.8, коротких 10%. Общее с AL: снежные блоки, «снег — одеяло», темнота (3, одно сверх правила «не больше 2»; решение темноты другое).
+
+## v7 (2026-12-26): В ПРОИЗВОДСТВЕ (хозяин: «Окей, но…»)
+Две поправки хозяина: (1) после стола «по логике он должен был углубить в земле, чтобы стало свободнее» — углубляет до травы: выбирает наметённый снег, не мёрзлый грунт; (2) «зрителю непонятно, почему там вдруг стало тепло, если на улице холодно и нет отопления» — греют их тела (человек в покое ~100 Вт), показать стрелками от людей и градусником ВНУТРИ, который ползёт вверх на каждой починке; снаружи всё время −29.
+
+| № | Сек. | Голос | Перевод |
+|---|---|---|---|
+| 1 | 0 | This couple will freeze by midnight, and he's outside burying a trampoline in snow. | как в v6 |
+| 2 | 4 | A tree came through their roof, and it's twenty below. | как в v6 |
+| 3 | 7 | They hide under the trampoline, but the wind blows right through. | как в v6 |
+| 4 | 10 | So he walls it in with blocks of hard snow. | Тогда он обкладывает его стеной из твёрдых снежных блоков. |
+| 5 | 13 | Now their own bodies warm it up like a small heater, but the heat goes out through the mat. | Теперь их собственные тела греют его, как маленький обогреватель, но тепло уходит через полотно. |
+| 6 | 19 | So he piles snow on top like a blanket, but it weighs half a ton, and the springs start to snap. | Тогда он наваливает сверху снег, как одеяло, но он весит полтонны, и пружины начинают лопаться. |
+| 7 | 25 | Easy! They push the kitchen table under the middle, and it holds. | как в v6 |
+| 8 | 29 | But the table takes up all the space, so he digs the floor down to the grass. | Но стол занял всё место, и он углубляет пол до самой травы. |
+| 9 | 34 | Now it's warm, but their breath turns to water, and it drips on the bed. | Теперь тепло, но их дыхание превращается в воду и капает на постель. |
+| 10 | 38 | So he pushes a pipe up through the snow, and the damp air goes out. | как в v6 |
+| 11 | 42 | But the pipe makes a draft, so he blocks the door, and now it's pitch dark. | как в v6 |
+| 12 | 47 | Easy! He hangs up a flashlight, and the whole pile of snow starts to glow. | как в v6 |
+| 13 | 51 | But it's the only light on the street, so all the freezing neighbors come knocking. | как в v6 |
+| 14 | 56 | Now nobody can move, so he digs a second room, right next to the road. | Теперь никому не повернуться, и он копает вторую комнату, прямо у дороги. |
+| 15 | 60 | And that's exactly where the snowplow is coming. | как в v6 |
+| 16 | 63 | He shouts, but the driver can't hear him. | как в v6 |
+| 17 | 65 | So his wife ties the flashlight to a broom, and pushes it up through the pipe. | как в v6 |
+| 18 | 70 | The plow stops one foot away, and the driver asks if there's room for one more. | как в v6 |
+| 19 | 74 | They were supposed to freeze by midnight. Instead, he built an igloo for the whole street. | как в v6 |
+
+269 слов, ~79 с при 3,4 сл/с, ~76 с при 3,55; фраза 12.2; коротких 9%.
