@@ -62,12 +62,28 @@ def wh(t,d=.55,db=-21):
   global fx
   n=int(d*SR);x=np.random.RandomState(int(t*10)).randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/700))/1.1)**2);x=np.fft.irfft(X,n)*np.hanning(n)**1.5;x/=np.abs(x).max();i=max(0,int(t*SR));fx[i:i+n]+=x*10**(db/20)
 for t in (E(2)-.3,E(3)-.2,E(4)-.35,at(6,'head')-.2,at(6,'sunrise')-.2,E(7)-.25,E(8)-.3,E(9)-.25,po-.35,E(11)-.15,at(11,'rain')-.1,E(12)-.1,E(14)-.3,at(15,'house'),at(16,'raccoon')-.1,c16-.3,E(17)-.2,E(18)-.35,E(19)-.3):wh(t)
+# tension and turns (the owner, 2026-12-26; both fox films do it), all synthesised here: hit on a turn, riser into it, low pulse under a threat, off when it ends. Harmonics up to 400 Hz: a phone plays nothing below 150
+def lay(x,t,db):
+  i=max(0,int(t*SR));x=x[:len(fx)-i];tn[i:i+len(x)]+=x/np.abs(x).max()*10**(db/20)
+tn=np.zeros(len(fx));sat=lambda x,k:np.tanh(x*k)
+def hit(t,db=-5,d=1.3):
+  n=int(d*SR);u=np.arange(n)/SR;ph=2*np.pi*np.cumsum(46+70*np.exp(-u/.05))/SR;nz=np.convolve(np.random.RandomState(7).randn(n),np.ones(24)/24,'same');lay((sat(np.sin(ph)+.45*np.sin(2*ph)+.35*np.sin(4*ph)*np.exp(-u/.25),1.6)*np.exp(-u/.34)+nz*1.6*np.exp(-u/.045))*np.minimum(1,u/.004)*np.minimum(1,(d-u)/.2),t,db)
+def rise(a,b,db=-12):      # ends dead on b: the hole before the event is what is heard
+  n=int((b-a)*SR);u=np.arange(n)/n;f=170*2**(1.5*u);ph=2*np.pi*np.cumsum(f)/SR;w=np.sin(ph)+np.sin(ph*1.06)+.5*np.sin(ph*2.01);lay(w*(.65+.35*np.sin(2*np.pi*np.cumsum(5+9*u)/SR))*u**2.2*np.minimum(1,(1-u)*n/SR/.03),a,db)
+def pulse(a,b,db=-12,e0=.95,e1=.55):      # two beats like a heart, quicker towards b
+  t=a
+  while t<b-.25:
+    for o,k in ((0,0),(.17,-4)):
+      n=int(.24*SR);u=np.arange(n)/SR;lay(sat(np.sin(2*np.pi*(58+40*np.exp(-u/.03))*u)+.5*np.sin(2*np.pi*150*u),1.7)*np.exp(-u/.06)*np.minimum(1,u/.004),t+o,db+k)
+    t+=e0+(e1-e0)*(t-a)/(b-a)
+hit(at(1,"won't"),-6);pulse(E(4)+.1,at(5,'finger'),-12);rise(at(5,'finger')-1.2,at(6,'head')-.10,-13);hit(at(6,'head')+.05,-4);hit(E(9),-6,1.8);pulse(at(12,'sits'),sq-.55,-12,.8,.5);rise(at(12,'above'),sq-.46,-13);hit(pu,-4);hit(at(16,'raccoon'),-9,.9);hit(at(19,'raccoon')-.02,-7)
+if '--plain' in sys.argv:tn[:]=0
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v,np.zeros(N)])[:N]
 mu=g('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,9)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165;tm=np.arange(N)/SR;env=np.ones(N)
 def quiet(a,b,k):env[(tm>a)&(tm<b)]=k      # the march steps back where the voice drops: the raccoon at the slot, above them, the squeak
 quiet(E(4)-.1,at(6,'sunrise'),.35);quiet(E(8),E(9)+.4,.55);quiet(E(12),E(14)-.1,.35);quiet(sq-.35,pu-.1,.05)
 mu*=np.convolve(env,np.ones(9600)/9600,'same')
-e=np.sqrt(np.convolve(v**2,np.ones(4800)/4800,'same'));duck=1/(1+(e/.03));duck=np.convolve(duck,np.ones(7200)/7200,'same');fx=fx[:N]*(.36+.64*duck);k=.38;o=v+fx*k*2+mu*1.9
-act=e>.03;rms=lambda x:20*np.log10(np.sqrt((x[act]**2).mean()));print('voice over the rest under it, dB: %.1f'%(rms(v)-rms(fx*k*2+mu*1.9)))
+e=np.sqrt(np.convolve(v**2,np.ones(4800)/4800,'same'));duck=1/(1+(e/.03));duck=np.convolve(duck,np.ones(7200)/7200,'same');fx=fx[:N]*(.36+.64*duck);k=.38;tn=tn[:N]*(.7+.3*duck)*1.0;o=v+fx*k*2+mu*1.9+tn
+act=e>.03;rms=lambda x:20*np.log10(np.sqrt((x[act]**2).mean()));print('voice over the rest under it, dB: %.1f'%(rms(v)-rms(fx*k*2+mu*1.9+tn)))
 sf.write(sys.argv[2]+'.raw.wav',np.stack([o,o],1)/max(1,np.abs(o).max()*1.02),SR);subprocess.run(['ffmpeg','-y','-v','error','-i',sys.argv[2]+'.raw.wav','-af','loudnorm=I=-14:TP=-1.2:LRA=11,aresample=48000',sys.argv[2]],check=True)
 print(subprocess.run('ffmpeg -hide_banner -i '+sys.argv[2]+' -af ebur128=peak=true:framelog=quiet -f null - 2>&1 | grep -E "I:|Peak:|LRA:" ',shell=True,capture_output=True,text=True).stdout)
