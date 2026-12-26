@@ -66,3 +66,29 @@
 | 17 | They were supposed to freeze by midnight. Instead, he built them an igloo. | Они должны были замёрзнуть к полуночи. А он построил им иглу. |
 
 Всего 238 слов, ~70 с. В кадре с первой секунды до полуночи — часы и градусник (второй слой). Название: **They Had Until Midnight. He Started Burying a Trampoline.** (У них было время до полуночи. Он начал закапывать батут.)
+
+## v6 (2026-12-26): НЕПРЕРЫВНАЯ ЦЕПОЧКА, полный текст, ждёт «да» хозяина
+Хозяин про v5: «Что-то меня не зацепило. Каждый раз должна быть проблема, вытекающая либо из предыдущей, либо возникающая по ходу». В v5 бед было 4 на 70 с и три строки-объяснения; здесь 8 бед, каждая из прошлой починки: батут без стен → ветер → стены → тепло вверх → снег сверху → вес → стол → сырость → труба → сквозняк → вход закрыт → темно → фонарик → соседи на свет → тесно → комната у дороги → снегоуборщик → фонарик на метле через ту же трубу.
+
+| Сек. | Голос | Перевод |
+|---|---|---|
+| 0 | This couple will freeze by midnight, and he's outside burying a trampoline in snow. | Эта пара замёрзнет к полуночи, а он на улице закапывает в снег батут. |
+| 4 | A tree came through their roof, and it's twenty below. | Дерево пробило им крышу, а на улице минус двадцать девять. |
+| 7 | They hide under the trampoline, but the wind blows right through. | Они прячутся под батут, но ветер дует насквозь. |
+| 10 | So he cuts hard snow into blocks, and walls it in. | Тогда он режет твёрдый снег на блоки и обкладывает батут стеной. |
+| 14 | But the heat goes up through the mat, so he piles snow on top, like a blanket. | Но тепло уходит вверх через полотно, и он наваливает сверху снег, как одеяло. |
+| 19 | But that blanket weighs half a ton, and the springs start to snap. | Но это одеяло весит полтонны, и пружины начинают лопаться. |
+| 22 | Easy! They push the kitchen table under the middle, and it holds. | Легко! Они задвигают под середину кухонный стол, и он держит. |
+| 26 | But now it's sealed so tight that their breath turns to water, and it drips on the bed. | Но теперь всё закрыто так плотно, что их дыхание превращается в воду и капает на постель. |
+| 31 | So he pushes a pipe up through the snow, and the damp air goes out. | Тогда он протыкает снег трубой, и сырой воздух выходит. |
+| 36 | But the pipe makes a draft, so he blocks the door, and now it's pitch dark. | Но из-за трубы потянуло сквозняком, он закрывает вход, и теперь там полная темнота. |
+| 40 | Easy! He hangs up a flashlight, and the whole pile of snow starts to glow. | Легко! Он вешает фонарик, и вся куча снега начинает светиться. |
+| 45 | But it's the only light on the street, so all the freezing neighbors come knocking. | Но это единственный свет на улице, и к ним стучатся все замёрзшие соседи. |
+| 49 | Now there's no room to move, so he digs a second room, right next to the road. | Теперь там не повернуться, и он копает вторую комнату, прямо у дороги. |
+| 54 | And that's exactly where the snowplow is coming. | А именно там и едет снегоуборщик. |
+| 56 | He shouts, but the driver can't hear him. | Он кричит, но водитель его не слышит. |
+| 59 | So his wife ties the flashlight to a broom, and pushes it up through the pipe. | Тогда жена привязывает фонарик к метле и высовывает его через трубу. |
+| 64 | The plow stops one foot away, and the driver asks if there's room for one more. | Отвал останавливается в шаге, и водитель спрашивает, не найдётся ли места ещё для одного. |
+| 68 | They were supposed to freeze by midnight. Instead, he built an igloo for the whole street. | Они должны были замёрзнуть к полуночи. А он построил иглу на всю улицу. |
+
+248 слов, ~73 с, фраза 11.8, коротких 10%. Общее с AL: снежные блоки, «снег — одеяло», темнота (3, одно сверх правила «не больше 2»; решение темноты другое).
