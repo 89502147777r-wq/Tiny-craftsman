@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wallUnits } from './timberWalls.js';
 import { MODEL_SCALE, CONCRETE, M_G5 } from '../config.js';
 import { mortarPhoto } from './terrainMaterial.js';
 
@@ -48,7 +49,7 @@ export function scanLumps(app) {
     // the realist; it stays cast in the ground)
     { let X0 = Infinity, X1 = -Infinity, Z0 = Infinity, Z1 = -Infinity; for (const i of list) { const x = t.toWorldX(i % nx), z = t.toWorldZ((i / nx) | 0); X0 = Math.min(X0, x); X1 = Math.max(X1, x); Z0 = Math.min(Z0, z); Z1 = Math.max(Z1, z); }
       const inB = (x, z, r = 0) => x > X0 - r && x < X1 + r && z > Z0 - r && z < Z1 + r, O = app.objects;
-      if (O.all('unit').some((u) => inB(u.p[0], u.p[2], Math.max(u.s[0], u.s[2]) / 2)) || ['column', 'spile', 'lift', 'siteprop'].some((ty) => O.all(ty).some((r) => r.x != null && inB(r.x, r.z, MM(300))))
+      if (wallUnits(O).some((u) => inB(u.p[0], u.p[2], Math.max(u.s[0], u.s[2]) / 2)) || ['column', 'spile', 'lift', 'siteprop'].some((ty) => O.all(ty).some((r) => r.x != null && inB(r.x, r.z, MM(300))))
         || O.all('dpc').some((r) => r.a && (inB(r.a[0], r.a[1]) || inB(r.b[0], r.b[1])))) { for (const i of list) seen[i] = 1; continue; } }
     // (the soil left standing under it where the ground round it was dug: it was held by the concrete only — it slumps now)
     // (narrow: a column or a corner standing out — 5 of its 8 neighbours lower by > 0,15 m — down to its neighbours, three passes; a wider

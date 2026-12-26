@@ -1,4 +1,5 @@
 import { MODEL_SCALE } from '../config.js';
+import { wallUnits } from '../world/timberWalls.js';
 import { PRICE, PALLETS } from './budget.js';
 import { courses, floorsOf, lintelRow, wallLines } from './clientHouse.js';
 
@@ -122,6 +123,6 @@ export function projectOf(app) {
 export function siteFor(app, p) {
   const outs = app.objects.all('outline').filter((o) => o.kind === 'rect'), fit = outs.find((o) => Math.abs((o.x1 - o.x0) - (p.a + 0.1) * M) < 0.3 * M && Math.abs((o.z1 - o.z0) - (p.b + 0.1) * M) < 0.3 * M);
   if (fit) return { x: (fit.x0 + fit.x1) / 2, z: (fit.z0 + fit.z1) / 2, outline: fit };
-  const t = app.terrain; let work = app.objects.all('unit').length + app.objects.all('form').length; for (let i = 0; i < t.conc.length && !work; i += 3) if (t.conc[i] > 0.02 * M) work = 1;
+  const t = app.terrain; let work = wallUnits(app.objects).length + app.objects.all('form').length; for (let i = 0; i < t.conc.length && !work; i += 3) if (t.conc[i] > 0.02 * M) work = 1;
   return work ? { why: 'started' } : { x: 0, z: 0.4 * M, outline: null };
 }

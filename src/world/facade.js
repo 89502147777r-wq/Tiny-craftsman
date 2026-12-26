@@ -601,7 +601,7 @@ function overRecess(faces, w, SL, ends, capTop) {
     ru: 1, ceil: `${SL.b.id}:${w.id}`, M, Mi: M.clone().invert(), solid: [[c0, Math.min(ya, yb), c1, Math.max(ya, yb)]], drip: s * (q1 + OFF.fin - MM(25)), base: Y[0] });
 }
 export function facadeFaces(objects) {
-  const app = { objects }, units = masonry(app);
+  const app = { objects }, units = masonry(app, false);
   if (!units.length && !objects.all('column').length) return [];
   let cx = 0, cz = 0; for (const b of units) { cx += b.x; cz += b.z; } cx /= units.length; cz /= units.length;
   const lines = wallLines(units), opens = findOpenings(app), faces = [], isOut = houseOutside(app);

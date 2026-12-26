@@ -3,6 +3,7 @@ import { PRICE, PALLETS } from './budget.js';
 import { contains, isClosed } from '../world/outlines.js';
 import { boxOf } from '../tools/freeBrick.js';
 import { plan as beltPlan, toWorld as beltWorld } from '../tools/belt.js';
+import { wallUnits, TW } from '../world/timberWalls.js';
 import { findOpenings } from '../tools/windowFit.js';
 import { done as roofDone, roofArea } from '../world/roof.js';
 
@@ -12,11 +13,11 @@ import { done as roofDone, roofArea } from '../world/roof.js';
 // materials at the till's own prices, the work as a good crew would charge. The price is levels.js's. Against the projects built whole: ± 8 % (test 2ow).
 const S = MODEL_SCALE, MM = 1 / 1000 / S, C = 100 * MM, M2C = 0.01;   // (the plan: cells of 100 mm)
 // a good crew's work: m² of a slab in the ground, m³ of masonry, m² of a floor over, m² of a roof, a window, m³ of a column, m of a railing (crews.js: CREWS[…].rate[1])
-const WORK = { slab: 45, mason: 72, floor: 0.34 * 72, roof: 27, flat: 0.8 * 27, window: 90, column: 110, rail: 40 };
+const WORK = { slab: 45, mason: 72, floor: 0.34 * 72, roof: 27, flat: 0.8 * 27, window: 90, column: 110, rail: 40, pile: 45, sill: 160, timber: 130, casing: 70 };   // (a screw pile with its head; m³ of the bottom beams and the joists, of timber walls; an opening's casing)
 const isGate = (w) => String(w.key).startsWith('gar'), isDoor = (w) => /^(door|gar)/.test(String(w.key)) || w.key === 'portal';
 
 export function buildingsOf(app) {
-  const O = app.objects, t = app.terrain, B = app.budget, units = O.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);
+  const O = app.objects, t = app.terrain, B = app.budget, units = wallUnits(O).filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);
   const belts = O.all('belt').filter((b) => b.kind !== 'pool' && !b.poolId), slabs = belts.filter((b) => b.kind === 'slab' && b.fill >= 0.9), cols = O.all('column').filter((c) => (c.fill || 0) > 0.5 || c.stage >= 3), wins = [...O.all('window'), ...O.all('door'), ...O.all('garage')].filter((w) => w.x != null);
   const outs = O.all('outline').filter((o) => !o.pool && (o.kind === 'rect' || isClosed(o) || o.width));   // (a pool's pit is the plot's money, yardValue.js — not a foundation)
   // ---- the plan of the plot: what stands where ----
@@ -24,6 +25,8 @@ export function buildingsOf(app) {
   for (const b of units) { const r = Math.hypot(b.hl, b.hw); grow(b.x - r, b.z - r); grow(b.x + r, b.z + r); }
   for (const o of outs) for (const [x, z] of o.kind === 'rect' ? [[o.x0, o.z0], [o.x1, o.z1]] : o.pts) { const w = (o.width || 0) / 2; grow(x - w, z - w); grow(x + w, z + w); }
   for (const c of cols) grow(c.x, c.z); for (const b of slabs) for (const [i, j] of beltPlan(b).cells) grow(...beltWorld(b, i * b.c, j * b.c));
+  // (the frame on its piles: as wide as its beams)
+  const beams = [...O.all('sill'), ...O.all('joist')].map((r) => { const m = (r.s0 + r.s1) / 2, X = r.d === 'x'; return { r, x: X ? m : r.c, z: X ? r.c : m, ux: X ? 1 : 0, uz: X ? 0 : 1, hl: (r.s1 - r.s0) / 2, hw: (r.w || 50) * MM / 2 }; }); for (const b of beams) { const l = Math.hypot(b.hl, b.hw); grow(b.x - l, b.z - l); grow(b.x + l, b.z + l); }
   if (x0 > x1) return { items: [] };
   x0 -= 6 * C; z0 -= 6 * C; const ni = Math.min(900, Math.ceil((x1 - x0) / C) + 6), nj = Math.min(900, Math.ceil((z1 - z0) / C) + 6), N = ni * nj, at = (x, z) => { const i = Math.floor((x - x0) / C), j = Math.floor((z - z0) / C); return i < 0 || j < 0 || i >= ni || j >= nj ? -1 : j * ni + i; };
   const boxOn = (g, b, pad = 30 * MM) => { const r = Math.hypot(b.hl, b.hw) + pad; for (let i = Math.floor((b.x - r - x0) / C); i <= (b.x + r - x0) / C; i++) for (let j = Math.floor((b.z - r - z0) / C); j <= (b.z + r - z0) / C; j++) { if (i < 0 || j < 0 || i >= ni || j >= nj) continue; const dx = x0 + (i + 0.5) * C - b.x, dz = z0 + (j + 0.5) * C - b.z; if (Math.abs(dx * b.ux + dz * b.uz) <= b.hl + pad && Math.abs(-dx * b.uz + dz * b.ux) <= b.hw + pad) g[j * ni + i] = 1; } };
@@ -37,7 +40,7 @@ export function buildingsOf(app) {
     for (let i = Math.max(0, Math.floor((a - x0) / C)); i <= (b - x0) / C && i < ni; i++) for (let j = Math.max(0, Math.floor((c - z0) / C)); j <= (d - z0) / C && j < nj; j++) { const x = x0 + (i + 0.5) * C, z = z0 + (j + 0.5) * C; if (t.inside(x, z) && contains(o, x, z)) { const k = j * ni + i; G[k] = strip ? 2 : 1; const q = t.index(x, z); if (t.conc[q] > 100 * MM || t.orig[q] - t.nat[q] > 200 * MM) foot[k] = 1; } } }
   // (the floor on the ground between strips, 441: its cells; the concrete told there is 100 mm of it boards)
   for (const f of O.all('floor')) for (const [a, b, c, d] of f.rects) for (let i = Math.max(0, Math.floor((a - x0) / C)); i <= (c - x0) / C && i < ni; i++) for (let j = Math.max(0, Math.floor((b - z0) / C)); j <= (d - z0) / C && j < nj; j++) { const k = j * ni + i; if (G[k]) continue; G[k] = 3; foot[k] = 1; }
-  for (const b of units) boxOn(foot, b); for (const c of cols) boxOn(foot, { x: c.x, z: c.z, ux: 1, uz: 0, hl: (c.a || 300) * MM / 2, hw: (c.a || 300) * MM / 2 }); for (const m of slabM.values()) for (let k = 0; k < N; k++) if (m[k]) foot[k] = 1;
+  for (const b of beams) if (b.r.type === 'sill') boxOn(foot, b); for (const b of units) boxOn(foot, b); for (const c of cols) boxOn(foot, { x: c.x, z: c.z, ux: 1, uz: 0, hl: (c.a || 300) * MM / 2, hw: (c.a || 300) * MM / 2 }); for (const m of slabM.values()) for (let k = 0; k < N; k++) if (m[k]) foot[k] = 1;
   // ---- the buildings: what touches (within 200 mm) is one ----
   const lab = new Int16Array(N), items = []; let n = 0;
   for (let s = 0; s < N; s++) { if (!foot[s] || lab[s]) continue; n++; const st = [s]; lab[s] = n; let m = 0; while (st.length) { const k = st.pop(), i = k % ni, j = (k - i) / ni; m++; for (let a = Math.max(0, i - 2); a <= Math.min(ni - 1, i + 2); a++) for (let b = Math.max(0, j - 2); b <= Math.min(nj - 1, j + 2); b++) { const q = b * ni + a; if (foot[q] && !lab[q]) { lab[q] = n; st.push(q); } } }
@@ -52,7 +55,10 @@ export function buildingsOf(app) {
       for (let l = 0; l < t.lN[q]; l++) { const m = t.lM[q * L + l], v = Math.min(300, t.lH[q * L + l] / MM) / 1000; if (m === M_SAND) s.sand += v; if (m === M_G5 || m === M_G20) s.grav += v; }
       const c = Math.min(deep, t.conc[q] / MM) / 1000; if (c > 0.1) { s.conc += G[k] === 3 ? Math.max(0, c - 0.1) : c; if (G[k] === 3) s.warm = (s.warm || 0) + 1; s.on++; for (const e of [k - 1, k + 1, k - ni, k + ni]) if (!G[e]) s.edge += 0.1; } }
     items.forEach((it, i) => { const s = sum[i], A = s.n * M2C; if (!s.n) return; put(it, 'earth', (s.dug * PRICE.haul + s.sand * PRICE.sand + s.grav * PRICE.gravel) * M2C, WORK.slab * A / 3 * Math.min(1, s.dug / s.n / 0.3)); put(it, 'found', s.conc * M2C * PRICE.concrete + s.on * M2C * 22 + (s.warm || 0) * M2C * (PRICE.floor.film + 2 * PRICE.floor.xps50 - 8) + s.edge * 0.5 * PRICE.board, WORK.slab * s.on * M2C * 2 / 3); it.dug = s.dug / s.n; it.slab = s.on * M2C; }); }
-  for (const b of units) { const it = who(b.x, b.z), u = b.u; if (!it) continue; it.units.push(b); const P = PALLETS[u.kind]; put(it, 'walls', u.lintel || !P ? till(u) : P.usd / P.n, u.lintel ? 0 : WORK.mason * 4 * b.hl * b.hw * (b.top - b.bot) * S ** 3); }
+  for (const b of beams) { const it = who(b.x, b.z); put(it, 'found', till(b.r), WORK.sill * 4 * b.hl * b.hw * (b.r.h || b.r.w) * MM * S ** 3); if (it && b.r.type === 'joist') it.slab = (it.slab || 0) + 2 * b.hl * S * 0.6; }
+  for (const r of O.all('spile')) if (r.stage) put(who(r.x, r.z), 'found', till(r), WORK.pile);
+  for (const h of O.all('lhouse')) for (const o of h.ops) if (o.cased) put(who(h.x, h.z), 'open', PRICE.log.case, WORK.casing);
+  for (const b of units) { const it = who(b.x, b.z), u = b.u; if (!it) continue; it.units.push(b); if (u.kind === 'timber') { if (u.log) put(it, 'walls', till(u.log), WORK.timber * (u.log.s1 - u.log.s0) * S * u.log.w / 1000 * TW.h / 1000); continue; } const P = PALLETS[u.kind]; put(it, 'walls', u.lintel || !P ? till(u) : P.usd / P.n, u.lintel ? 0 : WORK.mason * 4 * b.hl * b.hw * (b.top - b.bot) * S ** 3); }
   const cages = O.all('cage'), mid = (b) => { const c = beltPlan(b).cells, q = c[c.length >> 1]; return q ? beltWorld(b, (q[0] + 0.5) * b.c, (q[1] + 0.5) * b.c) : [b.o[0], b.o[1]]; };
   // (a beam cast over the walls of two buildings at once is one record: to each — its share)
   for (const b of belts) {

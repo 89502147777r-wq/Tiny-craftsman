@@ -4,6 +4,7 @@ import { boxOf } from './freeBrick.js';
 import { beltContains, cellAt, plan } from './belt.js';
 import { secOf, colTop, fillOf } from '../world/columns.js';
 import { LANG } from '../i18n/i18n.js';
+import { wallUnits } from '../world/timberWalls.js';
 
 // The openings left in the masonry (by hand, block by block, or by a wall drawn with an
 // opening): along each line of wall, in each course, the gaps between the units; a gap
@@ -54,7 +55,8 @@ export function courseLevels(units) {
   }
   return lv;
 }
-export const masonry = (app) => app.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);
+// (wood: the walls of squared timber too — for the openings; the facades are for masonry)
+export const masonry = (app, wood = true) => (wood ? wallUnits(app.objects) : app.objects.all('unit')).filter((u) => u.p && u.s && u.q && u.kind !== 'prop').map(boxOf);
 
 // the cast upright columns (poured at least to their middle): jambs of the openings between them
 //   → [{ x, z, h (half the section, model), bot, top, r }]

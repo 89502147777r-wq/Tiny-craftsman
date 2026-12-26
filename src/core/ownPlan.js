@@ -1,4 +1,5 @@
 import { MODEL_SCALE, TRAY } from '../config.js';
+import { wallUnits } from '../world/timberWalls.js';
 import { occupied } from '../world/yard.js';
 import { courses } from './clientHouse.js';
 import { contains } from '../world/outlines.js';
@@ -64,7 +65,7 @@ export const plansOf = (app) => app.objects.all('project').filter((r) => r.key =
 
 // ---- where it can stand ----
 const side = (o) => (o.kind === 'rect' ? [o.x0, o.z0, o.x1, o.z1] : (() => { const w = (o.width || 0) / 2, X = o.pts.map((p) => p[0]), Z = o.pts.map((p) => p[1]); return [Math.min(...X) - w, Math.min(...Z) - w, Math.max(...X) + w, Math.max(...Z) + w]; })()).map((v) => v * MODEL_SCALE);
-const work = (app, [x0, z0, x1, z1]) => app.objects.all('unit').some((u) => u.p && u.p[0] > x0 * M && u.p[0] < x1 * M && u.p[2] > z0 * M && u.p[2] < z1 * M);
+const work = (app, [x0, z0, x1, z1]) => wallUnits(app.objects).some((u) => u.p && u.p[0] > x0 * M && u.p[0] < x1 * M && u.p[2] > z0 * M && u.p[2] < z1 * M);
 // an outline marked and still without walls (the player's: the crew builds on it), its size to 0,3 m
 export const bareRects = (app) => { const P = plansOf(app); return app.objects.all('outline').filter((o) => o.kind === 'rect' && !o.pool && !work(app, side(o)) && !P.some((p) => p.cx * M > o.x0 && p.cx * M < o.x1 && p.cz * M > o.z0 && p.cz * M < o.z1)); };
 // (and the strips he has marked, closed round — 441)
@@ -82,7 +83,7 @@ export function gateLanes(app, skip = null) {
 export function siteForOwn(app, p, skip = null) {
   const fit = [...bareRects(app), ...bareStrips(app)].map((o) => [o, sizeOut(o)]).find(([, q]) => Math.abs(q.a - p.a - 0.1) < 0.3 && Math.abs(q.b - p.b - 0.1) < 0.3); if (fit) return { x: fit[1].cx * M, z: fit[1].cz * M, outline: fit[0] };
   const O = app.objects, box = O.all('outline').filter((o) => o.id !== skip && (o.kind === 'rect' || o.pts?.length)).map(side), dots = occupied(app).filter((q) => !q.what.startsWith('machine')).map((q) => [q.x / M, q.z / M, q.r / M]);
-  for (const u of O.all('unit')) if (u.p && u.s && u.kind !== 'prop') { const x = u.p[0] / M, z = u.p[2] / M; if (!box.some((b) => x > b[0] - 0.4 && x < b[2] + 0.4 && z > b[1] - 0.4 && z < b[3] + 0.4)) box.push([x - 0.5, z - 0.5, x + 0.5, z + 0.5]); }
+  for (const u of wallUnits(O)) if (u.p && u.s && u.kind !== 'prop') { const x = u.p[0] / M, z = u.p[2] / M; if (!box.some((b) => x > b[0] - 0.4 && x < b[2] + 0.4 && z > b[1] - 0.4 && z < b[3] + 0.4)) box.push([x - 0.5, z - 0.5, x + 0.5, z + 0.5]); }
   for (const s of O.all('stock')) if (!s.lift) dots.push([s.x / M, s.z / M, 0.9]); for (const s of O.all('plant')) if (s.x != null) dots.push([s.x / M, s.z / M, 0.8]);
   const A = p.a / 2 + 0.05, B = p.b / 2 + 0.05, old = gateLanes(app), mine = lanesAt(p, 0, 0), over = (a, b, g = 0) => a[0] < b[2] + g && a[2] > b[0] - g && a[1] < b[3] && a[3] > b[1];
   // (the piles in the garage's way out are carted off when the work is done: a place with none first, else past them)

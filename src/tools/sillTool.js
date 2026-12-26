@@ -3,6 +3,7 @@ import { FitJob, ease, wait, hammer } from './fitJob.js';
 import { LANG } from '../i18n/i18n.js';
 import { MODEL_SCALE } from '../config.js';
 import { PILE } from '../world/screwPiles.js';
+import { TW } from '../world/timberWalls.js';
 import { SILL, layout, same, xz, sillY, lagsAt, lapsAt, timberGroup, hangerGeo, hangersOf, lagGeo, lapGeo, shankGeo, woodMats } from '../world/sills.js';
 
 // «Фундамент → Обвязка»: the waterproofing on the heads, the bottom beams, the lag screws, the joists — each by a touch, or the whole field.
@@ -72,6 +73,8 @@ export class SillTool {
     return best[1];
   }
   remove(r) {
+    // (walls on it: not a beam, not a joist, not a pad goes from under them)
+    if (this.app.objects.all('log').some((q) => Math.abs(q.y - MM(TW.jute) - q.r * MM(TW.pitch) - (r.type === 'spile' ? sillY(r.top) + MM(150) : r.y + MM(r.h || r.w))) < MM(80))) { this.toast(T('На обвязке стоят стены — сначала разберите их («Стены → Брус → Удалить»)', 'Walls stand on the frame — take them down first (“Walls → Timber → Delete”)')); return; }
     const O = this.app.objects, J = O.all('joist'), near = (j, p) => j.d !== p.d && j.c > p.s0 && j.c < p.s1 && (Math.abs(j.s0 - p.c) < MM(p.w / 2 + 20) || Math.abs(j.s1 - p.c) < MM(p.w / 2 + 20));
     if (r.type === 'sill') {
       if (J.some((j) => near(j, r))) { this.toast(T('На нём держатся лаги — сначала снимите их', 'Joists hang on it — take them off first')); return; }
@@ -114,7 +117,7 @@ export class SillTool {
     return { pad: T('Два слоя рулонной гидроизоляции: брус не касается стали.', 'Two layers of roll waterproofing: the timber does not touch the steel.') + (rest || T(' Дальше «Брус»', ' Next “Beams”')),
       beam: T('Брус лёг на оголовки, углы и стыки — в полдерева.', 'The timber lies on the heads, its corners and joints half-lapped.') + (rest || T(' Обвязка собрана — дальше «Проверить и закрепить»', ' The frame is together — next “Check and fix”')),
       fix: T('Глухари 10×100 снизу через пластину, врубки стянуты саморезами сверху.', 'Lag screws 10×100 from below through the plate, the laps drawn together from above.') + (rest || T(' Обвязка закреплена — дальше «Лаги»', ' The frame is fixed — next “Joists”')),
-      joist: T(`Лага 50×${g.w} на стальных опорах, верх вровень с обвязкой.`, `A 50×${g.w} joist in steel hangers, its top flush with the beams.`) + (rest || T(' Основание готово — под стены из бруса', ' The base is ready for the timber walls')) }[L];
+      joist: T(`Лага 50×${g.w} на стальных опорах, верх вровень с обвязкой.`, `A 50×${g.w} joist in steel hangers, its top flush with the beams.`) + (rest || T(' Основание готово — дальше «Стены → Брус»', ' The base is ready — next “Walls → Timber”')) }[L];
   }
   _in(J, o, x = 0, y = 0, z = 0) { o.position.set(x, y, z); o.traverse((q) => { if (q.isMesh) q.userData.keepGeo = false; }); J.parts.push(o); return o; }
 
