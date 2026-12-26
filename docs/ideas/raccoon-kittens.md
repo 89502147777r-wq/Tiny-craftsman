@@ -59,3 +59,10 @@
 
 ## Названия
 1) Why Can't This Raccoon Reach the Kittens? 2) A Cat Hid Her Kittens Inside His Wall 3) He Fixed the Rain and Helped the Raccoon
+
+## Правки по первоисточнику AJ (2026-12-26, ждут «да»)
+- Строка 4: «That night, the raccoon finds it, and their mother isn't even there.» (Той же ночью енот её находит, а матери даже нет рядом.) Дальше: «It has hands, so it reaches in, and it's one finger away from them.» (У него руки: он суёт лапу внутрь, и до котят остаётся один палец.)
+- Строка 8: «Then it rains.» (Потом идёт дождь.) отдельно, тихо; дальше «With no gutter, all the water from the roof pours down that wall.» (Жёлоба нет, и вся вода с крыши льётся по этой стене.)
+- Енот виден вдали уже в кадре 0. Запах — струйкой, звук — кругами. Глазами енота — только в сцене с окнами.
+- Голос: 1 тихо-ниже; 3 весело; 4 тихо, потом громко; 5 конец тихо-ниже; 6 ровно; 7 тихо; 8 тихо-ниже; 9 весело; 10 тихо-ниже; 11 громко; 12–13 ровно; 14–16 весело; 17 тихо, с паузой.
+- Камера: по дому сбоку, стена в разрезе, один кадр без склеек.
