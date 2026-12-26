@@ -466,7 +466,7 @@ export function buildRoom(r) {
   const mWall = M({ color: gar ? pick([0xdcdcd8, 0xe6e4df, 0xcfd2d4]) : wallCol }, 1.0), mCeil = M({ color: 0xf6f4f0, map: gar ? null : shadeTex() }, 1.25);
   if (!gar) { mWall.map = shadeTex(); mWall.emissiveMap = mCeil.emissiveMap = litTex(); for (const m of [mWall, mCeil]) m.emissive.copy(WARM).multiply(m.color); }
   // (a house of squared timber: its walls bare inside, course over course — the photo's 13 planks to 13 courses, in line with the ones outside)
-  const mLog = r.timber ? M({ map: woodMats().joist.map, color: 0xf4e6cc, roughness: 0.8 }, 0.8) : null, mRev = r.timber ? M({ color: 0xd8b583, roughness: 0.7 }, 0.8) : mWall;
+  const wC = new THREE.Color().setRGB(0.9, 0.93, 1.13), mLog = r.timber ? M({ map: woodMats().joist.map, color: wC, roughness: 0.8 }, 0.8) : null, mRev = r.timber ? M({ map: woodMats().joist.map, color: wC, roughness: 0.75 }, 0.8) : mWall;
   const long = D > W;   // (the boards along the room)
   // (the garage's floor: a grey epoxy over the screed, a little shine, the dust of tyres)
   const mFloor = gar ? M({ map: canvasTex(256, 256, (g) => { g.fillStyle = '#9a9c9e'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 2500; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '30,30,30'},${Math.random() * 0.05})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 1 + Math.random() * 4); } }, true), color: 0xc8cacc, roughness: 0.35 }, 0.6) : wet ? M({ map: tiles(pick([0xb9b4ab, 0x8f9194, 0xa39c90, 0x6f7275]), true), roughness: 0.6 }, 0.75) : M({ map: boards(fl, ft), roughness: 0.55 }, 0.75);
@@ -516,7 +516,7 @@ export function buildRoom(r) {
   // along a wall k: s along it, q out from it into the room → a / d; a box there; a piece's turn (th 0: facing out from the wall, + toward +s)
   const KS = ['B', 'L', 'R', 'F'], ROT = { B: 0, F: Math.PI, L: Math.PI / 2, R: -Math.PI / 2 }, HAND = { B: 1, L: 1, F: -1, R: -1 };
   const at = (k, s, q) => (k === 'B' ? [s, D - q] : k === 'F' ? [s, q] : k === 'L' ? [A0 + q, s] : [A1 - q, s]);
-  const boxW = (m, k, s0, s1, q0, q1, y0, y1) => { const [p, q] = [at(k, s0, q0), at(k, s1, q1)]; return box(m, Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1]), y0, y1); };
+  const boxW = (m, k, s0, s1, q0, q1, y0, y1) => { const [p, q] = [at(k, s0, q0), at(k, s1, q1)], o = box(m, Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1]), y0, y1); if (m === mRev && r.timber) { const P = o.geometry.attributes.position, U = o.geometry.attributes.uv, up = y1 - y0 > Math.abs(s1 - s0); for (let i = 0; i < P.count; i++) { const a = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => v / S), f = k === 'F' || k === 'B'; U.setXY(i, (up ? a[1] : a[f ? 0 : 2]) / 1890, (a[f ? 2 : 0] + (up ? a[f ? 0 : 2] : a[1])) / 1890 + 0.02); } } return o; };
   // the doorways in the walls inside: lined to the wall's middle, the floor through, the casing round
   for (const k of ['F', 'B', 'L', 'R']) for (const q of OW[k]) {
     if (!q[4] || q[6] || !q[5]) continue; const [s0, s1, , y1] = q, half = q[5] / 2, f = EXT[k] ? 14 : 50;

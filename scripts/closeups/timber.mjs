@@ -16,12 +16,12 @@ export async function setup() {
   const cased = () => { clear(); to(20); st('case'); L.field(); tc.physJob.finish(); st('del'); };
   window.__cased = () => { cased(); quiet(3); };
   const house = async (night) => { cased(); await WM.loadKits(); for (const q of WF.findOpenings(tc)) { const door = (q.y1 - q.y0) / MM > 1900; O.add({ type: 'window', key: door ? 'door1' : 'pvc2', x: q.x, z: q.z, y: q.y0, w: Math.round(q.w > 50 ? q.w : q.w / MM), h: Math.round((q.y1 - q.y0) / MM), t: 145, yaw: q.yaw }); } const H = PT.findHouse(tc); O.add({ type: 'proof', ...H, y0: H.y0 - MM * 150, timber: true, style: 'gable', pitch: 35, eave: 500, cover: { kind: 'metal' }, po: 0, wings: H.wings.map((w) => ({ ...w })), done: { plate: true, joists: true, ridge: true, frame: true, memb: true, battens: true, cover: true, trim: true, gutter: true } }); if (night) { for (const r of O.all('proof')) O.remove(r.id); O.add({ type: 'interior', seed: 3 }); } quiet(night ? 60 : 10); };
-  window.__house = () => house(false); window.__in = async () => { await house(true); await new Promise((q) => setTimeout(q, 6000)); quiet(20); };
+  let up = false; window.__house = async () => { if (!up) { up = true; await house(false); } }; window.__in = async () => { await house(true); await new Promise((q) => setTimeout(q, 6000)); quiet(20); };
   tc.simulate = (t) => { const r = R.render; R.render = () => {}; sim0(t); R.render = r; };   // (moved on without a picture: one frame a view, not seven)
   const a = (x, dy, z) => [x / K, y0 + dy / K, z / K]; { const r = R.render; R.render = () => {}; await new Promise((q) => setTimeout(q, 4000)); R.render = r; }
   // (one frame a view, by the game's own pipeline: asked for by the close-up's own render, all the others left out)
   const loop = tc.pipeline.render; let ask = 0, on = false; tc.pipeline.render = function () { if (!ask) return; ask--; on = true; try { return loop.apply(this, arguments); } finally { on = false; } }; R0.render = function (sc) { if (sc === tc.scene && !on) { ask = 1; return; } return draw.apply(this, arguments); };
-  return { c: a(4, 0.4, 3), side: a(0, 0.5, 3), w: a(-1.6, 1.6, 3), all: a(0, 1.2, 0), in: a(-1, 1.3, 0), wl: a(-1.6, 2.1, 3) };
+  return { c: a(4, 0.4, 3), side: a(0, 0.5, 3), w: a(-1.6, 1.6, 3), all: a(0, 1.2, 0), in: a(-1, 1.3, 0), wl: a(-1.6, 2.1, 3), dr: a(1.8, 1.9, 3), gb: a(4, 2.9, 1) };
 }
 export const views = [
   { name: 'jute rolled out', at: 'side', yaw: 0.5, pitch: 0.45, dist: 5, before: 'jute' },
@@ -32,5 +32,7 @@ export const views = [
   { name: 'casing going in', at: 'w', yaw: 0.4, pitch: 0.1, dist: 4.5, before: 'case' },
   { name: 'head and the gap', at: 'wl', yaw: 0.4, pitch: 0.05, dist: 1.6, before: 'cased' },
   { name: 'the house', at: 'all', yaw: 0.6, pitch: 0.25, dist: 15, before: 'house' },
+  { name: 'the door and its boards', at: 'dr', yaw: 0.5, pitch: 0.05, dist: 2.6, before: 'house' },
+  { name: 'the gable\'s foot', at: 'gb', yaw: 1.3, pitch: 0.05, dist: 2.6, before: 'house' },
   { name: 'inside', at: 'in', yaw: 0.6, pitch: 0.9, dist: 9, before: 'in' },
 ];

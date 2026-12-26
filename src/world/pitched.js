@@ -703,7 +703,7 @@ function walls(G, roof, w, f, gab = null) {
     // (the same look as the walls under it, blocks, joints and glue: aacLook.js)
     const m = aacLook(new THREE.MeshStandardMaterial({ map: aeratedTexture(false), roughness: 0.95, side: THREE.DoubleSide, defines: { STANDARD: '', AAC_SHEET: 1 } })); return m;
   });
-  const T = roof.T, y0 = roof.y0 + (tim ? MM(PITCHED.plate) : 0), ub = (a, d) => Math.max(y0, f.top(a, d) - MM(PITCHED.rafterH) / f.cs - MM(5));
+  const T = roof.T, y0 = roof.y0 + (tim ? MM(PITCHED.plate + 24) : 0), ub = (a, d) => Math.max(y0, f.top(a, d) - MM(PITCHED.rafterH) / f.cs - MM(5));
   const faces = [];
   // (not the wall of the house a lean-to leans on: it is there already, higher)
   for (const k of [0, 1]) if (f.ends[k] !== 'join' && !(f.ab && f.md === (k ? 2 : 3))) { const s = k ? 1 : -1; faces.push({ q0: -w.B, q1: w.B, at: (q, e) => [s * (w.A - e), q] }); }
@@ -715,9 +715,16 @@ function walls(G, roof, w, f, gab = null) {
     if (gab != null) for (const q of top) q[1] = Math.min(q[1], roof.y0 + gab);
     const shp = new THREE.Shape([new THREE.Vector2(F.q0, y0), new THREE.Vector2(F.q1, y0), ...top.reverse().map(([q, y]) => new THREE.Vector2(q, y))]);
     const g = new THREE.ExtrudeGeometry(shp, { depth: T, bevelEnabled: false }), pos = g.attributes.position, uv = g.attributes.uv;
-    for (let i = 0; i < pos.count; i++) { const q = pos.getX(i), y = pos.getY(i), e = pos.getZ(i), [a, d] = F.at(q, e); if (tim) uv.setXY(i, (y - y0) / MM(1890), (q + e) / MM(1890)); else uv.setXY(i, (q + e) / MM(603), (y - y0) / MM(506)); pos.setXYZ(i, ...f.W(a, d, y)); }
+    for (let i = 0; i < pos.count; i++) { const q = pos.getX(i), y = pos.getY(i), e = pos.getZ(i) - (tim ? MM(22) : 0), [a, d] = F.at(q, e); if (tim) uv.setXY(i, (y - y0) / MM(1890), (q - F.q0) / MM(1890)); else uv.setXY(i, (q + e) / MM(603), (y - y0) / MM(506)); pos.setXYZ(i, ...f.W(a, d, y)); }
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, gm); m.castShadow = m.receiveShadow = true; G.add(m);
+    const m = new THREE.Mesh(g, gm); m.castShadow = m.receiveShadow = true; m.name = 'gable'; G.add(m);
+    if (!tim) continue;
+    // (the boards 145, as the photo's are, 22 out from the timber's face, a dark joint between them; under them a sloped board that throws the water off the top course)
+    const yt = y0 - MM(24), P = [], quad = (A, B, C, D) => { for (const v of [A, B, C, A, C, D]) P.push(...v); }, at = (q, e, y) => { const [a, d] = F.at(q, e); return f.W(a, d, y); }, yAt = (q) => { const [a, d] = F.at(q, 0); let y = ub(a, d); if (gab != null) y = Math.min(y, roof.y0 + gab); return y; };
+    for (let q = F.q0 + MM(1890 / 13); q < F.q1 - MM(40); q += MM(1890 / 13)) { const y = Math.min(yAt(q - MM(2)), yAt(q + MM(2))); if (y > y0 + MM(5)) quad(at(q - MM(2), -MM(22.4), y0), at(q + MM(2), -MM(22.4), y0), at(q + MM(2), -MM(22.4), y), at(q - MM(2), -MM(22.4), y)); }
+    const put = (V, mt, nm) => { const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); if (nm === 'gable-drip') { const n = V.length / 3, u = new Float32Array(n * 2); for (let i = 0; i < n; i++) u.set([Math.hypot(V[i * 3], V[i * 3 + 2]) / MM(1890), V[i * 3 + 1] / MM(1890) * 1 + 0.03], i * 2); h.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } h.computeVertexNormals(); const o = new THREE.Mesh(h, mt); o.receiveShadow = true; o.castShadow = nm === 'gable-drip'; o.name = nm; G.add(o); };
+    put(P, mat('gableJ', () => new THREE.MeshStandardMaterial({ color: 0x2a1c10, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })), 'gable-joints');
+    P.length = 0; const R = [[30, 27], [-50, 10], [-50, -12], [0, 1], [30, 1]].map(([e, y]) => [MM(e), yt + MM(y)]); R.forEach(([e, y], i) => { const [e1, y1] = R[(i + 1) % R.length]; quad(at(F.q0, e, y), at(F.q1, e, y), at(F.q1, e1, y1), at(F.q0, e1, y1)); }); for (const q of [F.q0, F.q1]) for (let i = 1; i + 1 < R.length; i++) P.push(...at(q, ...R[0]), ...at(q, ...R[i]), ...at(q, ...R[i + 1])); put([...P], gm, 'gable-drip');
   }
 }
 

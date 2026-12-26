@@ -3,7 +3,7 @@ import { FitJob, ease } from './fitJob.js';
 import { LANG } from '../i18n/i18n.js';
 import { MODEL_SCALE } from '../config.js';
 import { xz } from '../world/sills.js';
-import { TW, OPS, houses, logKey, fitOp, longest, rowY, needs, pegsOf, pegLen, logGroup, juteGeo, caseGeos, pegGeo, augerGeo, wallMats, grooves } from '../world/timberWalls.js';
+import { TW, OPS, houses, logKey, fitOp, longest, rowY, needs, pegsOf, pegLen, logGroup, juteGeo, juteRoll, rollR, JUTE, PEG_SUNK, caseGeos, keyGeos, caseScrews, towGeos, pegGeo, augerGeo, wallMats } from '../world/timberWalls.js';
 
 // «Стены → Брус»: first where the doors, the windows and the inner walls are (a course laid is not cut afterwards), then course by course — a timber by a touch,
 // a whole course, or all of the walls — and the casing in the openings. What a course is made of is worked out by world/timberWalls.js.
@@ -13,7 +13,7 @@ export const LOG_STAGES = [['plan', 'Проёмы и перегородки', 'O
 const onRun = (l, o) => l.d === o.d && Math.abs(l.c - o.c) < E;
 
 export class LogTool {
-  constructor(app) { this.app = app; this.auto = false; }
+  constructor(app) { this.app = app; this.auto = false; this.gone = new Set(); }   // (gone: what already lies while the job goes on — its line is off)
   get busy() { return false; }
   get stage() { const s = this.app.settings.lgStage; return s === 'del' || LOG_STAGES.some(([k]) => k === s) ? s : 'plan'; }
   get op() { const s = this.app.settings.lgOp; return s === 'inner' || OPS[s] ? s : 'w1200'; }
@@ -99,7 +99,9 @@ export class LogTool {
     H.set(which, ...a); const go = (p, q) => { q.position.copy(p.position); q.quaternion.copy(p.quaternion); q.scale.copy(p.scale); q.matrixAutoUpdate = p.matrixAutoUpdate; if (!p.matrixAutoUpdate) q.matrix.copy(p.matrix); p.children.forEach((v, i) => q.children[i] && go(v, q.children[i])); }; go(src, c); c.visible = true; H.hide(); return c;
   }
   _off(J, k, which) { const c = J.men?.get(which + k); if (c) c.visible = false; }
-  _taps(J, k, p, up, n, u, on) { const t = u * n, f = t - Math.floor(t), sw = f < 0.7 ? Math.sin(f / 0.7 * Math.PI / 2) : Math.cos((f - 0.7) / 0.3 * Math.PI / 2); this._hand(J, k, 'mallet', p, UP, up, u >= 1 ? 0 : sw * 0.6); const c = Math.min(n, Math.floor(t + 0.3)); while (on.n < c) { on.n++; this.app.sfx?.play?.('mallet', { at: p, gap: 0.05 }); } }
+  _taps(J, k, p, up, n, u, on, rise = 0) { const t = u * n, f = t - Math.floor(t), sw = f < 0.7 ? Math.sin(f / 0.7 * Math.PI / 2) : Math.cos((f - 0.7) / 0.3 * Math.PI / 2); this._hand(J, k, 'mallet', p, UP, up, u >= 1 ? 0 : sw * 0.6); const c = Math.min(n, Math.floor(t + 0.3)); while (on.n < c) { on.n++; this.app.sfx?.play?.('mallet', { at: p, gap: 0.05, rate: 1 + rise * on.n }); } }
+  _quiet() { this.gone.clear(); for (const k of this._loops || []) this.app.sfx?.loop?.(k, 'drill', 0); this._loops = new Set(); }
+  _bore(k, vol, at) { (this._loops ||= new Set()).add(k); this.app.sfx?.loop?.(k, 'drill', vol, vol ? 0.6 : 0.66, at, true); }
   _mesh(J, geo, mat, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.visible = false; J.parts.push(o); return o; }
   // acts at their own times → one step of a job
   _run(J, acts) { const D = Math.max(...acts.map((a) => a[0] + a[1])); J.steps.push([D, (u) => { const t = u >= 1 ? Infinity : u * D; for (const a of acts) if (!a[3] && t >= a[0]) { const q = Math.min(1, (t - a[0]) / Math.max(1e-6, a[1])); a[2](q); if (q >= 1) a[3] = 1; } }]); return D; }
@@ -111,8 +113,8 @@ export class LogTool {
     const ord = [...list].sort((a, b) => level(a) - level(b));
     ord.forEach((p, i) => { const aft = Math.max(0, ...needs(p, row).filter((q) => list.includes(q)).map((q) => at.get(q) + 0.5)); at.set(p, this._log(H, p, J, acts, i, aft, k)); });
     this._run(J, acts); const h = H.h, r = H.k, base = H.id;
-    const job = new FitJob(app, { ...J, onAbort: () => { this.auto = false; }, commit: () => {
-      this._act('timber-lay', () => { const id = base ?? this._house(H).id; for (const p of ord) { const { type, d, c, s0, s1, y, w, cuts, ten } = p; app.objects.add({ type, h: id, r, d, c, s0, s1, y, w, cuts, ten }); } });
+    const job = new FitJob(app, { ...J, onAbort: () => { this.auto = false; }, cleanup: () => this._quiet(), commit: () => {
+      this._act('timber-lay', () => { const id = base ?? this._house(H).id; for (const p of ord) { const { type, d, c, s0, s1, y, w, cuts, ten, sl, gr } = p; app.objects.add({ type, h: id, r, d, c, s0, s1, y, w, cuts, ten, sl, gr }); } });
       const N = this.plan().find((q) => Math.hypot(q.h.x - h.x, q.h.z - h.z) < E), full = N.k > r;
       if (this.auto && !job.cut && N.k < N.rows.length) { this.lay(N, N.rows[N.k].filter((p) => !this.laid(N, p)), true); return; }
       this.auto = false; this.toast(N.k >= N.rows.length ? T('Последний венец — он же мауэрлат: крыша встанет прямо на него. ', 'The last course is the wall plate too: the roof stands right on it. ') + (N.h.ops.length ? T('Дальше «Обсада»', 'Next “Casing”') : T('Дальше «Стена → Крыша скатная»', 'Next “Wall → Pitched roof”')) : full ? T(`Венец ${r + 1} из ${N.rows.length} лежит на джуте и сбит нагелями`, `Course ${r + 1} of ${N.rows.length} lies on its jute, pegged down`) : T('Брус лёг на джут, шип — в паз соседнего. Осталось в венце: ', 'The timber lies on its jute, its tongue in the groove beside. Left in the course: ') + N.rows[r].filter((p) => !this.laid(N, p)).length);
@@ -125,69 +127,85 @@ export class LogTool {
     const t0 = 0;
     const app = this.app, t = app.terrain, g = H.g, L = p.s1 - p.s0, px = p.d === 'x', m = wallMats(this.V.tex), W = MM(p.w), run = p.run, top = p.y + MM(TW.h), outer = run.segs[0].outer, along = px ? V(1, 0, 0) : V(0, 0, 1);
     const P = (s, v, y) => { const [x, z] = xz(p, s, v); return V(x, y, z); };
-    // the jute: the roll goes along, the strip is left behind it
-    const jt = Math.max(0.7, Math.min(2.6, L / S / 1000 / (k < 1 ? 3 : 2.2))), jg = juteGeo(p), jx = this._mesh(J, jg, m.jute), n0 = jg.attributes.position, X0 = Float32Array.from({ length: n0.count }, (_, q) => (px ? n0.getX(q) : n0.getZ(q))), roll = this._mesh(J, new THREE.CylinderGeometry(1, 1, MM(p.w - 9), 20).rotateX(Math.PI / 2), m.jute); if (!px) roll.geometry.rotateY(-Math.PI / 2); jx.castShadow = false;
-    acts.push([t0, jt, (u) => { const s = p.s0 + L * u, r = MM(30 + 55 * Math.sqrt(1 - u * 0.8)); jx.visible = true; for (let q = 0; q < n0.count; q++) { const v = Math.min(X0[q], s); if (px) n0.setX(q, v); else n0.setZ(q, v); } n0.needsUpdate = true; roll.visible = u < 1; roll.scale.set(px ? r : 1, r, px ? 1 : r); roll.position.copy(P(s, 0, p.y + r)); roll.rotation.set(px ? 0 : s / r, 0, px ? -s / r : 0); }]);
-    const ns = Math.max(2, Math.round(L / MM(k < 1 ? 1500 : 900))); let last = -1;
-    acts.push([t0 + 0.25, jt, (u) => { const q = Math.min(ns - 1, Math.floor(u * ns)), f = u * ns - q, pt = P(p.s0 + L * (q + 0.5) / ns, 0, p.y + MM(1)), pr = f < 0.35 ? 0 : f < 0.5 ? (f - 0.35) / 0.15 : f < 0.8 ? 1 : (1 - f) / 0.2; if (u >= 1) this._off(J, i, 'stapler'); else this._hand(J, i, 'stapler', q ? P(p.s0 + L * (q - 0.5) / ns, 0, p.y + MM(1)).lerp(pt, ease(Math.min(1, f / 0.35))).addScaledVector(UP, MM(40) * Math.sin(Math.min(1, f / 0.35) * Math.PI)) : pt, UP, along, pr); if (f > 0.5 && last < q) { last = q; app.sfx?.play?.('staple', { at: pt, gap: 0.05 }); } }]);
+    // the jute: the roll goes along (Ø 240, thinner as it goes), the strip 7 thick is left behind it; two men after it with a stapler, every 500 and 50 from its ends
+    const ns = Math.max(2, Math.ceil((L - MM(100)) / MM(500)) + 1), jt = Math.max(0.7, Math.ceil(ns / 2) * (k < 1 ? 0.27 : 0.33)), jg = juteGeo(p), jx = this._mesh(J, jg, m.jute), n0 = jg.attributes.position, X0 = Float32Array.from({ length: n0.count }, (_, q) => (px ? n0.getX(q) : n0.getZ(q))), hiJ = Float32Array.from({ length: n0.count }, (_, q) => +(n0.getY(q) > p.y - MM(1))), mid = (p.s0 + p.s1) / 2, rl = juteRoll(p, this.V.tex); J.parts.push(rl); rl.castShadow = rl.receiveShadow = true; rl.visible = false; jx.castShadow = false;
+    const thick = (a, b) => { for (let q = 0; q < n0.count; q++) if (hiJ[q]) n0.setY(q, p.y + MM((X0[q] < mid ? a : b) - TW.jute)); n0.needsUpdate = true; }; thick(JUTE, JUTE);
+    acts.push([t0, jt, (u) => { const s = p.s0 + L * u, r = rollR(L * u / S); jx.visible = true; for (let q = 0; q < n0.count; q++) { const v = Math.min(X0[q], s); if (px) n0.setX(q, v); else n0.setZ(q, v); } n0.needsUpdate = true; rl.visible = u < 1; rl.userData.roll(r); rl.position.copy(P(s, 0, p.y - MM(TW.jute) + MM(r))); rl.rotation.set(px ? 0 : s / MM(r), 0, px ? -s / MM(r) : 0); }]);
+    const stS = (q) => p.s0 + MM(50) + (L - MM(100)) * q / (ns - 1), yS = p.y + MM(JUTE - TW.jute), pins = new THREE.InstancedMesh(new THREE.BoxGeometry(px ? MM(10) : MM(1), MM(1), px ? MM(1) : MM(10)), m.steel, ns), Mx = new THREE.Matrix4(); pins.count = 0; pins.frustumCulled = false; J.parts.push(pins);
+    for (let q = 0; q < ns; q++) { const w = P(stS(q), 0, yS + MM(0.4)); pins.setMatrixAt(q, Mx.makeTranslation(w.x, w.y, w.z)); }
+    for (const man of [0, 1]) { const mine = Array.from({ length: ns }, (_, q) => q).filter((q) => q % 2 === man), id = i + (man ? 'b' : ''); let last = -1; if (!mine.length) continue;
+      acts.push([t0 + 0.3 + man * 0.12, jt, (u) => { const n = mine.length, q = Math.min(n - 1, Math.floor(u * n)), f = u * n - q, pt = P(stS(mine[q]), 0, yS), pr = f < 0.35 ? 0 : f < 0.5 ? (f - 0.35) / 0.15 : f < 0.8 ? 1 : (1 - f) / 0.2; if (u >= 1) this._off(J, id, 'stapler'); else this._hand(J, id, 'stapler', q ? P(stS(mine[q - 1]), 0, yS).lerp(pt, ease(Math.min(1, f / 0.35))).addScaledVector(UP, MM(40) * Math.sin(Math.min(1, f / 0.35) * Math.PI)) : pt, UP, along, pr); if (f > 0.5 && last < q) { last = q; pins.count = Math.max(pins.count, Math.min(ns, mine[q] + 1)); app.sfx?.play?.('staple', { at: pt, gap: 0.05 }); } }]); }
     // where it lies before: on the ground outside, clear of the walls that turn there; an inner one — on the joists beside its wall, one that goes through others — across them
     const gc = px ? (g.big.z0 + g.big.z1) / 2 : (g.big.x0 + g.big.x1) / 2, over = run.X.some((q) => q.t > p.s0 + MM(200) && q.t < p.s1 - MM(200)), side = outer ? run.segs[0].out : p.c > gc ? -1 : 1, off = MM(outer ? 950 : over ? 450 : 700) * side;
     const turn = (q) => outer && (side > 0 ? q.m.b > p.c + E : q.m.a < p.c - E), a0 = run.X.some((q) => turn(q) && q.t < p.s0 + W) ? 1 : 0, b0 = run.X.some((q) => turn(q) && q.t > p.s1 - W) ? 1 : 0, dx = MM(320) * (a0 - b0);
-    const gr = (s) => { if (!outer) return over ? p.y + MM(4) : H.h.y + MM(4); let y = -Infinity; for (const v of [-0.5, 0, 0.5]) { const q = P(s + dx, off + W * v, 0); y = Math.max(y, t.inside(q.x, q.z) ? t.heightAt(q.x, q.z) : -Infinity); } return y + MM(5); };
-    const G = logGroup(p, this.V.tex); J.parts.push(G); G.userData.ends = [V(0, 0, 0), V(0, 0, 0)]; G.userData.log = p; const g0 = gr(p.s0), g1 = gr(p.s1), hi = top + MM(60), set = p.y + MM(5), rise = hi - Math.min(g0, g1), ahead = Math.min(MM(300), L * 0.1, rise * 0.25);
+    // (outside — level on bearers 50 × 100 × 400 across it, 500 from its ends and ≤ 2,5 m apart; its underside 50 over the highest of the ground there)
+    const land = (s, v = 0) => { let y = -Infinity; for (const o of [-0.5, 0, 0.5]) { const q = P(s + dx, off + v + W * o, 0); if (t.inside(q.x, q.z)) y = Math.max(y, t.heightAt(q.x, q.z)); } return y; };
+    let g0 = H.h.y + MM(1), g1; if (!outer) { if (over) g0 = p.y + MM(4); g1 = g0; } else {
+      const m0 = Math.min(MM(500), L * 0.2), nb = L > MM(3000) ? 3 : 2, at = Array.from({ length: nb }, (_, q) => p.s0 + m0 + (L - 2 * m0) * q / (nb - 1)); let y = -Infinity; for (let q = 0; q <= 12; q++) y = Math.max(y, land(p.s0 + L * q / 12)); for (const s of at) for (const v of [-150, 150]) y = Math.max(y, land(s, MM(v))); if (!Number.isFinite(y)) y = H.h.y - MM(400); g0 = g1 = y + MM(50);
+      for (const s of at) { const c = P(s + dx, off, 0), lo = Math.min(land(s, -MM(120)), land(s), land(s, MM(120))), h = Math.max(MM(50), Math.min(MM(150), g0 - (Number.isFinite(lo) ? lo : g0 - MM(50)))), b = new THREE.BoxGeometry(px ? MM(100) : MM(400), h, px ? MM(400) : MM(100)).toNonIndexed(), U = b.attributes.uv; for (let q = 0; q < U.count; q++) U.setXY(q, U.getX(q) * 0.2 + s, U.getY(q) * 0.05 + 0.02); b.setAttribute('color', new THREE.BufferAttribute(new Float32Array(U.count * 3).fill(0.7), 3)); const o = this._mesh(J, b, m.wood, c.x, g0 - h / 2, c.z); o.visible = true; o.userData.bearer = p; }
+    }
+    const pegs = pegsOf(p, H.h.ops), G = logGroup(p, this.V.tex, pegs); J.parts.push(G); G.userData.ends = [V(0, 0, 0), V(0, 0, 0)]; G.userData.log = p; const hi = top + MM(60), squash = JUTE - TW.jute, set = p.y + MM(squash), rise = hi - Math.min(g0, g1), ahead = Math.min(MM(300), L * 0.1, rise * 0.25);
     const put = (sh, v, ya, yb) => this.app.sillTool._hold(G, p, P(p.s0 + sh, v, ya), P(p.s1 + sh, v, yb)); put(dx, off, g0, g1);
     // (≤ 1,5 m/s at any pace: an eased way goes half as fast again in its middle)
-    const Tu = Math.max(1.4, rise / S / 1000 * 1.5 / 1.15), Ta = Math.max(0.9, Math.hypot(off, dx) / S / 1000 * 1.5 / 1.25), Td = 0.55 + 0.25 * k, tl = Math.max(t0 + jt * 0.45 + 0.3, aft - Tu - Ta - Td), thud = { n: 0 };
+    const Tu = Math.max(1.4, rise / S / 1000 * 1.5 / 1.15), Ta = Math.max(0.9, Math.hypot(off, dx) / S / 1000 * 1.5 / 1.25), Td = 0.55 + 0.25 * k, tl = Math.max(t0 + jt * 0.45 + 0.3, jt + 0.45 - Tu - Ta, aft - Tu - Ta - Td);
     acts.push([tl, Tu, (u) => { const w = ease(u), lag = ahead * Math.min(1, u / 0.35) * (1 - ease(Math.max(0, (u - 0.55) / 0.45))), y = Math.min(g0, g1) + rise * w; put(dx, off, Math.max(g0, y), Math.max(g1, y - lag)); }]);
     acts.push([tl + Tu, Ta, (u) => { const w = 1 - ease(u); put(dx * w, off * w, hi, hi); }]);
-    acts.push([tl + Tu + Ta, Td, (u) => { const y = hi + (set - hi) * ease(u); put(0, 0, y, y); if (u >= 1) app.sfx?.play?.('mallet', { at: P((p.s0 + p.s1) / 2, 0, top), vol: 0.6, gap: 0.05 }); }]);
+    acts.push([tl + Tu + Ta, Td, (u) => { const y = hi + (set - hi) * ease(u); put(0, 0, y, y); if (u >= 1) { pins.visible = false; this.gone.add(logKey(p)); app.sfx?.play?.('plank', { at: P((p.s0 + p.s1) / 2, 0, top), rate: 0.65, gap: 0.05 }); } }]);
     let c = tl + Tu + Ta + Td; const down = c;
     // driven down onto the jute, at both ends; a level laid on it when there is time for it
-    const nb = k < 1 ? 2 : 3, e0 = Math.min(MM(350), L / 4), tap = [{ n: 0 }, { n: 0 }]; [p.s0 + e0, p.s1 - e0].forEach((s, q) => { acts.push([c, nb * 0.24, (u) => { put(0, 0, q ? p.y : set - MM(5) * u, q ? set - MM(5) * u : set); this._taps(J, i, P(s, 0, top), px ? V(-1, 0, 0) : V(0, 0, -1), nb, u, tap[q]); if (u >= 1) this._off(J, i, 'mallet'); }]); c += nb * 0.24; });
+    const nb = k < 1 ? 2 : 3, e0 = Math.min(MM(350), L / 4), tap = [{ n: 0 }, { n: 0 }]; [p.s0 + e0, p.s1 - e0].forEach((s, q) => { acts.push([c, nb * 0.24, (u) => { { const a = q ? 0 : 1 - u, b = q ? 1 - u : 1; put(0, 0, p.y + MM(squash) * a, p.y + MM(squash) * b); thick(TW.jute + squash * a, TW.jute + squash * b); } this._taps(J, i, P(s, 0, top), px ? V(-1, 0, 0) : V(0, 0, -1), nb, u, tap[q]); if (u >= 1) this._off(J, i, 'mallet'); }]); c += nb * 0.24; });
     if (k >= 1) { acts.push([c, 0.9, (u) => { if (u >= 1) this._off(J, i, 'level'); else this._hand(J, i, 'level', P((p.s0 + p.s1) / 2, 0, top + MM(6)), UP, along); }]); c += 0.9; }
-    // the pegs: a hole by the auger, the peg set in it, driven till it is flush
-    const dep = pegLen(p.r) + 30, len = pegLen(p.r), pegs = pegsOf(p, H.h.ops), bore = this._mesh(J, augerGeo(), wallMats().steel), td = k < 1 ? 0.45 : 0.9, tp = k < 1 ? 0.5 : 0.8, bl = k < 1 ? 3 : 4;
-    for (const s of pegs) {
-      const at = P(s, 0, top), peg = this._mesh(J, pegGeo(len), m.peg), hole = this._mesh(J, new THREE.CircleGeometry(MM(12.5), 16).rotateX(-Math.PI / 2), m.dark), b = { n: 0 }; hole.castShadow = false;
-      acts.push([c, td, (u) => { const q = u < 0.08 ? 0 : u > 0.8 ? (1 - u) / 0.2 : ease((u - 0.08) / 0.72), y = top - MM(dep) * q, a = u * td * 9 * 2 * Math.PI; bore.visible = u < 1; bore.position.set(at.x, y, at.z); bore.rotation.y = -a; if (u >= 1) { this._off(J, i, 'driver'); app.sfx?.engine?.('fit-driver', 0); } else { this._hand(J, i, 'driver', V(at.x, y + MM(425), at.z), UP, px ? V(0, 0, 1) : V(1, 0, 0), a); app.sfx?.engine?.('fit-driver', 0.16, 5); } hole.visible = u > 0.1; hole.position.set(at.x, top + MM(0.6), at.z);
-        if (u > 0.1 && u < 0.85 && Math.random() < 0.5) app.particles?.emit(V(at.x, top + MM(8), at.z), V((Math.random() - 0.5) * 0.04, 0.025, (Math.random() - 0.5) * 0.04), 0, MM(3 + Math.random() * 4), 0, 0, 0, false, [2.2, 1.75, 1.1]); }]);
-      acts.push([c + td, tp, (u) => { const i0 = Math.min(1, u / 0.3), hit = Math.max(0, (u - 0.3) / 0.7), n = Math.min(bl, Math.floor(hit * bl + 0.3)), out = u >= 1 ? 0 : (len - 90) * (1 - n / bl); peg.visible = true; hole.visible = u < 0.3; peg.position.set(at.x, top + MM(out + (1 - ease(i0)) * 160), at.z); if (u >= 1) this._off(J, i, 'mallet'); else if (hit > 0) this._taps(J, i, V(at.x, top + MM((len - 90) * (1 - Math.min(bl, Math.floor(hit * bl)) / bl)), at.z), px ? V(-1, 0, 0) : V(0, 0, -1), bl, hit, b); }]);
-      c += td + tp;
-    }
+    // the pegs: a hole by the auger — it goes in by its own spiral, 31,5 a turn, and out turning; the peg set in by hand, driven by blows shorter and shorter till it is 10 under
+    // the top. The next hole is bored while the last peg is driven; on a long timber — two pairs, from its ends to the middle
+    const dep = pegLen(p.r) + 30, len = pegLen(p.r), dn = k < 1 ? 0.72 : 1.15, up = k < 1 ? 0.25 : 0.35, td = 0.08 + dn + up, set0 = k < 1 ? 0.16 : 0.3, bl = k < 1 ? 5 : 6, per = k < 1 ? 0.22 : 0.24, tp = set0 + bl * per, BL = bl === 5 ? [75, 65, 55, 40, 25] : [70, 60, 50, 40, 25, 15], out0 = len - 90 + PEG_SUNK, left = [out0]; for (const b of BL) left.push(left.at(-1) - b / 260 * out0);
+    const two = pegs.length >= 4 || L > MM(4000), half = Math.ceil(pegs.length / 2), crews = two && pegs.length > 1 ? [pegs.slice(0, half), pegs.slice(half).reverse()] : [pegs], turnV = px ? V(0, 0, 1) : V(1, 0, 0), arm = px ? V(-1, 0, 0) : V(0, 0, -1);
+    crews.forEach((list, w) => {
+      const id = i + (w ? 'c' : ''), bore = this._mesh(J, augerGeo(), wallMats().steel); let t1 = c, free = c;
+      for (const s of list) {
+        const at = P(s, 0, top), peg = this._mesh(J, pegGeo(len), m.peg), plug = G.userData.plugs[pegs.indexOf(s)], b = { n: 0 }; let ang = 0;
+        acts.push([t1, td, (u) => { const v = u * td, q = v < 0.08 ? 0 : v < 0.08 + dn ? (v - 0.08) / dn : 1 - (v - 0.08 - dn) / up, y = top - MM(dep) * Math.max(0, q); ang = (v < 0.08 + dn ? dep * Math.max(0, q) : dep + (v - 0.08 - dn) * dep / dn) / 31.5 * 2 * Math.PI; bore.visible = u < 1; bore.position.set(at.x, y, at.z); bore.rotation.y = -ang; bore.userData.d = [q * dep, ang]; if (q > 0.01 || u >= 1) plug.visible = false; if (u >= 1) { this._off(J, id, 'driver'); this._bore('timber-bore' + id, 0); } else { this._hand(J, id, 'driver', V(at.x, y + MM(425), at.z), UP, turnV, ang); this._bore('timber-bore' + id, 0.5, at); }
+          if (u > 0.1 && u < 0.75 && Math.random() < 0.5) app.particles?.emit(V(at.x, top + MM(8), at.z), V((Math.random() - 0.5) * 0.04, 0.025, (Math.random() - 0.5) * 0.04), 0, MM(3 + Math.random() * 4), 0, 0, 0, false, [2.2, 1.75, 1.1]); }]);
+        const t2 = Math.max(t1 + td, free);
+        acts.push([t2, tp, (u) => { const v = u * tp, i0 = ease(Math.min(1, v / set0)), h = Math.max(0, (v - set0) / (tp - set0)), n = u >= 1 ? bl : Math.min(bl, Math.floor(h * bl + 0.3)), y = top + MM(left[n] - PEG_SUNK + (1 - i0) * 160); peg.visible = true; peg.position.set(at.x, y, at.z); peg.userData.hits = b.n; if (u >= 1) this._off(J, id, 'mallet'); else if (h > 0) this._taps(J, id, V(at.x, Math.max(top, y), at.z), arm, bl, h, b, 0.04); }]);
+        free = t2 + tp; t1 += td;
+      }
+    });
     return down;
   }
-  // the casing: two jambs into the opening on the ends of the timbers, the head over them through the gap, the gap filled with jute
+  // the casing: a key 50 × 50 into the grooves of the timbers' ends, the jamb onto it, screwed; the other side the same; the head over them; the gap stuffed with tow, wad by wad from one end
   casing(list) {
     const app = this.app, J = { parts: [], steps: [] }, acts = [], m = wallMats(this.V.tex), k = list.length > 1 ? 0.6 : 1;
     list.forEach(([H, o], i) => {
-      const run = H.runs.find((l) => onRun(l, o)), gc = o.d === 'x' ? H.h.z : H.h.x, side = run?.segs[0].outer ? -run.segs[0].out : o.c > gc ? -1 : 1, dir = o.d === 'x' ? V(0, 0, side) : V(side, 0, 0), al = o.d === 'x' ? V(1, 0, 0) : V(0, 0, 1), y0 = rowY(H.h, o.k0), y1 = rowY(H.h, o.k1 - 1), P = (s, y) => { const [x, z] = xz(o, s); return V(x, y, z); }, geo = caseGeos(H.h, o), O4 = geo.map((g, q) => this._mesh(J, g, q < 3 ? m.wood : m.jute)); let t = 0;
-      O4.slice(0, 2).forEach((b, q) => { const s = q ? o.s1 - MM(25) : o.s0 + MM(25), on = { n: 0 }, inn = al.clone().multiplyScalar(q ? -1 : 1), T1 = Math.max(1.5 * k, 1.05);
-        // (brought from the room, past the groove, then pressed onto its tongue)
-        acts.push([t, T1, (u) => { b.visible = true; b.position.copy(dir).multiplyScalar(MM(700) * (1 - ease(Math.min(1, u / 0.75)))).addScaledVector(inn, MM(60) * (1 - ease(Math.max(0, (u - 0.75) / 0.25)))); }], [t + T1, 0.75, (u) => { const p = P(s + (q ? -1 : 1) * MM(25), y0 + (y1 - y0) * (0.25 + 0.5 * u)); this._mal(J, i, p, inn, 3, u, on); if (u >= 1) this._off(J, i, 'mallet'); }]); t += T1 + 0.75; });
-      const hd = O4[2], on = { n: 0 }, T2 = Math.max(1.4 * k, 1.05); acts.push([t, T2, (u) => { hd.visible = true; hd.position.copy(dir).multiplyScalar(MM(700) * (1 - ease(Math.min(1, u / 0.8)))).addScaledVector(UP, MM(50) * (1 - ease(Math.max(0, (u - 0.8) / 0.2)))); }]); t += T2;
-      acts.push([t, 1.6 * k, (u) => { const j = O4[3]; j.visible = true; j.position.copy(dir).multiplyScalar(MM(170) * (1 - ease(u))); if (u >= 1) app.sfx?.play?.('tap', { vol: 0.4 }); }]); void on;
+      const run = H.runs.find((l) => onRun(l, o)), gc = o.d === 'x' ? H.h.z : H.h.x, side = run?.segs[0].outer ? -run.segs[0].out : o.c > gc ? -1 : 1, dir = o.d === 'x' ? V(0, 0, side) : V(side, 0, 0), al = o.d === 'x' ? V(1, 0, 0) : V(0, 0, 1), P = (s, y) => { const [x, z] = xz(o, s); return V(x, y, z); }, [jl, jr, hd] = caseGeos(H.h, o).map((g) => this._mesh(J, g, m.wood)), keys = keyGeos(H.h, o).map((g) => this._mesh(J, g, m.wood)), scr = caseScrews(H.h, o), step = (n) => { (J.order ||= []).push([i, n]); }; let t = 0;
+      const come = (b, inn, back) => (u) => { b.visible = true; b.position.copy(dir).multiplyScalar(MM(700) * (1 - ease(Math.min(1, u / 0.7)))).addScaledVector(inn, MM(back) * (1 - ease(Math.max(0, (u - 0.7) / 0.3)))); };
+      [jl, jr].forEach((b, q) => {
+        const inn = al.clone().multiplyScalar(q ? -1 : 1), Tk = 1.05, T1 = Math.max(1.4 * k, 1.05), Ts = 0.75, a = come(keys[q], inn, 58), c = come(b, inn, 60), L = scr[q];
+        acts.push([t, Tk, (u) => { a(u); if (u >= 1) { step('key'); app.sfx?.play?.('plank', { at: P(L[0][0], L[0][1]), rate: 1.05, gap: 0.05 }); } }]); t += Tk;
+        acts.push([t, T1, (u) => { c(u); if (u >= 1) { step('jamb'); this.gone.add('o' + o.d + o.c + o.s0); app.sfx?.play?.('plank', { at: P(L[0][0], L[0][1]), rate: 0.95, gap: 0.05 }); } }]); t += T1;
+        const heads = L.map(([s, y]) => { const g = new THREE.CircleGeometry(MM(5), 10), h = this._mesh(J, g, m.dark), w = P(s, y).addScaledVector(inn, MM(0.3)); h.position.copy(w); h.quaternion.setFromUnitVectors(V(0, 0, 1), inn); h.castShadow = false; return h; });
+        acts.push([t, Ts, (u) => { const n = Math.min(L.length - 1, Math.floor(u * L.length)), f = u * L.length - n; heads.forEach((h, z) => { if (z < n || u >= 1 || (z === n && f > 0.8)) h.visible = true; }); if (u >= 1) { this._off(J, i, 'driver'); app.sfx?.engine?.('fit-driver', 0); step('screws'); return; } this._hand(J, i, 'driver', P(...L[n]).addScaledVector(inn, MM(14) * (1 - f)), inn, UP, u * 60); app.sfx?.engine?.('fit-driver', 0.12, 6); }]); t += Ts;
+      });
+      const T2 = Math.max(1.4 * k, 1.05); acts.push([t, T2, (u) => { hd.visible = true; hd.position.copy(dir).multiplyScalar(MM(700) * (1 - ease(Math.min(1, u / 0.8)))).addScaledVector(UP, MM(50) * (1 - ease(Math.max(0, (u - 0.8) / 0.2)))); if (u >= 1) { step('head'); app.sfx?.play?.('plank', { at: P((o.s0 + o.s1) / 2, rowY(H.h, o.k1 - 1)), rate: 0.9, gap: 0.05 }); } }]); t += T2;
+      // (a wad: pushed in a quarter longer than it ends, against the last one)
+      const tow = towGeos(H.h, o), Tw = Math.max(1.5, 1.9 * k) / tow.length; tow.forEach((g, q) => { const s0 = o.s0 + MM(1) + (o.s1 - o.s0 - MM(2)) * q / tow.length, w = P(s0, 0); g.translate(-w.x, 0, -w.z); const b = this._mesh(J, g, m.jute); b.userData.tow = [i, q]; b.castShadow = false; acts.push([t, Tw, (u) => { b.visible = true; const v = ease(u), z = 1 + 0.25 * (1 - ease(Math.max(0, (u - 0.5) / 0.5))); if (o.d === 'x') b.scale.x = z; else b.scale.z = z; b.position.copy(w).addScaledVector(dir, MM(170) * (1 - v)); if (u >= 1) { step('tow'); app.sfx?.play?.('tap', { vol: 0.4 }); } }]); t += Tw; });
     });
     this._run(J, acts);
-    new FitJob(app, { ...J, commit: () => {
+    this.order = J.order ||= []; new FitJob(app, { ...J, cleanup: () => this._quiet(), commit: () => {
       this._act('timber-case', () => { for (const [H, o] of list) { const r = app.objects.get(H.id); app.objects.update(r.id, { ops: r.ops.map((v) => (onRun(v, o) && Math.abs(v.s0 - o.s0) < E ? { ...v, cased: true } : v)) }); } });
-      const left = this.waiting('case').length; this.toast(T('Обсада стоит на шипах, над ней зазор с джутом. ', 'The casing stands on its tongues, over it a gap filled with jute. ') + (left ? T(`Осталось проёмов: ${left}`, `Openings left: ${left}`) : T('Окна и двери — во вкладке «Стена», как в любой дом', 'The windows and doors are in the “Wall” tab, as for any house')));
+      const left = this.waiting('case').length; this.toast(T('Обсада стоит на шипах, над ней зазор с джутом. ', 'The casing stands on its keys, over it a gap filled with jute. ') + (left ? T(`Осталось проёмов: ${left}`, `Openings left: ${left}`) : T('Окна и двери — во вкладке «Стена», как в любой дом', 'The windows and doors are in the “Wall” tab, as for any house')));
     } });
   }
-  _mal(J, i, p, n, c, u, on) { const t = u * c, f = t - Math.floor(t), sw = f < 0.7 ? Math.sin(f / 0.7 * Math.PI / 2) : Math.cos((f - 0.7) / 0.3 * Math.PI / 2); this._hand(J, i, 'mallet', p, n, UP, u >= 1 ? 0 : sw * 0.6); const q = Math.min(c, Math.floor(t + 0.3)); while (on.n < q) { on.n++; this.app.sfx?.play?.('mallet', { at: p, gap: 0.05 }); } }
 
-  // ---- each frame: the lines of the plan, the grooves that wait for a tongue ----
+  // ---- each frame: the lines of the plan (off what lies already) ----
   update() {
-    const on = this.app.tool === 'logs', O = this.app.objects, st = this.stage, k = `${O.ver}:${on}:${st}:${this.op}:${this.n}`; if (k === this._uk) return; this._uk = k; if (!on && !O.all('log').length) { this.V.setPlan([]); this.V.setGrooves([]); return; }
-    const G = this.plan(), L = [], D = [];
+    const on = this.app.tool === 'logs', O = this.app.objects, st = this.stage, k = `${O.ver}:${on}:${st}:${this.op}:${this.n}:${this.gone.size}`; if (k === this._uk) return; this._uk = k; if (!on && !O.all('log').length) { this.V.setPlan([]); return; }
+    const G = this.plan(), L = [];
     for (const H of G) {
       const w = H.h.w, y = H.h.y, H1 = MM(H.rows.length * TW.pitch); if (on && st === 'plan') { for (const q of H.segs) if (q.outer || q.on || this.op === 'inner') L.push({ d: q.d, c: q.c, s0: q.s0, s1: q.s1, y0: y, y1: y + (q.outer || q.on ? H1 : MM(20)), w: q.outer || q.on ? w : 60 }); }
-      if (on && (st === 'plan' || st === 'case')) for (const o of H.h.ops) if (!o.cased) L.push({ d: o.d, c: o.c, s0: o.s0 + MM(TW.jamb), s1: o.s1 - MM(TW.jamb), y0: rowY(H.h, o.k0), y1: rowY(H.h, o.k1 - 1), w: w + 6 });
-      if (on && st === 'lay' && H.k < H.rows.length) for (const p of H.rows[H.k]) if (!this.laid(H, p)) L.push({ d: p.d, c: p.c, s0: p.s0, s1: p.s1, y0: p.y, y1: p.y + MM(TW.h), w: p.w });
-      for (const r of [H.k - 1, H.k]) for (const p of H.rows[r] || []) if (r < H.k || needs(p, H.rows[r]).some((q) => this.laid(H, q))) D.push(...grooves(p).map((v) => ({ ...v, full: this.laid(H, p) })));
-      // (in the ends of the timbers by an opening — for the tongue of its casing)
-      for (const o of H.h.ops) if (!o.cased) for (const p of H.logs) if (onRun(p, o) && p.r >= o.k0 && p.r < o.k1) { if (Math.abs(p.s1 - o.s0) < E) D.push({ d: p.d, c: p.c, s: p.s1, o: -1, y: p.y }); if (Math.abs(p.s0 - o.s1) < E) D.push({ d: p.d, c: p.c, s: p.s0, o: 1, y: p.y }); }
+      if (on && (st === 'plan' || st === 'case')) for (const o of H.h.ops) if (!o.cased && !this.gone.has('o' + o.d + o.c + o.s0)) L.push({ d: o.d, c: o.c, s0: o.s0 + MM(TW.jamb), s1: o.s1 - MM(TW.jamb), y0: rowY(H.h, o.k0), y1: rowY(H.h, o.k1 - 1), w: w + 6 });
+      if (on && st === 'lay' && H.k < H.rows.length) for (const p of H.rows[H.k]) if (!this.laid(H, p) && !this.gone.has(logKey(p))) L.push({ d: p.d, c: p.c, s0: p.s0, s1: p.s1, y0: p.y, y1: p.y + MM(TW.h), w: p.w });
     }
-    this.V.setPlan(L); this.V.setGrooves(D);
+    this.V.setPlan(L);
   }
   status() {
     const G = this.plan(), L = this.stage, H = G.find((q) => q.ready); if (!H) return this._why(G[0]);
