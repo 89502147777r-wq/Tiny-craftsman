@@ -11,6 +11,7 @@ export async function setup() {
   const y0 = O.all('lhouse')[0].y, to = (k) => { tc.physJob?.abort(); for (const r of O.all('log')) if (r.r >= k) O.remove(r.id); st('lay'); while (L.plan()[0].k < k) { L.field(); tc.physJob.finish(); } }, clear = () => { tc.physJob?.abort(); for (const k of ['window', 'proof', 'interior']) for (const r of O.all(k)) O.remove(r.id); const h = O.all('lhouse')[0]; if (h.ops.some((o) => o.cased)) O.update(h.id, { ops: h.ops.map((o) => ({ ...o, cased: false })) }); };
   const row = (k, t) => { clear(); to(k); L.field(); quiet(Math.round(t * 30)); hold(); };
   window.__jute = () => row(2, 0.8); window.__lift = () => row(4, 3.5); window.__peg = () => row(3, 8.1); window.__down = () => row(3, 5.3);
+  window.__roll = () => row(15, 5.6); window.__tilt = () => row(15, 4.4); window.__over = () => row(15, 7.3); window.__deck = () => { clear(); to(14); st('del'); quiet(100); };
   window.__corner = () => { clear(); to(5); st('del'); quiet(3); }; window.__open = () => { clear(); to(20); st('del'); quiet(3); };
   window.__case = () => { clear(); to(20); st('case'); L.casing([[L.plan()[0], L.plan()[0].h.ops[0]]]); quiet(100); hold(); };
   const cased = () => { clear(); to(20); st('case'); L.field(); tc.physJob.finish(); st('del'); };
@@ -34,5 +35,10 @@ export const views = [
   { name: 'the house', at: 'all', yaw: 0.6, pitch: 0.25, dist: 15, before: 'house' },
   { name: 'the door and its boards', at: 'dr', yaw: 0.5, pitch: 0.05, dist: 2.6, before: 'house' },
   { name: 'the gable\'s foot', at: 'gb', yaw: 1.3, pitch: 0.05, dist: 2.6, before: 'house' },
+  { name: 'up the skids', at: 'all', yaw: 0.6, pitch: 0.3, dist: 13, before: 'roll' },
+  { name: 'the platforms', at: 'all', yaw: 0.5, pitch: 0.85, dist: 11, before: 'deck' },
+  { name: 'the skids near', at: 'side', yaw: 1.1, pitch: 0.2, dist: 7, before: 'roll' },
+  { name: 'one end ahead', at: 'side', yaw: 0.35, pitch: 0.25, dist: 9, before: 'tilt' },
+  { name: 'over the edge', at: 'side', yaw: 0.6, pitch: 0.35, dist: 8, before: 'over' },
   { name: 'inside', at: 'in', yaw: 0.6, pitch: 0.9, dist: 9, before: 'in' },
 ];
