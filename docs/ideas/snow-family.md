@@ -124,16 +124,26 @@
 Модели согласованы («Берём эти три модели, начинай сцену»). Готово: голос 73,4 с (`delivery.json`, `join.json`; сам файл — не в репозитории), сцена `src/shorts/snow/scene.js` (состояние — `W.set({cut, wall, mound, sag, floor, table, pipe, door, room2, warm, flash})`), жена `wife.js` (скрытый Тини двигает её скелет: `src.play/face`, потом `sync()`). `film.js` пока — десять неподвижных кадров (`t` = 0…9) на согласование вида. ДАЛЬШЕ: `voice.json` (tools/words.py), движение и камера, градусники и часы, капли, звук, круг реалиста, чистовой рендер.
 - Соседи: двое мужчин и две женщины (хозяин 2026-12-26: «почему-то соседи одни мужчины, сделай примерно одинаково»); женщины — `woman({coat, trousers, hair, skin, h}, шапка, помпон)` в `scene.js`, `W.women` — всем `sync()`. При движении: фонарик не вешать перед лицом соседа.
 
+## v8 (2026-12-26): НАЧАЛО С ДЕРЕВА (хозяин: «не лучше будет начать сразу с упавшего дерева и отключения электричества… ты не показал отключения света»; «Да, переделывай начало»)
+Прежний хук был забегом вперёд (8:56 → 8:00): хозяин принял его за глюк, а блоки стены в нём застыли в воздухе (стена остановлена на 40 %).
+| № | Голос | Перевод | В кадре |
+|---|---|---|---|
+| 1 | A tree crashes through their roof, and the whole street goes dark. | Дерево проламывает им крышу, и вся улица гаснет. | кадр 0: дерево падает, окна во всех домах горят; рвёт провод, взрывается трансформатор на столбе, дома гаснут по одному на словах |
+| 2 | It's twenty below, and by midnight, this couple will freeze. | Минус двадцать, и к полуночи эта пара замёрзнет. | лица у тёмного дома, градусник |
+| 3 | So they crawl under a trampoline, but the wind blows right through. | Они залезают под батут, но ветер продувает насквозь. | зачем под батут — не сказано |
+
+Дальше строки 4–19 без изменений; 72,8 с. Подготавливает «it's the only light on the street» (строка 13) и отвечает, почему не пошли к соседям.
+
 ## Круг реалиста внесён (2026-12-26)
-10 пунктов: грузовик 3 м/с одной кривой и тормоз после света; метла одной длины 1,6 м; снега ~7 м³ (полтонны); стол на прямоугольном останце, траншея под открытым небом; светятся стены и швы; второй сугроб стоит с начала, растёт полость; люди разведены; сквозняк по полу; часы кадра 0 — 8:56; слои земли и дороги. Сборка — `GRADE="eq=gamma=1.25:saturation=1.2,colorbalance=rm=0.02:bm=-0.02"` (ночной ролик, иначе темно).
+10 пунктов: грузовик 3 м/с одной кривой и тормоз после света; метла одной длины 1,6 м; снега ~7 м³ (полтонны); стол на прямоугольном останце, траншея под открытым небом; светятся стены и швы; второй сугроб стоит с начала, растёт полость; люди разведены; сквозняк по полу; слои земли и дороги. Сборка — `GRADE="eq=gamma=1.25:saturation=1.2,colorbalance=rm=0.02:bm=-0.02"` (ночной ролик, иначе темно).
 
 ## ДЛЯ ВЫКЛАДКИ
-- Название: **They Had Until Midnight. He Started Burying a Trampoline.** (У них было время до полуночи. Он начал закапывать батут.) Запас: «The Snowplow Was Coming. Nobody Knew They Were Under There.» (Ехал снегоуборщик. Никто не знал, что они под снегом.); «Everyone Froze That Night Except Under His Trampoline.» (В ту ночь мёрзли все, кроме тех, кто был под его батутом.)
-- Описание: «A snowplow is coming down the street, and it's heading straight for a pile of snow. Six people are sitting inside that pile. The driver can't see them, and he can't hear them. Three hours ago it was just a trampoline in a backyard. So how do you stop a snowplow from under the snow?» (По улице едет снегоуборщик, прямо на сугроб. Внутри сугроба сидят шесть человек. Водитель их не видит и не слышит. Три часа назад это был просто батут во дворе. Как остановить снегоуборщик из-под снега?)
+- Название: **The Whole Street Went Dark. They Crawled Under a Trampoline.** (Вся улица погасла. Они залезли под батут.) Запас: «The Snowplow Was Coming. Nobody Knew They Were Under There.» (Ехал снегоуборщик. Никто не знал, что они под снегом.); «Everyone Froze That Night Except Under His Trampoline.» (В ту ночь мёрзли все, кроме тех, кто был под его батутом.)
+- Описание: «A snowplow is coming down the street, and it's heading straight for a pile of snow. Six people are sitting inside that pile. The driver can't see them, and he can't hear them. Four hours ago it was just a trampoline in a backyard. So how do you stop a snowplow from under the snow?» (По улице едет снегоуборщик, прямо на сугроб. Внутри сугроба сидят шесть человек. Водитель их не видит и не слышит. Четыре часа назад это был просто батут во дворе. Как остановить снегоуборщик из-под снега?)
 - Оговорка: «The story is made up. Never dig or play in snow near a road, never seal a snow shelter without an air hole, and keep heavy snow off trampolines.» (История выдумана. Никогда не копайте и не играйте в снегу у дороги, не закрывайте снежное укрытие без отверстия для воздуха и не держите тяжёлый снег на батуте.)
 - Авторы (CC BY 4.0): Trampoline — 350rdlc.sl; 1992 Kumatsu Pickup with snowplow — aduong278; Free Stylized Cartoon Girl Rigged Character — Canino3d; Tiny (hero) — generated with image-to-3d.ai; sounds — andersmmg, Glen_Dorner, designerschoice, DanielMarais, AleXZavesa (Freesound). Changes were made.
 - Хэштеги: #igloo #snowstorm #survival #trampoline #shorts
 - Теги: igloo, how to build an igloo, snow shelter, quinzhee, snow fort, snowstorm, blizzard, power outage, winter survival, trampoline, snowplow, survival story, how it works, 3d animation, animated story
 - Комментарий: Would you have knocked? (А ты бы постучал?)
-- Смотреть после выкладки: удержание 0–5 с (ставка «замёрзнут к полуночи»), 41–43 с (темнота), 57–64 с (грузовик).
+- Смотреть после выкладки: удержание 0–3 с (дерево и темнота), 40–42 с (темнота внутри), 56–63 с (грузовик).
 

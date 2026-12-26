@@ -153,7 +153,7 @@ Tiny Craftsman — браузерная 3D-игра-стройка на Three.js
 - Двенадцатый — «Пруд с рыбками» (2026-12-25, 72 с, ветка та же): `src/shorts/pond/`, `FILM=pond`, `docs/ideas/fish-pond.md`; в нём первая короткая шутка соседа про подписку — после выкладки смотреть удержание у 34-й секунды.
 - Тринадцатый — «Енот и котята» (2026-12-26, 77 с, ветка та же): `src/shorts/kittens/`, `FILM=kittens`, `docs/ideas/raccoon-kittens.md`; голос с напряжением и звери на костях — `scripts/shorts/README.md`.
 - Четырнадцатый — «Тайная комната» (2026-12-26, 61 с, ветка та же): `src/shorts/secret/`, `FILM=secret`, `docs/ideas/secret-room.md`.
-- Пятнадцатый — «Батут → иглу» (2026-12-26, 74 с, ветка та же): `src/shorts/snow/`, `FILM=snow`, `docs/ideas/snow-family.md`; кандидат на 16-й — `docs/ideas/nosy-neighbor.md` (ждёт «да» хозяина).
+- Пятнадцатый — «Батут → иглу» (2026-12-26, 73 с, ветка та же): `src/shorts/snow/`, `FILM=snow`, `docs/ideas/snow-family.md`; кандидат на 16-й — `docs/ideas/nosy-neighbor.md` (ждёт «да» хозяина).
 - План следующих 5 роликов — `docs/ideas/plan-5.md`.
 - Третий с озвучкой — «Подпорная стена» (2026-12-23, 72 с, ветка та же), отдан хозяину: `src/shorts/wall/`, `FILM=wall`, сценарий — `docs/ideas/retaining-wall.md`; общее для новых роликов (голос, камера, руки, титры) — `src/shorts/kit.js`. Тему в тренде повторять можно и нужно, но в нашем стиле, не 1 в 1 (хозяин 2026-12-23).
 - Четвёртый с озвучкой — «Поливал въезд, как грядку» (2026-12-23, 69 с, ветка та же): `src/shorts/drive/`, `FILM=drive`, сценарий — `docs/ideas/driveway-watering.md`.
