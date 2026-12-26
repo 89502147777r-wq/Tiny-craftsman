@@ -54,10 +54,10 @@ steps(E(14)+.3,at(14,'move')+.4,-21,.17,1.5);dig([TX['d2']-.1+.40*i for i in ran
 # 15-18: the plow comes, the shout under the snow, the broom, the brakes
 def truck(a,b,d0,d1,rate=1.):
   x=g('truck-0');x=np.interp(np.arange(0,len(x)-1,rate),np.arange(len(x)),x);n=int((b-a)*SR);x=np.tile(x,int(np.ceil(n/len(x))))[:n]/np.abs(x).max();u=np.linspace(0,1,n);i=int(a*SR);fx[i:i+n]+=x*10**((d0+(d1-d0)*u)/20)*np.minimum(1,u*n/SR/.1)*np.minimum(1,(1-u)*n/SR/.12)
-truck(at(15,'exactly'),E(16),-26,-9);truck(E(16),E(17)+.1,-13,-11,.95);truck(E(17)+.1,at(18,'stops'),-19,-4,1.05);truck(at(18,'stops'),E(19)-.1,-15,-20,.75)
+truck(at(15,'exactly'),E(16),-26,-9);truck(E(16),E(17)+.1,-13,-11,.95);truck(E(17)+.1,at(18,'foot'),-19,-4,1.05);truck(at(18,'foot'),E(19)-.1,-15,-20,.75)
 put('rake_loop-0',at(15,'snowplow'),-17,rate=.6,ln=E(16)-at(15,'snowplow'),fi=.3,fo=.2);put('shorts/scream-wall',at(16,'shouts')+.05,-10,ln=.8,fo=.3,ss=.4)
 put('tape-0',at(17,'ties'),-15,ln=.6,fo=.15);put('fabric-1',at(17,'flashlight'),-17,ln=.35,fo=.1);steps(at(17,'broom')-.25,at(17,'pushes'),-19,.19,1.4,'turf');put('pipe-0',at(17,'pushes')+.1,-10,rate=1.2,ln=.4,fo=.2);put('pipe-1',at(17,'pipe')+.05,-9,rate=1.3,ln=.4,fo=.25)
-st=at(18,'stops');put('grinder-0',st-.12,-20,rate=1.9,ln=.40,fi=.03,fo=.2);put('rake-2',st-.05,-8,rate=.6,ln=.55,fo=.3);put('soil_dump-3',st+.18,-9,rate=1.1,ln=.6,fo=.3);put('car_door-0',at(18,'foot')+.05,-8,ln=.5,fo=.25);steps(at(18,'foot')+.3,at(18,'asks'),-17,.27,1.2,'turf')
+st=at(18,'foot');put('grinder-0',st-1.3,-20,rate=1.9,ln=1.2,fi=.05,fo=.2);put('rake-2',st-1.3,-8,rate=.6,ln=1.25,fi=.05,fo=.3);put('soil_dump-3',st-.05,-9,rate=1.1,ln=.6,fo=.3);put('car_door-0',st+.30,-8,ln=.5,fo=.25);steps(st+.45,at(18,'asks'),-17,.27,1.2,'turf')
 # 19: midnight, the whole street inside
 put('clocktick-0',at(19,'freeze'),-13,ln=at(19,'midnight')-at(19,'freeze'),fo=.05)
 def bell(t,db,f0=392):
