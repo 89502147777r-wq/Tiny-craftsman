@@ -4,6 +4,7 @@ export const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 export const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, t) => { const u = cl((t - a) / (b - a)); return u * u * (3 - 2 * u); }, lin = (a, b, t) => cl((t - a) / (b - a)), mix = (a, b, k) => a + (b - a) * k, pulse = (t, a, d) => (t < a || t > a + d ? 0 : Math.sin(((t - a) / d) * PI) ** 0.6);
 export const back = (u) => { u = cl(u); const c = 1.9; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; };
 export async function voice(url) {
+  await document.fonts.load('40px Cap');   // (or the first frame is lettered in another face)
   const { lines, words } = await (await fetch(url)).json(), L = [null, ...lines];
   const at = (n, w, k = 0) => { const x = words.filter((a) => a[0] >= L[n][0] - 0.12 && a[0] < L[n][1] && a[2].toLowerCase().replace(/[^a-z'-]/g, '') === w); if (!x[k]) console.error('no word', n, w, k); return (x[k] || [L[n][0]])[0]; };
   return { L, words, at };
