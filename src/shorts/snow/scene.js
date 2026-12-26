@@ -45,7 +45,7 @@ export async function buildScene(renderer) {
   W.yard.children.slice(2, 4).forEach((o) => { o.visible = false; });   // the fence of the other film
   // ---- the face of the cut
   { const g = new THREE.PlaneGeometry(60, 16).translate(0, -3, 0), m = inject(std({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide }), 'face', `
-      float x=vW.x,y=vW.y,ax=abs(x), fy=(${GR.toFixed(2)})*g_floor, mat=${MY}-g_sag*max(0.,1.-(x*x)/(${RM}*${RM})); if(g_cut>.6) discard;
+      float x=vW.x,y=vW.y,ax=abs(x), fy=(${GR.toFixed(2)})*g_floor, mat=${MY}-g_sag*max(0.,1.-(x*x)/(${RM}*${RM})); if(g_cut>.6&&y>0.) discard;
       float hw=${(CH * NC).toFixed(3)}*g_wall, hp=g_mound>.01?heap(ax):-9., top=0.; bool wall=ax>${RI}&&ax<${RO}&&y<hw&&y>=0.; float d2=dome2(x); top=max(top,max(hp,d2)); if(!wall&&y>top) discard;
       if(ax<${RI}&&g_wall>.001&&y>fy&&y<(g_mound>.01?mat+.03:9.)) discard;
       vec2 q2=vec2((x-${SX})/${SR},(y-(${GR.toFixed(2)}))/1.72); if(g_room2>.02&&y>(${GR.toFixed(2)})&&dot(q2,q2)<g_room2*g_room2) discard; if(g_room2>.35&&x>2.&&x<3.3&&y>(${GR.toFixed(2)})&&y<.42) discard;
@@ -96,7 +96,7 @@ export async function buildScene(renderer) {
   const snapAt = W.snapAt = (i) => { const k = [71, 67, 70, 64, 69, 61, 66, 68].indexOf(i); return k < 0 ? 9 : 0.08 + k * 0.12; };
   // ==== put the whole set into a state
   W.st = { ...P0 }; const Mq = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
-  W.set = (o) => { const s = Object.assign(W.st, o); for (const k of ['cut', 'wall', 'mound', 'sag', 'floor', 'pipe', 'door', 'room2', 'warm']) G[k].value = k === 'pipe' ? (s.pipe > 0.55 ? 1 : 0) : s[k]; cp.constant = s.cut; W.face.visible = s.cut < 0.6; const on = s.wall > 0.001;
+  W.set = (o) => { const s = Object.assign(W.st, o); for (const k of ['cut', 'wall', 'mound', 'sag', 'floor', 'pipe', 'door', 'room2', 'warm']) G[k].value = k === 'pipe' ? (s.pipe > 0.55 ? 1 : 0) : s[k]; cp.constant = s.cut; W.face.visible = s.cut < 24.5; W.face.position.z = Math.max(0, s.cut) - 0.002; const on = s.wall > 0.001;
     W.setMat(); W.setBlocks(s.wall); W.setHeap(); W.floorS.visible = on; W.floorS.position.y = GR * s.floor + (s.floor > 0.98 ? -0.03 : 0.004); W.pit.visible = W.grassO.visible = on; W.ped.visible = s.floor > 0.02 && s.table > 0.5; W.table.visible = s.table > 0; W.doorB.visible = s.door > 0; W.doorB.position.set(-RI - 0.17 - 0.7 * (1 - s.door), DH / 2, 0);
     W.springs.count = W.NS; for (let i = 0; i < W.NS; i++) { const a = W.springAt(i), r = RM - 0.01; const v = ((s.snap || 0) - snapAt(i)) / 0.62, z = Math.min(1, v), q = r - 1.25 * z; if (v > 0) W.springs.setMatrixAt(i, Mq.compose(V(Math.cos(a) * q, Math.max(GR * s.floor + 0.045, MY + 0.55 * z - 1.95 * z * z), Math.sin(a) * q), Qq.setFromEuler(E.set(0, -a + 5 * z, -14 * z)), V(1.1, 2.3, 2.3))); else W.springs.setMatrixAt(i, Mq.compose(V(Math.cos(a) * r, MY, Math.sin(a) * r), Qq.setFromEuler(E.set(0, -a, 0)), V(1, 2.1, 2.1))); } W.springs.instanceMatrix.needsUpdate = true;
     const k2 = Math.max(0.001, s.room2); W.dome.visible = W.in2.visible = s.room2 > 0.02; W.dome.scale.set(SR + 0.42, 1.62 * k2, SR + 0.36); W.in2.scale.set(SR * k2, 1.72 * k2, SR * 0.92 * k2); W.pass.visible = s.room2 > 0.35; W.pipe.visible = s.pipe > 0; W.pipe.position.y = mix2(GR + 0.02, MY - 0.33, s.pipe);
