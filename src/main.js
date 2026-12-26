@@ -46,6 +46,8 @@ import { MarkTool } from './tools/markTool.js';
 import { BuildTool } from './tools/buildTool.js';
 import { WallTool } from './tools/wallTool.js';
 import { ColumnTool } from './tools/columnTool.js';
+import { ScrewPileTool } from './tools/screwPileTool.js';
+import { ScrewPileView } from './world/screwPiles.js';
 import { MachineTool } from './tools/machineTool.js';
 import { DisasterTool } from './tools/disasterTool.js';
 import { Sfx } from './audio/sfx.js';
@@ -151,6 +153,7 @@ async function main() {
   { const zones = () => { const O = app.objects, withForm = new Set(O.all('form').map((f) => f.outlineId)); app.terrain.castZones = O.all('outline').filter((o) => withForm.has(o.id)).map((o) => ({ ...bbox(o, 0.002), in: (x, z) => contains(o, x, z) })); app.terrain.setOuts = O.all('outline').map((o) => ({ ...bbox(o, 0.002), trench: o.kind === 'trench', faces: o.kind === 'trench' ? edges(o) : null, in: (x, z) => contains(o, x, z) })); app.terrain._outside = null; app.terrain._trench = undefined; app.terrain._castF = undefined; { const k = app.terrain.setOuts.flatMap((z) => (z.faces || []).flatMap((e) => [...e.a, ...e.b])).map((v) => v.toFixed(5)).join(); if (k !== (app.terrain._castKey ?? '')) { app.terrain._castKey = k; app.terrain.markAll(); } } };   // (the strips' lines changed: their sides drawn anew)
     zones(); app.objects.on((id, rec) => { if (!rec || rec.type === 'outline' || rec.type === 'form') zones(); }); }
   app.lumpView = new LumpView(app);   // (lumps of set concrete spilt on the ground — world/lumps.js)
+  app.spileView = new ScrewPileView(app); scene.add(app.spileView.group);
   app.siteProps = new SitePropView(app);   // (the site's things: the office, the mixer, the pallets … — world/siteProps.js)
   app.wallView = new WallView(app.objects, tex); scene.add(app.wallView.group); app.wallView.app = app;
   app.wallView.terrain = terrain;   // (what the props of a slab stand on)
@@ -181,6 +184,7 @@ async function main() {
   app.rebarTool = new BuildTool(app, 'rebar');
   app.wallTool = new WallTool(app);
   app.columnTool = new ColumnTool(app);
+  app.spileTool = new ScrewPileTool(app);
   app.machineTool = new MachineTool(app);
   app.disasterTool = new DisasterTool(app);
   app.backdrop = new Backdrop(app);
@@ -417,7 +421,7 @@ function step(dt, time, render = true) {
   app.wallView.clock = app.clock; app.wallView.update();
   app.poolView.update(dt, app);
   app.gardenView.update(dt, app);
-  app.wallView.columns.update(app.objects);
+  app.wallView.columns.update(app.objects); app.spileView.update();
   app.wallView.stairs.update(app.objects);
   app.bitumenSync();
   app.shovel.update(dt);
@@ -558,7 +562,7 @@ function resize() {
 }
 
 // ---- tools ------------------------------------------------------------------------------
-app.activeTool = () => (app.levels?.buy ? null : { shovel: app.shovelTool, rake: app.rakeTool, ...app.materialTools, ...app.concreteTools, mark: app.markTool, form: app.formTool, rebar: app.rebarTool, wall: app.wallTool, column: app.columnTool, machine: app.machineTool, disaster: app.disasterTool }[app.tool] || null);
+app.activeTool = () => (app.levels?.buy ? null : { shovel: app.shovelTool, rake: app.rakeTool, ...app.materialTools, ...app.concreteTools, mark: app.markTool, form: app.formTool, rebar: app.rebarTool, wall: app.wallTool, column: app.columnTool, spile: app.spileTool, machine: app.machineTool, disaster: app.disasterTool }[app.tool] || null);
 app.busy = () => !!app.physJob || app.wallTool?.busy || !!app.physLoading || app.shovelTool.busy || app.rakeTool.busy || Object.values(app.concreteTools).some((t) => t.busy) || Object.values(app.materialTools).some((t) => t.busy) || app.machineTool.busy();
 
 function setTool(t) {

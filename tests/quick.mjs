@@ -5066,6 +5066,39 @@ if (want("2cr")) {
   check('crews: the whole house by hired hands — three stars, the project\'s estimate holds (±10 %), the wages paid once, a profit left', q.stars.every(Boolean) && Object.values(q.q).every((v) => v === true) && Math.abs(q.spent - q.est) < q.est * 0.1 && q.wages === -(o.f.wage + o.half.wage + q.r.wage + q.w.wage) && ((x) => x >= 1.4 && x <= 1.6)(+q.sale.replace(/\D/g, '') / (10000 + q.spent - q.wages)), JSON.stringify([q.stars, q.q, q.spent, q.est, q.wages, q.sale]));
   check('crews: no console errors', !errors.length && !q.err, errors.slice(0, 3).join(' | ') + (q.err || '')); await B.browser.close();
 }
+// ---- 2sv. screw piles (454, the owner: «фундамент винтовые сваи»): set out by a finger, an L-shaped house by a second rectangle; screwed in, cut to one level, filled, the heads —
+// a pile an entry; another action stops the field after the pile in hand; undone in the middle of one — nothing left of it ----
+if (want("2sv")) {
+  const B = await crewOpen(), { page, errors } = B;
+  const o = await page.evaluate(async () => {
+    const tc = window.__tc, O = tc.objects, T = await import('three'), P = await import('/src/world/screwPiles.js'), K = (await import('/src/config.js')).MODEL_SCALE, MM = 1 / 1000 / K, out = {}; window.__draw = tc.renderer.render; tc.renderer.render = () => {};
+    for (const r of O.all()) if (r.type !== 'budget') O.remove(r.id);
+    tc.setTool('spile'); const S = tc.spileTool, at = (x, z) => new T.Vector3(x / K, tc.terrain.heightAt(x / K, z / K), z / K), n = (s) => S.all().filter((r) => (r.stage || 0) === s).length, set = (o) => { Object.assign(tc.settings, o); tc.applySettings(); };
+    const drag = (a, b) => { S.down(at(...a), null); S.move(at(...b)); S.up(); }, run = (max = 400) => { let t = 0; while (tc.physJob && t < max) { tc.simulate(1 / 30); t += 1 / 30; } return +t.toFixed(1); };
+    set({ spStage: 'mark', spStep: 2000, spUp: 400 }); out.tabs = tc.ui.chips().map((c) => c.label ?? c.t ?? c.text);
+    drag([-6, -4], [2.03, 1.96]); out.one = S.all().length; const f = O.all('spfield')[0]; out.size = [(f.x1 - f.x0) * K, (f.z1 - f.z0) * K];
+    drag([2, -4], [6, -0.5]); out.close = S.all().length; drag([2, -4], [6, -1.1]); out.fields = O.all('spfield').length; out.two = S.all().length; const L = S.all(); let near = Infinity; for (const p of L) for (const q of L) if (p !== q) near = Math.min(near, Math.hypot(p.x - q.x, p.z - q.z) * K); out.near = near; out.tops = new Set(L.map((r) => r.top)).size;
+    let gap = 0; for (const f of O.all('spfield')) for (const [a, b, c, d] of P.beamsOf(f)) { const l = Math.hypot(c - a, d - b), on = L.map((r) => { const k = ((r.x - a) * (c - a) + (r.z - b) * (d - b)) / l; return Math.abs((r.x - a) * (d - b) - (r.z - b) * (c - a)) / l < 60 * MM && k > -60 * MM && k < l + 60 * MM ? k : null; }).filter((k) => k != null).sort((x, y) => x - y); gap = Math.max(gap, on[0], l - on.at(-1), ...on.slice(1).map((k, i) => k - on[i])); } out.gap = gap * K;
+    drag([4, -2], [4.5, -1.6]); out.small = S.all().length; drag([-6, 9], [40, 12]); out.off = S.all().length;
+    // one by a touch; undone in the middle
+    set({ spStage: 'cut' }); S.down(at(-6, -4), null); out.early = !!tc.physJob; set({ spStage: 'screw' }); S.down(at(-6, -4), null); for (let i = 0; i < 90; i++) tc.simulate(1 / 30); tc.undo(); tc.simulate(0.1); out.undone = [n(1), !!tc.physJob, tc.spileView.hide.size];
+    S.down(at(-6, -4), null); out.t1 = run(); const r = S.pick(at(-6, -4), null); out.in = [r.stage, Math.round((r.g - (r.g - r.dep * MM + P.PILE.bladeUp * MM)) / MM)];
+    set({ spStage: 'cut' }); S.down(at(-6, -4), null); out.notAll = !!tc.physJob;
+    // the field; another action takes the pile in hand and stops
+    set({ spStage: 'screw' }); S.field(); for (let i = 0; i < 60; i++) tc.simulate(1 / 30); tc.physJob.finish(); out.stopped = [n(1), !!tc.physJob]; out.t = {};
+    for (const s of ['screw', 'cut', 'fill', 'head']) { set({ spStage: s }); S.field(); out.t[s] = run(900); } out.done = n(4) === S.all().length; tc.simulate(0.1); tc.spileView.update();
+    // what is drawn: every head's underside on the one level
+    const M = new T.Matrix4(), ys = []; for (let i = 0; i < tc.spileView.heads[0].count; i++) { tc.spileView.heads[0].getMatrixAt(i, M); ys.push(M.elements[13]); } out.heads = [ys.length, (Math.max(...ys) - Math.min(...ys)) / MM]; out.over = (O.all('spfield')[0].top - Math.max(...S.all().map((r) => r.g))) / MM; out.under = Math.min(...S.all().map((r) => (P.topMax(r) - r.top) / MM));
+    tc.undo(); out.undo1 = n(3); tc.redo(); out.redo1 = n(4); set({ spStage: 'del' }); S.down(at(-6, -4), null); out.kept = S.all().length; return out; });
+  console.log('   screw piles', JSON.stringify(o));
+  check('screw piles: 8 × 6 m — 19 piles, an L by a second rectangle; every beam held at its ends and each ≤ 2,0 m, none closer than 0,9 m, one level', o.one === 19 && o.close === 19 && Math.abs(o.size[0] - 8) < 0.02 && Math.abs(o.size[1] - 6) < 0.02 && o.fields === 2 && o.two > 19 && o.gap <= 2.03 && o.near >= 0.88 && o.tops === 1 && o.small === o.two && o.off === o.two, JSON.stringify(o));
+  check('screw piles: no cutting before all are in; the blade 2,0 m down; undone half way — nothing left; another action stops the field', !o.early && !o.notAll && o.in[0] === 1 && o.in[1] === 2000 && o.undone.join() === '0,false,0' && o.stopped.join() === '2,false', JSON.stringify([o.undone, o.in, o.stopped]));
+  check('screw piles: the whole field done; the heads on one level, 400 mm over the highest ground; at least 100 mm cut off each; a pile an entry', o.done && o.heads[0] === o.two && o.heads[1] < 0.5 && Math.abs(o.over - 400) < 1 && o.under >= 99 && o.undo1 === 1 && o.redo1 === o.two && o.kept === o.two, JSON.stringify(o));
+  check('screw piles: no console errors', !errors.length, errors.slice(0, 3).join(' | ')); await B.browser.close();
+  const E = await crewOpen('en-US'); const en = await E.page.evaluate(async () => { const tc = window.__tc, left = [], ru = (s) => { for (const q of String(s).match(/[^\n<>"]*[А-Яа-яЁё][^\n<>"]*/g) || []) left.push(q); }, S = tc.spileTool, say = tc.ui.toast.bind(tc.ui); tc.ui.toast = (m) => { ru(m); say(m); }; tc.renderer.render = () => {}; for (const r of tc.objects.all()) tc.objects.remove(r.id); tc.ui.openGroup('found'); tc.setTool('spile'); const T = await import('three'), v = (x, z) => new T.Vector3(x / 10, tc.terrain.heightAt(x / 10, z / 10), z / 10); S.setOut(S.plan(v(-2, -2), v(2, 2)));
+    for (const s of ['mark', 'screw', 'cut', 'fill', 'head', 'del']) { tc.settings.spStage = s; tc.ui.navLevel = 'chips'; tc.applySettings(); tc.ui.refresh(); tc.simulate(0.5); await new Promise((r) => setTimeout(r, 60)); ru(S.status()); ru(document.getElementById('subbar').innerText); ru(document.getElementById('toolrow').innerText); ru(document.getElementById('hint').innerText); if (!['mark', 'del'].includes(s)) { S.field(); let t = 0; while (tc.physJob && t < 300) { tc.simulate(1 / 30); t += 1 / 30; } } } return [...new Set(left)]; });
+  check('screw piles in English: the tabs, the hints, the toasts — no Russian left', !en.length, en.slice(0, 5).join(' | ')); await E.browser.close();
+}
 // ---- 2wg. the windows (453, the owner: «рамы слишком широкие на первых трёх … некоторые стёкла не затемнены, сделай их все затемнёнными и немного зеркальными»): a ray through every
 // pane of every kind goes through one sheet of the one glass; the PVC frames seen as wide as real ones; at night a dark room's window keeps its tint, a lit one's lets the light out ----
 if (want("2wg")) {
