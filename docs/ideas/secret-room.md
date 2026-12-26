@@ -143,3 +143,12 @@
 «Congratulations! You built a jail.» — последние слова, после них не больше 0,5 с и петля в кадр 0; сосед с попкорном — раньше (на щелчке двери), не после.
 
 **Последняя фраза (хозяин 2026-12-26: «Больше не применяем слово поздравляю нигде»):** «You built a jail.» (Ты построил тюрьму.) вместо «Congratulations! You built a jail.»
+
+## Название и описание (к загрузке)
+- Названия: 1) **He Built a Secret Room With No Handle Inside** (Он построил тайную комнату без ручки внутри); 2) He Hid From Burglars and Locked Himself In (Он спрятался от грабителей и запер сам себя); 3) How a Bookcase Becomes a Jail for Burglars (Как книжный шкаф становится тюрьмой для грабителей)
+- Описание: Burglars keep breaking in, so he hides a room behind a bookcase. Every fix gives him away: the door shows, the wheels scratch the floor, the air pipe carries a sneeze. Then the room gets perfect, and the only handle is on the outside. What happens when the burglars pull the red book? (Грабители всё лезут, и он прячет комнату за книжным шкафом. Каждая починка его выдаёт: видна дверь, колёсики царапают пол, труба для воздуха несёт чих. Потом комната становится идеальной, а единственная ручка — снаружи. Что будет, когда грабители потянут красную книгу?)
+- Оговорка: The story is made up. A real hidden room needs a handle inside, a second way out and fresh air. (История выдумана. Настоящей потайной комнате нужны ручка внутри, второй выход и свежий воздух.)
+- Credits (CC BY 4.0): Wooden Door Collection — PremModel; Bar stool — zhmyhers; Mario Floor Lamp — andriano82; Monstera Deliciosa — ChubbyPanda; Green Velvet Three-seater Sofa — madhansanjay33; Popcorn bucket — itsbroccoletto; sounds — AleXZavesa, joedeshon, DanielMarais, klankbeeld, F.M.Audio; Tiny (hero) — generated with image-to-3d.ai. CC BY 3.0: sounds — Clearwavsound, sonatorio.
+- Хэштеги: #secretroom #hiddendoor #burglars #howitworks #shorts
+- Теги: secret room, hidden room, hidden door, bookcase door, secret bookcase, burglars, home security, panic room, safe room, home alone, red book, secret passage, diy build, 3d animation, how it works
+- Закреплённый комментарий: What would you hide behind a bookcase? (Что бы ты спрятал за книжным шкафом?)

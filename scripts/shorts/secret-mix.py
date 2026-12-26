@@ -18,7 +18,7 @@ night(0,E(13)-.1,-23);put('wood_crack-0',0,-3,rate=.85,ln=.6,fi=.002,fo=.3);put(
 # 3-5: the bookcase rolls in, the red book, the arc, sanding, hinges, spring, seal
 put('creak-1',E(3),-19,rate=1.5,ln=.8,fo=.2);put('drill-0',E(3)+.02,-25,rate=.5,ln=at(3,'hides')-E(3),fi=.08,fo=.1);put('plank-0',at(3,'hides')+.04,-10,rate=.7,ln=.35,fo=.2);put('gate_latch-0',at(3,'opens')-.05,-9,ln=.3,fo=.15);put('creak-0',at(3,'opens')+.05,-14,rate=1.1,ln=.6,fo=.2);steps(at(4,'hidden')+.1,at(4,'hidden')+.8,-20,.24,1.2);put('chisel-1',at(4,'wheels'),-15,rate=.6,ln=at(4,'scratch')+.35-at(4,'wheels'),fi=.05,fo=.15);steps(at(4,'scratch')+.2,at(4,'points'),-18,.3,1.1)
 for i in range(5):put('plaster-0',E(5)+.02+.26*i,-14,rate=1.6,ln=.2,fi=.04,fo=.08)
-put('screwdriver-0',at(5,'hinges')-.05,-15,ln=.35,fo=.1);put('creak-1',at(5,'spring')+.05,-16,rate=1.4,ln=.35,fo=.1);put('plank-1',at(5,'spring')+.42,-9,rate=.8,ln=.3,fo=.2);put('tape-0',at(5,'seal'),-15,ln=.5,fo=.15)
+put('screwdriver-0',at(5,'hinges')-.05,-15,ln=.35,fo=.1);put('creak-1',at(5,'spring')+.12,-16,rate=1.4,ln=.75,fo=.1);put('plank-1',at(5,'spring')+.90,-9,rate=.8,ln=.3,fo=.2);put('tape-0',at(5,'seal')+.15,-15,ln=.8,fo=.15)
 # 6-9: no air, the pipe, the sneeze, the roof
 steps(E(6)+.05,E(6)+.9,-19,.3,1.1);put('pipe-0',at(7,'run')+.05,-13,ln=.45,fo=.2);put('pipe-1',at(7,'pipe')+.25,-9,ln=.5,fo=.3);put('wind-0',at(7,'pipe')+.35,-19,rate=1.4,ln=E(8)-at(7,'pipe'),fi=.2,fo=.3);steps(at(8,'carries'),at(8,'one'),-18,.3,1.1)
 sn=at(8,'sneeze');put('shorts/sneeze',sn-0.60,-2,fo=.1);put('metal_hit-0',sn+.12,-19,rate=.8,ln=.5,fo=.3)
@@ -40,7 +40,7 @@ put('gate_latch-0',at(13,'hatch')+.05,-10,ln=.3,fo=.15);put('plank-2',at(13,'hat
 night(E(14)-.25,DUR,-22);put('door-1',E(14)+.1,-8,ln=.5,fo=.3);steps(E(14)+.3,at(15,'scratch')+.3,-18,.31,1.1);steps(at(15,'and'),at(15,'sound')-.1,-22,.33,1.1);put('fabric-0',at(16,'pulls')+.1,-19,rate=1.4,ln=.5,fo=.2);put('gate_latch-0',at(16,'book')+.02,-4,ln=.35,fo=.2)
 # 17-18: in and out; the bolt; the spring shuts it
 put('creak-0',at(16,'book')+.12,-9,rate=1.0,ln=.7,fo=.2);steps(at(17,'walk')+.1,at(17,'back')+.7,-19,.27,1.2);put('fabric-1',at(17,'crawl')+.1,-15,ln=.5,fo=.2);put('plank-1',at(17,'bolt')-.12,-10,rate=1.2,ln=.25,fo=.15);put('gate_latch-0',at(17,'bolt')+.14,-5,rate=.9,ln=.35,fo=.2)
-sh=at(18,'shuts')+.10;put('creak-1',at(18,'spring')+.15,-12,rate=1.5,ln=max(.3,sh-at(18,'spring')-.2),fo=.05);put('door-0',sh-.02,-2,rate=.75,ln=.8,fi=.002,fo=.4)
+sh=at(18,'behind')-.16;put('creak-1',at(18,'spring')+.15,-12,rate=1.5,ln=max(.3,sh-at(18,'spring')-.2),fo=.05);put('door-0',sh-.02,-2,rate=.75,ln=.8,fi=.002,fo=.4)
 t=at(18,'never')
 while t<DUR:put('thud-0',t,-11 if t>E(19)-.1 else -15,rate=1.4,ln=.17,fo=.1);t+=.21
 put('shorts/laugh',E(19)-.45,-14,ln=1.2,fo=.4)
