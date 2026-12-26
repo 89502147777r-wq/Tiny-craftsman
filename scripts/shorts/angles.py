@@ -14,7 +14,7 @@ class P: x,y,z=3.75,0,.1
 class P1: x,y,z=-1.7,0,-1.9
 class PE: x,y,z=-1.7+.4078*.95*3.6,0,-1.9+.9131*.95*3.6
 def Om(o,k): return lambda x,y,z,a,e,r: O([o[0]+x*k,o[1]+y*k,o[2]+z*k],a,e,r*k)
-K=eval(K,{'V':lambda *a:list(a),'dip':lambda s,x,z:[[s-.06,[x,1.7,z+1.4],[x,0,z],48],[s-.02,[x+.05,1.7,z+1.45],[x+.05,0,z],48]],'OM':Om((.6,0,0),.46),'OH':Om((-5.4,0,-1.2),1),'F2':2.8,'BD':[-.35,3.4,-2.1],'SEC5':.9,'SEC6':1.6,'mix':lambda a,b,u:a+(b-a)*u,'P1':P1,'p1e':PE,'KC':[3.75,.52,-.25],'K0':P,'ZO':-.185,**CC,'T':T,'S':S,'DUR':DUR,'E0':S[12]-.12,'O':O,'CL':CL})
+K=eval(K,{'V':lambda *a:list(a),'dip':lambda s,x,z:[[s-.06,[x,1.7,z+1.4],[x,0,z],48],[s-.02,[x+.05,1.7,z+1.45],[x+.05,0,z],48]],'OM':Om((.6,0,0),.46),'OH':Om((-5.4,0,-1.2),1),'F2':2.8,'BD':[-.35,3.4,-2.1],'SEC5':.9,'SEC6':1.6,'mix':lambda a,b,u:a+(b-a)*u,'P1':P1,'p1e':PE,'KC':[3.75,.52,-.25],'K0':P,'ZO':-.185,**CC,'T':T,'S':S,'DUR':DUR,'E0':S[12]-.12,'O':O,'CL':CL,'GX':.45,'GZ':-.72,'ZF':-2.06,'RF':2.43,'KH':type('Q',(),{'x':.1,'y':1.13})})
 def V(k):
   v=[a-b for a,b in zip(k[1],k[2])];r=math.hypot(*v);return math.degrees(math.atan2(v[0],v[2])),math.degrees(math.asin(v[1]/r)),r
 def view(t):

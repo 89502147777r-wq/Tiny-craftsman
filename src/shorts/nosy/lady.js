@@ -56,7 +56,7 @@ export function lady(gltf, TS = 1.42) {
   else if(vK.z>.35||p.y<.25&&p.y>.105){ diffuseColor.rgb=p.y<.135?vec3(.78,.74,.72)*(.8+.2*sin(p.y*900.)):skin*vec3(.98,.95,.93); }
   else if(p.y<=.115){ vec3 c=vec3(.80,.26,.42)*(.55+.55*l); if(p.y<.018) c=vec3(.72,.64,.60); diffuseColor.rgb=c; }
   else { float a=atan(vN0.x,vN0.z+.01), y=vN0.y; diffuseColor.rgb=p.y>.590&&vK.x<.5?skin*.93:floral(vec2(a*.20,y)); if(y>.566&&(p.y<=.590||vK.x>=.5)) diffuseColor.rgb=vec3(.88,.82,.86); }
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.045,.042,.042),uSoot*smoothstep(.60,.66,p.y)*smoothstep(-.10,.06,p.z)); }`); };
+  if(uSoot>0.&&p.z>.05&&p.y>.64){ float n=.5+.5*sin(p.x*95.+3.*sin(p.y*70.))*sin(p.y*110.+2.*sin(p.x*60.)), r=length(vec2(p.x-.083,p.y-.785))+.006*(n-.5), k=.97*smoothstep(.044,.050,r)*smoothstep(.084,.074,r); k=max(k,.42*smoothstep(.054,.044,r)); k=max(k,(.65+.33*n)*smoothstep(1.,.5,length(vec2((p.x+.10)/.038,(p.y-.715)/.016)))); k=max(k,.92*smoothstep(1.,.3,length(vec2(p.x/.020,(p.y-.752)/.014)))); k=max(k,(.6+.35*n)*smoothstep(1.,.5,length(vec2((p.x+.035)/.040,(p.y-.868)/.012)))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.032,.032),k*uSoot); } }`); };
   M0.customProgramCacheKey = () => 'nosy-lady';
   // the skirt of the housecoat, hung on the hips
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o }), put = (b, o) => { o.traverse((q) => { if (q.isMesh) { q.castShadow = q.receiveShadow = true; q.frustumCulled = false; } }); R.add(o); o.updateMatrixWorld(true); bn(b).attach(o); return o; };
