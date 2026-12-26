@@ -240,7 +240,7 @@ export class Budget {
     } else if (type === 'spile') {
       const p = b?.stage || 0, q = a?.stage || 0, Q = P.spile;
       if (p < 1 && q >= 1) add(Q.m * a.L / 1000 + Q.blade, `Свая винтовая Ø108 · ${(a.L / 1000).toFixed(1)} м`);
-      if (p < 3 && q >= 3) add(Q.fill, 'Цементно-песчаная смесь · 20 л');
+      if (p < 3 && q >= 3) add(Q.fill, 'Цементно-песчаная смесь · 18 л');
       if (p < 4 && q >= 4) add(Q.head, 'Оголовок 200×200 · 1 шт');
     } else if (type === 'column') {
       const s0 = b?.stage ?? -1, s1 = a?.stage ?? -1;

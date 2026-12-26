@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FitJob, ease, wait } from './fitJob.js';
 import { LANG } from '../i18n/i18n.js';
 import { MODEL_SCALE } from '../config.js';
-import { PILE, DEP, mats, pileGroup, headGroup, leverGroup, spotsOf, beamsOf, tubeTop, topMax } from '../world/screwPiles.js';
+import { PILE, DEP, mats, pileGroup, headGroup, leverGroup, groundPatch, heapMesh, spotsOf, beamsOf, tubeTop, topMax } from '../world/screwPiles.js';
 
 // «Фундамент → Винтовые сваи»: the finger sets out the house from corner to corner (a peg at every pile); then each stage by a touch on
 // a pile, or the whole field one after another («Всё поле»). Each pile is an entry of its own in the journal: undo takes the last one.
@@ -124,7 +124,7 @@ export class ScrewPileTool {
     this.queue = list.slice(1).map((q) => q.id);
     const J = { parts: [], steps: [] }; this['_' + L](r, J, fast ? 0.45 : 1);
     this.V.hide.add(r.id); this.V.dirty = true;
-    const show = () => { this.V.hide.delete(r.id); this.V.dirty = true; for (const k of ['grinder', 'welder', 'col-bore']) this.app.sfx?.engine?.(k, 0); };
+    const show = () => { this.V.hide.delete(r.id); this.V.dirty = true; for (const k of ['grinder', 'welder', 'col-bore']) this.app.sfx?.engine?.(k, 0); if (this._fastSaid) { this._fastSaid = false; this.app.ui?.hideMeasure?.(); } };
     const job = new FitJob(this.app, { ...J, cleanup: show, onAbort: () => { this.queue = []; }, commit: () => {
       const patch = { stage: s + 1 }; this._act('spile-' + L, () => this.app.objects.update(r.id, patch));
       const next = this.queue.map((id) => this.app.objects.get(id)).filter(Boolean); this.queue = [];
@@ -146,63 +146,93 @@ export class ScrewPileTool {
   _tube(J, r, y1) { const h = y1 - (r.g - MM(50)), g = new THREE.Group(), o = new THREE.Mesh(new THREE.CylinderGeometry(MM(PILE.d / 2), MM(PILE.d / 2), h, 24, 1, true), mats().tube); o.position.y = h / 2; o.castShadow = o.receiveShadow = true; g.add(o); return this._in(J, g, r.x, r.g - MM(50), r.z); }
   _level(r, y, dur) { return [dur, (u) => { const s = u > 0.5 ? 1 : 0, n = new THREE.Vector3(s ? 1 : 0, 0, s ? 0 : 1); if (u >= 1) this.app.handTools.hide(); else this.app.handTools.set('level', new THREE.Vector3(r.x, y, r.z).addScaledVector(n, MM(PILE.d / 2 + 1)), n, new THREE.Vector3(s ? 0 : 1, 0, s ? -1 : 0)); }]; }
 
-  // screwed in by hand: stood in its starter hole, a bar through the holes, a pipe on each end — walked round; the level on two sides at
-  // the start, half way and at the end. (The last and first turns go down their real 75 mm; between them the time is shortened.)
+  // screwed in by hand: stood in its starter hole; a split clamp on the tube at the men's hands (1,3 m), moved up as it comes down, then a
+  // bar through the holes; the level on two sides. It always goes down its 75 mm a turn: the turns walked are shown at the men's pace, those
+  // between — sped up, the pipes off. In a whole field fewer turns are shown, none of them faster.
   _screw(r, J, k) {
-    const app = this.app, G = pileGroup(r.L), H = MM(r.L), y0 = r.g - MM(PILE.dig), y1 = r.g - MM(r.dep), D = (y0 - y1) / S;
+    const app = this.app, short = k < 1, G = pileGroup(r.L), y0 = r.g - MM(PILE.dig), y1 = r.g - MM(r.dep), D = (y0 - y1) / S, soil = heapSoil(app);
     // (the pipes as long as the piles standing round leave them)
-    const gap = Math.min(...this.all().filter((q) => q.id !== r.id && q.stage).map((q) => Math.hypot(q.x - r.x, q.z - r.z) / S - 200), PILE.lever), lev = leverGroup(Math.max(600, gap)); lev.position.y = H; lev.visible = false; G.add(lev);
-    this._in(J, G, r.x, y0, r.z);
-    const slow = 1.5 * PILE.pitch, turn = (d) => (d <= slow ? d / PILE.pitch : d >= D - slow ? 1.5 + mid + (d - D + slow) / PILE.pitch : 1.5 + mid * (d - slow) / (D - 2 * slow)), mid = 6;
-    const go = (d) => { G.position.y = y0 - MM(d); G.rotation.y = -turn(d) * 2 * Math.PI; }, dust = () => { if (Math.random() < 0.35) { const a = Math.random() * 6.3; app.particles?.emit(new THREE.Vector3(r.x + Math.cos(a) * MM(70), r.g + MM(15), r.z + Math.sin(a) * MM(70)), new THREE.Vector3(Math.cos(a) * 0.02, 0.025, Math.sin(a) * 0.02), 0, MM(8 + Math.random() * 14), 0.6, 0, 2); } };
-    const run = (a, b, dur) => [dur * k, (u) => { go(a + (b - a) * u); app.sfx?.engine?.('col-bore', u < 0.98 ? 0.28 : 0); if (u < 1) dust(); }];
-    J.steps.push([0.7 * k, (u) => { const q = 1 - ease(u); G.position.set(r.x, y0 + MM(900) * q, r.z); G.rotation.z = 0.5 * q; if (u >= 1) app.sfx?.play?.('soil_pour', { vol: 0.4 }); }], this._level(r, r.g + MM(1400), 0.8 * k),
-      [0.35 * k, (u) => { lev.visible = true; lev.position.x = MM(1500) * (1 - ease(u)); if (u >= 1) app.sfx?.play?.('metal_hit', { vol: 0.5 }); }],
-      run(0, slow, 2), this._level(r, r.g + MM(1300), 0.6 * k), run(slow, D - slow, 5), this._level(r, r.g + MM(600), 0.6 * k), run(D - slow, D, 2.4),
-      [0.3 * k, (u) => { lev.position.x = MM(1500) * ease(u); if (u >= 1) lev.visible = false; }], wait(0.05));
+    const reach = Math.max(600, Math.min(...this.all().filter((q) => q.id !== r.id && q.stage).map((q) => Math.hypot(q.x - r.x, q.z - r.z) / S - 200), PILE.lever));
+    const grips = [leverGroup(reach, true), leverGroup(reach)]; for (const l of grips) { l.visible = false; G.add(l); } grips[1].position.y = MM(r.L - PILE.holeAt);
+    this._in(J, G, r.x, y0, r.z); const pit = groundPatch(app.terrain, [r], true), done = groundPatch(app.terrain, [r]), heap = this._in(J, heapMesh(soil), r.x + MM(480), app.terrain.heightAt(r.x + MM(480), r.z + MM(330)), r.z + MM(330)); J.parts.push(pit, done); done.visible = false; done.userData.keepGeo = pit.userData.keepGeo = false;
+    const go = (d) => { G.position.set(r.x, y0 - MM(d), r.z); G.rotation.set(0, (D - d) / PILE.pitch * 2 * Math.PI, 0); };
+    const crumb = () => { if (Math.random() < 0.3) { const a = Math.random() * 6.3; app.particles?.emit(new THREE.Vector3(r.x + Math.cos(a) * MM(75), r.g + MM(15), r.z + Math.sin(a) * MM(75)), new THREE.Vector3(Math.cos(a) * 0.015, 0.02, Math.sin(a) * 0.015), 0, MM(5 + Math.random() * 9), 0.3, 0, 0); } };
+    const said = (on) => { if (on === !!this._fastSaid || !app.ui?.showMeasure) return; this._fastSaid = on; if (on) { app.ui.showMeasure(T('ускорено', 'sped up')); app.ui.moveMeasure(innerWidth / 2, 150); } else app.ui.hideMeasure(); };
+    // (a turn walked: 0,6 of a turn at 0,4 a second; the depth from a to b)
+    const W = 0.6 * PILE.pitch, walk = (q, a) => [1.5, (u) => { said(false); for (const l of grips) l.visible = l === q; q.userData.pipes.visible = true; go(a + W * u); app.sfx?.engine?.('col-bore', u < 0.98 ? 0.28 : 0); if (u < 1) crumb(); }];
+    const quick = (q, a, b) => [Math.max(0.3, (b - a) / (short ? 1400 : 700)), (u) => { said(u < 1); q.userData.pipes.visible = false; go(a + (b - a) * u); app.sfx?.engine?.('col-bore', u < 0.98 ? 0.35 : 0); if (u < 1) crumb(); }];
+    // (the clamp bolted at 1,3 m over the ground, the depth being d)
+    const bolt = (d) => [0.45, (u) => { said(false); const c = grips[0]; c.visible = true; c.userData.pipes.visible = u > 0.6; c.position.y = r.g + MM(1300) - (y0 - MM(d)); if (u >= 1) app.sfx?.play?.('metal_hit', { vol: 0.5 }); }];
+    const bar = (d) => [0.4, (u) => { said(false); grips[0].visible = false; const c = grips[1]; c.visible = true; c.position.x = MM(1200) * (1 - ease(u)); c.userData.pipes.visible = u >= 1; if (u >= 1) app.sfx?.play?.('metal_hit', { vol: 0.5 }); }];
+    const H1 = 650, d2 = 2 * H1;
+    J.steps.push([0.8 * (short ? 0.6 : 1), (u) => { const q = 1 - ease(u); go(0); G.position.y += MM(900) * q; G.rotation.z = 0.5 * q; if (u >= 1) app.sfx?.play?.('soil_pour', { vol: 0.4 }); }], this._level(r, r.g + MM(1400), short ? 0.4 : 0.8),
+      [0.6, (u) => { pit.visible = u < 0.5; done.visible = u >= 0.5; heap.scale.set(1 - 0.4 * u, Math.max(0.02, 1 - u), 1 - 0.4 * u); if (u >= 1) { heap.visible = false; app.sfx?.play?.('soil_pour', { vol: 0.5 }); } }], bolt(0), walk(grips[0], 0));
+    if (short) J.steps.push(quick(grips[0], W, H1), bolt(H1), quick(grips[0], H1, d2)); else J.steps.push(quick(grips[0], W, H1), bolt(H1), walk(grips[0], H1), quick(grips[0], H1 + W, d2), this._level(r, r.g + MM(900), 0.6));
+    J.steps.push(bar(d2)); if (!short) J.steps.push(walk(grips[1], d2)); J.steps.push(quick(grips[1], short ? d2 : d2 + W, D - W), walk(grips[1], D - W), this._level(r, r.g + MM(500), short ? 0.3 : 0.7),
+      [0.3, (u) => { const c = grips[1]; c.userData.pipes.visible = false; c.position.x = MM(1200) * ease(u); if (u >= 1) c.visible = false; }]);
   }
-  // cut by the laser's line: the grinder goes round the tube, the ring falls off, the bare edge primed
+  // cut by the laser's line (on the side it shines from): the grinder goes round, its cut behind it; the ring drops, rolls and lies there; the
+  // bare edge of the wall 4 mm thick, blued by the heat
   _cut(r, J, k) {
     const app = this.app, m = mats(), R = MM(PILE.d / 2), y1 = topMax(r); this._tube(J, r, r.top);
     const h = y1 - r.top, off = this._in(J, new THREE.Group(), r.x, r.top, r.z), o = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h, 24, 1, true), m.tube); o.position.y = h / 2; o.castShadow = true; off.add(o);
+    const rim = () => { const q = new THREE.Mesh(new THREE.RingGeometry(R - MM(PILE.wall), R, 32), m.bare); q.rotation.x = -Math.PI / 2; return q; }, r2 = rim(), r3 = rim(); r2.position.y = h + MM(0.4); r3.position.y = -MM(0.4); r3.rotation.x = Math.PI / 2; off.add(r2, r3);
     for (const s of [1, -1]) { const c = new THREE.Mesh(new THREE.CircleGeometry(MM(PILE.hole / 2), 14), m.dark); c.position.set(s * (R + MM(0.8)), h - MM(PILE.holeAt), 0); c.rotation.y = s * Math.PI / 2; off.add(c); }
-    const line = this._in(J, new THREE.Mesh(new THREE.TorusGeometry(R + MM(1), MM(1.6), 5, 40), new THREE.MeshBasicMaterial({ color: 0xff2a1e })), r.x, r.top, r.z); line.rotation.x = Math.PI / 2;
-    const edge = this._in(J, new THREE.Mesh(new THREE.RingGeometry(R - MM(PILE.wall), R, 32), m.bare), r.x, r.top + MM(0.5), r.z); edge.rotation.x = -Math.PI / 2; edge.visible = false;
-    const gr = this._in(J, grinder(), r.x, r.top, r.z), sp = new Sparks(); J.parts.push(sp.mesh); gr.visible = false;
-    J.steps.push([0.6 * k, (u) => { line.material.color.setScalar(1).setRGB(1, 0.1, 0.06); line.scale.setScalar(1 + 0.02 * Math.sin(u * 20)); }],
-      [2.6 * k, (u) => { const a = u * 2 * Math.PI, go = u > 0.01 && u < 0.99; gr.visible = u < 1; gr.rotation.y = -a; gr.userData.disc.rotation.y += 1.7; app.sfx?.engine?.('grinder', go ? 0.4 : 0);
-        sp.step(go ? new THREE.Vector3(r.x + Math.cos(a) * R, r.top, r.z + Math.sin(a) * R) : null, new THREE.Vector3(-Math.sin(a), 0.1, Math.cos(a))); }],
-      [0.7 * k, (u) => { edge.visible = true; line.visible = false; sp.step(null); const s = Math.max(0, u - 0.15) / 0.85; off.position.set(r.x + MM(420) * s, r.top + MM(60) * Math.min(1, u * 6) - (r.top - r.g - R + MM(60)) * s * s, r.z); off.rotation.z = -Math.PI / 2 * s; if (u >= 1) { off.visible = false; app.sfx?.play?.('metal_hit'); } }], wait(0.1));
+    const line = this._in(J, new THREE.Mesh(new THREE.TorusGeometry(R + MM(1), MM(1.4), 5, 24, Math.PI), new THREE.MeshBasicMaterial({ color: 0xff2a1e })), r.x, r.top, r.z); line.rotation.x = Math.PI / 2;
+    const kerf = this._in(J, new THREE.Mesh(new THREE.CylinderGeometry(R + MM(1.8), R + MM(1.8), MM(2.6), 48, 1, true, Math.PI / 2, -2 * Math.PI), new THREE.MeshBasicMaterial({ color: 0x0a0a0a, side: THREE.DoubleSide })), r.x, r.top, r.z); kerf.geometry.setDrawRange(0, 0);
+    const edge = this._in(J, rim(), r.x, r.top + MM(0.4), r.z), blue = this._in(J, new THREE.Mesh(new THREE.CylinderGeometry(R + MM(0.4), R + MM(0.4), MM(4), 28, 1, true), m.blued), r.x, r.top - MM(2), r.z), dark = this._in(J, new THREE.Mesh(new THREE.CircleGeometry(R * 0.94, 20), m.dark), r.x, r.top - MM(70), r.z); dark.rotation.x = -Math.PI / 2; edge.visible = blue.visible = false;
+    const gr = this._in(J, grinder(), r.x, r.top, r.z), sp = new Sparks(260); J.parts.push(sp.mesh); gr.visible = false; const drop = Math.sqrt(2 * ((r.top - r.g) / MM(1000)) / 9.81), low = r.g + R - r.top;
+    J.steps.push([0.6 * k, () => {}],
+      [2.6 * k, (u) => { const a = u * 2 * Math.PI, go = u > 0.01 && u < 0.99; gr.visible = u < 1; gr.rotation.y = -a; gr.userData.disc.rotation.y += 1.7; app.sfx?.engine?.('grinder', go ? 0.4 : 0); kerf.geometry.setDrawRange(0, Math.floor(u * 48) * 6);
+        sp.step(go ? new THREE.Vector3(r.x + Math.cos(a) * R, r.top, r.z + Math.sin(a) * R) : null, new THREE.Vector3(-Math.sin(a), 0.05, Math.cos(a)), 16, 12000); }],
+      [drop, (u) => { edge.visible = blue.visible = true; line.visible = kerf.visible = false; sp.step(null); off.position.set(r.x + MM(130) * u, r.top + low * u * u, r.z); off.rotation.z = -Math.PI / 2 * u; if (u >= 1) app.sfx?.play?.('metal_hit'); }],
+      [0.5, (u) => { const s = MM(150) * (1 - (1 - u) ** 2); off.position.z = r.z + s; off.rotation.set(0, 0, -Math.PI / 2); o.rotation.y = s / R; }], wait(k < 1 ? 0.3 : 1));
   }
-  // a sand-cement mix from a bucket, up to the brim
+  // a sand-cement mix poured through a funnel, up to the brim: 18 l go in — the last bucket is shown
   _fill(r, J, k) {
     const app = this.app, m = mats(), R = MM(PILE.d / 2 - PILE.wall); this._tube(J, r, r.top);
-    const lv = this._in(J, new THREE.Mesh(new THREE.CylinderGeometry(R, R, MM(4), 20), m.mix), r.x, r.top - MM(380), r.z), b = this._in(J, new THREE.Group(), r.x, r.top, r.z);
-    const can = new THREE.Mesh(new THREE.CylinderGeometry(MM(145), MM(110), MM(270), 24, 1, true), m.black.clone()); can.material.side = THREE.DoubleSide; can.castShadow = true; can.position.set(MM(-145), MM(-135), 0); const mix = new THREE.Mesh(new THREE.CylinderGeometry(MM(138), MM(132), MM(6), 24), m.mix); mix.position.set(MM(-145), MM(-45), 0); b.add(can, mix);   // (its lip at the origin: it tilts about it)
-    const st = this._in(J, new THREE.Mesh(new THREE.CylinderGeometry(MM(24), MM(18), 1, 12), m.mix), r.x, r.top, r.z); st.visible = false;
-    const lip = new THREE.Vector3(r.x - MM(45), r.top + MM(110), r.z);
-    J.steps.push([0.5 * k, (u) => { b.position.copy(lip).add(new THREE.Vector3(-MM(500) * (1 - ease(u)), MM(200) * (1 - ease(u)), 0)); }],
-      [1.9 * k, (u) => { const t = u < 0.2 ? u / 0.2 : u > 0.85 ? (1 - u) / 0.15 : 1; b.position.copy(lip); b.rotation.z = -1.75 * ease(Math.max(0, t)); mix.scale.setScalar(1 - 0.35 * u); mix.position.y = -MM(45 + 160 * u); const y = r.top - MM(380) * (1 - Math.min(1, Math.max(0, (u - 0.15) / 0.7))) - MM(3); lv.position.y = y; const on = u > 0.18 && u < 0.86; st.visible = on; if (on) { const a = lip.y - MM(8); st.scale.y = a - y; st.position.set(r.x - MM(25), (a + y) / 2, r.z); app.sfx?.play?.('soil_pour', { vol: 0.35, gap: 0.4 }); } }],
-      [0.4 * k, (u) => { b.position.copy(lip).x -= MM(500) * ease(u); if (u >= 1) b.visible = false; }], wait(0.05));
+    const lv = this._in(J, new THREE.Mesh(new THREE.CylinderGeometry(R, R, MM(4), 20), m.mix), r.x, r.top - MM(380), r.z), fun = this._in(J, new THREE.Group(), r.x, r.top, r.z), tin = m.tin || (m.tin = new THREE.MeshStandardMaterial({ color: 0xa9aeb1, roughness: 0.45, metalness: 0.7, side: THREE.DoubleSide }));
+    for (const [a, b, h, y] of [[125, 40, 130, 65], [40, 38, 90, -45]]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(MM(a), MM(b), MM(h), 28, 1, true), tin); q.position.y = MM(y + 6); q.castShadow = true; fun.add(q); }
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(MM(78), 24), m.mix); pool.rotation.x = -Math.PI / 2; pool.position.y = MM(62); pool.visible = false; fun.add(pool);
+    // the bucket, its lip at the origin (it tilts about it): the wall, the rolled rim, the bail; the mix in it stays level
+    const b = this._in(J, new THREE.Group(), r.x, r.top, r.z), can = new THREE.Mesh(new THREE.CylinderGeometry(MM(145), MM(110), MM(270), 28, 1, true), new THREE.MeshStandardMaterial({ color: 0x232426, roughness: 0.6, side: THREE.DoubleSide })), bot = new THREE.Mesh(new THREE.CircleGeometry(MM(110), 24), can.material), rim = new THREE.Mesh(new THREE.TorusGeometry(MM(146), MM(4), 6, 32), can.material), bail = new THREE.Mesh(new THREE.TorusGeometry(MM(146), MM(2.5), 6, 24, Math.PI), m.steel), mix = new THREE.Mesh(new THREE.CircleGeometry(MM(128), 24).rotateX(-Math.PI / 2), m.mix);
+    can.castShadow = true; can.position.set(-MM(145), -MM(135), 0); bot.rotation.x = Math.PI / 2; bot.position.set(-MM(145), -MM(270), 0); rim.rotation.x = Math.PI / 2; rim.position.x = -MM(145); const hang = new THREE.Group(); hang.position.x = -MM(145); bail.rotation.y = Math.PI / 2; hang.add(bail); b.add(can, bot, rim, hang, mix);
+    // the stream from the lip: a sheet 70 wide drawing in to 35, bending over, its edge ragged
+    const lip = new THREE.Vector3(r.x - MM(75), r.top + MM(300), r.z), st = this._in(J, new THREE.Mesh(streamGeo(MM(75), MM(235)), m.mix), lip.x, lip.y, lip.z); st.visible = false; st.castShadow = true;
+    J.steps.push([0.4 * k, (u) => { fun.position.y = r.top + MM(300) * (1 - ease(u)); }], [0.5 * k, (u) => { b.position.copy(lip).add(new THREE.Vector3(-MM(500) * (1 - ease(u)), 0, 0)); mix.position.set(-MM(145), -MM(40), 0); }],
+      [2.1 * k, (u) => { const t = u < 0.22 ? u / 0.22 : u > 0.85 ? (1 - u) / 0.15 : 1, a = (0.5 + 0.95 * u) * ease(Math.max(0, t)) * 1.15, on = u > 0.17 && u < 0.88; b.position.copy(lip); b.rotation.z = -a; hang.rotation.z = a;
+        // (level, in the lower side of the bucket: from its lip back into it, less and less)
+        const w = 1 - 0.55 * u; mix.rotation.z = a; mix.scale.set(w, 1, w); const c = new THREE.Vector3(-MM(128 * w + 10), -MM(6 + 34 * (1 - Math.min(1, u / 0.17))), 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), a); mix.position.copy(u > 0.88 ? c.set(-MM(145), -MM(255), 0) : c); mix.visible = u < 0.88;
+        st.visible = on; pool.visible = on || (u >= 0.88 && u < 0.97); if (on) { st.scale.z = 0.85 + 0.3 * Math.random(); app.sfx?.play?.('soil_pour', { vol: 0.35, gap: 0.4 }); } lv.position.y = r.top - MM(380) * (1 - Math.min(1, Math.max(0, (u - 0.17) / 0.75))) - MM(7); }],
+      [0.5 * k, (u) => { b.position.copy(lip).x -= MM(500) * ease(u); fun.position.y = r.top + MM(320) * ease(u); if (u >= 1) b.visible = fun.visible = false; }], wait(0.05));
   }
-  // the head set on the tube, levelled, welded round under its sleeve; the seam painted with zinc
+  // the head set on the tube, levelled, welded all round under its sleeve with a stick electrode; the seam brushed over with zinc
   _head(r, J, k) {
     const app = this.app, m = mats(); this._tube(J, r, r.top);
-    const g = this._in(J, headGroup(), r.x, r.top, r.z), w = g.children.find((o) => o.userData.weld), yS = -MM(PILE.sleeveH), RS = MM(PILE.d / 2 + 6); g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    const beads = [], hot = new THREE.MeshBasicMaterial({ color: 0xffc27a }), N = 28; w.visible = false; for (let i = 0; i < N; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(MM(5), 6, 5), hot); const a = i / N * 2 * Math.PI; b.position.set(Math.cos(a) * MM(PILE.d / 2 + 3), yS, Math.sin(a) * MM(PILE.d / 2 + 3)); b.visible = false; g.add(b); beads.push(b); }
-    const arc = new THREE.Mesh(new THREE.SphereGeometry(MM(11), 10, 8), new THREE.MeshBasicMaterial({ color: 0xeaf4ff })), glow = new THREE.Mesh(new THREE.SphereGeometry(MM(38), 12, 10), new THREE.MeshBasicMaterial({ color: 0x9cc8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); arc.add(glow); arc.visible = false; g.add(arc);
-    const rod = electrode(), sp = new Sparks(); rod.visible = false; g.add(rod); J.parts.push(sp.mesh);
+    const g = this._in(J, headGroup(), r.x, r.top, r.z), w = g.children.find((o) => o.userData.weld), yS = -MM(PILE.sleeveH), RS = MM(PILE.d / 2 + 4), n = w.geometry.index.count; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); w.visible = false;
+    // the bead: overlapping scales, the last 20 mm still glowing, the slag dark behind
+    const N = 96, bead = new THREE.InstancedMesh(new THREE.SphereGeometry(MM(5), 8, 6), new THREE.MeshBasicMaterial(), 6), slag = new THREE.InstancedMesh(new THREE.SphereGeometry(MM(5), 8, 6), m.slag, N), M = new THREE.Matrix4(), hot = new THREE.Color(); bead.count = slag.count = 0; bead.frustumCulled = slag.frustumCulled = false; for (let i = 0; i < 6; i++) bead.setColorAt(i, hot.setRGB(1, 0.2 + 0.12 * i, 0.04 + 0.08 * i)); g.add(bead, slag);
+    const put = (im, i, j) => { const a = j / N * 2 * Math.PI; im.setMatrixAt(i, M.makeRotationY(-a).setPosition(Math.cos(a) * RS, yS - MM(1), Math.sin(a) * RS)); };
+    const weld = (u) => { const j = Math.floor(u * N), h = u < 1 ? Math.min(6, j) : 0; slag.count = j - h; for (let i = 0; i < j - h; i++) put(slag, i, i); bead.count = h; for (let i = 0; i < h; i++) put(bead, i, j - h + i); slag.instanceMatrix.needsUpdate = bead.instanceMatrix.needsUpdate = true; };
+    const glow = (c, d, o) => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false })); q.scale.setScalar(MM(d)); return q; }, arc = new THREE.Mesh(new THREE.SphereGeometry(MM(3.5), 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })), h1 = glow(0xbfe0ff, 150, 1), h2 = glow(0x7fb0ff, 380, 0.3); arc.add(h1, h2); arc.visible = false; g.add(arc);
+    const smoke = [0, 1, 2, 3, 4, 5].map(() => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: 0xb8bcc0, transparent: true, opacity: 0, depthWrite: false })); g.add(q); return q; });
+    const rod = electrode(), sp = new Sparks(90); rod.visible = false; g.add(rod); J.parts.push(sp.mesh);
+    // (a cable from its end e, at the angle a round the pile: down to the ground, round and away to the welder's machine, always on the ground)
+    const lay = (o, e, a, d) => { const at = (R, q) => { const x = r.x + Math.cos(q) * MM(R), z = r.z + Math.sin(q) * MM(R); return new THREE.Vector3(x, app.terrain.heightAt(x, z) + MM(12), z); }, F = Math.PI + 0.4, p = [e, at(d, a)]; p.splice(1, 0, new THREE.Vector3((e.x * 1 + p[1].x * 2) / 3, e.y * 0.55 + p[1].y * 0.45, (e.z * 1 + p[1].z * 2) / 3));
+      for (let i = 1; i <= 6; i++) p.push(at(d + (900 - d) * i / 6, a + (F - a) * i / 6)); for (let i = 1; i <= 8; i++) p.push(at(900 + 350 * i, F)); o.geometry.dispose(); o.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 90, MM(6), 7); };
+    const ec = new THREE.Group(), jaw = new THREE.Mesh(new THREE.BoxGeometry(MM(70), MM(26), MM(30)), m.steel), hd = new THREE.Mesh(new THREE.BoxGeometry(MM(110), MM(22), MM(22)), m.black), cb = cable(), cb2 = cable(); cb2.frustumCulled = false; J.parts.push(cb, cb2); lay(cb, new THREE.Vector3(r.x + Math.cos(-2.4) * MM(200), r.g + MM(120), r.z + Math.sin(-2.4) * MM(200)), -2.4 + 2 * Math.PI, 330); jaw.position.set(MM(75), MM(120), 0); hd.position.set(MM(150), MM(120), 0); ec.add(jaw, hd); this._in(J, ec, r.x, r.g, r.z); ec.rotation.y = 2.4;
     J.steps.push([0.6 * k, (u) => { g.position.y = r.top + MM(450) * (1 - ease(u)); if (u >= 1) app.sfx?.play?.('metal_hit'); }],
       [0.6 * k, (u) => { if (u >= 1) app.handTools.hide(); else app.handTools.set('level', new THREE.Vector3(r.x, r.top + MM(PILE.plateT + 1), r.z), UP, new THREE.Vector3(u > 0.5 ? 1 : 0, 0, u > 0.5 ? 0 : 1)); }],
-      [3 * k, (u) => { const a = u * 2 * Math.PI, on = u > 0.01 && u < 0.99; arc.visible = on; rod.visible = u < 1; const x = Math.cos(a) * RS, z = Math.sin(a) * RS; arc.position.set(x, yS, z); glow.scale.setScalar(0.6 + Math.random() * 0.9); rod.position.set(x, yS, z); rod.rotation.y = -a; rod.userData.stick.scale.x = 1 - 0.6 * u; rod.userData.stick.position.x = 0; rod.userData.hold.position.x = MM(300 * (1 - 0.6 * u));
-        beads.forEach((b, i) => { b.visible = i / N < u; }); app.sfx?.engine?.('welder', on ? 0.4 : 0); sp.step(on ? new THREE.Vector3(r.x + x, r.top + yS, r.z + z) : null, new THREE.Vector3(Math.cos(a) * 0.4, -0.1, Math.sin(a) * 0.4), 2); }],
-      [0.8 * k, (u) => { sp.step(null); hot.color.setRGB(1 - 0.75 * u, 0.55 * (1 - u) + 0.2, 0.2); if (u >= 1) { w.visible = true; for (const b of beads) b.visible = false; } }], wait(0.15));
+      [3.2 * k, (u) => { const a = u * 2 * Math.PI, on = u > 0.01 && u < 0.99, x = Math.cos(a) * (RS + MM(4)), z = Math.sin(a) * (RS + MM(4)), f = 0.7 + Math.random() * 0.6; arc.visible = on; rod.visible = u < 1; arc.position.set(x, yS, z); h1.scale.setScalar(MM(150) * f); h2.material.opacity = 0.3 * f; rod.position.set(x, yS, z); rod.rotation.y = -a; lay(cb2, rod.userData.burn(1 - 0.6 * u), a, 680); cb2.visible = u < 1; weld(u);
+        smoke.forEach((q, i) => { const v = (u * 5 + i / 6) % 1; q.position.set(x + MM(60) * v, yS + MM(20 + 480 * v), z); q.scale.setScalar(MM(40 + 150 * v)); q.material.opacity = on ? 0.22 * (1 - v) * Math.min(1, v * 6) : 0; });
+        app.sfx?.engine?.('welder', on ? 0.4 : 0); sp.step(on ? new THREE.Vector3(r.x + x, r.top + yS, r.z + z) : null, new THREE.Vector3(Math.cos(a) * 0.4, -0.1, Math.sin(a) * 0.4), 2); }],
+      [0.4 * k, () => sp.step(null)], [1.2 * k, (u) => { w.visible = true; w.geometry.setDrawRange(0, Math.floor(n * u / 24) * 24); }], [0.15, () => { w.geometry.setDrawRange(0, Infinity); ec.visible = cb.visible = false; }]);
   }
 
   status() {
     const L = this.stage, n = this.waiting(L).length, H = { mark: T('Проведите от угла до угла дома — сваи встанут по осям стен. Г-образный дом — второй прямоугольник от любой сваи', 'Drag from corner to corner of the house — the piles go along the walls’ axes. An L-shaped house — a second rectangle from any pile'),
-      screw: T('Коснитесь колышка — сваю завинтят ломом и рычагами по уровню. «Всё поле» — одну за другой', 'Tap a peg — the pile is screwed in with a bar and levers, plumb. “Whole field” — one after another'), cut: T('Коснитесь сваи — болгарка срежет её по лазеру', 'Tap a pile — the grinder cuts it to the laser'),
-      fill: T('Коснитесь сваи — ствол заполнят цементно-песчаной смесью', 'Tap a pile — the tube is filled with a sand-cement mix'), head: T('Коснитесь сваи — оголовок поставят, выверят и приварят', 'Tap a pile — the head is set, levelled and welded'), del: T('Коснитесь колышка или сваи — уберут', 'Tap a peg or a pile — it is taken away') };
+      screw: T('Коснитесь колышка — сваю завинтят вдвоём рычагами по уровню. «Всё поле» — одну за другой', 'Tap a peg — the pile is screwed in by two with levers, plumb. “Whole field” — one after another'), cut: T('Коснитесь сваи — болгарка срежет её по лазеру', 'Tap a pile — the grinder cuts it to the laser'),
+      fill: T('Коснитесь сваи — через воронку войдёт 18 л цементно-песчаной смеси (показано последнее ведро)', 'Tap a pile — 18 l of a sand-cement mix go in through a funnel (the last bucket is shown)'), head: T('Коснитесь сваи — оголовок поставят, выверят и приварят', 'Tap a pile — the head is set, levelled and welded'), del: T('Коснитесь колышка или сваи — уберут', 'Tap a peg or a pile — it is taken away') };
     return H[L] + (NEED[L] != null && this.all().length ? T(` · ждут: ${n}`, ` · waiting: ${n}`) : '');
   }
 }
@@ -214,18 +244,31 @@ function grinder() {
   add(C(24, 28, 46), m.steel, R, 34, 0); for (const [a, b, l, x, mt] of [[30, 34, 130, R + 90, m.body], [27, 30, 120, R + 215, m.black]]) add(C(a, b, l), mt, x, 45, 0).rotation.z = Math.PI / 2;
   const hd = add(C(15, 15, 120), m.black, R + 5, 45, 85); hd.rotation.x = Math.PI / 2; g.add(h); return g;
 }
-// a stick electrode in its holder, aslant to the seam: burnt down as it goes (its tip at the origin)
+// the soil out of the hole: the game's dug soil, darker by the ground it lies on
+let _heap = null;
+function heapSoil(app) { if (!app.particles) return mats().peg; if (!_heap) { _heap = app.particles.mesh.material.clone(); _heap.color.setRGB(0.65, 0.79, 1.6); } return _heap; }
+// a stick electrode in its holder, aslant to the seam (its tip at the origin): burnt down as it goes, its cable laid by the job
 function electrode() {
-  const m = mats(), g = new THREE.Group(), t = new THREE.Group(); t.rotation.z = -0.7; const st = new THREE.Mesh(new THREE.CylinderGeometry(MM(2.6), MM(2.6), MM(300), 8).rotateZ(Math.PI / 2).translate(MM(150), 0, 0), m.zinc), hold = new THREE.Group();
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(MM(16), MM(14), MM(210), 14).rotateZ(Math.PI / 2).translate(MM(85), 0, 0), m.black), c = new THREE.Mesh(new THREE.BoxGeometry(MM(60), MM(30), MM(26)), m.body); hold.add(b, c); t.add(st, hold); g.add(t); g.userData = { stick: st, hold }; return g;
+  const m = mats(), g = new THREE.Group(), t = new THREE.Group(), hold = new THREE.Group(), al = 0.35; t.rotation.z = al;
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(MM(2.4), MM(2.4), MM(300), 8).rotateZ(Math.PI / 2).translate(MM(150), 0, 0), m.slag), b = new THREE.Mesh(new THREE.CylinderGeometry(MM(16), MM(14), MM(210), 14).rotateZ(Math.PI / 2).translate(MM(85), 0, 0), m.black), c = new THREE.Mesh(new THREE.BoxGeometry(MM(60), MM(30), MM(26)), m.body); hold.add(b, c); t.add(st, hold); g.add(t);
+  // (burnt down to q of its length; where the cable leaves the holder, in the world)
+  g.userData.burn = (q) => { st.scale.x = q; hold.position.x = MM(300 * q); g.updateWorldMatrix(true, false); return g.localToWorld(new THREE.Vector3(Math.cos(al), Math.sin(al), 0).multiplyScalar(MM(300 * q + 190))); }; g.userData.burn(1); return g;
+}
+function cable() { const o = new THREE.Mesh(new THREE.BufferGeometry(), mats().rope); o.castShadow = true; return o; }
+let _soft = null;
+function softTex() { if (_soft) return _soft; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.18, 'rgba(255,255,255,.55)'); q.addColorStop(0.5, 'rgba(255,255,255,.12)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return (_soft = new THREE.CanvasTexture(c)); }
+// the stream off the bucket's lip: a flat jet bending over (dx on, dy down), 70 × 18 drawing in to 35 across
+function streamGeo(dx, dy) {
+  const n = 14, m = 10, pos = [], idx = []; for (let i = 0; i <= n; i++) { const u = i / n, x = dx * Math.sqrt(u), y = -dy * u, w = MM(35 - 17 * u), t = MM(9 + 3 * u); for (let j = 0; j < m; j++) { const a = j / m * 2 * Math.PI, q = 1 + 0.16 * Math.sin(i * 2.3 + j * 4.1); pos.push(x + Math.cos(a) * t * q, y, Math.sin(a) * w * q); if (i < n) { const p = i * m + j, r = i * m + (j + 1) % m; idx.push(p, r, p + m, r, r + m, p + m); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 // sparks: short bright streaks thrown from a point, falling
 class Sparks {
   constructor(n = 70) { this.p = []; this.n = n; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); this.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffb347, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.mesh.frustumCulled = false; }
-  step(at, dir, k = 5) {
+  step(at, dir, k = 5, v0 = 4500) {
     const A = this.mesh.geometry.attributes.position, dt = 1 / 45; this.p = this.p.filter((q) => (q.t -= dt) > 0);
-    if (at) for (let i = 0; i < k && this.p.length < this.n; i++) { const R = () => (Math.random() - 0.5) * 0.7; this.p.push({ x: at.clone(), v: dir.clone().add(new THREE.Vector3(R(), R() * 0.6, R())).multiplyScalar(MM(3500 + Math.random() * 3000)), t: 0.12 + Math.random() * 0.25 }); }
-    A.array.fill(0); this.p.forEach((q, i) => { q.v.y -= MM(9810) * dt; q.x.addScaledVector(q.v, dt); A.setXYZ(i * 2, q.x.x, q.x.y, q.x.z); const e = q.x.clone().addScaledVector(q.v, -0.012); A.setXYZ(i * 2 + 1, e.x, e.y, e.z); });
+    if (at) for (let i = 0; i < k && this.p.length < this.n; i++) { const R = () => (Math.random() - 0.5) * (v0 > 9000 ? 0.3 : 0.7); this.p.push({ x: at.clone(), v: dir.clone().add(new THREE.Vector3(R(), R() * 0.6, R())).multiplyScalar(MM(v0 * (0.8 + Math.random() * 0.45))), t: v0 > 9000 ? 0.04 + Math.random() * 0.05 : 0.12 + Math.random() * 0.25 }); }
+    A.array.fill(0); this.p.forEach((q, i) => { q.v.y -= MM(9810) * dt; q.x.addScaledVector(q.v, dt); A.setXYZ(i * 2, q.x.x, q.x.y, q.x.z); const e = q.x.clone().addScaledVector(q.v, -0.008); A.setXYZ(i * 2 + 1, e.x, e.y, e.z); });
     this.mesh.geometry.setDrawRange(0, this.p.length * 2); A.needsUpdate = true;
   }
 }

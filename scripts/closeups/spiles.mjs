@@ -9,9 +9,11 @@ export async function setup() {
   S.setOut(S.plan(v(-4, -3), v(4, 3))); const L = S.all().sort((a, b) => b.z - a.z || a.x - b.x), q = L[1];
   const go = (s, t, fresh = {}) => { tc.physJob?.abort(); for (const r of L) O.update(r.id, { stage: { screw: 0, cut: 1, fill: 2, head: 3 }[s], ...fresh }); st(s); S.work([O.get(q.id)]); quiet(Math.round(t * 30)); tc.physJob.update = () => {}; };
   window.__pegs = () => { quiet(2); };
-  window.__stand = () => { for (const r of L.slice(5)) O.update(r.id, { stage: 1 }); st('screw'); S.work([O.get(q.id)]); quiet(90); tc.physJob.update = () => {}; };
-  window.__cut = () => go('cut', 1.9); window.__fill = () => go('fill', 1.5); window.__head = () => go('head', 2.4);
+  window.__stand = () => { for (const r of L.slice(5)) O.update(r.id, { stage: 1 }); st('screw'); S.work([O.get(q.id)]); quiet(84); tc.physJob.update = () => {}; };
+  window.__cut = () => go('cut', 2.2); window.__fill = () => go('fill', 2); window.__head = () => go('head', 2.9);
   window.__done = () => { tc.physJob?.abort(); for (const r of L) O.update(r.id, { stage: 4 }); st('mark'); quiet(2); };
+  window.__drop = () => go('cut', 4.2);
+  window.__start = () => { tc.physJob?.abort(); for (const r of L) O.update(r.id, { stage: 0 }); st('screw'); S.work([O.get(q.id)]); quiet(40); tc.physJob.update = () => {}; };
   const a = (y, r = q) => [r.x, r.g + y / K, r.z];
   return { all: [0, q.g, 0], pile: a(1.1), top: a(0.4), foot: a(0.2) };
 }
@@ -23,4 +25,6 @@ export const views = [
   { name: 'weld', at: 'top', yaw: 0.6, pitch: 0.15, dist: 1.4, before: 'head' },
   { name: 'head', at: 'top', yaw: 0.6, pitch: 0.35, dist: 1.2, before: 'done' },
   { name: 'field done', at: 'all', yaw: 0.6, pitch: 0.35, dist: 13, before: 'done' },
+  { name: 'starter hole', at: 'foot', yaw: 0.5, pitch: 0.5, dist: 3, before: 'start' },
+  { name: 'offcut', at: 'foot', yaw: 0.5, pitch: 0.5, dist: 2.2, before: 'drop' },
 ];
