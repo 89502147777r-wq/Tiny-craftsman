@@ -10,12 +10,12 @@ export async function setup() {
   const front = O.all('spile').sort((a, b) => b.z - a.z || b.x - a.x)[0], clear = () => { tc.physJob?.abort(); tc.ui.hideMeasure?.(); for (const t of ['sill', 'joist']) for (const r of O.all(t)) O.remove(r.id); };
   const go = (s, it, t) => { st(s); S.work([it]); quiet(Math.round(t * 30)); hold(); };
   window.__pad = () => { clear(); for (const r of O.all('spile')) O.update(r.id, { pad: r !== front, lag: false }); go('pad', O.get(front.id), 1.15); };
-  window.__lift = () => { clear(); for (const r of O.all('spile')) O.update(r.id, { pad: true, lag: false }); for (const p of g().pieces.filter((p) => p.low && p.c < 0)) add(p); go('beam', g().pieces.find((p) => p.low && p.c > 1 / K), 0.9); };
-  window.__drop = () => { clear(); for (const p of g().pieces.filter((p) => p.low)) add(p); go('beam', g().pieces.find((p) => !p.low && p.c > 0 && p.s1 > 2 / K), 2.35); };
-  window.__fix = () => { clear(); for (const p of g().pieces) add(p); O.update(O.all('spile')[0].id, { lag: true }); go('fix', O.get(front.id), 0.95); };
-  window.__joist = () => { clear(); for (const p of g().pieces) add(p); for (const r of O.all('spile')) O.update(r.id, { pad: true, lag: true }); const J = g().joists.filter((j) => j.s0 > 0).sort((a, b) => b.c - a.c); for (const j of g().joists) if (!J.slice(0, 3).includes(j)) add(j); add(J[0]); go('joist', J[1], 2.75); };
-  window.__done = () => { clear(); for (const p of g().pieces) add(p); for (const j of g().joists) add(j); st('del'); quiet(3); };
-  window.__cut = () => { clear(); for (const r of O.all('spile')) O.update(r.id, { stage: 1, pad: false, lag: false }); tc.setTool('spile'); tc.settings.spStage = 'cut'; tc.applySettings(); P.work([O.get(front.id)]); quiet(66); hold(); };
+  window.__lift = () => { clear(); for (const r of O.all('spile')) O.update(r.id, { pad: true, lag: false }); for (const p of g().pieces.filter((p) => p.low && p.c < 0)) add(p); go('beam', g().pieces.find((p) => p.low && p.c > 1 / K), 1.5); };
+  window.__drop = () => { clear(); for (const r of O.all('spile')) O.update(r.id, { pad: true, lag: false }); for (const p of g().pieces.filter((p) => p.low)) add(p); go('beam', g().pieces.find((p) => !p.low && p.c > 0 && p.s1 > 2 / K), 2.9); };
+  window.__fix = () => { clear(); for (const r of O.all('spile')) O.update(r.id, { pad: true, lag: false }); for (const p of g().pieces) add(p); O.update(O.all('spile')[0].id, { lag: true }); go('fix', O.get(front.id), 2 * 0.7 + 0.5 + 0.45); };
+  window.__joist = () => { clear(); for (const p of g().pieces) add(p); for (const r of O.all('spile')) O.update(r.id, { pad: true, lag: true }); const J = g().joists.filter((j) => j.s0 > 0).sort((a, b) => b.c - a.c); for (const j of g().joists) if (!J.slice(0, 3).includes(j)) add(j); add(J[0]); go('joist', J[1], 4.1); };
+  window.__done = () => { clear(); for (const p of g().pieces) add(p); for (const j of g().joists) add(j); for (const r of O.all('spile')) O.update(r.id, { pad: true, lag: true }); st('del'); quiet(3); };
+  window.__cut = () => { clear(); for (const r of O.all('spile')) O.update(r.id, { stage: 1, pad: false, lag: false }); tc.setTool('spile'); tc.settings.spStage = 'cut'; tc.applySettings(); P.work([O.get(front.id)]); quiet(61); hold(); };
   const y = front.top, a = (dy, x = front.x, z = front.z) => [x, y + dy / K, z];
   // (the grinder's model on its way: nothing drawn meanwhile)
   P.status(); { const r = R.render; R.render = () => {}; await new Promise((q) => setTimeout(q, 4000)); R.render = r; }
@@ -29,5 +29,5 @@ export const views = [
   { name: 'a joist into its hangers', at: 'joist', yaw: 0.6, pitch: 0.45, dist: 3, before: 'joist' },
   { name: 'corner done', at: 'corner', yaw: 0.7, pitch: 0.35, dist: 1.5, before: 'done' },
   { name: 'the base done', at: 'all', yaw: 0.6, pitch: 0.45, dist: 11, before: 'done' },
-  { name: 'the grinder', at: 'under', yaw: 0.9, pitch: 0.35, dist: 1.5, before: 'cut' },
+  { name: 'the grinder', at: 'under', yaw: 0.9, pitch: 0.25, dist: 1.2, before: 'cut' },
 ];

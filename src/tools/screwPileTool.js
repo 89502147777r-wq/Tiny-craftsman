@@ -187,8 +187,11 @@ export class ScrewPileTool {
     const edge = this._in(J, rim(), r.x, r.top + MM(0.4), r.z), blue = this._in(J, new THREE.Mesh(new THREE.CylinderGeometry(R + MM(0.4), R + MM(0.4), MM(4), 28, 1, true), m.blued), r.x, r.top - MM(2), r.z), dark = this._in(J, new THREE.Mesh(new THREE.CircleGeometry(R * 0.94, 20), m.dark), r.x, r.top - MM(70), r.z); dark.rotation.x = -Math.PI / 2; edge.visible = blue.visible = false;
     const gr = this._in(J, grinder(), r.x, r.top, r.z), sp = new Sparks(260); J.parts.push(sp.mesh); gr.visible = false; const drop = Math.sqrt(2 * ((r.top - r.g) / MM(1000)) / 9.81), low = r.g + R - r.top;
     J.steps.push([0.6 * k, () => {}],
-      [2.6 * k, (u) => { const a = u * 2 * Math.PI, go = u > 0.01 && u < 0.99; gr.visible = u < 1; gr.rotation.y = -a; gr.userData.disc.rotation.y += 1.7; app.sfx?.engine?.('grinder', go ? 0.4 : 0); kerf.geometry.setDrawRange(0, Math.floor(u * 48) * 6);
+      // (brought up turning, into the wall, round — its far end no faster than 1,5 m/s — and away)
+      [0.4, (u) => { gr.visible = true; gr.rotation.y = 0; gr.children[0].position.x = MM(150 - 140 * ease(u)); gr.userData.disc.rotation.y += 1.7; app.sfx?.engine?.('grinder', 0.25); }], [0.2, (u) => { gr.children[0].position.x = MM(10 * (1 - u)); gr.userData.disc.rotation.y += 1.7; sp.step(u > 0.7 ? new THREE.Vector3(r.x + R, r.top, r.z) : null, new THREE.Vector3(0, 0.05, 1), 6, 12000); }],
+      [Math.max(1.95, 2.6 * k), (u) => { const a = u * 2 * Math.PI, go = u > 0.01 && u < 0.99; gr.rotation.y = -a; gr.userData.disc.rotation.y += 1.7; app.sfx?.engine?.('grinder', go ? 0.4 : 0); kerf.geometry.setDrawRange(0, Math.floor(u * 48) * 6);
         sp.step(go ? new THREE.Vector3(r.x + Math.cos(a) * R, r.top, r.z + Math.sin(a) * R) : null, new THREE.Vector3(-Math.sin(a), 0.05, Math.cos(a)), 16, 12000); }],
+      [0.3, (u) => { gr.children[0].position.x = MM(150 * ease(u)); gr.userData.disc.rotation.y += 1.7; gr.visible = u < 1; sp.step(null); }],
       [drop, (u) => { edge.visible = blue.visible = true; line.visible = kerf.visible = false; sp.step(null); off.position.set(r.x + MM(130) * u, r.top + low * u * u, r.z); off.rotation.z = -Math.PI / 2 * u; if (u >= 1) app.sfx?.play?.('metal_hit'); }],
       [0.5, (u) => { const s = MM(150) * (1 - (1 - u) ** 2); off.position.z = r.z + s; off.rotation.set(0, 0, -Math.PI / 2); o.rotation.y = s / R; }], wait(k < 1 ? 0.3 : 1));
   }
@@ -280,8 +283,8 @@ class Sparks {
   constructor(n = 70) { this.p = []; this.n = n; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); this.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffb347, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.mesh.frustumCulled = false; }
   step(at, dir, k = 5, v0 = 4500) {
     const A = this.mesh.geometry.attributes.position, dt = 1 / 45; this.p = this.p.filter((q) => (q.t -= dt) > 0);
-    if (at) for (let i = 0; i < k && this.p.length < this.n; i++) { const R = () => (Math.random() - 0.5) * (v0 > 9000 ? 0.3 : 0.7); this.p.push({ x: at.clone(), v: dir.clone().add(new THREE.Vector3(R(), R() * 0.6, R())).multiplyScalar(MM(v0 * (0.8 + Math.random() * 0.45))), t: v0 > 9000 ? 0.04 + Math.random() * 0.05 : 0.12 + Math.random() * 0.25 }); }
-    A.array.fill(0); this.p.forEach((q, i) => { q.v.y -= MM(9810) * dt; q.x.addScaledVector(q.v, dt); A.setXYZ(i * 2, q.x.x, q.x.y, q.x.z); const e = q.x.clone().addScaledVector(q.v, -0.008); A.setXYZ(i * 2 + 1, e.x, e.y, e.z); });
+    if (at) for (let i = 0; i < k && this.p.length < this.n; i++) { const R = () => (Math.random() - 0.5) * (v0 > 9000 ? 0.3 : 0.7); const q = { o: at.clone(), x: at.clone(), v: dir.clone().add(new THREE.Vector3(R(), R() * 0.6, R())).multiplyScalar(MM(v0 * (0.8 + Math.random() * 0.45))), t: v0 > 9000 ? 0.04 + Math.random() * 0.05 : 0.12 + Math.random() * 0.25 }; q.x.addScaledVector(q.v, (i ? Math.random() : 0.15) * dt - dt); this.p.push(q); }
+    A.array.fill(0); this.p.forEach((q, i) => { q.v.y -= MM(9810) * dt; q.x.addScaledVector(q.v, dt); A.setXYZ(i * 2, q.x.x, q.x.y, q.x.z); const e = q.x.clone().addScaledVector(q.v, -Math.min(0.008, q.x.distanceTo(q.o) / q.v.length())); A.setXYZ(i * 2 + 1, e.x, e.y, e.z); });
     this.mesh.geometry.setDrawRange(0, this.p.length * 2); A.needsUpdate = true;
   }
 }

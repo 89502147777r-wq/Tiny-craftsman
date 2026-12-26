@@ -90,22 +90,26 @@ export function woodMats(tex) {
   if (W?.diff) for (const t of [W.diff, W.nor, W.arm]) if (t) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const M = (o) => new THREE.MeshStandardMaterial(o);
   return (_m = {
-    // (fresh sawn pine, the bottom beam brushed with an antiseptic: a faint green-grey over the yellow)
-    sill: M({ map: W?.diff || null, normalMap: W?.nor || null, roughness: 0.85, color: 0xdcdcb4 }), joist: M({ map: W?.diff || null, normalMap: W?.nor || null, roughness: 0.85, color: 0xfff0d6 }),
-    end: M({ map: rings(), roughness: 0.95, color: 0xffffff }), pad: M({ color: 0x232426, roughness: 0.95 }), zinc: M({ color: 0xaeb4b8, roughness: 0.42, metalness: 0.65, side: THREE.DoubleSide }), bolt: M({ color: 0xc2b27a, roughness: 0.4, metalness: 0.7 }),
+    // (fresh sawn pine, B/R 0,58–0,68: the photo is warmer than that, its blue lifted; the bottom beam a little darker — brushed with an
+    // antiseptic; the sawn ends darker than the sides: they drink it in)
+    sill: M({ map: W?.diff || null, normalMap: W?.nor || null, roughness: 0.85, color: new THREE.Color().setRGB(0.85, 0.93, 1.1) }), joist: M({ map: W?.diff || null, normalMap: W?.nor || null, roughness: 0.85, color: new THREE.Color().setRGB(1, 1.06, 1.35) }),
+    end: M({ map: rings(), roughness: 0.95, color: new THREE.Color().setRGB(0.5, 0.5, 0.55) }), hot: M({ color: 0xb4b9bc, roughness: 0.55, metalness: 0.6 }), pad: M({ color: 0x232426, roughness: 0.95 }), zinc: M({ color: 0xaeb4b8, roughness: 0.42, metalness: 0.65, side: THREE.DoubleSide }), bolt: M({ color: 0xc2b27a, roughness: 0.4, metalness: 0.7 }),
   });
 }
 // the sawn end of a timber: the rings round a heart off its middle, a few checks from it
 function rings() {
   if (typeof document === 'undefined') return null;
   const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }), I = g.createImageData(N, N), hx = 0.58 * N, hy = 0.36 * N;
-  for (let i = 0; i < N * N; i++) { const x = i % N - hx, y = Math.floor(i / N) - hy, a = Math.atan2(y, x), d = Math.hypot(x, y * 1.06) * (1 + 0.025 * Math.sin(a * 3 + 1) + 0.012 * Math.sin(a * 7)), f = (d / 7.2) % 1, late = Math.max(0, 1 - Math.abs(f - 0.82) / 0.2), n = Math.random() * 10, k = 1 - 0.3 * late - (d < 4 ? 0.25 : 0) - 0.05 * (Math.sin(a * 140) > 0.7); I.data.set([200 * k + n, 163 * k + n, 112 * k + n * 0.7, 255], i * 4); }
+  for (let i = 0; i < N * N; i++) { const x = i % N - hx, y = Math.floor(i / N) - hy, a = Math.atan2(y, x), d = Math.hypot(x, y * 1.06) * (1 + 0.025 * Math.sin(a * 3 + 1) + 0.012 * Math.sin(a * 7)), f = (d / 7.2) % 1, late = Math.max(0, 1 - Math.abs(f - 0.82) / 0.2), n = Math.random() * 10, k = 1 - 0.45 * late - (d < 4 ? 0.25 : 0) - 0.05 * (Math.sin(a * 140) > 0.7); I.data.set([200 * k + n, 163 * k + n, 112 * k + n * 0.7, 255], i * 4); }
   g.putImageData(I, 0, 0); g.strokeStyle = 'rgba(70,48,28,.75)'; for (const [a, l, w] of [[0.7, 62, 1.6], [2.6, 80, 1.8], [4.3, 48, 1.2]]) { g.lineWidth = w; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + Math.cos(a) * l * 0.5 + 2, hy + Math.sin(a) * l * 0.5); g.lineTo(hx + Math.cos(a) * l, hy + Math.sin(a) * l); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+const ROW = 1890 / 13;   // (a plank of the photo, mm: a face takes as much of it as it is wide — the knots round, their true size)
 // a timber, w × h mm, in its place: [the sides, the sawn ends]; its half-laps cut. The grain runs along it, each face its own plank of the photo
 export function timberGeo(p, w, h, seed = 0) {
-  const a = p.s0, W = MM(w), H = MM(h), sh = new THREE.Shape(), top = (p.cuts || []).filter((q) => q[2] === 't').sort((m, n) => m[0] - n[0]), bot = (p.cuts || []).filter((q) => q[2] === 'b').sort((m, n) => m[0] - n[0]), E = MM(1), pts = [];
+  // (seen only: a shoulder of a lap 1 mm off the next timber — a dark line; a joist 2 mm short at each hanger)
+  if (p.type === 'joist') p = { ...p, s0: p.s0 + MM(2), s1: p.s1 - MM(2) };
+  const a = p.s0, W = MM(w), H = MM(h), sh = new THREE.Shape(), E = MM(1), G = MM(1), C = (p.cuts || []).map(([m, n, k]) => [m > a + E ? m - G : m, n < p.s1 - E ? n + G : n, k]), top = C.filter((q) => q[2] === 't').sort((m, n) => m[0] - n[0]), bot = C.filter((q) => q[2] === 'b').sort((m, n) => m[0] - n[0]), pts = [];
   const put = (s, y) => { const l = pts.at(-1); if (!l || Math.abs(l[0] - s) + Math.abs(l[1] - y) > 1e-7) pts.push([s, y]); };
   { let y = 0; put(a, bot[0] && bot[0][0] <= a + E ? H / 2 : 0); for (const [m, n] of bot) { if (m > a + E) { put(m, 0); put(m, H / 2); } if (n < p.s1 - E) { put(n, H / 2); put(n, 0); } } y = bot.at(-1) && bot.at(-1)[1] >= p.s1 - E ? H / 2 : 0; put(p.s1, y); }
   { put(p.s1, top.at(-1) && top.at(-1)[1] >= p.s1 - E ? H / 2 : H); for (const [m, n] of [...top].reverse()) { if (n < p.s1 - E) { put(n, H); put(n, H / 2); } if (m > a + E) { put(m, H / 2); put(m, H); } } put(a, top[0] && top[0][0] <= a + E ? H / 2 : H); }
@@ -113,8 +117,8 @@ export function timberGeo(p, w, h, seed = 0) {
   const X = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false }), P = X.attributes.position, N = X.attributes.normal, side = { p: [], n: [], u: [] }, end = { p: [], n: [], u: [] };
   const h0 = Math.abs(Math.sin(p.c * 91.7 + p.s0 * 37.3 + seed * 11.1) * 4375.5) % 1, tile = 1.89 * 1000 * S;
   for (let i = 0; i < P.count; i += 3) {
-    const nx = Math.abs(N.getX(i)), ny = N.getY(i), nz = N.getZ(i), T = nx > 0.5 ? end : side, f = Math.abs(ny) > 0.5 ? (ny > 0 ? 0 : 1) : nz > 0 ? 2 : 3, row = (Math.floor(h0 * 13) + f * 4) % 13;
-    for (let k = i; k < i + 3; k++) { const s = P.getX(k), y = P.getY(k), v = P.getZ(k); T.p.push(s + a, y, v - W / 2); T.n.push(N.getX(k), ny, nz); if (T === end) T.u.push(v / W, y / H); else T.u.push(s / tile + h0 * 3 + f * 0.37, (row + 0.14 + 0.72 * (f < 2 ? v / W : y / H)) / 13); }
+    const nx = Math.abs(N.getX(i)), ny = N.getY(i), nz = N.getZ(i), T = nx > 0.5 ? end : side, f = Math.abs(ny) > 0.5 ? (ny > 0 ? 0 : 1) : nz > 0 ? 2 : 3, row = (Math.floor(h0 * 13) + f * 4) % 13, dim = f < 2 ? w : h, F = Math.min(0.96, dim / ROW), sc = dim / (ROW * F), off = 0.02 + (0.96 - F) * ((h0 * 7 + f * 0.31) % 1), turn = Math.floor(((h0 * 5.3 + (N.getX(i) > 0 ? 0.37 : 0)) % 1) * 4);
+    for (let k = i; k < i + 3; k++) { const s = P.getX(k), y = P.getY(k), v = P.getZ(k); T.p.push(s + a, y, v - W / 2); T.n.push(N.getX(k), ny, nz); if (T === end) { let a1 = v / W - 0.5, b1 = y / H - 0.5; for (let q = 0; q < turn; q++) [a1, b1] = [-b1, a1]; T.u.push(a1 + 0.5, b1 + 0.5); } else T.u.push(s / (tile * sc) + h0 * 3 + f * 0.37, (row + off + F * (f < 2 ? v / W : y / H)) / 13); }
   }
   X.dispose();
   return [side, end].map((q) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.u, 2)); if (p.d === 'z') g.rotateY(-Math.PI / 2); g.translate(p.d === 'x' ? 0 : p.c, p.y, p.d === 'x' ? p.c : 0); return g; });
@@ -124,17 +128,22 @@ export function timberGroup(p, tex) {
   const m = woodMats(tex), jo = p.type === 'joist', g = new THREE.Group(), [cx, cz] = xz(p, (p.s0 + p.s1) / 2), G = timberGeo(p, jo ? SILL.joistW : p.w, jo ? p.h : p.w);
   G.forEach((q, i) => { q.translate(-cx, -p.y, -cz); const o = new THREE.Mesh(q, i ? m.end : jo ? m.joist : m.sill); o.castShadow = o.receiveShadow = true; g.add(o); }); return g;
 }
-// a joist hanger for a joist h high, on a beam's face at z = 0 with the joist out along +z, y = 0 — the joist's underside; its nails in
-export function hangerGeo(h) {
+// a joist hanger for a joist h high, on a beam's face at z = 0 with the joist out along +z, y = 0 — the joist's underside. part: 'iron', a flange's nails ('face', side ±1, the blow 0 / 1 that sends two of them in), a cheek's
+// two ('cheek', side); none — all of it
+export function hangerGeo(h, part = null, side = 0, blow = 0) {
   const L = [], B = (sx, sy, sz, x, y, z) => L.push(new THREE.BoxGeometry(MM(sx), MM(sy), MM(sz)).translate(MM(x), MM(y), MM(z)).toNonIndexed()), w = SILL.joistW, k = h - 35, C = (x, y, z, ry) => L.push(new THREE.CylinderGeometry(MM(4), MM(4), MM(1.6), 8).rotateX(Math.PI / 2).rotateY(ry).translate(MM(x), MM(y), MM(z)).toNonIndexed());
-  B(w + 4, 2, 76, 0, -1, 38); for (const s of [1, -1]) { B(2, k, 76, s * (w / 2 + 1), k / 2, 38); B(38, k, 2, s * (w / 2 + 20), k / 2, 1); for (let i = 0; i < 4; i++) C(s * (w / 2 + 14 + (i % 2) * 14), 18 + i * (k - 36) / 3, 2.6, 0); for (const y of [35, k - 25]) C(s * (w / 2 + 2.6), y, 45, Math.PI / 2); }
+  const iron = !part || part === 'iron'; if (iron) B(w + 4, 2, 76, 0, -1, 38);
+  for (const s of [1, -1]) { if (iron) { B(2, k, 76, s * (w / 2 + 1), k / 2, 38); B(38, k, 2, s * (w / 2 + 20), k / 2, 1); } for (let i = 0; i < 4; i++) if (!part || (part === 'face' && s === side && i >> 1 === blow)) C(s * (w / 2 + 14 + (i % 2) * 14), 18 + i * (k - 36) / 3, 2.6, 0); if (!part || (part === 'cheek' && s === side)) for (const y of [35, k - 25]) C(s * (w / 2 + 2.6), y, 45, Math.PI / 2); }
   const g = mergeGeometries(L); for (const q of L) q.dispose(); return g;
 }
 // (the two ends of a joist as matrices for its hangers)
 export function hangersOf(j) { const f = j.d === 'x' ? [Math.PI / 2, -Math.PI / 2] : [0, Math.PI]; return [j.s0, j.s1].map((s, i) => { const [x, z] = xz(j, s); return new THREE.Matrix4().makeRotationY(f[i]).setPosition(x, j.y, z); }); }
 export const lagGeo = () => { const w = new THREE.CylinderGeometry(MM(12), MM(12), MM(2), 18).translate(0, -MM(1), 0), h = new THREE.CylinderGeometry(MM(8.8), MM(8.8), MM(6.4), 6).translate(0, -MM(5.2), 0), g = mergeGeometries([w, h]); w.dispose(); h.dispose(); return g; };
-export const lapGeo = () => new THREE.CylinderGeometry(MM(10), MM(10), MM(3), 16).translate(0, MM(0.6), 0);
-export const padGeo = () => { const L = [0, 1].map((i) => new THREE.BoxGeometry(MM(204 - i * 3), MM(SILL.pad), MM(203)).rotateY(i ? 0.018 : -0.012).translate(0, MM(SILL.pad * (i + 0.5)), 0)), g = mergeGeometries(L); for (const q of L) q.dispose(); return g; };
+// (the head flush with the timber: a course will lie on it)
+export const lapGeo = () => new THREE.CylinderGeometry(MM(10), MM(10), MM(3), 16).translate(0, -MM(1.1), 0);
+// (a screw's shank under / over its head, for the hand that drives it: smooth, then the thread, its point)
+export function shankGeo(d, l, up) { const pts = [[0, 0], [d / 2, 0], [d / 2, l * 0.4]]; for (let y = l * 0.4; y < l - 10; y += 4.6) pts.push([d / 2, y], [d / 2 - 1.3, y + 2.3]); pts.push([d / 2 - 1, l - 8], [0.2, l]); const g = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(MM(x), MM(up ? y : -y))), 14); return g; }
+export const padGeo = () => { const L = [0, 1].map((i) => new THREE.BoxGeometry(MM(212 - i * 3), MM(SILL.pad), MM(211)).rotateY(i ? 0.018 : -0.012).translate(0, MM(SILL.pad * (i + 0.5)), 0)), g = mergeGeometries(L); for (const q of L) q.dispose(); return g; };
 
 export class SillView {
   constructor(app, tex) {
@@ -143,7 +152,7 @@ export class SillView {
   }
   _make() {
     this.built = true; const m = woodMats(this.tex), I = (geo, mat, n) => { const o = new THREE.InstancedMesh(geo, mat, n); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; this.group.add(o); return o; }, K = (mat) => { const o = new THREE.Mesh(new THREE.BufferGeometry(), mat); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.group.add(o); return o; };
-    this.wood = K(m.sill); this.jwood = K(m.joist); this.ends = K(m.end); this.pads = I(padGeo(), m.pad, 400); this.lags = I(lagGeo(), m.bolt, 1600); this.laps = I(lapGeo(), m.bolt, 1600); this.hang = Object.fromEntries(SILL.sizes.map((h) => [h, I(hangerGeo(h), m.zinc, 1200)])); for (const o of [this.lags, this.laps]) o.castShadow = false;
+    this.wood = K(m.sill); this.jwood = K(m.joist); this.ends = K(m.end); this.pads = I(padGeo(), m.pad, 400); this.lags = I(lagGeo(), m.hot, 1600); this.laps = I(lapGeo(), m.bolt, 1600); this.hang = Object.fromEntries(SILL.sizes.map((h) => [h, I(hangerGeo(h), m.zinc, 1200)])); for (const o of [this.lags, this.laps]) o.castShadow = false;
     this.lines = new THREE.LineSegments(new THREE.BufferGeometry(), mats().cord); this.lines.frustumCulled = false; this.group.add(this.lines);
   }
   // the outlines of what waits to be laid (the tool's stage): [timbers / joists]
