@@ -1,6 +1,6 @@
 # The sound of «A secret room behind a bookcase»: python3 scripts/shorts/secret-mix.py <voice.wav> <out.wav> (numpy, soundfile). The voice is not in the repository.
 import sys,os,re,json,subprocess,numpy as np,soundfile as sf
-SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/secret/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[19][1]+.35;N=int(DUR*SR);E=lambda n:L[n][0]
+SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/secret/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[19][1]+.5;N=int(DUR*SR);E=lambda n:L[n][0]
 def at(n,w,k=0):return [a[0] for a in W if L[n][0]-.12<=a[0]<L[n][1] and re.sub("[^a-z'-]","",a[2].lower())==w][k]
 def g(f):return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',A+f+'.mp3','-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout,np.float32).copy()
 fx=np.zeros(N+SR*4)
