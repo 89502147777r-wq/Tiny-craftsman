@@ -20,11 +20,16 @@ def dig(ts,db=-11,to=.42):
 TX={k:at(n,w) for k,n,w in [('snap',6,'snap'),('piles',6,'piles'),('grass',8,'grass'),('digs',8,'digs'),('road',14,'road'),('d2',14,'digs')]}
 # the storm: outside loud, under the snow it is hushed
 wind(0,E(4),-15);wind(E(4),E(5)+.2,-18);wind(E(5),E(6),-24,.8);wind(E(6),E(7),-21);wind(E(7),at(12,'whole'),-31,.7);wind(at(12,'whole'),E(14),-19);wind(E(14),at(15,'where'),-30,.7);wind(at(15,'where')-.1,E(16),-18);wind(E(16),E(19)-.1,-24);wind(E(19)-.1,DUR,-26)
-# 1: the shovel; 2: the tree
-dig([-.60+.78*i for i in range(6)],-9,.50)
-th=at(2,'through');put('wood_crack-1',E(2)+.02,-9,rate=.8,ln=.8,fo=.2);put('collapse-0',th-.03,-4,ln=1.1,fo=.5);put('wood_crack-0',th,-4,rate=.8,ln=.6,fi=.002,fo=.3);put('glass_break-0',th+.18,-14,ln=.5,fo=.3);put('snap-0',th+.1,-12,ln=.25,fo=.1);put('soil_dump-1',th+.75,-13,rate=.9,ln=.7,fo=.4)
+# 1: the tree, the transformer, the street goes dark house by house
+th=at(1,'crashes')+.12;put('wood_crack-1',0,-7,rate=.9,ln=.45,fo=.1);put('collapse-0',th-.03,-4,ln=1.1,fo=.5);put('wood_crack-0',th,-4,rate=.8,ln=.6,fi=.002,fo=.3);put('glass_break-0',th+.18,-14,ln=.5,fo=.3);put('snap-0',th+.1,-12,ln=.25,fo=.1);put('soil_dump-1',th+.75,-13,rate=.9,ln=.7,fo=.4)
+def zap(t,d,db,s=3):
+  n=int(d*SR);u=np.arange(n)/SR;r=np.random.RandomState(s);x=np.tanh(3*np.sin(2*np.pi*120*u))*(.4+.6*(np.convolve(r.randn(n),np.ones(400)/20,'same')>.3))+.8*r.randn(n)*(r.rand(n)>.93);x*=np.exp(-u/(d*.45))*np.minimum(1,u/.002);i=int(t*SR);fx[i:i+n]+=x/np.abs(x).max()*10**(db/20)
+zap(th+.06,.55,-7);zap(th+.62,.18,-15,5);zap(th+.98,.14,-17,6)
+w0,w1=at(1,'whole')+.05,at(1,'dark')-.05
+for i in range(5):put('metal_hit-0',w0+(w1-w0)*i/4,-11,rate=.75-.05*i,ln=.12,fo=.07)
+n=int(.9*SR);u=np.arange(n)/SR;x=np.sin(2*np.pi*np.cumsum(230*2**(-2.0*u/.9))/SR)+.5*np.sin(4*np.pi*np.cumsum(230*2**(-2.0*u/.9))/SR);i=int(w0*SR);fx[i:i+n]+=x*np.minimum(1,u/.05)*(1-u/.9)*10**(-15/20)
 # 3: under the mat, the gust; 4: the blocks
-steps(E(3)+.02,at(3,'under')+.25,-17,.24,1.3,'turf');put('hurricane-0',at(3,'but')-.05,-11,ln=E(4)-at(3,'but'),fi=.25,fo=.2);put('creak-1',at(3,'blows'),-20,rate=.8,ln=.7,fo=.2)
+steps(E(3)+.02,at(3,'trampoline')+.1,-17,.24,1.3,'turf');put('hurricane-0',at(3,'but')-.05,-11,ln=E(4)-at(3,'but'),fi=.25,fo=.2);put('creak-1',at(3,'blows'),-20,rate=.8,ln=.7,fo=.2)
 put('saw-0',E(4)-.02,-17,rate=.8,ln=.45,fo=.15)
 for i in range(7):put('block-%d'%(i%5),at(4,'walls')+.10+.36*i,-10-(i%2),rate=.85+.04*i,ln=.26,fo=.14)
 # 5: warm and gone; 6: snow on top, the mat groans, the springs
@@ -67,7 +72,7 @@ put('applause-0',at(19,'instead')+.25,-17,ln=DUR-at(19,'instead')-.25,fi=.2,fo=.
 def wh(t,d=.55,db=-21):
   global fx
   n=int(d*SR);x=np.random.RandomState(int(t*10)).randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/700))/1.1)**2);x=np.fft.irfft(X,n)*np.hanning(n)**1.5;x/=np.abs(x).max();i=max(0,int(t*SR));fx[i:i+n]+=x*10**(db/20)
-for t in (E(2)-.28,E(3)-.28,E(4)-.05,E(5)-.2,at(5,'heat')-.1,E(6)-.1,at(6,'springs')-.2,E(7)-.05,at(7,'holds'),at(8,'digs')-.2,at(9,'water')-.3,at(10,'through')-.2,at(11,'draft')-.2,at(12,'whole')-.15,at(13,'neighbors')-.1,E(14)-.15,at(14,'right')-.1,at(15,'where')-.35,E(16)-.2,at(16,"can't")-.25,E(17)-.05,at(17,'broom')-.1,at(17,'up')-.15,E(18)+.02,E(19)-.05,at(19,'midnight')+.3):wh(t)
+for t in (at(1,'whole')-.9,E(2)-.15,E(3)-.28,E(4)-.05,E(5)-.2,at(5,'heat')-.1,E(6)-.1,at(6,'springs')-.2,E(7)-.05,at(7,'holds'),at(8,'digs')-.2,at(9,'water')-.3,at(10,'through')-.2,at(11,'draft')-.2,at(12,'whole')-.15,at(13,'neighbors')-.1,E(14)-.15,at(14,'right')-.1,at(15,'where')-.35,E(16)-.2,at(16,"can't")-.25,E(17)-.05,at(17,'broom')-.1,at(17,'up')-.15,E(18)+.02,E(19)-.05,at(19,'midnight')+.3):wh(t)
 # tension and turns (the owner, 2026-12-26; both fox films do it), all synthesised here: hit on a turn, riser into it, low pulse under a threat, off when it ends. Harmonics up to 400 Hz: a phone plays nothing below 150
 def lay(x,t,db):
   i=max(0,int(t*SR));x=x[:len(fx)-i];tn[i:i+len(x)]+=x/np.abs(x).max()*10**(db/20)
