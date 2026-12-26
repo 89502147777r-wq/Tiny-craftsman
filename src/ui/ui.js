@@ -17,6 +17,7 @@ import { MISTAKES } from '../world/mistakes.js';
 import { PORCH_LAYERS, PORCH_TILES, CANOPIES } from '../world/porch.js';
 import { FLIGHTS, FLIGHT_TEMPS } from '../world/facadeLights.js';
 import { COURSES, COL_TYPES, courseH, minCourses } from '../world/columns.js';
+import { STAGES as SP_STAGES } from '../tools/screwPileTool.js';
 import { COL_TABS, DIRS, TYPE_NAMES } from '../tools/columnTool.js';
 import { STAIR_TABS } from '../tools/stairTool.js';
 import { STAIR_MODELS } from '../world/stairModels.js';
@@ -547,6 +548,18 @@ export class UI {
         C('Удалить', CS === 'del', () => cset({ colStage: 'del' }), 'warn'),
       ];
     }
+    if (t === 'spile') {
+      // «Фундамент → Винтовые сваи»: the sizes, then the stages in their order; a stage after the pegs — by a touch, or the whole field
+      const sp = app.spileTool, s = app.settings, L = sp.stage, en = LANG === 'en', set = (o) => { Object.assign(s, o); app.applySettings(); this.refresh(); }, m = (v) => { const q = (v / 1000).toFixed(1); return en ? q : q.replace('.', ','); };
+      const out = [G('spsize', en ? 'Sizes' : 'Размеры', [
+        ...[[2000, en ? 'one storey, 150 timber' : '1 этаж, брус 150'], [2500, en ? 'one storey, 200 timber' : '1 этаж, брус 200'], [1500, en ? 'two storeys' : '2 этажа']].map(([v, l]) => C(en ? `Every ${m(v)} m — ${l}` : `Шаг ${m(v)} м — ${l}`, sp.step === v, () => set({ spStep: v }))),
+        ...[300, 400, 500, 600].map((v) => C(en ? `${v} mm over the ground` : `${v} мм над землёй`, sp.up0 === v, () => set({ spUp: v }))),
+      ])];
+      SP_STAGES.forEach(([k, ru, e], i) => out.push(C(`${i + 1} · ${en ? e : ru}`, L === k, () => set({ spStage: k }))));
+      if (L !== 'mark' && L !== 'del') { const n = sp.waiting().length; if (n) out.push(C(en ? `▶ Whole field: ${n}` : `▶ Всё поле: ${n}`, false, () => { sp.field(); this.refresh(); })); }
+      out.push(C(en ? 'Delete' : 'Удалить', L === 'del', () => set({ spStage: 'del' }), 'warn'));
+      return out;
+    }
     if (t === 'wall') {
       const wt = app.wallTool, s = app.settings;
       const set = (o) => { Object.assign(s, o); app.applySettings(); app.ui.refresh(); };
@@ -1052,6 +1065,7 @@ export class UI {
     if (t === 'mark') hint = HINTS.mark[app.markTool.mode];
     if (t === 'form') hint = HINTS.form[app.formTool.mode];
     if (t === 'rebar') hint = HINTS.rebar[app.rebarTool.mode];
+    if (t === 'spile') hint = app.spileTool.drag || app.physJob ? '' : app.spileTool.status();
     if (t === 'column') hint = app.wallTool.col.drag || app.physJob ? '' : app.wallTool.col.status();
     app.wallTool?.syncTray();
     if (t === 'wall') hint = app.wallTool.mode === 'opening' && app.settings.wallKind === 'stair' ? 'Проём под лестницу: на фанере опалубки перекрытия (до бетона) проведите пальцем от угла до угла проёма' : app.wallTool.mode === 'lay' ? (app.wallTool.status() || HINTS.wall.lay) : app.wallTool.busy || app.physJob ? '' : HINTS.wall[app.wallTool.mode];

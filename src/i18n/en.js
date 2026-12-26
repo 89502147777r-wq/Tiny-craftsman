@@ -2079,4 +2079,8 @@ export default {
 "Проём в перекрытии": "Opening in the slab",
 "Проём под лестницу: на фанере опалубки перекрытия (до бетона) проведите пальцем от угла до угла проёма": "Stair opening: on the plywood of the slab formwork (before the concrete) drag your finger from corner to corner of the opening",
 "Проём под лестницу — на фанере опалубки перекрытия, до бетона": "A stair opening goes on the plywood of the slab formwork, before the concrete",
+"Винтовые сваи": "Screw piles",
+"Свая винтовая Ø108 · {0} м": "Screw pile Ø108 · {0} m",
+"Цементно-песчаная смесь · 18 л": "Sand-cement mix · 18 l",
+"Оголовок 200×200 · 1 шт": "Pile head 200×200 · 1 pc",
 };

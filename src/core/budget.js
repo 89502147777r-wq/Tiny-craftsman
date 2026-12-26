@@ -51,6 +51,7 @@ export const PRICE = {
   blindM2: 9,        // m² per layer of the blind area (geotextile, mesh, tiles)
   bitumen: 3,        // m² coat
   column: { cage: 45, form: 35 },
+  spile: { m: 24, blade: 14, fill: 4, head: 16 },   // (a screw pile Ø108: per metre, its blade; the mix in it; the head with its weld)
   // the pool: the coating per m² per coat, the glass mosaic per m² (with its glue), a coping stone,
   // the embeds (2 skimmers, 3 inlets, 2 lights, the main drain), water per m³
   // (431, the owner: «почему бассейн стоит так же как домик» — the plot's things come down to the measure of the house's own prices)
@@ -236,6 +237,11 @@ export class Budget {
     } else if (type === 'blind') {
       const cnt = (r) => ['geo', 'mesh', 'fin'].reduce((s, k) => s + runLen(r?.[k]), 0), c = (MM(100) * M1) ** 2;
       add(P.blindM2 * Math.max(0, cnt(a) - cnt(b)) * c, 'Отмостка');
+    } else if (type === 'spile') {
+      const p = b?.stage || 0, q = a?.stage || 0, Q = P.spile;
+      if (p < 1 && q >= 1) add(Q.m * a.L / 1000 + Q.blade, `Свая винтовая Ø108 · ${(a.L / 1000).toFixed(1)} м`);
+      if (p < 3 && q >= 3) add(Q.fill, 'Цементно-песчаная смесь · 18 л');
+      if (p < 4 && q >= 4) add(Q.head, 'Оголовок 200×200 · 1 шт');
     } else if (type === 'column') {
       const s0 = b?.stage ?? -1, s1 = a?.stage ?? -1;
       const hm = (a.h + (a.dep || 0)) * M1;

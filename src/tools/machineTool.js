@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PILE, tubeTop } from '../world/screwPiles.js';
 import { Cab, CAB, CAB_SKID } from '../world/cab.js';
 // the skid steer's: its eye in the loader's frame (+x ahead, m): 0,2 behind the cab's middle, 1,89 up — the cab's roof 2,24, its floor 0,74,
 // the door 0,46 ahead, the back window 0,82 behind (the model's own glass and frame there)
@@ -1143,7 +1144,7 @@ export class MachineTool {
     const O = this.app.objects;
     if (this._xver === O.ver && this._xg) return this._xg;
     this._xver = O.ver;
-    const recs = ['form', 'cage', 'bar', 'mesh', 'column', 'lift', 'fence'].flatMap((k) => O.all(k));
+    const recs = ['form', 'cage', 'bar', 'mesh', 'column', 'spile', 'lift', 'fence'].flatMap((k) => O.all(k));
     if (this._xg && this._xr && recs.length === this._xr.length && recs.every((r, i) => r === this._xr[i])) return this._xg;
     this._xr = recs;
     const C = R(2), grid = (this._xg = new Map()), t = this.app.terrain; this._xl = [];
@@ -1173,6 +1174,9 @@ export class MachineTool {
       } else if (r.type === 'column') {
         const a = R((r.a || 300) / 1000) / 2 + R(0.01);
         add({ x: r.x, z: r.z, ux: 1, uz: 0, hl: a, hw: a, bot: r.y0 - (r.dep || 0), top: r.y0 + (r.h || R(3)), mat: 'concrete' });
+      } else if (r.type === 'spile') {
+        if (!r.stage) continue;   // (a peg: nothing to a machine)
+        const a = R(PILE.d / 2000) + R(0.02); add({ x: r.x, z: r.z, ux: 1, uz: 0, hl: a, hw: a, bot: r.g - R(r.dep / 1000), top: tubeTop(r), mat: 'steel' });
       } else if (r.type === 'lift') {
         const ux = r.u?.[0] ?? 1, uz = r.u?.[1] ?? 0;
         add({ x: r.x, z: r.z, ux, uz, hl: R((r.w || 1600) / 2000), hw: R((r.d || 1700) / 2000), bot: r.y0, top: r.top, mat: 'steel' });
