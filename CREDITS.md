@@ -224,6 +224,8 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/openings/g_white.glb` | White garage door | axonite | CC BY 4.0 | https://sketchfab.com/3d-models/24f55df472c84376acd1f74414acd29c |
 | `assets/models/openings/g_roll.glb` | Garage Door 01 | amineloop | CC BY 4.0 | https://sketchfab.com/3d-models/fb7a0e3b6cf348f48831a80e49054609 |
 
+The menu pictures `assets/openings/*.webp` are renders of these models (`scripts/opening-cards.mjs`), under the same licences and authors.
+
 ## Фото-задники
 
 | Файл | Источник |

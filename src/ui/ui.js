@@ -475,6 +475,7 @@ export class UI {
   chips() {
     const app = this.app, t = app.tool;
     const C = (label, on, fn, cls = '') => ({ label, on, fn, cls });
+    const PK = (title, list) => { for (const c of list) c.pick = title; return list; };   // (one of several: a slider, `renderPicks`)
     // a group of chips: opens its own row (and does what `self` does: selects it); `crumb` — its name on the path
     const G = (id, label, kids, crumb = null, self = null) => ({ id, label, kids, crumb: crumb || label.replace(/^\S+ · /, ''), on: self ? !!self.on : false, fn: self?.fn, cls: self?.cls || '' });
     // «Готово» on: another interior, or none
@@ -554,8 +555,8 @@ export class UI {
       // «Фундамент → Винтовые сваи»: the sizes, then the stages in their order; a stage after the pegs — by a touch, or the whole field
       const sp = app.spileTool, s = app.settings, L = sp.stage, en = LANG === 'en', set = (o) => { Object.assign(s, o); app.applySettings(); this.refresh(); }, m = (v) => { const q = (v / 1000).toFixed(1); return en ? q : q.replace('.', ','); };
       const out = [G('spsize', en ? 'Sizes' : 'Размеры', [
-        ...[[2000, en ? 'one storey, 150 timber' : '1 этаж, брус 150'], [2500, en ? 'one storey, 200 timber' : '1 этаж, брус 200'], [1500, en ? 'two storeys' : '2 этажа']].map(([v, l]) => C(en ? `Every ${m(v)} m — ${l}` : `Шаг ${m(v)} м — ${l}`, sp.step === v, () => set({ spStep: v }))),
-        ...[300, 400, 500, 600].map((v) => C(en ? `${v} mm over the ground` : `${v} мм над землёй`, sp.up0 === v, () => set({ spUp: v }))),
+        ...PK(en ? 'Spacing' : 'Шаг свай', [[1500, en ? 'two storeys' : '2 этажа'], [2000, en ? 'one storey, 150 timber' : '1 этаж, брус 150'], [2500, en ? 'one storey, 200 timber' : '1 этаж, брус 200']].map(([v, l]) => C(en ? `${m(v)} m — ${l}` : `${m(v)} м — ${l}`, sp.step === v, () => set({ spStep: v })))),
+        ...PK(en ? 'Over the ground' : 'Над землёй', [300, 400, 500, 600].map((v) => C(en ? `${v} mm` : `${v} мм`, sp.up0 === v, () => set({ spUp: v })))),
       ])];
       SP_STAGES.forEach(([k, ru, e], i) => out.push(C(`${i + 1} · ${en ? e : ru}`, L === k, () => set({ spStage: k }))));
       if (L !== 'mark' && L !== 'del') { const n = sp.waiting().length; if (n) out.push(C(en ? `▶ Whole field: ${n}` : `▶ Всё поле: ${n}`, false, () => { sp.field(); this.refresh(); })); }
@@ -565,7 +566,7 @@ export class UI {
     if (t === 'sill') {
       // «Фундамент → Обвязка»: the timber's size (one for a house — fixed by its first beam), then the stages
       const sl = app.sillTool, s = app.settings, L = sl.stage, en = LANG === 'en', set = (o) => { Object.assign(s, o); app.applySettings(); this.refresh(); };
-      const out = [G('slsize', en ? 'Sizes' : 'Размеры', [150, 200].map((v) => C(en ? `Timber ${v} × ${v}, joists 50 × ${v}` : `Брус ${v} × ${v}, лаги 50 × ${v}`, sl.w === v, () => { if (app.objects.all('sill').length) app.ui.toast(en ? 'The beams already laid keep their size; this is for the next house' : 'Уже уложенная обвязка остаётся своего размера — это для следующего дома'); set({ slW: v }); })))];
+      const out = [G('slsize', en ? 'Sizes' : 'Размеры', PK(en ? 'Timber' : 'Брус', [150, 200].map((v) => C(en ? `${v} × ${v}, joists 50 × ${v}` : `${v} × ${v}, лаги 50 × ${v}`, sl.w === v, () => { if (app.objects.all('sill').length) app.ui.toast(en ? 'The beams already laid keep their size; this is for the next house' : 'Уже уложенная обвязка остаётся своего размера — это для следующего дома'); set({ slW: v }); }))))];
       SILL_STAGES.forEach(([k, ru, e], i) => out.push(C(`${i + 1} · ${en ? e : ru}`, L === k, () => set({ slStage: k }))));
       if (L !== 'del') { const n = sl.waiting().length; if (n) out.push(C(en ? `▶ Whole field: ${n}` : `▶ Всё поле: ${n}`, false, () => { sl.field(); this.refresh(); })); }
       out.push(C(en ? 'Delete' : 'Удалить', L === 'del', () => set({ slStage: 'del' }), 'warn'));
@@ -576,8 +577,8 @@ export class UI {
       const lt = app.logTool, s = app.settings, L = lt.stage, en = LANG === 'en', set = (o) => { Object.assign(s, o); app.applySettings(); this.refresh(); };
       const op = (k, ru, e) => C(en ? e : ru, L === 'plan' && lt.op === k, () => set({ lgStage: 'plan', lgOp: k }));
       const out = [G('lgplan', `1 · ${en ? LOG_STAGES[0][2] : LOG_STAGES[0][1]}`, [
-        ...[900, 1200, 1500, 1800].map((v) => op('w' + v, `Окно ${v} × 1290`, `Window ${v} × 1290`)), ...[1000, 1800].map((v) => op('d' + v, `Дверь ${v} × 2145`, `Door ${v} × 2145`)), op('inner', 'Перегородка из бруса', 'Inner timber wall'),
-        ...(app.objects.all('log').length ? [] : [[20, '2,86'], [18, '2,57']].map(([v, h]) => C(en ? `${v} courses — walls ${h.replace(',', '.')} m` : `${v} венцов — стены ${h} м`, lt.n === v, () => { for (const r of app.objects.all('lhouse')) app.journal.act('timber-plan', {}, app.clock, () => app.objects.update(r.id, { n: v })); set({ lgN: v }); }))),
+        ...PK(en ? 'Window' : 'Окно', [900, 1200, 1500, 1800].map((v) => op('w' + v, `${v} × 1290`, `${v} × 1290`))), ...PK(en ? 'Door' : 'Дверь', [1000, 1800].map((v) => op('d' + v, `${v} × 2145`, `${v} × 2145`))), op('inner', 'Перегородка из бруса', 'Inner timber wall'),
+        ...(app.objects.all('log').length ? [] : PK(en ? 'Wall height' : 'Высота стен', [[18, '2,57'], [20, '2,86']].map(([v, h]) => C(en ? `${h.replace(',', '.')} m — ${v} courses` : `${h} м — ${v} венцов`, lt.n === v, () => { for (const r of app.objects.all('lhouse')) app.journal.act('timber-plan', {}, app.clock, () => app.objects.update(r.id, { n: v })); set({ lgN: v }); })))),
       ], null, C('', L === 'plan', () => set({ lgStage: 'plan' })))];
       LOG_STAGES.slice(1).forEach(([k, ru, e], i) => out.push(C(`${i + 2} · ${en ? e : ru}`, L === k, () => set({ lgStage: k }))));
       if (L === 'lay' && lt.waiting().length) out.push(C(en ? '▶ A course' : '▶ Венец', false, () => { lt.field(); this.refresh(); }), C(en ? '▶▶ All the walls' : '▶▶ Все стены', false, () => { lt.field(true); this.refresh(); }));
@@ -711,7 +712,7 @@ export class UI {
         ...Object.entries(RWIN).map(([k, [l]]) => C(l, has('rwin') && (s.rwinKey || 's2') === k, () => lay({ wallKind: 'rwin', rwinKey: k }))),
         ...Object.entries(RWIN_COLOURS).map(([k, [l]]) => C('◼ ' + l, (s.rwinCol || 'graphite') === k, () => lay({ wallKind: 'rwin', rwinCol: k }))),
       ];
-      const pick = (list, key, kind, def) => list.map(([k, l]) => C(l, has(kind) && (s[key] || def) === k, () => lay({ wallKind: kind, [key]: k })));
+      const pick = (list, key, kind, def) => list.map(([k, l]) => Object.assign(C(l, has(kind) && (s[key] || def) === k, () => lay({ wallKind: kind, [key]: k })), { pic: k }));   // (a card with its picture: scripts/opening-cards.mjs)
       const del = () => C('Удалить', wt.mode === 'delete', () => wt.setMode('delete'), 'warn');
       const hid = (n) => ({ ...n, hidden: true });
       // the top row's own groups (hidden here: opened from there), then the walls themselves
@@ -817,7 +818,40 @@ export class UI {
     return [];
   }
 
+  // the choices marked `PK` (458: the sizes of the screw piles, the bottom beams, the openings of the timber walls — only these, the owner) as sliders: [{ title, list, at }]
+  picks(list) {
+    const rows = [], done = new Set();
+    for (const c of list) if (c.pick && !c.hidden && !done.has(c.pick)) { done.add(c.pick); const L = list.filter((q) => q.pick === c.pick), at = L.findIndex((q) => q.on); rows.push({ title: c.pick, list: L, at }); if (at >= 0 && L[at].kids) rows.push(...this.picks(L[at].kids)); }
+    return rows;
+  }
+  // the choices with a picture (`pic`: windows, doors, garage doors) — cards, all seen at once; the sliders «‹ ——o—— ›»: the name while it is dragged, chosen when let go (or by an arrow; a tap on it takes what it stands at)
+  renderPicks() {
+    const show = this.navLevel === 'chips' || (this.app.settings.quiet && this.fanOpen), el = $('picks'), rows = this._picks = show ? this.picks(this.navNodes().list) : [], cards = show ? this.navNodes().list.filter((c) => c.pic && !c.hidden) : [], key = JSON.stringify([rows.map((r) => [r.title, r.list.length]), cards.map((c) => c.label)]);
+    const put = (i, q) => { const r = this._picks[i], o = r?.list[q], w = el.children[i]; if (!w) return; w.classList.toggle('none', !o); w.querySelector('output').textContent = o ? o.label.replace(/^[◼▦◐] /, '') : '—'; const b = w.querySelector('i'); b.hidden = !o?.sw; if (o?.sw) b.style.background = o.sw; };
+    if (key !== this._pickKey) {
+      this._pickKey = key; el.innerHTML = ''; el.hidden = !rows.length && !cards.length;
+      const take = (i, q) => { const r = this._picks[i], o = r?.list[Math.max(0, Math.min(r.list.length - 1, q))]; if (!o) return; this.app.sfx?.play?.('tap', { vol: 0.35 }); if (!o.on) o.fn?.(); this.refresh(); };
+      rows.forEach((r, i) => {
+        const w = document.createElement('div'); w.className = 'pick'; w.innerHTML = `<div><span></span><b><i hidden></i><output></output></b></div><div><button aria-label="‹">‹</button><input type="range" min="0" max="${r.list.length - 1}" step="1"><button aria-label="›">›</button></div>`; w.querySelector('span').textContent = r.title; el.append(w);
+        const s = w.querySelector('input'), [a, b] = w.querySelectorAll('button'); s.setAttribute('aria-label', r.title);
+        s.addEventListener('input', () => { s._drag = true; put(i, +s.value); }); s.addEventListener('change', () => { s._drag = false; s._t = performance.now(); take(i, +s.value); });
+        s.addEventListener('click', () => { if (performance.now() - (s._t || -1e4) > 400) take(i, +s.value); });
+        for (const [q, d] of [[a, -1], [b, 1]]) q.addEventListener('click', () => { const at = this._picks[i].at; take(i, at < 0 ? 0 : at + d); });
+      });
+    }
+    this._cards = cards;
+    if (cards.length && !el.querySelector('.cards')) {
+      const w = document.createElement('div'); w.className = 'cards'; el.append(w);
+      cards.forEach((c, i) => { const b = document.createElement('button'), im = new Image(), t = document.createElement('span'); im.src = `assets/openings/${c.pic}.webp`; im.alt = ''; t.textContent = c.label.replace(/^\d+ · /, ''); b.append(im, t); b.addEventListener('click', () => { this.app.sfx?.play?.('tap', { vol: 0.35 }); this._cards[i]?.fn?.(); if (this.fanOpen) this.fan(false); this.refresh(); }); w.append(b); });
+    }
+    cards.forEach((c, i) => { const b = el.querySelector('.cards').children[i]; b.classList.toggle('on', !!c.on); b.setAttribute('aria-pressed', !!c.on); });
+    rows.forEach((r, i) => { const s = el.children[i].querySelector('input'); if (s._drag) return; if (+s.value !== Math.max(0, r.at)) s.value = Math.max(0, r.at); put(i, r.at); });
+    $('ui').style.setProperty('--picks', !el.hidden ? `${el.offsetHeight + 8}px` : '0px');
+  }
+
+
   renderChips() {
+    this.renderPicks();
     const show = this.navLevel === 'chips' || (this.app.settings.quiet && this.fanOpen);
     const { list, crumbs } = show ? this.navNodes() : { list: [], crumbs: [] };
     const key = JSON.stringify([show, crumbs, list.map((c) => [c.label, c.on, c.cls, !!c.kids])]);
@@ -831,7 +865,7 @@ export class UI {
     add('‹', 'back', () => this.navBack());
     // (only what is in the tab: no names of the tabs before it)
     for (const c of list) {
-      if (c.hidden) continue;
+      if (c.hidden || c.pick || c.pic) continue;
       add(c.label + (c.kids ? ' ›' : ''), `${c.on ? 'on' : ''} ${c.cls || ''} ${c.kids ? 'group' : ''}`, () => {
         c.fn?.();
         if (c.kids) this.navPath.push(c.id);

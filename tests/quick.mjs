@@ -5250,6 +5250,37 @@ if (want("2lw")) {
     for (const s of ['plan', 'lay', 'case', 'del']) { tc.settings.lgStage = s; tc.ui.navLevel = 'chips'; tc.applySettings(); tc.ui.refresh(); tc.simulate(0.2); await new Promise((r) => setTimeout(r, 60)); ru(S.status()); for (const id of ['subbar', 'toolrow', 'hint']) ru(document.getElementById(id).innerText); if (s === 'plan') { for (const k of ['w900', 'd1000', 'inner']) { tc.settings.lgOp = k; const h = S.plan()[0].h; S.down(new T.Vector3(h.x + (k === 'd1000' ? 0.02 : -0.12), 0, S.plan()[0].segs.find((q) => q.d === 'x' && q.outer === (k !== 'inner') && (k !== 'd1000' || q.c > h.z))?.c ?? h.z), null); } } else if (s === 'lay') for (let g = 0; g < 25; g++) { S.field(); tc.physJob?.finish(); } else if (s === 'case') { S.field(); tc.physJob?.finish(); } else S.down(new T.Vector3(S.plan()[0].h.x, 0, S.plan()[0].segs[0].c), null); } await new Promise((r) => setTimeout(r, 100)); return [[...new Set(left)], O.all('log').length, O.all('lhouse')[0]?.ops.length]; });
   check('timber walls in English: the tabs, the hints, the toasts — no Russian left', !en[0].length && en[1] > 0, JSON.stringify(en).slice(0, 400)); await E.browser.close();
 }
+// ---- 2pc. the sizes as sliders in three places only, windows / doors / garage doors as cards with their picture (458, the owner's list) ----
+if (want("2pc")) await Promise.all(['ru-RU', 'en-US'].map(async (loc) => {
+  const { browser, page, errors } = await open(pw.chromium, '', { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }, loc), en = loc !== 'ru-RU';
+  const o = await page.evaluate(async (en) => {
+    window.__tc.renderer.render = () => {}; const tc = window.__tc, ui = tc.ui, s = tc.settings, P = document.getElementById('picks'), B = document.getElementById('subbar'), nap = (n = 60) => new Promise((r) => setTimeout(r, n)), out = { s: {}, c: {}, other: [], geo: [], ru: [] };
+    if (en !== (document.documentElement.lang === 'en')) out.ru.push('lang ' + document.documentElement.lang);
+    const show = async (tool, path) => { if (tc.tool !== tool) tc.setTool(tool); ui.navLevel = 'chips'; ui.navPath = [...path]; ui.refresh(); await nap(); };
+    const geo = (at) => { const a = P.getBoundingClientRect(), b = B.getBoundingClientRect(); if (P.hidden || a.left < 0 || a.right > innerWidth || a.bottom > b.top + 1 || a.height > innerHeight * 0.45) out.geo.push([at, P.hidden, a.left, a.top, a.right, a.bottom, b.top].map((v) => (typeof v === 'number' ? Math.round(v) : v))); if (en) { const q = (P.innerText + B.innerText).match(/[^\n]*[А-Яа-яЁё][^\n]*/); if (q) out.ru.push(q[0]); } };
+    // every stop of a slider, let go there, is taken; an arrow goes one on
+    const slide = async (tool, path, i, get) => { await show(tool, path); geo(path.join('/')); const r = () => P.children[i].querySelector('input'), n = +r().max + 1, got = []; for (let q = 0; q < n; q++) { r().value = q; r().dispatchEvent(new Event('input')); r().dispatchEvent(new Event('change')); await nap(20); got.push(get()); } P.children[i].querySelector('button').click(); await nap(20); got.push(get()); return got; };
+    out.s.step = await slide('spile', ['spsize'], 0, () => tc.spileTool.step); out.s.up = await slide('spile', ['spsize'], 1, () => tc.spileTool.up0);
+    out.s.sill = await slide('sill', ['slsize'], 0, () => tc.sillTool.w);
+    out.s.win = await slide('logs', ['lgplan'], 0, () => s.lgOp); out.s.door = await slide('logs', ['lgplan'], 1, () => s.lgOp); out.s.n = await slide('logs', ['lgplan'], 2, () => tc.logTool.n);
+    { const b = [...B.children].find((x) => /Перегородка|Inner/.test(x.textContent)); b?.click(); await nap(); out.s.inner = [s.lgOp, P.children[0].classList.contains('none')]; }
+    // the cards: all seen at once, each with its own picture that loads, taken by a touch
+    ui.navPath = ['win']; const srcs = new Set();
+    for (const [g, key] of [['wins', 'windowKey'], ['door', 'doorKey'], ['garage', 'doorKey']]) {
+      await show('wall', ['openings', 'win', g].slice(ui.navNodes ? 1 : 0)); const I = [...P.querySelectorAll('.cards button')], bad = []; geo(g);
+      for (let i = 0; i < I.length; i++) { const b = P.querySelectorAll('.cards button')[i], im = b.querySelector('img'); await im.decode().catch(() => bad.push('no picture ' + im.src)); srcs.add(im.src); const r = b.getBoundingClientRect(), p = P.getBoundingClientRect(); if (r.bottom > p.bottom + 1 || r.width < 60) bad.push('hidden ' + i); if (b.scrollWidth > b.clientWidth + 1) bad.push('text ' + b.innerText); b.click(); await nap(20); const k = im.src.match(/(\w+)\.webp/)[1], q = P.querySelectorAll('.cards button')[i]; if (s[key] !== k || !q?.classList.contains('on') || P.querySelectorAll('.cards .on').length !== 1) bad.push(`${k} → ${s[key]}`); }
+      out.c[g] = [I.length, bad];
+    }
+    out.srcs = srcs.size;
+    // nothing else in the menu became a slider or a card
+    for (const [tool, path] of [['column', ['csize']], ['wall', []], ['wall', ['win']], ['spile', []], ['sill', []], ['logs', []]]) { await show(tool, path); if (!P.hidden) out.other.push(tool + '/' + path); }
+    return out;
+  }, en);
+  const S = JSON.stringify(o.s);
+  check(`${loc} sizes as sliders: piles, bottom beams, timber openings — every stop is taken, an arrow goes back one`, S === '{"step":[1500,2000,2500,2000],"up":[300,400,500,600,500],"sill":[150,200,150],"win":["w900","w1200","w1500","w1800","w1500"],"door":["d1000","d1800","d1000"],"n":[18,20,18],"inner":["inner",true]}', S);
+  check(`${loc} windows, doors, garage doors: cards with pictures, all seen without scrolling, a touch takes it`, o.c.wins?.[0] === 7 && o.c.door?.[0] === 10 && o.c.garage?.[0] === 6 && o.srcs === 23 && Object.values(o.c).every((c) => !c[1].length) && !o.geo.length, JSON.stringify([o.c, o.srcs, o.geo]).slice(0, 700));
+  check(`${loc} the rest of the menu as it was${en ? ', no Russian left' : ''}, no errors`, !o.other.length && !o.ru.length && !errors.length, JSON.stringify([o.other, o.ru, errors.slice(0, 2)])); await browser.close();
+}));
 // ---- 2wg. the windows (453, the owner: «рамы слишком широкие на первых трёх … некоторые стёкла не затемнены, сделай их все затемнёнными и немного зеркальными»): a ray through every
 // pane of every kind goes through one sheet of the one glass; the PVC frames seen as wide as real ones; at night a dark room's window keeps its tint, a lit one's lets the light out ----
 if (want("2wg")) {

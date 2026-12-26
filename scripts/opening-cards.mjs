@@ -1,0 +1,28 @@
+// The little pictures of the windows, doors and garage doors in the menu (459): the game's own models, each drawn from the front, a little aside.
+//   node scripts/opening-cards.mjs [outDir = assets/openings] [key,key…] — run again when a model changes (the keys named — only these)
+import { createRequire } from 'node:module';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import url from 'node:url';
+const { chromium } = createRequire(import.meta.url)('playwright'), root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..'), out = process.argv[2] || path.join(root, 'assets/openings');
+const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary' };
+const srv = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
+await new Promise((r) => srv.listen(0, r)); fs.mkdirSync(out, { recursive: true });
+const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), page = await br.newPage(); page.setDefaultTimeout(200000); page.on('console', (m) => { if (m.text().startsWith('#')) console.log(m.text()); });
+await page.goto(`http://127.0.0.1:${srv.address().port}/?dpr=1&quality=low`); console.log('loaded'); await page.waitForFunction(() => { const tc = window.__tc; if (tc?.renderer && !window.__draw) { window.__draw = tc.renderer.render.bind(tc.renderer); tc.renderer.render = (s, c) => { if (s !== tc.scene) window.__draw(s, c); }; } return tc?.ready; }, null, { timeout: 200000, polling: 20 });   // (the game's own scene not drawn — minutes in software; the sky's reflections are)
+ console.log('ready');
+const pics = await page.evaluate(async (only) => {
+  const tc = window.__tc, T = await import('three'), K = await import('/src/world/openingKits.js'), W = await import('/src/world/windows.js'), D = await import('/src/world/doors.js'); const R = tc.renderer, draw = window.__draw; tc.simulate(0.3); console.log('# env ' + !!tc.scene.environment); tc.renderer.setAnimationLoop?.(null); window.requestAnimationFrame = () => 0; await K.loadKits(); console.log('# kits');
+  const size = { pvc1: [800, 1300], pvc2: [1400, 1300], pvc3: [2100, 1300], pano: [2400, 1700], floor: [1500, 2300], portal: [3000, 2300], door5: [1500, 2100], door6: [1400, 2100], door10: [1000, 2000] };
+  const pics = {}, cv = document.createElement('canvas'); cv.width = 192; cv.height = 168; const cx = cv.getContext('2d'); R.shadowMap.autoUpdate = false;
+  for (const key of [...Object.keys(W.WINDOWS), ...Object.keys(D.DOORS)].filter((k) => !only || only.includes(k))) {
+    const door = D.isDoor(key), [w, h] = size[key] || (key.startsWith('gar') ? [2700, 2200] : [950, 2100]), g = key === 'corner' ? W.buildCorner({ wA: 2000, wB: 2000 }, 2300, 'white') : (door ? D.buildDoor : W.buildWindow)(key, w, h, 300, 'white');
+    g.scale.setScalar(1); g.position.set(0, 0, 0); const s = new T.Scene(); s.environment = tc.scene.environment; s.environmentIntensity = 0.7; s.add(new T.HemisphereLight(0xffffff, 0xb4ada4, 1.8)); const sun = new T.DirectionalLight(0xfff4e2, 2.3); sun.position.set(-2, 3, key === 'corner' ? -4 : 4); s.add(sun, g); g.updateMatrixWorld(true);
+    g.traverse((o) => { o.frustumCulled = false; });
+    const gate = key.startsWith('gar'), b = new T.Box3().setFromObject(g); R.clippingPlanes = gate ? [new T.Plane(new T.Vector3(0, -1, 0), key === 'gar2' ? 1e5 : h), new T.Plane(new T.Vector3(1, 0, 0), w / 2 + 60), new T.Plane(new T.Vector3(-1, 0, 0), w / 2 + 60)] : [];   // (a garage door without its rails and springs over the opening)
+    if (gate) { b.min.x = Math.max(b.min.x, -w / 2 - 60); b.max.x = Math.min(b.max.x, w / 2 + 60); if (key !== 'gar2') b.max.y = Math.min(b.max.y, h); b.min.z = Math.max(b.min.z, -200); b.max.z = Math.min(b.max.z, 200); }
+    const c = b.getCenter(new T.Vector3()), dir = key === 'corner' ? new T.Vector3(-1, 0.22, -0.8) : new T.Vector3(0.28, 0.1, 1), cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 40000); dir.normalize(); cam.position.copy(c).addScaledVector(dir, 15000); cam.lookAt(c); cam.updateMatrixWorld(true);
+    // (fitted into the card)
+    const q = new T.Vector3(); let mx = 0, my = 0; for (let i = 0; i < 8; i++) { q.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(cam.matrixWorldInverse); mx = Math.max(mx, Math.abs(q.x)); my = Math.max(my, Math.abs(q.y)); }
+    const a = 192 / 168, k = Math.max(mx / a, my) * 1.04; Object.assign(cam, { left: -k * a, right: k * a, top: k, bottom: -k }); cam.updateProjectionMatrix(); R.setPixelRatio(1); R.setSize(384, 336, false); R.setClearColor(0x000000, 0); R.setRenderTarget(null); draw(s, cam); cx.clearRect(0, 0, 192, 168); cx.imageSmoothingQuality = 'high'; cx.drawImage(R.domElement, 0, 0, 192, 168); pics[key] = cv.toDataURL('image/webp', 0.86); console.log('# ' + key + ' ' + Math.round(performance.now() / 100) / 10);
+  } return pics; }, process.argv[3]?.split(',') || null);
+for (const [k, v] of Object.entries(pics)) fs.writeFileSync(path.join(out, k + '.webp'), Buffer.from(v.split(',')[1], 'base64'));
+console.log(Object.keys(pics).length, 'pictures →', out); await br.close(); srv.close();

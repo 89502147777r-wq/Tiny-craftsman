@@ -82,19 +82,22 @@ def main(path, out):
 
     # ---- on-screen text: OCR every 0,25 s at full size, grouped into texts (same words, overlapping place)
     need_tesseract(); tq, FT = frames(path, 4, W)
-    import difflib
+    import difflib, tempfile
+    from concurrent.futures import ThreadPoolExecutor
+    os.environ['OMP_THREAD_LIMIT'] = '1'   # (one thread a word-reader, three at once: tesseract's own threads only fight each other)
     def ocr(img):
-        Image.fromarray(img).save('/tmp/_ocr.png'); out_ = []
-        for l in run(['tesseract', '/tmp/_ocr.png', '-', '-l', 'eng+rus', '--psm', '11', 'tsv']).stdout.splitlines()[1:]:
+        # (a file of its own: two breakdowns side by side wrote over each other's)
+        fd, png = tempfile.mkstemp('.png'); os.close(fd); Image.fromarray(img).save(png); out_ = []
+        for l in run(['tesseract', png, '-', '-l', 'eng+rus', '--psm', '11', 'tsv']).stdout.splitlines()[1:]:
             c = l.split('\t')
             if len(c) == 12 and c[11].strip() and float(c[10]) >= 70 and len(re.findall(r'\w', c[11])) >= 2: out_.append((c[11], *map(int, c[6:10])))
-        return out_
+        os.remove(png); return out_
+    def bright(f): mx = f.max(2).astype(float); return np.stack([((mx - mx.min()) / (np.ptp(mx) or 1) * 255).astype(np.uint8)] * 3, 2)
+    with ThreadPoolExecutor(3) as ex: read = list(ex.map(lambda f: (ocr(f), ocr(bright(f))), FT))
     seen = []
-    for t, f in zip(tq, FT):
+    for t, f, (words, more) in zip(tq, FT, read):
         # (two looks: the plain grey and the brightest channel stretched — coloured titles read in the second)
-        mx = f.max(2).astype(float); mx = ((mx - mx.min()) / (np.ptp(mx) or 1) * 255).astype(np.uint8)
-        words = ocr(f)
-        for w2 in ocr(np.stack([mx] * 3, 2)):
+        for w2 in more:
             if not any(abs(w2[1] - q[1]) < q[3] / 2 and abs(w2[2] - q[2]) < q[4] / 2 for q in words): words.append(w2)
         if not words: continue
         words.sort(key=lambda q: (q[2], q[1])); lines = []
