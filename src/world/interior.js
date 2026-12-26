@@ -7,6 +7,8 @@ import { projectOf, secOf } from '../core/projects.js';
 import { isSlab } from '../tools/slab.js';
 import { toWorld, beltContains } from '../tools/belt.js';
 import { stairNums } from './stair.js';
+import { wallUnits, timberFloor } from './timberWalls.js';
+import { woodMats } from './sills.js';
 import { loadModel } from './machines/models.js';
 import { FURN } from './furniture.js';
 import { wallpaper, artwork, PAPERS, KID_PAPERS, ARTS, KID_ARTS } from './decor.js';
@@ -62,6 +64,7 @@ export function roomsOf(app) {
   // (each opening's floor: the slab under a point inside, else the ground; a door: its threshold)
   const floorOf = (w) => {
     if (isDoor(w.key)) return w.y;
+    const tf = timberFloor(app.objects, w.x, w.z); if (tf != null) return tf;   // (over the joists: they are not the masonry's to be looked at)
     const out = new THREE.Vector3(Math.sin(w.yaw), 0, Math.cos(w.yaw)), K = WINDOWS[w.key] || {}, sill = K.sill ? MM(900) : 0;
     const probe = new THREE.Vector3(w.x, 0, w.z).addScaledVector(out, -MM((w.t || 300) / 2 + 600)); probe.y = w.y + MM(300);
     const down = cast(objs, probe, new THREE.Vector3(0, -1, 0), MM(1500));
@@ -78,7 +81,7 @@ export function roomsOf(app) {
   // the house's axes: along the walls of the first window
   const th = wins[0].yaw, ex = new THREE.Vector3(Math.cos(th), 0, -Math.sin(th)), ez = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
   const X = (x, z) => x * ex.x + z * ex.z, Z = (x, z) => x * ez.x + z * ez.z, W = (a, b) => new THREE.Vector3(a * ex.x + b * ez.x, 0, a * ex.z + b * ez.z);
-  const units = app.objects.all('unit'), flights = flightsOf(app), slabs = app.objects.all('belt').filter((b) => isSlab(b) && b.holes?.length), plates = app.objects.all('belt').filter((b) => isSlab(b) && b.fill > 0.3), walled = new Set();
+  const units = wallUnits(app.objects), flights = flightsOf(app), slabs = app.objects.all('belt').filter((b) => isSlab(b) && b.holes?.length), plates = app.objects.all('belt').filter((b) => isSlab(b) && b.fill > 0.3), walled = new Set();
   for (const floor of levels) {
     // (the stairs on this floor and the wells in the slabs under it and over it, world corners: the rooms keep clear of them — 449)
     const keep = flights.flatMap((q) => (Math.abs(q.y0 - floor) < MM(400) ? [{ at: 'foot', pts: q.foot, h: 2100 }, { at: 'flight', pts: q.run, h: 9e3 }] : Math.abs(q.y1 - floor) < MM(400) ? [{ at: 'land', pts: q.land, h: 2100, dir: q.dir }] : []));
@@ -336,6 +339,7 @@ export function roomsOf(app) {
       const next = hs % 2 ? ['bed', 'kids', 'study', 'kids'] : ['bed', 'kids', 'kids', 'study']; rest.sort((p, q) => m2(q) - m2(p)).forEach((r, i) => { r.kind = next[i % next.length]; });
     }
   }
+  for (const r of rooms) r.timber = timberFloor(app.objects, r.o.x, r.o.z) != null;
   return rooms;
 }
 // the stairs as the rooms see them (world corners [x, z]): the flight, the floor before its foot, the landing it comes up to
@@ -461,6 +465,8 @@ export function buildRoom(r) {
   const gar = r.kind === 'garage', wet = r.kind === 'bath';
   const mWall = M({ color: gar ? pick([0xdcdcd8, 0xe6e4df, 0xcfd2d4]) : wallCol }, 1.0), mCeil = M({ color: 0xf6f4f0, map: gar ? null : shadeTex() }, 1.25);
   if (!gar) { mWall.map = shadeTex(); mWall.emissiveMap = mCeil.emissiveMap = litTex(); for (const m of [mWall, mCeil]) m.emissive.copy(WARM).multiply(m.color); }
+  // (a house of squared timber: its walls bare inside, course over course — the photo's 13 planks to 13 courses, in line with the ones outside)
+  const mLog = r.timber ? M({ map: woodMats().joist.map, color: 0xf4e6cc, roughness: 0.8 }, 0.8) : null, mRev = r.timber ? M({ color: 0xd8b583, roughness: 0.7 }, 0.8) : mWall;
   const long = D > W;   // (the boards along the room)
   // (the garage's floor: a grey epoxy over the screed, a little shine, the dust of tyres)
   const mFloor = gar ? M({ map: canvasTex(256, 256, (g) => { g.fillStyle = '#9a9c9e'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 2500; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '30,30,30'},${Math.random() * 0.05})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 1 + Math.random() * 4); } }, true), color: 0xc8cacc, roughness: 0.35 }, 0.6) : wet ? M({ map: tiles(pick([0xb9b4ab, 0x8f9194, 0xa39c90, 0x6f7275]), true), roughness: 0.6 }, 0.75) : M({ map: boards(fl, ft), roughness: 0.55 }, 0.75);
@@ -486,7 +492,7 @@ export function buildRoom(r) {
     const holes = OW[wall].filter((q) => q[1] > s0 && q[0] < s1 && q[3] > y0 && q[2] < y1).sort((p, q) => p[0] - q[0]);
     const rect = (a, b, c, d) => {
       if (b - a < 2 || d - c < 2) return;
-      const o = wall === 'B' ? box(m, a, b, D - off - th, D - off, c, d) : wall === 'F' ? box(m, a, b, off, off + th, c, d) : wall === 'L' ? box(m, A0 + off, A0 + off + th, a, b, c, d) : box(m, A1 - off - th, A1 - off, a, b, c, d); if (m === mWall) onUv(o, wall); else if (m.userData.tile) tileUv(o, wall);
+      const o = wall === 'B' ? box(m, a, b, D - off - th, D - off, c, d) : wall === 'F' ? box(m, a, b, off, off + th, c, d) : wall === 'L' ? box(m, A0 + off, A0 + off + th, a, b, c, d) : box(m, A1 - off - th, A1 - off, a, b, c, d); if (m === mWall) onUv(o, wall); else if (m === mLog) logUv(o, wall); else if (m.userData.tile) tileUv(o, wall);
     };
     let x = s0;
     for (const q of holes) { rect(x, Math.max(x, q[0]), y0, y1); rect(Math.max(s0, q[0]), Math.min(s1, q[1]), y0, Math.max(y0, q[2])); rect(Math.max(s0, q[0]), Math.min(s1, q[1]), Math.min(y1, q[3]), y1); x = Math.max(x, q[1]); }
@@ -494,6 +500,7 @@ export function buildRoom(r) {
   };
   // (the wall's own shading laid along the whole of it, whatever pieces it is in)
   const onUv = (o, k) => { const p = o.geometry.attributes.position, uv = o.geometry.attributes.uv, [lo, hi] = span(k), side = k === 'L' || k === 'R'; for (let i = 0; i < p.count; i++) { const s = side ? -(p.getZ(i) + o.position.z) / S : (p.getX(i) + o.position.x) / S; uv.setXY(i, (s - lo) / (hi - lo), (p.getY(i) + o.position.y) / S / H); } return o; };
+  const logUv = (o, k) => { const p = o.geometry.attributes.position, uv = o.geometry.attributes.uv, side = k === 'L' || k === 'R', at0 = 'FBLR'.indexOf(k) * 0.37; for (let i = 0; i < p.count; i++) { const s = side ? -(p.getZ(i) + o.position.z) / S : (p.getX(i) + o.position.x) / S; uv.setXY(i, s / 1890 + at0, ((p.getY(i) + o.position.y) / S - 3) / 1859); } return o; };
   // (tiles: a map of 1,2 m, true to size on each face of a box, the joints running on from the wall; the wall's light in the second map)
   const tileUv = (o, k) => {
     onUv(o, k); const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, [lo, hi] = span(k), side = k === 'L' || k === 'R', u0 = lo + offs(hi - lo, 300); g.setAttribute('uv1', uv.clone());
@@ -503,7 +510,7 @@ export function buildRoom(r) {
   const span = (wall) => (wall === 'F' || wall === 'B' ? [A0, A1] : [0, D]);
   // the walls: the house's own painted (a hair in front of its face, whichever finish is on it), the
   // partitions of plasterboard (half of each here, the other half the next room's)
-  for (const k of ['F', 'B', 'L', 'R']) { const [s0, s1] = span(k); if (EXT[k]) panel(k, mWall, s0, s1, 0, H); else panel(k, mWall, s0, s1, 0, H, 0, 50); }
+  for (const k of ['F', 'B', 'L', 'R']) { const [s0, s1] = span(k); if (EXT[k]) panel(k, mLog && !wet ? mLog : mWall, s0, s1, 0, H); else panel(k, mWall, s0, s1, 0, H, 0, 50); }
   const mSkirt = M({ color: 0xf4f2ee }, 0.6);
   if (!wet) for (const k of ['F', 'B', 'L', 'R']) { const [s0, s1] = span(k); panel(k, mSkirt, s0, s1, 0, 70, EXT[k] ? 8 : 50, 12); }   // (the skirting)
   // along a wall k: s along it, q out from it into the room → a / d; a box there; a piece's turn (th 0: facing out from the wall, + toward +s)
@@ -519,7 +526,7 @@ export function buildRoom(r) {
   // the reveals of the windows and the outer doors: plastered to the frame, the floor on through a tall one to it
   for (const k of ['F', 'B', 'L', 'R']) for (const q of OW[k]) {
     if (!q[6] || !(q[5] > 30)) continue; const [s0, s1, y0, y1] = q, dep = q[5] + 10;
-    for (const [p0, p1] of [[s0 - 2, s0 + 9], [s1 - 9, s1 + 2]]) boxW(mWall, k, p0, p1, -dep, 8, Math.max(12, y0), y1); { const o = boxW(mWall, k, s0, s1, -dep, 8, y1 - 9, y1 + 2), N = o.geometry.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getY(i) < -0.5) N.setXYZ(i, 0, 0.35, 0.937); }   // (its underside lit as the ceiling is)
+    for (const [p0, p1] of [[s0 - 2, s0 + 9], [s1 - 9, s1 + 2]]) boxW(mRev, k, p0, p1, -dep, 8, Math.max(12, y0), y1); { const o = boxW(mRev, k, s0, s1, -dep, 8, y1 - 9, y1 + 2), N = o.geometry.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getY(i) < -0.5) N.setXYZ(i, 0, 0.35, 0.937); }   // (its underside lit as the ceiling is)
     if (y0 < 60) boxW(mFloor, k, s0, s1, -dep, 0, 0, Math.max(12, y0 + 6));
   }
   // the well of the stairs: its edges cased, a balustrade 1 m high round it — not along a wall, nor where the flight comes up

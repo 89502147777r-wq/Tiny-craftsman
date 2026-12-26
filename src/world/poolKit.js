@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wallUnits } from './timberWalls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODEL_SCALE } from '../config.js';
 import { loadModel } from './machines/models.js';
@@ -97,7 +98,7 @@ function ringPipes(r) {
 const over = (a, b, m = 0) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m, toM = (b) => b.map((v) => v / M), dot = (x, z, r) => [x / M - r, z / M - r, x / M + r, z / M + r];
 export function busy(app, b, { props = true, g = null, skip = null } = {}) {
   const t = app.terrain, O = app.objects; if (b[0] < -t.halfX / M + 0.1 || b[2] > t.halfX / M - 0.1 || b[1] < -t.halfZ / M + 0.1 || b[3] > t.halfZ / M - 0.1) return true;
-  for (const u of O.all('unit')) if (u.p && over(b, dot(u.p[0], u.p[2], 0.3))) return true;
+  for (const u of wallUnits(O)) if (u.p && over(b, dot(u.p[0], u.p[2], 0.3))) return true;
   if (props) { for (const r of O.all('siteprop')) if (over(b, dot(r.x, r.z, Math.hypot(...(PROPS[r.kind]?.foot || [1000, 1000])) / 2000))) return true; for (const r of O.all('stock')) if (over(b, dot(r.x, r.z, 0.8))) return true; for (const r of O.all('formpile')) if (over(b, dot(r.x, r.z, 1.8))) return true; }
   for (const r of O.all('plant')) if (over(b, dot(r.x, r.z, PLANTS[r.kind]?.grp === 'tree' ? 0.6 : 0.25))) return true;
   for (const r of O.all('fence')) for (let i = 1; i < (r.pts?.length || 0); i++) { const [x0, z0] = r.pts[i - 1], [x1, z1] = r.pts[i], n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / M / 0.3); for (let k = 0; k <= n; k++) if (over(b, dot(x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n, 0.05))) return true; }
@@ -110,7 +111,7 @@ export function busy(app, b, { props = true, g = null, skip = null } = {}) {
 // the pad for the pump and the filter: along the terrace's outer edge (W — its width), the nearest free place to `hint` (world), else the farthest
 // from the house; null — nowhere
 export function eqPlace(app, r, W = r.base?.w || 1500, hint = null, avoid = []) {
-  const R = deckRing(r, W), D = [R[0][0], R[0][1], R[1][2], R[1][3]], gap = 150, U = app.objects.all('unit').filter((u) => u.p), mid = U.length ? [U.reduce((s, u) => s + u.p[0], 0) / U.length, U.reduce((s, u) => s + u.p[2], 0) / U.length] : null, list = [], ext = [...(r.base?.ext || []), ...avoid];
+  const R = deckRing(r, W), D = [R[0][0], R[0][1], R[1][2], R[1][3]], gap = 150, U = wallUnits(app.objects).filter((u) => u.p), mid = U.length ? [U.reduce((s, u) => s + u.p[0], 0) / U.length, U.reduce((s, u) => s + u.p[2], 0) / U.length] : null, list = [], ext = [...(r.base?.ext || []), ...avoid];
   for (const q of [0, 1]) for (const sg of [0, 1]) { const [a, b] = q ? [D[1], D[3]] : [D[0], D[2]], c = q ? (sg ? D[2] + gap + EQ.W / 2 : D[0] - gap - EQ.W / 2) : sg ? D[3] + gap + EQ.W / 2 : D[1] - gap - EQ.W / 2; for (let v = a + EQ.L / 2; v <= b - EQ.L / 2 + 1; v += 250) { const e = q ? { s: c, t: v, q } : { s: v, t: c, q }, [x, z] = PW(r, e.s, e.t), d = hint ? Math.hypot(x - hint[0], z - hint[1]) : mid ? -Math.hypot(x - mid[0], z - mid[1]) : v; list.push([d, e]); } }
   for (const [, e] of list.sort((p, q) => p[0] - q[0])) { const k = eqRect(e); if (ext.some((x) => over(k, x, 100))) continue; if (busy(app, toM(worldBox(r, k)).map((v, i) => v + (i < 2 ? -0.05 : 0.05)), { g: r.g, skip: r.id })) continue; return { s: Math.round(e.s), t: Math.round(e.t), q: e.q }; }
   return null;

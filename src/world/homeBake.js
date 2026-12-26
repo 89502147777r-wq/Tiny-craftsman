@@ -6,6 +6,7 @@ import { MeshoptSimplifier } from '../../vendor/meshopt/meshopt_simplifier.js';
 import { kitsPending } from './openingKits.js';
 import { PW, outer, deckRing } from './pool.js';
 import { homePlace, HX, HZ } from './street.js';
+import { wallUnits } from './timberWalls.js';
 
 // A sold house made light, to stand on the street among the neighbours (the owner, 2026-12-23: «делай чтобы проданные дома оставались на
 // улице»): the house as it was built is some 400 000 triangles; what is seen of it from outside is kept, its corners drawn together, and its look
@@ -17,7 +18,7 @@ const SIDES = [[[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1
 
 // the walls' boxes: the middle of the house, its size, its floor (world units)
 export function placeOf(app) {
-  const us = app.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop'); if (us.length < 30) return slabOf(app);
+  const us = wallUnits(app.objects).filter((u) => u.p && u.s && u.q && u.kind !== 'prop'); if (us.length < 30) return slabOf(app);
   const b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (const u of us) { const X = Math.abs(u.q[1]) < 0.38 || Math.abs(u.q[1]) > 0.92, hx = (X ? u.s[0] : u.s[2]) / 2, hz = (X ? u.s[2] : u.s[0]) / 2; b[0] = Math.min(b[0], u.p[0] - hx); b[1] = Math.max(b[1], u.p[0] + hx); b[2] = Math.min(b[2], u.p[2] - hz); b[3] = Math.max(b[3], u.p[2] + hz); b[4] = Math.min(b[4], u.p[1] - u.s[1] / 2); b[5] = Math.max(b[5], u.p[1] + u.s[1] / 2); }
   return { x: (b[0] + b[1]) / 2, z: (b[2] + b[3]) / 2, w: (b[1] - b[0]) * S, d: (b[3] - b[2]) * S, base: b[4], top: b[5], low: us.filter((u) => u.p[1] - u.s[1] / 2 < b[4] + 0.06 * M) };
 }
@@ -66,7 +67,7 @@ export async function bakeHome(app, n = 1, lot) {
 }
 // (each wall's own top — under the eaves, by its corners; how its blocks are laid; whether it has a blind area)
 function wallsOf(app, P, k) {
-  const us = app.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop'), v = new V(), tops = [0, 0, 0, 0], kinds = new Map(), t = app.terrain; for (const u of us) { kinds.set(u.kind, (kinds.get(u.kind) || 0) + 1); v.set(...u.p).applyMatrix4(k); const top = v.y + u.s[1] * S / 2; [[P.d / 2 - v.z, P.w / 2 - Math.abs(v.x)], [P.d / 2 + v.z, P.w / 2 - Math.abs(v.x)], [P.w / 2 - v.x, P.d / 2 - Math.abs(v.z)], [P.w / 2 + v.x, P.d / 2 - Math.abs(v.z)]].forEach(([a, b], s) => { if (a < 0.45 && b < 0.7) tops[s] = Math.max(tops[s], top); }); }
+  const us = wallUnits(app.objects).filter((u) => u.p && u.s && u.q && u.kind !== 'prop'), v = new V(), tops = [0, 0, 0, 0], kinds = new Map(), t = app.terrain; for (const u of us) { kinds.set(u.kind, (kinds.get(u.kind) || 0) + 1); v.set(...u.p).applyMatrix4(k); const top = v.y + u.s[1] * S / 2; [[P.d / 2 - v.z, P.w / 2 - Math.abs(v.x)], [P.d / 2 + v.z, P.w / 2 - Math.abs(v.x)], [P.w / 2 - v.x, P.d / 2 - Math.abs(v.z)], [P.w / 2 + v.x, P.d / 2 - Math.abs(v.z)]].forEach(([a, b], s) => { if (a < 0.45 && b < 0.7) tops[s] = Math.max(tops[s], top); }); }
   const kind = [...kinds].sort((a, b) => b[1] - a[1])[0]?.[0] || 'block', one = us.find((u) => u.kind === kind), top = (P.top - TRAY.soil) * S; let hard = 0; for (const [i, j] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const x = P.x + i * (P.w / 2 + 0.5) * M, z = P.z + j * (P.d / 2 + 0.5) * M; if (t?.inside(x, z) && t.conc[t.index(x, z)] > 0.03 * M) hard++; }
   return { tops: tops.map((q) => +(q || top).toFixed(2)), mortar: kind === 'brick' || kind === 'cinder', course: one ? +(one.s[1] * S + 0.003).toFixed(3) : 0.25, blind: hard >= 3 };
 }

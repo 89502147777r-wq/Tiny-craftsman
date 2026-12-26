@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wallUnits } from '../world/timberWalls.js';
 import { FitJob, ease, wait } from './fitJob.js';
 import { tameGlass } from '../world/machines/models.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -57,7 +58,7 @@ export class ScrewPileTool {
       out.push({ x, z, g });
     }
     const box = (r, x = r.x, z = r.z) => x > f.x0 - MM(500) && x < f.x1 + MM(500) && z > f.z0 - MM(500) && z < f.z1 + MM(500);
-    if (!why && (O.all('unit').some((u) => u.p && box(u, u.p[0], u.p[2])) || ['column', 'siteprop', 'vehicle', 'stock', 'lift', 'pool'].some((k) => O.all(k).some((r) => r.x != null && box(r))))) why = T('Место занято — уберите оттуда материалы и постройки', 'The place is taken — clear the materials and buildings off it');
+    if (!why && (wallUnits(O).some((u) => u.p && box(u, u.p[0], u.p[2])) || ['column', 'siteprop', 'vehicle', 'stock', 'lift', 'pool'].some((k) => O.all(k).some((r) => r.x != null && box(r))))) why = T('Место занято — уберите оттуда материалы и постройки', 'The place is taken — clear the materials and buildings off it');
     if (!why && !out.length) why = T('Сваи здесь уже размечены', 'The piles are set out here already');
     // one level for the whole house: the field beside it gives its own; else over the highest ground
     const gs = out.map((q) => q.g), hi = Math.max(...gs), lo = Math.min(...gs), by = O.all('spfield').find((o) => f.x0 < o.x1 + MM(60) && f.x1 > o.x0 - MM(60) && f.z0 < o.z1 + MM(60) && f.z1 > o.z0 - MM(60));

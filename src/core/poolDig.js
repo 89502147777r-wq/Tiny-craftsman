@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wallUnits } from '../world/timberWalls.js';
 import { MODEL_SCALE } from '../config.js';
 import { ease } from '../tools/fitJob.js';
 import { POOL, pitBox } from '../world/pool.js';
@@ -15,7 +16,7 @@ const BACK = 3.1, SIDE = 2.95, TAIL = 3.1, AFT = 1.4, STEP = 1.1, LOAD = 14;   /
 // null — no room. props: false — the site's own things are not counted (a crew moves them aside)
 export function digPlace(app, r, props = true) {
   if (Math.abs(r.u[0] * r.u[1]) > 1e-6) return null;
-  const [x0, z0, x1, z1] = toM(pitBox(r)), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, long = x1 - x0 >= z1 - z0, U = app.objects.all('unit').filter((u) => u.p), hx = U.length ? U.reduce((s, u) => s + u.p[0], 0) / U.length / M - cx : 0, hz = U.length ? U.reduce((s, u) => s + u.p[2], 0) / U.length / M - cz : 0; let best = null;
+  const [x0, z0, x1, z1] = toM(pitBox(r)), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, long = x1 - x0 >= z1 - z0, U = wallUnits(app.objects).filter((u) => u.p), hx = U.length ? U.reduce((s, u) => s + u.p[0], 0) / U.length / M - cx : 0, hz = U.length ? U.reduce((s, u) => s + u.p[2], 0) / U.length / M - cz : 0; let best = null;
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, -1], [0, 1]]) for (const sd of [1, -1]) {
     const nx = -dz * sd, nz = dx * sd, half = (dx ? x1 - x0 : z1 - z0) / 2, wide = (dx ? z1 - z0 : x1 - x0) / 2, lo = wide + 0.15, hi = Math.max(lo, SIDE + 1.1);
     // (from the pit's far end to the machine's tail at the last strip; across: the machine on the one side, the truck on the other)

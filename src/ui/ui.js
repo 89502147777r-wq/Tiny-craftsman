@@ -19,6 +19,7 @@ import { FLIGHTS, FLIGHT_TEMPS } from '../world/facadeLights.js';
 import { COURSES, COL_TYPES, courseH, minCourses } from '../world/columns.js';
 import { STAGES as SP_STAGES } from '../tools/screwPileTool.js';
 import { SILL_STAGES } from '../tools/sillTool.js';
+import { LOG_STAGES } from '../tools/logTool.js';
 import { COL_TABS, DIRS, TYPE_NAMES } from '../tools/columnTool.js';
 import { STAIR_TABS } from '../tools/stairTool.js';
 import { STAIR_MODELS } from '../world/stairModels.js';
@@ -570,6 +571,20 @@ export class UI {
       out.push(C(en ? 'Delete' : 'Удалить', L === 'del', () => set({ slStage: 'del' }), 'warn'));
       return out;
     }
+    if (t === 'logs') {
+      // «Стены → Брус»: what is in the walls (openings, inner walls), then the courses, the casing
+      const lt = app.logTool, s = app.settings, L = lt.stage, en = LANG === 'en', set = (o) => { Object.assign(s, o); app.applySettings(); this.refresh(); };
+      const op = (k, ru, e) => C(en ? e : ru, L === 'plan' && lt.op === k, () => set({ lgStage: 'plan', lgOp: k }));
+      const out = [G('lgplan', `1 · ${en ? LOG_STAGES[0][2] : LOG_STAGES[0][1]}`, [
+        ...[900, 1200, 1500, 1800].map((v) => op('w' + v, `Окно ${v} × 1290`, `Window ${v} × 1290`)), ...[1000, 1800].map((v) => op('d' + v, `Дверь ${v} × 2145`, `Door ${v} × 2145`)), op('inner', 'Перегородка из бруса', 'Inner timber wall'),
+        ...(app.objects.all('log').length ? [] : [[20, '2,86'], [18, '2,57']].map(([v, h]) => C(en ? `${v} courses — walls ${h.replace(',', '.')} m` : `${v} венцов — стены ${h} м`, lt.n === v, () => { for (const r of app.objects.all('lhouse')) app.journal.act('timber-plan', {}, app.clock, () => app.objects.update(r.id, { n: v })); set({ lgN: v }); }))),
+      ], null, C('', L === 'plan', () => set({ lgStage: 'plan' })))];
+      LOG_STAGES.slice(1).forEach(([k, ru, e], i) => out.push(C(`${i + 2} · ${en ? e : ru}`, L === k, () => set({ lgStage: k }))));
+      if (L === 'lay' && lt.waiting().length) out.push(C(en ? '▶ A course' : '▶ Венец', false, () => { lt.field(); this.refresh(); }), C(en ? '▶▶ All the walls' : '▶▶ Все стены', false, () => { lt.field(true); this.refresh(); }));
+      if (L === 'case') { const n = lt.waiting().length; if (n) out.push(C(en ? `▶ All openings: ${n}` : `▶ Все проёмы: ${n}`, false, () => { lt.field(); this.refresh(); })); }
+      out.push(C(en ? 'Delete' : 'Удалить', L === 'del', () => set({ lgStage: 'del' }), 'warn'));
+      return out;
+    }
     if (t === 'wall') {
       const wt = app.wallTool, s = app.settings;
       const set = (o) => { Object.assign(s, o); app.applySettings(); app.ui.refresh(); };
@@ -1076,6 +1091,7 @@ export class UI {
     if (t === 'form') hint = HINTS.form[app.formTool.mode];
     if (t === 'rebar') hint = HINTS.rebar[app.rebarTool.mode];
     if (t === 'sill') hint = app.physJob ? '' : app.sillTool.status();
+    if (t === 'logs') hint = app.physJob ? '' : app.logTool.status();
     if (t === 'spile') hint = app.spileTool.drag || app.physJob ? '' : app.spileTool.status();
     if (t === 'column') hint = app.wallTool.col.drag || app.physJob ? '' : app.wallTool.col.status();
     app.wallTool?.syncTray();

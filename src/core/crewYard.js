@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wallUnits } from '../world/timberWalls.js';
 import { MODEL_SCALE, M_G5, M_BLACK } from '../config.js';
 import { LANG } from '../i18n/i18n.js';
 import { FitJob } from '../tools/fitJob.js';
@@ -36,7 +37,7 @@ const HIGH = 1800, SIDE = HX - 0.1, FZ = FRONT / M;
 // the house on the plot: its box [x0, z0, x1, z1]; the door [x, z]
 export function houseBox(app) {
   const p = projectOf(app); if (p) return [p.cx - p.a / 2, p.cz - p.b / 2, p.cx + p.a / 2, p.cz + p.b / 2];
-  const U = app.objects.all('unit').filter((u) => u.p && u.s); if (U.length < 40) return null; const xs = U.map((u) => u.p[0] / M), zs = U.map((u) => u.p[2] / M); return [Math.min(...xs) - 0.15, Math.min(...zs) - 0.15, Math.max(...xs) + 0.15, Math.max(...zs) + 0.15];
+  const U = wallUnits(app.objects).filter((u) => u.p && u.s); if (U.length < 40) return null; const xs = U.map((u) => u.p[0] / M), zs = U.map((u) => u.p[2] / M); return [Math.min(...xs) - 0.15, Math.min(...zs) - 0.15, Math.max(...xs) + 0.15, Math.max(...zs) + 0.15];
 }
 function doorOf(app) { const w = app.objects.all('window').filter((q) => String(q.key).startsWith('door') || q.key === 'portal').sort((a, b) => a.z - b.z)[0]; return w ? [w.x / M, w.z / M] : null; }
 // the ways in from the street: the gate's bay and the wicket's [x0, x1] — of the fence that stands there, else where the crew puts them

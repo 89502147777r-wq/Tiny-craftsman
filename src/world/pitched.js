@@ -6,6 +6,7 @@ import { aeratedTexture } from './walls.js';
 import { aacLook } from './aacLook.js';
 import { buildRoofWindow, rwinSpan } from './roofWindows.js';
 import { printLogo } from './brandPrint.js';
+import { woodMats } from './sills.js';
 
 // A pitched roof (скатная крыша) over the house, built up layer by layer:
 //   plate   – the wall plate (мауэрлат) 150 × 150 on the top of the walls, and the masonry
@@ -695,13 +696,14 @@ export function gableWalls(roof) {
   return out;
 }
 function walls(G, roof, w, f, gab = null) {
+  const tim = !!roof.timber;   // (over timber walls: a frame clad in boards set upright, from the top course up)
   // (the blocks in running bond: two courses to the texture, the upper one shifted half a block — the
   // vertical joints of a course over the middle of the blocks under it, as laid)
-  const gm = mat('gable', () => {
+  const gm = tim ? mat('gableT', () => { const m = woodMats().joist.clone(); m.side = THREE.DoubleSide; return m; }) : mat('gable', () => {
     // (the same look as the walls under it, blocks, joints and glue: aacLook.js)
     const m = aacLook(new THREE.MeshStandardMaterial({ map: aeratedTexture(false), roughness: 0.95, side: THREE.DoubleSide, defines: { STANDARD: '', AAC_SHEET: 1 } })); return m;
   });
-  const T = roof.T, y0 = roof.y0, ub = (a, d) => Math.max(y0, f.top(a, d) - MM(PITCHED.rafterH) / f.cs - MM(5));
+  const T = roof.T, y0 = roof.y0 + (tim ? MM(PITCHED.plate) : 0), ub = (a, d) => Math.max(y0, f.top(a, d) - MM(PITCHED.rafterH) / f.cs - MM(5));
   const faces = [];
   // (not the wall of the house a lean-to leans on: it is there already, higher)
   for (const k of [0, 1]) if (f.ends[k] !== 'join' && !(f.ab && f.md === (k ? 2 : 3))) { const s = k ? 1 : -1; faces.push({ q0: -w.B, q1: w.B, at: (q, e) => [s * (w.A - e), q] }); }
@@ -709,11 +711,11 @@ function walls(G, roof, w, f, gab = null) {
   for (const F of faces) {
     const N = 16, top = [];
     for (let k = 0; k <= N; k++) { const q = F.q0 + (F.q1 - F.q0) * k / N, [a, d] = F.at(q, T / 2); top.push([q, ub(a, d)]); }
-    if (Math.max(...top.map(([, y]) => y)) < y0 + MM(PITCHED.plate) + MM(150)) continue;   // (only where it stands clear: a gable, a high wall)
-    if (gab != null) for (const q of top) q[1] = Math.min(q[1], y0 + gab);
+    if (Math.max(...top.map(([, y]) => y)) < roof.y0 + MM(PITCHED.plate) + MM(150)) continue;   // (only where it stands clear: a gable, a high wall)
+    if (gab != null) for (const q of top) q[1] = Math.min(q[1], roof.y0 + gab);
     const shp = new THREE.Shape([new THREE.Vector2(F.q0, y0), new THREE.Vector2(F.q1, y0), ...top.reverse().map(([q, y]) => new THREE.Vector2(q, y))]);
     const g = new THREE.ExtrudeGeometry(shp, { depth: T, bevelEnabled: false }), pos = g.attributes.position, uv = g.attributes.uv;
-    for (let i = 0; i < pos.count; i++) { const q = pos.getX(i), y = pos.getY(i), e = pos.getZ(i), [a, d] = F.at(q, e); uv.setXY(i, (q + e) / MM(603), (y - y0) / MM(506)); pos.setXYZ(i, ...f.W(a, d, y)); }
+    for (let i = 0; i < pos.count; i++) { const q = pos.getX(i), y = pos.getY(i), e = pos.getZ(i), [a, d] = F.at(q, e); if (tim) uv.setXY(i, (y - y0) / MM(1890), (q + e) / MM(1890)); else uv.setXY(i, (q + e) / MM(603), (y - y0) / MM(506)); pos.setXYZ(i, ...f.W(a, d, y)); }
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, gm); m.castShadow = m.receiveShadow = true; G.add(m);
   }

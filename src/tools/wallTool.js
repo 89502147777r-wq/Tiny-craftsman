@@ -1,3 +1,4 @@
+import { uncased } from '../world/timberWalls.js';
 import { StairWork } from './stairTool.js';
 import * as THREE from 'three';
 import { MODEL_SCALE, K, KT } from '../config.js';
@@ -1107,7 +1108,7 @@ export class WallTool {
       return;
     } else if (c.kind === 'window' || c.kind === 'door') {
       // a window / a door: into the opening under the finger, made to its size
-      if (!c.openings) { c.openings = [...findOpenings(app), ...(c.kind === 'window' ? findCorners(app) : [])]; c.rejects = [...bayRejects]; }
+      if (!c.openings) { c.openings = [...findOpenings(app), ...(c.kind === 'window' ? findCorners(app) : [])]; c.rejects = [...bayRejects]; for (const o of c.openings) if (o.x != null && uncased(app.objects, o.x, o.z)) { o.ok = false; o.why = 'Проём в брусе без обсады: сначала «Брус → Обсада»'; } }
       c.lastP = p ? [p.x, p.z] : c.lastP;
       // (the finger on the floor of a recess under a slab, away from an opening's plane: the glass across the recess at that depth)
       let o = openingAt(c.openings, p, scr, fing);

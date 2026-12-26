@@ -49,6 +49,8 @@ import { ColumnTool } from './tools/columnTool.js';
 import { ScrewPileTool } from './tools/screwPileTool.js';
 import { ScrewPileView } from './world/screwPiles.js';
 import { SillTool } from './tools/sillTool.js';
+import { LogTool } from './tools/logTool.js';
+import { TimberView } from './world/timberWalls.js';
 import { SillView } from './world/sills.js';
 import { MachineTool } from './tools/machineTool.js';
 import { DisasterTool } from './tools/disasterTool.js';
@@ -160,6 +162,7 @@ async function main() {
   app.siteProps = new SitePropView(app);   // (the site's things: the office, the mixer, the pallets … — world/siteProps.js)
   app.wallView = new WallView(app.objects, tex); scene.add(app.wallView.group); app.wallView.app = app;
   app.wallView.terrain = terrain;   // (what the props of a slab stand on)
+  app.timberView = new TimberView(app, tex); app.wallView.group.add(app.timberView.group);
   app.poolView = new PoolView(app.objects); app.wallView.group.add(app.poolView.group);   // (picked as the walls are)
   app.gardenView = new GardenView(app.objects); app.wallView.group.add(app.gardenView.group);
   // the bitumen coats (bitumen.js): the textures the walls look them up in, built anew when they change
@@ -187,7 +190,7 @@ async function main() {
   app.rebarTool = new BuildTool(app, 'rebar');
   app.wallTool = new WallTool(app);
   app.columnTool = new ColumnTool(app);
-  app.spileTool = new ScrewPileTool(app); app.sillTool = new SillTool(app);
+  app.spileTool = new ScrewPileTool(app); app.sillTool = new SillTool(app); app.logTool = new LogTool(app);
   app.machineTool = new MachineTool(app);
   app.disasterTool = new DisasterTool(app);
   app.backdrop = new Backdrop(app);
@@ -424,7 +427,7 @@ function step(dt, time, render = true) {
   app.wallView.clock = app.clock; app.wallView.update();
   app.poolView.update(dt, app);
   app.gardenView.update(dt, app);
-  app.wallView.columns.update(app.objects); app.spileView.update(); app.sillTool.update(); app.sillView.update();
+  app.wallView.columns.update(app.objects); app.spileView.update(); app.sillTool.update(); app.sillView.update(); app.logTool.update(); app.timberView.update();
   app.wallView.stairs.update(app.objects);
   app.bitumenSync();
   app.shovel.update(dt);
@@ -565,7 +568,7 @@ function resize() {
 }
 
 // ---- tools ------------------------------------------------------------------------------
-app.activeTool = () => (app.levels?.buy ? null : { shovel: app.shovelTool, rake: app.rakeTool, ...app.materialTools, ...app.concreteTools, mark: app.markTool, form: app.formTool, rebar: app.rebarTool, wall: app.wallTool, column: app.columnTool, spile: app.spileTool, sill: app.sillTool, machine: app.machineTool, disaster: app.disasterTool }[app.tool] || null);
+app.activeTool = () => (app.levels?.buy ? null : { shovel: app.shovelTool, rake: app.rakeTool, ...app.materialTools, ...app.concreteTools, mark: app.markTool, form: app.formTool, rebar: app.rebarTool, wall: app.wallTool, column: app.columnTool, spile: app.spileTool, sill: app.sillTool, logs: app.logTool, machine: app.machineTool, disaster: app.disasterTool }[app.tool] || null);
 app.busy = () => !!app.physJob || app.wallTool?.busy || !!app.physLoading || app.shovelTool.busy || app.rakeTool.busy || Object.values(app.concreteTools).some((t) => t.busy) || Object.values(app.materialTools).some((t) => t.busy) || app.machineTool.busy();
 
 function setTool(t) {

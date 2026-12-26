@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MODEL_SCALE } from '../config.js';
 import { boxOf } from './freeBrick.js';
+import { wallUnits } from '../world/timberWalls.js';
 import { FitJob, drive, hammer } from './fitJob.js';
 import { membRoll } from './membRoll.js';
 import { plan as beltPlan, toWorld as beltWorld, beltContains } from './belt.js';
@@ -34,7 +35,7 @@ export function houseOutside(app) { _outside = null; findHouse(app, null, true);
 // big slab — each its own wall plate and roof). Cached till units / slabs change
 let _bk = null, _bs = null;
 export function buildings(app) {
-  const us = app.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop' && !u.lintel), slabs = app.objects.all('belt').filter((b) => b.kind === 'slab');
+  const us = wallUnits(app.objects).filter((u) => u.p && u.s && u.q && u.kind !== 'prop' && !u.lintel), slabs = app.objects.all('belt').filter((b) => b.kind === 'slab');
   const rings = app.objects.all('belt').filter((b) => !b.kind && !b.lform);
   const key = us.length + ':' + (us.at(-1)?.id ?? 0) + ':' + slabs.map((b) => b.id).join(',') + ':' + rings.map((b) => b.id).join(',');
   if (key === _bk) return _bs;
@@ -93,7 +94,7 @@ export function buildingAt(app, p) {
 // round an upper floor set out over it)
 // band: the walls up to this level only (a lean-to: the garage's walls and the house's under their top)
 export function findHouse(app, near = null, whole = false, base = false, band = null) {
-  const all = whole ? app.objects.all('unit').filter((u) => u.p && u.s && u.q && u.kind !== 'prop' && !u.lintel).map(boxOf) : buildingAt(app, near) || [];
+  const all = whole ? wallUnits(app.objects).filter((u) => u.p && u.s && u.q && u.kind !== 'prop' && !u.lintel).map(boxOf) : buildingAt(app, near) || [];
   if (all.length < 8) return null;
   // the walls the roof stands on: the upper courses (a plinth, a wider first tier under them
   // would push the outline out)
@@ -642,8 +643,10 @@ export class PitchedWork {
       app.ui.hideMeasure();
       // the building at the finger (a house, a garage beside it: each its own roof)
       // (at the top of a lower part built on to a house — a garage — its own lean-to roof)
-      const B = buildingAt(app, p), lean = findLean(app, p), key = app.objects.all('unit').length + ':' + app.objects.all('belt').length + ':' + (B?.[0]?.u.id ?? 0) + ':' + (lean ? Math.round(lean.y0 * 1e4) + ':' + Math.round(lean.wings[0].cx * 1e3) : '');
-      if (this._hk !== key) { this._hk = key; this._house = lean || findHouse(app, p); }
+      const B = buildingAt(app, p), lean = findLean(app, p), key = wallUnits(app.objects).length + ':' + app.objects.all('belt').length + ':' + (B?.[0]?.u.id ?? 0) + ':' + (lean ? Math.round(lean.y0 * 1e4) + ':' + Math.round(lean.wings[0].cx * 1e3) : '');
+      if (this._hk !== key) { this._hk = key; this._house = lean || findHouse(app, p);
+        // (walls of squared timber: their top course is the wall plate — the roof is reckoned from under it, no plate is laid)
+        const own = this._house && !lean && B?.length && B.every((b) => b.u.kind === 'timber'); if (own) this._house = { ...this._house, y0: this._house.y0 - MM(PITCHED.plate), timber: true }; }
       const H = this._house;
       if (!H) { this._live(null); this.why = 'Не нахожу дом: нужны стены не меньше 2 × 2 м, замкнутые по контуру (крыша встаёт на их верх)'; return { ok: false, why: this.why }; }
       // (a roof already on this building)
@@ -659,7 +662,7 @@ export class PitchedWork {
       // moved out / in by as much as they still go through the plate (30 mm of wood beside each);
       // on anchors (no studs), from flush with the outer face to flush with the inner
       const studs = app.objects.all('belt').some((b) => b.studs?.length && Math.abs(b.top + b.H - H.y0) < MM(40));
-      const lim = studs ? 75 - 30 - 6 : Math.max(0, Math.round(H.T / S / 2) - 75);
+      const lim = H.timber ? 0 : studs ? 75 - 30 - 6 : Math.max(0, Math.round(H.T / S / 2) - 75);
       if (p) {
         let best = null;
         for (const w of H.wings) {
@@ -669,7 +672,7 @@ export class PitchedWork {
         if (best != null) { let mm = Math.round(best / S / 5) * 5; if (Math.abs(mm) <= 8) mm = 0; this._po = Math.max(-lim, Math.min(lim, mm)); }
       }
       const po = Math.max(-lim, Math.min(lim, this._po || 0));
-      app.ui.showMeasure(po === 0 ? (studs ? 'Мауэрлат по оси шпилек' : 'Мауэрлат по оси стены') : `Мауэрлат сдвинут ${po > 0 ? 'наружу' : 'внутрь'} на ${Math.abs(po)} мм${studs ? ` (шпильки в брусе, до ${lim} мм)` : po === lim ? ' — заподлицо с наружной гранью' : po === -lim ? ' — заподлицо с внутренней гранью' : ''}`);
+      app.ui.showMeasure(H.timber ? 'Верхний венец — он же мауэрлат' : po === 0 ? (studs ? 'Мауэрлат по оси шпилек' : 'Мауэрлат по оси стены') : `Мауэрлат сдвинут ${po > 0 ? 'наружу' : 'внутрь'} на ${Math.abs(po)} мм${studs ? ` (шпильки в брусе, до ${lim} мм)` : po === lim ? ' — заподлицо с наружной гранью' : po === -lim ? ' — заподлицо с внутренней гранью' : ''}`);
       const o = this.opts(null), rec = { ...H, ...o, po, wings: this._ends(H.wings, o.style), done: { plate: true } };   // (a new roof: as chosen in the menu)
       this.place = { rec };
       this._live({ ghost: rec });
@@ -712,7 +715,8 @@ export class PitchedWork {
       if (id != null) this.sel = id;
       const n = P.rec.wings.length, t = ROOF_TYPES[P.rec.style].toLowerCase();
       const studs = app.objects.all('belt').some((b) => b.studs?.length);
-      app.ui.toast(`Мауэрлат 150×150 ${studs ? 'на шпильках армопояса, шайбы и гайки' : 'на анкерах'} по всему дому${P.rec.po ? `, сдвинут ${P.rec.po > 0 ? 'наружу' : 'внутрь'} на ${Math.abs(P.rec.po)} мм` : ''}${P.rec.style !== 'hip' ? ', фронтоны из блоков' : ''} — крыша ${t}${n > 1 ? `, ${n} крыла с ендовами` : ''}, ${P.rec.pitch}°. Дальше — лаги перекрытия, коньковый прогон, стропила`);
+      if (P.rec.timber) app.ui.toast('Верхний венец из бруса и есть мауэрлат: крыша встаёт прямо на него — дальше «Лаги перекрытия»');
+      else app.ui.toast(`Мауэрлат 150×150 ${studs ? 'на шпильках армопояса, шайбы и гайки' : 'на анкерах'} по всему дому${P.rec.po ? `, сдвинут ${P.rec.po > 0 ? 'наружу' : 'внутрь'} на ${Math.abs(P.rec.po)} мм` : ''}${P.rec.style !== 'hip' ? ', фронтоны из блоков' : ''} — крыша ${t}${n > 1 ? `, ${n} крыла с ендовами` : ''}, ${P.rec.pitch}°. Дальше — лаги перекрытия, коньковый прогон, стропила`);
       return;
     }
     const r = this.rec;
@@ -728,7 +732,7 @@ export class PitchedWork {
     if (carry) return this.place ? (L === 'plate' ? 'Ведите пальцем поперёк стены — сдвиг мауэрлата по шпилькам; отпустите' : 'Отпустите') : (L === 'plate' ? 'Поднесите мауэрлат к верху стен' : L === 'gutter' ? 'Поднесите водосток к крыше' : L === 'ridge' ? 'Поднесите прогон к дому' : L === 'joists' ? 'Поднесите лаги к дому' : 'Поднесите конёк к крыше');
     const left = r ? this.left(r, L) : 1;
     return {
-      plate: r ? 'Мауэрлат лежит — дальше «Лаги перекрытия»' : 'Скатная крыша: выберите тип, уклон и покрытие, потом тяните мауэрлат из лотка на верх стен — крыша встанет по дому (Г-, Т-образный — крыльями с ендовами)',
+      plate: r?.timber ? 'Верхний венец — мауэрлат: дальше «Лаги перекрытия»' : r ? 'Мауэрлат лежит — дальше «Лаги перекрытия»' : 'Скатная крыша: выберите тип, уклон и покрытие, потом тяните мауэрлат из лотка на верх стен — крыша встанет по дому (Г-, Т-образный — крыльями с ендовами)',
       joists: `Лаги перекрытия: ведите пальцем над домом вдоль конька — брусья 50×200 через 600 мм поперёк, с мауэрлата на мауэрлат, по одной${r?.done?.joists && left < 1 ? (left > 0.02 ? `; осталось ${Math.round(left * 100)} %` : ' — все лежат, дальше «Коньковый прогон»') : ''}`,
       ridge: r?.done?.ridge ? 'Прогон стоит — дальше «Стропила»' : 'Коньковый прогон: тяните из лотка на дом — стойки на лаги через ≤ 3 м, прогон по коньку (концы на фронтонах)',
       frame: r && needHips(r) && !r.done?.hips ? 'Стропила: коснитесь крыши — сначала диагональные (от конька к углам, в ендовы), на них потом лягут нарожники' : `Стропила: ведите пальцем по крыше вдоль конька — пары встают через 600 мм${left < 1 ? `; осталось ${Math.round(left * 100)} %` : ''}`,
