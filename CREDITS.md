@@ -569,6 +569,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/shorts/mouse.mp3` — писк мыши | Mouse Imitation | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/mouse-imitation |
 | `assets/sounds/shorts/laugh.mp3` — смех соседа (кусок 9,8–12,3 с) | Do you remember laughter? | Supergeek | CC0 | https://opengameart.org/content/do-you-remember-laughter |
 | `assets/sounds/shorts/sneeze.mp3` — чих | Sneeze.wav | transitking | CC0 | https://freesound.org/people/transitking/sounds/59324/ |
+| `assets/sounds/shorts/scream.mp3`, `scream-wall.mp3` (приглушён, как через стену) — крик | Wounded man scream | joseppujol | CC0 | https://freesound.org/people/joseppujol/sounds/221544/ |
 | `assets/sounds/shorts/bark.mp3` — лай | Single Dog Bark | kwahmah_02 | CC0 | https://freesound.org/s/277058/ |
 | `assets/sounds/shorts/bark2.mp3` — двойной лай | Dog Double Bark | Jace | CC0 | https://freesound.org/s/155309/ |
 | `assets/sounds/shorts/whine.mp3` — скулёж | Dog Whine 5 | esperri | CC0 | https://freesound.org/s/118970/ |

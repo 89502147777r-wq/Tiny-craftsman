@@ -27,6 +27,7 @@ put('pipe-0',at(9,'turn')-.02,-9,ln=.4,fo=.2);put('metal_hit-1',at(9,'up'),-15,l
 steps(at(10,'search'),at(10,'nothing'),-18,.31,1.1);put('door-1',at(10,'leave')+1.25,-9,ln=.5,fo=.3)
 for i in range(4):put('fabric-1',at(11,'only')+.17*i,-20,rate=1.6,ln=.15,fo=.08)
 ho=at(12,'nobody')
+put('shorts/scream',at(12,'scream')+.05,-9,ln=.75,fo=.3,ss=.4);put('shorts/scream-wall',ho-.15,-9,ln=1.1,fo=.4,ss=.4)      # from inside, then as it is heard on the lawn
 for i in range(9):
   if E(12)-.02+.37*i<ho+.35:put('thud-0',E(12)-.02+.185*2*i,-9 if E(12)+.37*i<ho else -18,rate=1.5,ln=.16,fo=.1)
 steps(at(12,'nobody')-.4,E(13)-.2,-21,.3,1.2,'turf' if False else 'footstep')
