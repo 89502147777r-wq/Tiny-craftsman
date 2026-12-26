@@ -427,7 +427,7 @@ function step(dt, time, render = true) {
   app.wallView.clock = app.clock; app.wallView.update();
   app.poolView.update(dt, app);
   app.gardenView.update(dt, app);
-  app.wallView.columns.update(app.objects); app.spileView.update(); app.sillTool.update(); app.sillView.update(); app.logTool.update(); app.timberView.update(dt);
+  app.wallView.columns.update(app.objects); app.spileView.update(); app.sillTool.update(); app.sillView.update(); app.logTool.update(dt); app.timberView.update(dt);
   app.wallView.stairs.update(app.objects);
   app.bitumenSync();
   app.shovel.update(dt);

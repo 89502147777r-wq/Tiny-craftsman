@@ -4,6 +4,7 @@ import { LANG } from '../i18n/i18n.js';
 import { MODEL_SCALE } from '../config.js';
 import { xz } from '../world/sills.js';
 import { TW, OPS, houses, logKey, fitOp, longest, rowY, needs, pegsOf, pegLen, logGroup, juteGeo, juteRoll, rollR, JUTE, PEG_SUNK, caseGeos, keyGeos, caseScrews, towGeos, pegGeo, augerGeo, wallMats } from '../world/timberWalls.js';
+import { RIG, TimberRig, rigOn, inSide, deckY, standGeo, soft } from '../world/timberRig.js';
 
 // «Стены → Брус»: first where the doors, the windows and the inner walls are (a course laid is not cut afterwards), then course by course — a timber by a touch,
 // a whole course, or all of the walls — and the casing in the openings. What a course is made of is worked out by world/timberWalls.js.
@@ -13,7 +14,7 @@ export const LOG_STAGES = [['plan', 'Проёмы и перегородки', 'O
 const onRun = (l, o) => l.d === o.d && Math.abs(l.c - o.c) < E;
 
 export class LogTool {
-  constructor(app) { this.app = app; this.auto = false; this.gone = new Set(); }   // (gone: what already lies while the job goes on — its line is off)
+  constructor(app) { this.app = app; this.auto = false; this.gone = new Set(); this.rig = new TimberRig(app); }   // (gone: what already lies while the job goes on — its line is off)
   get busy() { return false; }
   get stage() { const s = this.app.settings.lgStage; return s === 'del' || LOG_STAGES.some(([k]) => k === s) ? s : 'plan'; }
   get op() { const s = this.app.settings.lgOp; return s === 'inner' || OPS[s] ? s : 'w1200'; }
@@ -92,6 +93,7 @@ export class LogTool {
     if (L === 'case') { const W = this.plan().filter((H) => H.ready && H.k >= H.rows.length).flatMap((H) => H.h.ops.filter((o) => !o.cased).map((o) => [H, o])); if (W.length) this.casing(W); else this.toast(G.some((H) => H.k < H.rows.length) ? T('Сначала сложите стены до верха', 'Lay the walls to the top first') : T('Все проёмы обсажены', 'All the openings are cased')); return; }
     const H = this.plan().find((q) => q.ready && q.k < q.rows.length); if (!H) { this.toast(T('Стены сложены до верха', 'The walls are laid to the top')); return; } this.auto = all; this.lay(H, H.rows[H.k].filter((p) => !this.laid(H, p)), true);
   }
+  _scaf() { const O = this.app.objects, k = `${O.ver}`; if (k === this._rk) return; this._rk = k; this.rig.sync(O.all('proof').some((r) => r.timber) ? [] : this.plan().filter(rigOn)); }
   // the hand tools for several men at once: a copy of the tool for each, posed as the tool itself is
   _hand(J, k, which, ...a) {
     const H = this.app.handTools, src = H.tools[which]?.g; if (!src) return; const M = (J.men ||= new Map()), id = which + k; let c = M.get(id);
@@ -111,7 +113,11 @@ export class LogTool {
     // (who waits for whom in the course)
     const lev = new Map(), level = (p) => { if (!lev.has(p)) { lev.set(p, 0); lev.set(p, Math.max(0, ...needs(p, row).filter((q) => list.includes(q)).map((q) => level(q) + 1))); } return lev.get(p); };
     const ord = [...list].sort((a, b) => level(a) - level(b));
+    // (the platforms and the skids stand on their own, between the jobs too: the timbers go once the skids do, the platforms nearly)
+    this._scaf(); J.t0 = Math.max(this.rig.left(), this.rig.deckLeft() - 5.5);
     ord.forEach((p, i) => { const aft = Math.max(0, ...needs(p, row).filter((q) => list.includes(q)).map((q) => at.get(q) + 0.5)); at.set(p, this._log(H, p, J, acts, i, aft, k)); });
+    const sayUp = H.k === RIG.from && !H.rows[H.k].some((p) => this.laid(H, p));
+    if (sayUp) this.toast(T('Дальше — с подмостей, а брус снаружи закатывают по слегам', 'From here on — from platforms, and the timbers go up skids outside'));
     this._run(J, acts); const h = H.h, r = H.k, base = H.id;
     const job = new FitJob(app, { ...J, onAbort: () => { this.auto = false; }, cleanup: () => this._quiet(), commit: () => {
       this._act('timber-lay', () => { const id = base ?? this._house(H).id; for (const p of ord) { const { type, d, c, s0, s1, y, w, cuts, ten, sl, gr } = p; app.objects.add({ type, h: id, r, d, c, s0, s1, y, w, cuts, ten, sl, gr }); } });
@@ -135,21 +141,41 @@ export class LogTool {
     for (let q = 0; q < ns; q++) { const w = P(stS(q), 0, yS + MM(0.4)); pins.setMatrixAt(q, Mx.makeTranslation(w.x, w.y, w.z)); }
     for (const man of [0, 1]) { const mine = Array.from({ length: ns }, (_, q) => q).filter((q) => q % 2 === man), id = i + (man ? 'b' : ''); let last = -1; if (!mine.length) continue;
       acts.push([t0 + 0.3 + man * 0.12, jt, (u) => { const n = mine.length, q = Math.min(n - 1, Math.floor(u * n)), f = u * n - q, pt = P(stS(mine[q]), 0, yS), pr = f < 0.35 ? 0 : f < 0.5 ? (f - 0.35) / 0.15 : f < 0.8 ? 1 : (1 - f) / 0.2; if (u >= 1) this._off(J, id, 'stapler'); else this._hand(J, id, 'stapler', q ? P(stS(mine[q - 1]), 0, yS).lerp(pt, ease(Math.min(1, f / 0.35))).addScaledVector(UP, MM(40) * Math.sin(Math.min(1, f / 0.35) * Math.PI)) : pt, UP, along, pr); if (f > 0.5 && last < q) { last = q; pins.count = Math.max(pins.count, Math.min(ns, mine[q] + 1)); app.sfx?.play?.('staple', { at: pt, gap: 0.05 }); } }]); }
-    // where it lies before: on the ground outside, clear of the walls that turn there; an inner one — on the joists beside its wall, one that goes through others — across them
-    const gc = px ? (g.big.z0 + g.big.z1) / 2 : (g.big.x0 + g.big.x1) / 2, over = run.X.some((q) => q.t > p.s0 + MM(200) && q.t < p.s1 - MM(200)), side = outer ? run.segs[0].out : p.c > gc ? -1 : 1, off = MM(outer ? 950 : over ? 450 : 700) * side;
-    const turn = (q) => outer && (side > 0 ? q.m.b > p.c + E : q.m.a < p.c - E), a0 = run.X.some((q) => turn(q) && q.t < p.s0 + W) ? 1 : 0, b0 = run.X.some((q) => turn(q) && q.t > p.s1 - W) ? 1 : 0, dx = MM(320) * (a0 - b0);
-    // (outside — level on bearers 50 × 100 × 400 across it, 500 from its ends and ≤ 2,5 m apart; its underside 50 over the highest of the ground there)
-    const land = (s, v = 0) => { let y = -Infinity; for (const o of [-0.5, 0, 0.5]) { const q = P(s + dx, off + v + W * o, 0); if (t.inside(q.x, q.z)) y = Math.max(y, t.heightAt(q.x, q.z)); } return y; };
-    let g0 = H.h.y + MM(1), g1; if (!outer) { if (over) g0 = p.y + MM(4); g1 = g0; } else {
-      const m0 = Math.min(MM(500), L * 0.2), nb = L > MM(3000) ? 3 : 2, at = Array.from({ length: nb }, (_, q) => p.s0 + m0 + (L - 2 * m0) * q / (nb - 1)); let y = -Infinity; for (let q = 0; q <= 12; q++) y = Math.max(y, land(p.s0 + L * q / 12)); for (const s of at) for (const v of [-150, 150]) y = Math.max(y, land(s, MM(v))); if (!Number.isFinite(y)) y = H.h.y - MM(400); g0 = g1 = y + MM(50);
-      for (const s of at) { const c = P(s + dx, off, 0), lo = Math.min(land(s, -MM(120)), land(s), land(s, MM(120))), h = Math.max(MM(50), Math.min(MM(150), g0 - (Number.isFinite(lo) ? lo : g0 - MM(50)))), b = new THREE.BoxGeometry(px ? MM(100) : MM(400), h, px ? MM(400) : MM(100)).toNonIndexed(), U = b.attributes.uv; for (let q = 0; q < U.count; q++) U.setXY(q, U.getX(q) * 0.2 + s, U.getY(q) * 0.05 + 0.02); b.setAttribute('color', new THREE.BufferAttribute(new Float32Array(U.count * 3).fill(0.7), 3)); const o = this._mesh(J, b, m.wood, c.x, g0 - h / 2, c.z); o.visible = true; o.userData.bearer = p; }
+    // where it lies before: on the ground outside, clear of the walls that turn there; an inner one — on the joists beside its wall (from the platforms' height — on them), one that goes
+    // through others — across them. With the platforms an outer one goes up two skids: it waits beyond their feet; with no room for them outside — on
+    // the platforms, as an inner one
+    const way = outer ? this.rig.way.get(logKey(p)) : null, skid = !!way?.L, inn = !outer || !!way?.inside, TH = skid ? way.th : 0, sH = Math.sin(TH), cH = Math.cos(TH), scaf = rigOn(H), over = run.X.some((q) => q.t > p.s0 + MM(20) && q.t < p.s1 - MM(20)), side = outer ? run.segs[0].out * (inn ? -1 : 1) : inSide(H, run), arr = p.y - MM(TW.jute);
+    const under = (s, v) => { const q = P(s, v, 0); return t.inside(q.x, q.z) ? t.heightAt(q.x, q.z) : null; };
+    const off = side * (skid ? W / 2 + way.far + MM(RIG.back) : MM(!inn ? 950 : over ? 450 : 700));
+    const turn = (q) => !inn && (side > 0 ? q.m.b > p.c + E : q.m.a < p.c - E), a0 = run.X.some((q) => turn(q) && q.t < p.s0 + W) ? 1 : 0, b0 = run.X.some((q) => turn(q) && q.t > p.s1 - W) ? 1 : 0, dx = MM(320) * (a0 - b0);
+    // (outside — level on bearers 50 × 100 × 400 across it, 500 from its ends and ≤ 2,5 m apart; its underside 50 over the highest of the ground there. Where the walls turn in,
+    // two of them cross: the one laid first lies over the other)
+    const land = (s, v = 0) => { let y = -Infinity; for (const o of [-0.5, 0, 0.5]) y = Math.max(y, under(s + dx, off + v + W * o) ?? -Infinity); return y; };
+    const prop = (s, y1, y0) => { const c = P(s, th ? side * (MM(330) + (s - p.s0) * Math.sin(th)) : off, 0), h = y1 - y0, b = new THREE.BoxGeometry(px ? MM(100) : MM(400), h, px ? MM(400) : MM(100)).toNonIndexed(), U = b.attributes.uv; for (let q = 0; q < U.count; q++) U.setXY(q, U.getX(q) * 0.2 + s, U.getY(q) * 0.05 + 0.02); b.setAttribute('color', new THREE.BufferAttribute(new Float32Array(U.count * 3).fill(0.7), 3)); const o = this._mesh(J, b, m.wood, c.x, y1 - h / 2, c.z); o.visible = true; o.userData.bearer = p; };
+    // (an inner one with its tongues is longer than the room is between its walls: it waits askew there, and is straightened over their tops)
+    const nt = p.ten[0] + p.ten[1], th = inn && !over && nt ? (MM(145) + Math.sqrt(MM(145) ** 2 + 2 * (L + MM(55 * nt)) * MM(55 * nt + 12))) / (L + MM(55 * nt)) : 0, m0s = th && p.ten[0] ? MM(55) * Math.cos(th) + W / 2 * Math.sin(th) + MM(5) : 0, w0 = [dx + m0s, th ? side * MM(330) : off], w1 = [th ? m0s - L * (1 - Math.cos(th)) : dx, th ? side * MM(330) + side * L * Math.sin(th) : off];
+    let g0 = H.h.y + MM(1), g1; if (inn) {
+      if (over) g0 = p.y + MM(4); else if (scaf) { g0 = deckY(H) + MM(1); for (const [s, o] of [[p.s0, 1], [p.s1, -1]]) { const wall = run.X.some((q) => Math.abs(q.t - s) < W); if (!wall && !outer) { const a = s + o * Math.min(MM(500), L * 0.2), b = this._mesh(J, standGeo(p.d, a, p.c + (th ? side * (MM(330) + (a - p.s0) * Math.sin(th)) : off), H.h.y), m.wood); b.visible = true; prop(a, g0, g0 - MM(50)); } } } g1 = g0;
+    } else {
+      const m0 = Math.min(MM(500), L * 0.2), nb = L > MM(3000) ? 3 : 2, at = Array.from({ length: nb }, (_, q) => p.s0 + m0 + (L - 2 * m0) * q / (nb - 1)); let y = -Infinity; for (let q = 0; q <= 12; q++) y = Math.max(y, land(p.s0 + L * q / 12)); for (const s of at) for (const v of [-150, 150]) y = Math.max(y, land(s, MM(v))); if (!Number.isFinite(y)) y = H.h.y - MM(400); g0 = g1 = y + MM(50) + ((a0 || b0) && !needs(p, H.rows[H.k]).length ? MM(TW.h + 60) : 0);
+      for (const s of at) { const lo = Math.min(land(s, -MM(120)), land(s), land(s, MM(120))); prop(s + dx, g0, Number.isFinite(lo) ? Math.min(lo, g0 - MM(50)) : g0 - MM(50)); }
     }
     const pegs = pegsOf(p, H.h.ops), G = logGroup(p, this.V.tex, pegs); J.parts.push(G); G.userData.ends = [V(0, 0, 0), V(0, 0, 0)]; G.userData.log = p; const hi = top + MM(60), squash = JUTE - TW.jute, set = p.y + MM(squash), rise = hi - Math.min(g0, g1), ahead = Math.min(MM(300), L * 0.1, rise * 0.25);
-    const put = (sh, v, ya, yb) => this.app.sillTool._hold(G, p, P(p.s0 + sh, v, ya), P(p.s1 + sh, v, yb)); put(dx, off, g0, g1);
+    const put = (sh, v, ya, yb) => this.app.sillTool._hold(G, p, P(p.s0 + sh, v, ya), P(p.s1 + sh, v, yb)); const wait = (w, ya, yb) => this.app.sillTool._hold(G, p, P(p.s0 + w0[0] * w, w0[1] * w, ya), P(p.s1 + w1[0] * w, w1[1] * w, yb)); wait(1, g0, g1);
+    // (at a place of the skids, l from their heads: its underside on them, turned with them)
+    const on = (a, b) => { const at = (l) => [side * (W / 2 + sH * MM(1) + cH * l), arr + cH * MM(1) - sH * l], [v0, y0] = at(a), [v1, y1] = at(b); this.app.sillTool._hold(G, p, P(p.s0 + dx, v0, y0), P(p.s1 + dx, v1, y1)); const E = G.userData.ends, d = E[1].clone().sub(E[0]).normalize(), n = P(0, side * sH, cH).sub(P(0, 0, 0)).normalize(); G.quaternion.setFromRotationMatrix(px ? new THREE.Matrix4().makeBasis(d, n, d.clone().cross(n)) : new THREE.Matrix4().makeBasis(n.clone().cross(d), n, d)); }, roll = (a) => { if (px) G.rotateX(side * a); else G.rotateZ(-side * a); };
     // (≤ 1,5 m/s at any pace: an eased way goes half as fast again in its middle)
-    const Tu = Math.max(1.4, rise / S / 1000 * 1.5 / 1.15), Ta = Math.max(0.9, Math.hypot(off, dx) / S / 1000 * 1.5 / 1.25), Td = 0.55 + 0.25 * k, tl = Math.max(t0 + jt * 0.45 + 0.3, jt + 0.45 - Tu - Ta, aft - Tu - Ta - Td);
-    acts.push([tl, Tu, (u) => { const w = ease(u), lag = ahead * Math.min(1, u / 0.35) * (1 - ease(Math.max(0, (u - 0.55) / 0.45))), y = Math.min(g0, g1) + rise * w; put(dx, off, Math.max(g0, y), Math.max(g1, y - lag)); }]);
-    acts.push([tl + Tu, Ta, (u) => { const w = 1 - ease(u); put(dx * w, off * w, hi, hi); }]);
+    // (up the skids ≤ 0,85 m/s, one end ≤ 400 ahead and ≤ 10° out of level; held at their heads for a quarter of a second)
+    const low = skid ? MM(way.L - 330) : 0, fr = skid ? ((q) => q / (1 + q))(Math.min(MM(390), L * Math.sin(9.7 * Math.PI / 180) / sH) / 1.163 / low) : 0, T0 = skid ? Math.max(1.1, (Math.abs(off) - cH * low) / S / 1000 * 1.5 / 1.2) : 0, T1 = skid ? low / S / 1000 * 1.163 / 0.85 / (1 - fr) + 0.25 : 0;
+    const Tu = skid ? T0 + T1 : Math.max(1.4, rise / S / 1000 * 1.5 / 1.15), Ta = skid ? 1.1 : Math.max(0.9, Math.max(Math.hypot(...w0), Math.hypot(...w1)) / S / 1000 * 1.5 / 1.25), Td = 0.55 + 0.25 * k, tl = Math.max(t0 + jt * 0.45 + 0.3, J.t0 || 0, jt + 0.45 - Tu - Ta, aft - Tu - Ta - Td);
+    if (skid) {
+      // (rolled onto the skids' feet, up them — one end first, the other after it, then level — over the wall's edge)
+      const mix = (u, l, w, vb, yb, wb) => { const v = side * (W / 2 + sH * MM(1) + cH * l), y = arr + cH * MM(1) - sH * l + MM(25) * Math.sin(Math.PI * u); this.app.sillTool._hold(G, p, P(p.s0 + dx * (vb === 0 ? 1 - u : 1), v + (vb - v) * u, y + (yb - y) * u), P(p.s1 + dx * (vb === 0 ? 1 - u : 1), v + (vb - v) * u, y + (yb - y) * u)); roll((w + (wb - w) * u) * TH); };
+      acts.push([tl, T0, (u) => mix(1 - ease(u), low, 1, off, g0, 0)]);
+      const f = fr; acts.push([tl + T0, T1, (q) => { const u = Math.min(1, q * T1 / (T1 - 0.25)), a = soft(Math.min(1, u / (1 - f))), b = soft(Math.max(0, (u - f) / (1 - f))); on(low * (1 - a), low * (1 - b)); if (app.sfx?.play && u > 0.05 && u < 0.95) app.sfx.play('plank', { at: G.position, vol: 0.25, rate: 0.55, gap: 0.7 }); }]);
+      acts.push([tl + Tu, Ta, (u) => mix(ease(u), 0, 1, 0, hi, 0)]);
+    } else acts.push([tl, Tu, (u) => { const w = ease(u), lag = ahead * Math.min(1, u / 0.35) * (1 - ease(Math.max(0, (u - 0.55) / 0.45))), y = Math.min(g0, g1) + rise * w; wait(1, Math.max(g0, y), Math.max(g1, y - lag)); }]);
+    if (!skid) acts.push([tl + Tu, Ta, (u) => { const w = 1 - ease(u); wait(w, hi, hi); }]);
     acts.push([tl + Tu + Ta, Td, (u) => { const y = hi + (set - hi) * ease(u); put(0, 0, y, y); if (u >= 1) { pins.visible = false; this.gone.add(logKey(p)); app.sfx?.play?.('plank', { at: P((p.s0 + p.s1) / 2, 0, top), rate: 0.65, gap: 0.05 }); } }]);
     let c = tl + Tu + Ta + Td; const down = c;
     // driven down onto the jute, at both ends; a level laid on it when there is time for it
@@ -197,9 +223,9 @@ export class LogTool {
   }
 
   // ---- each frame: the lines of the plan (off what lies already) ----
-  update() {
-    const on = this.app.tool === 'logs', O = this.app.objects, st = this.stage, k = `${O.ver}:${on}:${st}:${this.op}:${this.n}:${this.gone.size}`; if (k === this._uk) return; this._uk = k; if (!on && !O.all('log').length) { this.V.setPlan([]); return; }
-    const G = this.plan(), L = [];
+  update(dt = 1 / 60) {
+    this.rig.update(dt); const on = this.app.tool === 'logs', O = this.app.objects, st = this.stage, k = `${O.ver}:${on}:${st}:${this.op}:${this.n}:${this.gone.size}`; if (k === this._uk) return; this._uk = k; if (!on && !O.all('log').length) { this.V.setPlan([]); this._scaf(); return; }
+    this._scaf(); const G = this.plan(), L = [];
     for (const H of G) {
       const w = H.h.w, y = H.h.y, H1 = MM(H.rows.length * TW.pitch); if (on && st === 'plan') { for (const q of H.segs) if (q.outer || q.on || this.op === 'inner') L.push({ d: q.d, c: q.c, s0: q.s0, s1: q.s1, y0: y, y1: y + (q.outer || q.on ? H1 : MM(20)), w: q.outer || q.on ? w : 60 }); }
       if (on && (st === 'plan' || st === 'case')) for (const o of H.h.ops) if (!o.cased && !this.gone.has('o' + o.d + o.c + o.s0)) L.push({ d: o.d, c: o.c, s0: o.s0 + MM(TW.jamb), s1: o.s1 - MM(TW.jamb), y0: rowY(H.h, o.k0), y1: rowY(H.h, o.k1 - 1), w: w + 6 });

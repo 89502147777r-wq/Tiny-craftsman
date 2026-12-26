@@ -121,7 +121,7 @@ export const uncased = (O, x, z) => O.all('lhouse').some((h) => h.ops.some((o) =
 export const timberFloor = (O, x, z) => { for (const h of O.all('lhouse')) for (const f of O.all('spfield')) if (Math.abs(f.top - h.y) < MM(400) && x > f.x0 - MM(300) && x < f.x1 + MM(300) && z > f.z0 - MM(300) && z < f.z1 + MM(300)) return h.y; return null; };
 
 // ---- how it looks ----
-const rnd = (...a) => { const v = Math.sin(a.reduce((q, w, i) => q + w * [91.7, 37.3, 11.13, 53.9][i], 0.7)) * 43758.5; return v - Math.floor(v); };
+export const rnd = (...a) => { const v = Math.sin(a.reduce((q, w, i) => q + w * [91.7, 37.3, 11.13, 53.9][i], 0.7)) * 43758.5; return v - Math.floor(v); };
 const canvas = (n) => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
 const texOf = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
 // the sawn ends: four of them (the heart in the middle, by an edge, out of the timber; without a check, with one or two)
@@ -145,9 +145,9 @@ export function wallMats(tex) {
   if (_m) return _m; const B = woodMats(tex), M = (o) => new THREE.MeshStandardMaterial(o), wood = B.joist.clone(), C = (r, g, b) => new THREE.Color().setRGB(r, g, b); wood.vertexColors = true;
   return (_m = { wood, end: M({ map: endTex(), roughness: 0.95, color: C(0.62, 0.64, 0.76), vertexColors: true }), jute: M({ map: juteTex(), roughness: 1, vertexColors: true, side: THREE.DoubleSide }), roll: M({ map: rollTex(), roughness: 1 }), peg: M({ map: B.end.map, color: C(0.62, 0.64, 0.8), roughness: 0.85 }), steel: M({ color: 0x8f9498, roughness: 0.35, metalness: 0.85, side: THREE.DoubleSide }), dark: M({ color: 0x2a1c10, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }) });
 }
-const box = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z), place = (g, d, c) => { if (d === 'z') g.rotateY(-Math.PI / 2); return g.translate(d === 'x' ? 0 : c, 0, d === 'x' ? c : 0); };
-const paint = (g, r = 1, gr = r, b = r) => { const q = g.index ? g.toNonIndexed() : g, n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([r, gr, b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (q !== g) g.dispose(); return q; };
-const join = (L) => { if (L.length === 1) return L[0]; const m = mergeGeometries(L); for (const q of L) q.dispose(); return m; };
+export const box = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z), place = (g, d, c) => { if (d === 'z') g.rotateY(-Math.PI / 2); return g.translate(d === 'x' ? 0 : c, 0, d === 'x' ? c : 0); };
+export const paint = (g, r = 1, gr = r, b = r) => { const q = g.index ? g.toNonIndexed() : g, n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([r, gr, b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (q !== g) g.dispose(); return q; };
+export const join = (L) => { if (L.length === 1) return L[0]; const m = mergeGeometries(L); for (const q of L) q.dispose(); return m; };
 // each timber its own tone: ± 7,5 % lighter or darker, ± 2 % warmer (as seen; the colour is linear)
 export function toneOf(p) { const k = 1 + (rnd(p.c, p.s0, p.r) - 0.5) * 0.15, w = (rnd(p.s0, p.r, p.c) - 0.5) * 0.04; return [(k * (1 + w)) ** 2.2, k ** 2.2, (k * (1 - w)) ** 2.2]; }
 const HOLE = 13.5, SUNK = 10, CH = 4, SLOT = 55, SHY = 2.5, TILE = 1890, ROW = TILE / 13;
