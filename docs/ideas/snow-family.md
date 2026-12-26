@@ -119,3 +119,6 @@
 | 19 | 74 | They were supposed to freeze by midnight. Instead, he built an igloo for the whole street. | как в v6 |
 
 259 слов, ~76 с при 3,4 сл/с, ~73 с при 3,55 (секунды в таблице — до сокращения).
+
+## Состояние (2026-12-26)
+Модели согласованы («Берём эти три модели, начинай сцену»). Готово: голос 73,4 с (`delivery.json`, `join.json`; сам файл — не в репозитории), сцена `src/shorts/snow/scene.js` (состояние — `W.set({cut, wall, mound, sag, floor, table, pipe, door, room2, warm, flash})`), жена `wife.js` (скрытый Тини двигает её скелет: `src.play/face`, потом `sync()`). `film.js` пока — десять неподвижных кадров (`t` = 0…9) на согласование вида. ДАЛЬШЕ: `voice.json` (tools/words.py), движение и камера, градусники и часы, капли, звук, круг реалиста, чистовой рендер.

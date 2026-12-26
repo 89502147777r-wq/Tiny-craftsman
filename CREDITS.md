@@ -578,3 +578,6 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/shorts/raccoon.mp3` — голос енота (кусок 0,9–1,75 с) | racoon gecker.wav | h_sylvan | CC0 | https://freesound.org/s/637445/ |
 | `assets/sounds/shorts/raccoon-cubs.mp3` — енотята (кусок 4,1–6,5 с) | Small Mammals - Raccoon; Two Babies Chortling | TheKingOfGeeks360 | CC0 | https://freesound.org/s/808010/ |
 | `assets/sounds/shorts/cat-lick.mp3` — кошка вылизывает (кусок 3,5–9 с) | Cat purring & licking | peridactyloptrix | CC0 | https://freesound.org/s/213347/ |
+| `assets/models/shorts/trampoline.glb` — батут ролика «Закопал батут» (ужат, сетка убрана, стойки срезаются в сцене) | Trampoline | 350rdlc.sl | CC BY 4.0 | https://sketchfab.com/3d-models/04505bad99204796a40e711f066b8f37 |
+| `assets/models/shorts/snowplow.glb` — снегоуборщик (ужат; надписи, марка и номер закрашены) | 1992 Kumatsu Pickup with snowplow | aduong278 | CC BY 4.0 | https://sketchfab.com/3d-models/cbc0270ba3454167aeb8f9d460942f5e |
+| `assets/models/shorts/wife.glb` — жена (ужата, лишнее убрано; куртка, штаны, варежки, шапка — свои; движение — скелет Тини) | Free Stylized Cartoon Girl Rigged Character | Canino3d | CC BY 4.0 | https://sketchfab.com/3d-models/dcaa822909ae4e04ad7eb85bc371a8c4 |
