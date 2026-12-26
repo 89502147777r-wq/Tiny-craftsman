@@ -1,6 +1,6 @@
 # The sound of «The raccoon and the kittens»: python3 scripts/shorts/kittens-mix.py <voice.wav> <out.wav> (numpy, soundfile). The voice is not in the repository.
 import sys,os,re,json,subprocess,numpy as np,soundfile as sf
-SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/kittens/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[19][1]+.7;N=int(DUR*SR);E=lambda n:L[n][0]
+SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/kittens/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[19][1]+.35;N=int(DUR*SR);E=lambda n:L[n][0]
 def at(n,w,k=0):return [a[0] for a in W if L[n][0]-.12<=a[0]<L[n][1] and re.sub("[^a-z'-]","",a[2].lower())==w][k]
 def g(f):return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',A+f+'.mp3','-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout,np.float32).copy()
 fx=np.zeros(N+SR*4)
@@ -57,7 +57,7 @@ put(CO,at(16,'guards')+.15,-12,rate=.95);c16=at(16,'climb')
 for i in range(4):put('fabric-1',c16-.55+.262*i,-20,rate=2,ln=.2,fo=.1);put('plank-%d'%(i%3),c16+.36+.262*i,-14,rate=1.6+.1*i,ln=.14,fo=.08)      # up over the sill, down on the boards: O16 of film.js
 put(KI,c16+.35,-10,rate=1.1,ln=.7,fo=.2);put(CO,at(17,'gives')+.05,-13,rate=.75);steps(at(17,'gives')+.3,at(17,'under'),-18,.25,1.15);put('turf-0',at(17,'under')+.26,-13,ln=.4,fo=.2);straw(at(17,'porch')+.1,.6,-16)
 # 18-19
-day(E(18)-.2,E(19),-22,1);put(CA,at(18,'house'),-10);put(KI,at(18,'five')+.15,-10,rate=1.05,ln=.9,fo=.2);night(E(19)-.2,DUR,-22);put(CB,at(19,'raccoon')+.5,-9,fi=.1,fo=.3);straw(E(19)+.2,.6,-18)
+put(CB,at(18,'four')+.1,-9,fi=.1,fo=.3);straw(E(18)+.2,.6,-18);day(E(18)-.2,DUR,-22,1);put(CA,at(19,'house'),-10);put(KI,at(19,'five')+.15,-10,rate=1.05,ln=.9,fo=.2)
 def wh(t,d=.55,db=-21):
   global fx
   n=int(d*SR);x=np.random.RandomState(int(t*10)).randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/700))/1.1)**2);x=np.fft.irfft(X,n)*np.hanning(n)**1.5;x/=np.abs(x).max();i=max(0,int(t*SR));fx[i:i+n]+=x*10**(db/20)
@@ -76,7 +76,7 @@ def pulse(a,b,db=-12,e0=.95,e1=.55):      # two beats like a heart, quicker towa
     for o,k in ((0,0),(.17,-4)):
       n=int(.24*SR);u=np.arange(n)/SR;lay(sat(np.sin(2*np.pi*(58+40*np.exp(-u/.03))*u)+.5*np.sin(2*np.pi*150*u),1.7)*np.exp(-u/.06)*np.minimum(1,u/.004),t+o,db+k)
     t+=e0+(e1-e0)*(t-a)/(b-a)
-hit(at(1,"won't"),-6);pulse(E(4)+.1,at(5,'finger'),-12);rise(at(5,'finger')-1.2,at(6,'head')-.10,-13);hit(at(6,'head')+.05,-4);hit(E(9),-6,1.8);pulse(at(12,'sits'),sq-.55,-12,.8,.5);rise(at(12,'above'),sq-.46,-13);hit(pu,-4);hit(at(16,'raccoon'),-9,.9);hit(at(19,'raccoon')-.02,-7)
+hit(at(1,"won't"),-6);pulse(E(4)+.1,at(5,'finger'),-12);rise(at(5,'finger')-1.2,at(6,'head')-.10,-13);hit(at(6,'head')+.05,-4);hit(E(9),-6,1.8);pulse(at(12,'sits'),sq-.55,-12,.8,.5);rise(at(12,'above'),sq-.46,-13);hit(pu,-4);hit(at(16,'raccoon'),-9,.9);hit(at(18,'four')-.02,-7)
 if '--plain' in sys.argv:tn[:]=0
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v,np.zeros(N)])[:N]
 mu=g('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,9)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165;tm=np.arange(N)/SR;env=np.ones(N)
