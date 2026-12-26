@@ -79,7 +79,7 @@
 - Названия: 1) **A Cat Hid Her Kittens in His Wall. The Raccoon Has Hands.** (Кошка спрятала котят в его стене. А у енота есть руки.); 2) He Hung a Gutter and Gave a Raccoon a Ladder (Он повесил водосток и подарил еноту лестницу); 3) This Raccoon Can't Reach the Kittens in His Wall (Этот енот не может достать котят в его стене; проверка догадки «сильный не может достать слабого»)
 - Описание: A mother cat hides four kittens inside the wall of an unfinished house, through a crack three inches wide. The raccoon's head doesn't fit. Its hand does. Then comes the rain, a new gutter, and one squeak. Who really owns this house?
 - Оговорка: The story is made up. Raccoons do reach into gaps and climb downspouts. If you find kittens, watch from a distance first: their mother is usually close.
-- Credits (CC BY 4.0): Realistic Raccoon 3D Model — s8819296; THE CAT'S BODY — ippolitagalloeft; Boards Fall 4 (sound) — AleXZavesa; Tiny (hero) — generated with image-to-3d.ai. CC BY 3.0: Crickets Close and Distant Night (sound) — Clearwavsound.
+- Credits (CC BY 4.0): Realistic Raccoon 3D Model — s8819296; THE CAT'S BODY — ippolitagalloeft; Residential Window — AleixoAlonso; Boards Fall 4 (sound) — AleXZavesa; Tiny (hero) — generated with image-to-3d.ai. CC BY 3.0: Crickets Close and Distant Night (sound) — Clearwavsound.
 - Хэштеги: #raccoon #kittens #cat #howitworks #shorts
 - Теги: raccoon, kittens, mother cat, cat hides kittens, raccoon vs cat, raccoon under porch, stray cat, kittens in wall, raccoon hands, gutter, downspout, unfinished house, animal story, 3d animation, how it works
 - Закреплённый комментарий: Who really owns this house: the man, the cats, or the raccoon? (Чей это на самом деле дом: человека, кошек или енота?)
