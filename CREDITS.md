@@ -561,6 +561,8 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/goat.glb` — коза | Goat | GerardoA400 | CC BY 4.0 | https://sketchfab.com/3d-models/goat-5d7431517b634f4e9e8c0f3729cd9c59 |
 | `assets/models/shorts/goldfish.glb` — золотая рыбка (ужата) | Comet goldfish | somitsu | CC BY 4.0 | https://sketchfab.com/3d-models/comet-goldfish-5adcbf784df540a0b46dae8950bd3ec6 |
 | `assets/models/shorts/heron.glb` — цапля (ужата; шея, ноги и салфетка — в коде) | Great blue heron | faerbogdan99 | CC BY 4.0 | https://sketchfab.com/3d-models/great-blue-heron-52cffc22bf2441468739ac3ba6d599aa |
+| `assets/models/shorts/raccoon.glb` — енот (ужат, кости добавлены; кисть в щели — своя) | Realistic Raccoon 3D Model | s8819296 | CC BY 4.0 | https://sketchfab.com/3d-models/9adf6992732941c3bd1b2c591211749c |
+| `assets/models/shorts/tabby.glb` — кошка и котята (ужата, кости добавлены, окрасы в коде) | THE CAT'S BODY | ippolitagalloeft | CC BY 4.0 | https://sketchfab.com/3d-models/04ae93d572904be8b7d53a6ccb71c433 |
 | `assets/sounds/shorts/march.mp3` — музыка ролика (первые 45 с) | Children's March Theme | Cleyton Kauffman | CC0 | https://opengameart.org/content/childrens-march-theme |
 | `assets/sounds/shorts/meow.mp3` — мяуканье | Meow | IgnasD | CC0 | https://opengameart.org/content/meow |
 | `assets/sounds/shorts/kitten.mp3` — мяуканье котёнка | Kitten Mew | AntumDeluge (страница OpenGameArt) | CC0 | https://opengameart.org/content/kitten-mew |
@@ -571,3 +573,6 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/shorts/whine.mp3` — скулёж | Dog Whine 5 | esperri | CC0 | https://freesound.org/s/118970/ |
 | `assets/sounds/shorts/gallop.mp3` — галоп | Horse Gallop Loop | Alan McKinney (alanmcki), обработка AntumDeluge | CC BY 3.0 | https://opengameart.org/content/horse-gallop-loop |
 | `assets/sounds/shorts/goat.mp3` — блеяние козы | Goat bleat | leone | CC BY 4.0 | https://opengameart.org/content/goat-bleat |
+| `assets/sounds/shorts/raccoon.mp3` — голос енота (кусок 0,9–1,75 с) | racoon gecker.wav | h_sylvan | CC0 | https://freesound.org/s/637445/ |
+| `assets/sounds/shorts/raccoon-cubs.mp3` — енотята (кусок 4,1–6,5 с) | Small Mammals - Raccoon; Two Babies Chortling | TheKingOfGeeks360 | CC0 | https://freesound.org/s/808010/ |
+| `assets/sounds/shorts/cat-lick.mp3` — кошка вылизывает (кусок 3,5–9 с) | Cat purring & licking | peridactyloptrix | CC0 | https://freesound.org/s/213347/ |

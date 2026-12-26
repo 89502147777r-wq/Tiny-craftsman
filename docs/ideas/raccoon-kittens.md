@@ -1,28 +1,30 @@
-# «Енот и котята» — сюжет и раскадровка хита AI с другими героями, v1 (2026-12-26, ЖДЁТ «да» хозяина)
+# «Енот и котята» — тринадцатый ролик (2026-12-26, хозяин: «Давай»), `src/shorts/kittens/`, `FILM=kittens`, 85 с
 Хозяин 26.12: «возьмем сюжет и раскадровку лучшего ролика, но сменим локацию и главных героев, например кошку с котятами и енота». Вместо `fox-rabbits.md` (отложен).
 Раскадровка — AI (g3Nfbl6c5ZA, 9,55 млн, `docs/razbor-shorts/zhurnal.md`); первоисточник YvYVW94Y8NI (18,25 млн) по кадрам НЕ видели. Место — недостроенный дом Тини.
 
 | Секунда | Голос | Перевод |
 |---|---|---|
-| 0 | If a raccoon finds these four kittens under this man's porch, they won't last till morning. | Если енот найдёт этих четырёх котят под крыльцом, до утра они не доживут. |
-| 5 | And it will, because the gap under there is wide enough for any raccoon. | А он найдёт, потому что щель туда широкая, пролезет любой енот. |
-| 9 | Easy! Their mother carries them, one by one, inside the wall of his unfinished house, through a crack just three inches wide. | Легко! Мать по одному переносит их внутрь стены его недостроенного дома, через щель шириной всего 7,5 сантиметра. |
-| 16 | That night, the raccoon reaches in, because it has hands, and it's one finger away from them. | Той же ночью енот суёт туда лапу, ведь у него руки, и до котят остаётся один палец. |
-| 21 | But its head won't fit, and at sunrise it goes home hungry, only now it knows where to look. | Но голова не пролезает, и на рассвете он уходит голодным, только теперь знает, где искать. |
-| 26 | So the mother licks them clean after every meal, until there's nothing left to smell. | Тогда мать после каждой кормёжки вылизывает их дочиста, пока пахнуть становится нечему. |
-| 31 | Now the raccoon walks right over their heads and doesn't even stop. | Теперь енот проходит прямо у них над головой и даже не останавливается. |
-| 34 | But then a storm hits, and all the water from the roof pours down that wall. | Но тут начинается ливень, и вся вода с крыши льётся по этой стене. |
-| 39 | Easy! The man hangs a gutter and a pipe, and the rain goes to his neighbor. | Легко! Человек вешает жёлоб и трубу, и дождь уходит к соседу. |
-| 44 | But for a raccoon, a pipe is a ladder, so now it sits right above them and listens. | Но для енота труба это лестница, и теперь он сидит прямо над ними и слушает. |
-| 49 | One squeak, and it starts pulling off boards, so all four freeze. | Один писк, и он начнёт отрывать доски, поэтому все четверо замирают. |
-| 53 | Four weeks later, they can run and climb, and they don't fit in there anymore. | Через четыре недели они бегают, лазают и уже туда не помещаются. |
-| 57 | So she moves them into the house itself, because it has something the wall didn't: seven empty windows. | И она переводит их в сам дом, потому что там есть то, чего не было в стене: семь пустых окон. |
-| 63 | The raccoon guards one, and they climb out of the others. | Енот сторожит одно, а они вылезают из других. |
-| 66 | So it gives up, and moves in under the empty porch. | Енот сдаётся и поселяется под пустым крыльцом. |
-| 69 | Congratulations! You built a house for five cats. | Поздравляю! Ты построил дом для пяти кошек. |
-| 72 | And the raccoon? She has four babies, too. | А енот? Это она, и у неё тоже четверо малышей. |
+| 0 | If a raccoon finds these four kittens under this man's porch, they won't last till morning. | Если енот найдёт этих четырёх котят под крыльцом этого человека, до утра они не доживут. |
+| 5 | And it will, because that gap is wide enough for any raccoon. | А он найдёт, потому что в эту щель пролезет любой енот. |
+| 9 | Easy! Their mother carries them, one by one, inside the wall of his unfinished house, through a crack three inches wide. | Легко! Мать по одному переносит их внутрь стены его недостроенного дома, через щель в три дюйма (7,5 см). |
+| 15 | That night, the raccoon finds it, and their mother isn't even there. | Той же ночью енот её находит, а матери даже нет рядом. |
+| 19 | It has hands, so it reaches in, and it's one finger away from them. | У него есть руки, поэтому он лезет внутрь, и до них ему остаётся один палец. |
+| 23 | But its head won't fit, so at sunrise it goes home hungry, only now it knows where to look. | Но голова не пролезает, и на рассвете он уходит домой голодным, только теперь знает, где искать. |
+| 30 | So the mother licks them clean after every meal, until there's nothing left to smell. | Тогда мать вылизывает их после каждой кормёжки, пока не остаётся никакого запаха. |
+| 35 | Now the raccoon walks right past them, just one board away, and doesn't even stop. | Теперь енот проходит прямо мимо них, через одну доску, и даже не останавливается. |
+| 41 | Then it rains. | Потом идёт дождь. |
+| 43 | With no gutter, all the water from the roof pours down that wall. | Жёлоба нет, и вся вода с крыши льётся по этой стене. |
+| 47 | Easy! The man hangs a gutter and a pipe, and the rain goes to his neighbor. | Легко! Человек вешает жёлоб и трубу, и дождь уходит к соседу. |
+| 51 | But for a raccoon, a pipe is a ladder, so now it sits right above them, and listens. | Но для енота труба это лестница, и теперь он сидит прямо над ними и слушает. |
+| 56 | One squeak, and it starts pulling off boards, so all four freeze. | Один писк, и он начинает отрывать доски, поэтому все четверо замирают. |
+| 60 | Four weeks later, they can run and climb, and they don't fit in there anymore. | Через четыре недели они бегают, лазают и больше туда не помещаются. |
+| 65 | So she moves them into the house itself, because it has something the wall didn't: seven empty windows. | Тогда она переводит их в сам дом, потому что в нём есть то, чего не было в стене: семь пустых окон. |
+| 70 | The raccoon guards one, and they climb out of the others. | Енот сторожит одно, а они вылезают из другого. |
+| 73 | So it gives up, and moves in under the empty porch. | И он сдаётся и поселяется под пустым крыльцом. |
+| 78 | Congratulations! You built a house for five cats. | Поздравляю! Ты построил дом для пяти кошек. |
+| 81 | And the raccoon? She has four babies, too. | А енот? Это она, и у неё тоже четверо малышей. |
 
-Счёт: слов 248, фраз 21, в среднем 11.8, коротких 24 %, первая 16, ~74 с.
+Счёт: слов 257, строк 19, 84 с.
 
 ## Раскадровка: у хита → у нас
 | Хит | У нас |
@@ -66,3 +68,9 @@
 - Енот виден вдали уже в кадре 0. Запах — струйкой, звук — кругами. Глазами енота — только в сцене с окнами.
 - Голос: 1 тихо-ниже; 3 весело; 4 тихо, потом громко; 5 конец тихо-ниже; 6 ровно; 7 тихо; 8 тихо-ниже; 9 весело; 10 тихо-ниже; 11 громко; 12–13 ровно; 14–16 весело; 17 тихо, с паузой.
 - Камера: по дому сбоку, стена в разрезе, один кадр без склеек.
+
+## Как сделано
+- Модели: енот (выше) и кошка «THE CAT'S BODY», ippolitagalloeft, CC BY, 04ae93d572904be8b7d53a6ccb71c433 (согласие хозяина на кошку спрошено 26.12; запасная — `cat.glb`). Котята и енотята — те же модели, другие пропорции и окрас.
+- Строка 8 изменена: «over their heads» (над головой) спорило с трубой-лестницей, теперь «just one board away» (через одну доску).
+- Дерево: каждая доска — своя (волокна вдоль длины, `grain()` в `scene.js`), веранда на балке и столбах в башмаках.
+- «Голова не лезет» видно только изнутри: камера в отсеке, морда в щели. Снаружи затылок закрывал всё.
