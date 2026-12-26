@@ -52,6 +52,7 @@ export const PRICE = {
   bitumen: 3,        // m² coat
   column: { cage: 45, form: 35 },
   spile: { m: 24, blade: 14, fill: 4, head: 16 },   // (a screw pile Ø108: per metre, its blade; the mix in it; the head with its weld)
+  sill: { m3: 520, pad: 1, lag: 6, joist: 480, hang: 3.5 },   // (the bottom beams on the piles: sawn pine per m³ with its antiseptic; a head's waterproofing; its lag screws; the joists per m³; a hanger with its nails)
   // the pool: the coating per m² per coat, the glass mosaic per m² (with its glue), a coping stone,
   // the embeds (2 skimmers, 3 inlets, 2 lights, the main drain), water per m³
   // (431, the owner: «почему бассейн стоит так же как домик» — the plot's things come down to the measure of the house's own prices)
@@ -242,6 +243,9 @@ export class Budget {
       if (p < 1 && q >= 1) add(Q.m * a.L / 1000 + Q.blade, `Свая винтовая Ø108 · ${(a.L / 1000).toFixed(1)} м`);
       if (p < 3 && q >= 3) add(Q.fill, 'Цементно-песчаная смесь · 18 л');
       if (p < 4 && q >= 4) add(Q.head, 'Оголовок 200×200 · 1 шт');
+      if (a?.pad && !b?.pad) add(P.sill.pad, 'Гидроизоляция: рулон'); if (a?.lag && !b?.lag) add(P.sill.lag, 'Глухари 10×100 · 4 шт');
+    } else if (type === 'sill' && isNew) { const m = (a.s1 - a.s0) * M1; add(P.sill.m3 * m * (a.w / 1000) ** 2, `Брус ${a.w}×${a.w} · ${m.toFixed(1)} м`);
+    } else if (type === 'joist' && isNew) { const m = (a.s1 - a.s0) * M1; add(P.sill.joist * m * 0.05 * a.h / 1000 + P.sill.hang * 2, `Лага 50×${a.h} · ${m.toFixed(1)} м`);
     } else if (type === 'column') {
       const s0 = b?.stage ?? -1, s1 = a?.stage ?? -1;
       const hm = (a.h + (a.dep || 0)) * M1;

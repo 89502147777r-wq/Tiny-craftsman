@@ -18,6 +18,7 @@ import { PORCH_LAYERS, PORCH_TILES, CANOPIES } from '../world/porch.js';
 import { FLIGHTS, FLIGHT_TEMPS } from '../world/facadeLights.js';
 import { COURSES, COL_TYPES, courseH, minCourses } from '../world/columns.js';
 import { STAGES as SP_STAGES } from '../tools/screwPileTool.js';
+import { SILL_STAGES } from '../tools/sillTool.js';
 import { COL_TABS, DIRS, TYPE_NAMES } from '../tools/columnTool.js';
 import { STAIR_TABS } from '../tools/stairTool.js';
 import { STAIR_MODELS } from '../world/stairModels.js';
@@ -560,6 +561,15 @@ export class UI {
       out.push(C(en ? 'Delete' : 'Удалить', L === 'del', () => set({ spStage: 'del' }), 'warn'));
       return out;
     }
+    if (t === 'sill') {
+      // «Фундамент → Обвязка»: the timber's size (one for a house — fixed by its first beam), then the stages
+      const sl = app.sillTool, s = app.settings, L = sl.stage, en = LANG === 'en', set = (o) => { Object.assign(s, o); app.applySettings(); this.refresh(); };
+      const out = [G('slsize', en ? 'Sizes' : 'Размеры', [150, 200].map((v) => C(en ? `Timber ${v} × ${v}, joists 50 × ${v}` : `Брус ${v} × ${v}, лаги 50 × ${v}`, sl.w === v, () => { if (app.objects.all('sill').length) app.ui.toast(en ? 'The beams already laid keep their size; this is for the next house' : 'Уже уложенная обвязка остаётся своего размера — это для следующего дома'); set({ slW: v }); })))];
+      SILL_STAGES.forEach(([k, ru, e], i) => out.push(C(`${i + 1} · ${en ? e : ru}`, L === k, () => set({ slStage: k }))));
+      if (L !== 'del') { const n = sl.waiting().length; if (n) out.push(C(en ? `▶ Whole field: ${n}` : `▶ Всё поле: ${n}`, false, () => { sl.field(); this.refresh(); })); }
+      out.push(C(en ? 'Delete' : 'Удалить', L === 'del', () => set({ slStage: 'del' }), 'warn'));
+      return out;
+    }
     if (t === 'wall') {
       const wt = app.wallTool, s = app.settings;
       const set = (o) => { Object.assign(s, o); app.applySettings(); app.ui.refresh(); };
@@ -1065,6 +1075,7 @@ export class UI {
     if (t === 'mark') hint = HINTS.mark[app.markTool.mode];
     if (t === 'form') hint = HINTS.form[app.formTool.mode];
     if (t === 'rebar') hint = HINTS.rebar[app.rebarTool.mode];
+    if (t === 'sill') hint = app.physJob ? '' : app.sillTool.status();
     if (t === 'spile') hint = app.spileTool.drag || app.physJob ? '' : app.spileTool.status();
     if (t === 'column') hint = app.wallTool.col.drag || app.physJob ? '' : app.wallTool.col.status();
     app.wallTool?.syncTray();

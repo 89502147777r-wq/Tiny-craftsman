@@ -48,6 +48,8 @@ import { WallTool } from './tools/wallTool.js';
 import { ColumnTool } from './tools/columnTool.js';
 import { ScrewPileTool } from './tools/screwPileTool.js';
 import { ScrewPileView } from './world/screwPiles.js';
+import { SillTool } from './tools/sillTool.js';
+import { SillView } from './world/sills.js';
 import { MachineTool } from './tools/machineTool.js';
 import { DisasterTool } from './tools/disasterTool.js';
 import { Sfx } from './audio/sfx.js';
@@ -154,6 +156,7 @@ async function main() {
     zones(); app.objects.on((id, rec) => { if (!rec || rec.type === 'outline' || rec.type === 'form') zones(); }); }
   app.lumpView = new LumpView(app);   // (lumps of set concrete spilt on the ground — world/lumps.js)
   app.spileView = new ScrewPileView(app); scene.add(app.spileView.group);
+  app.sillView = new SillView(app, tex); scene.add(app.sillView.group);
   app.siteProps = new SitePropView(app);   // (the site's things: the office, the mixer, the pallets … — world/siteProps.js)
   app.wallView = new WallView(app.objects, tex); scene.add(app.wallView.group); app.wallView.app = app;
   app.wallView.terrain = terrain;   // (what the props of a slab stand on)
@@ -184,7 +187,7 @@ async function main() {
   app.rebarTool = new BuildTool(app, 'rebar');
   app.wallTool = new WallTool(app);
   app.columnTool = new ColumnTool(app);
-  app.spileTool = new ScrewPileTool(app);
+  app.spileTool = new ScrewPileTool(app); app.sillTool = new SillTool(app);
   app.machineTool = new MachineTool(app);
   app.disasterTool = new DisasterTool(app);
   app.backdrop = new Backdrop(app);
@@ -421,7 +424,7 @@ function step(dt, time, render = true) {
   app.wallView.clock = app.clock; app.wallView.update();
   app.poolView.update(dt, app);
   app.gardenView.update(dt, app);
-  app.wallView.columns.update(app.objects); app.spileView.update();
+  app.wallView.columns.update(app.objects); app.spileView.update(); app.sillTool.update(); app.sillView.update();
   app.wallView.stairs.update(app.objects);
   app.bitumenSync();
   app.shovel.update(dt);
@@ -562,7 +565,7 @@ function resize() {
 }
 
 // ---- tools ------------------------------------------------------------------------------
-app.activeTool = () => (app.levels?.buy ? null : { shovel: app.shovelTool, rake: app.rakeTool, ...app.materialTools, ...app.concreteTools, mark: app.markTool, form: app.formTool, rebar: app.rebarTool, wall: app.wallTool, column: app.columnTool, spile: app.spileTool, machine: app.machineTool, disaster: app.disasterTool }[app.tool] || null);
+app.activeTool = () => (app.levels?.buy ? null : { shovel: app.shovelTool, rake: app.rakeTool, ...app.materialTools, ...app.concreteTools, mark: app.markTool, form: app.formTool, rebar: app.rebarTool, wall: app.wallTool, column: app.columnTool, spile: app.spileTool, sill: app.sillTool, machine: app.machineTool, disaster: app.disasterTool }[app.tool] || null);
 app.busy = () => !!app.physJob || app.wallTool?.busy || !!app.physLoading || app.shovelTool.busy || app.rakeTool.busy || Object.values(app.concreteTools).some((t) => t.busy) || Object.values(app.materialTools).some((t) => t.busy) || app.machineTool.busy();
 
 function setTool(t) {
