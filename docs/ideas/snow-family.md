@@ -36,3 +36,19 @@
 Оговорка в описание: «The story is made up. Never build or play in snow forts near a road, never seal one without an air hole, and keep heavy snow off trampolines.» (История выдумана. Не строй снежных крепостей у дороги, не закрывай их без отдушины и убирай снег с батута.)
 Модели (Sketchfab, CC BY), ЖДУТ согласия: `04505bad99204796a40e711f066b8f37` Trampoline — 350rdlc.sl; `cbc0270ba3454167aeb8f9d460942f5e` 1992 Kumatsu Pickup with snowplow — aduong278; `41b6ad9f8848441e9347f129531b7366` Cartoon Girl Character — dpducphong (дочка; она же, выше ростом и в другой одежде, — мама). Собака, кухня, сосед — наши.
 Занятость сюжета не проверена: поиск YouTube — 429.
+
+## v4 (2026-12-26): БЕЗ ДЕТЕЙ И БЕЗ «ЗАКОПАЛ СЕМЬЮ», ждёт «да» хозяина
+Хозяин: «Не будет ли претензий из-за жестокого обращения?» Сверено с правилами YouTube (support.google.com/youtube/answer/2801999, 2801964, 6162278): нельзя ребёнка в опасном деле, «content simulating parental abuse», занятия, ведущие к удушью; реклама режется за удушье. Поэтому: только взрослые (он и жена), закапывает батут, трубу ставят ДО ночёвки, никто не задыхается. Заменённые строки v3 (остальные прежние, полный текст — `src/shorts/snow/delivery.json`):
+
+| № | Голос | Перевод |
+|---|---|---|
+| 1 | This man is burying his own trampoline in snow, and his wife thinks he's lost his mind. | Этот человек закапывает в снег собственный батут, и жена думает, что он сошёл с ума. |
+| 3 | So they have to sleep under the trampoline, but the wind blows right through. | Поэтому ночевать придётся под батутом, но ветер дует насквозь. |
+| 5 | Snow is mostly air, so it holds heat like a blanket, and the two of them are the heater. | Снег — это в основном воздух, он держит тепло, как одеяло, а греют его они вдвоём. |
+| 8 | But now every gap is sealed, and nobody can sleep in there without fresh air. | Но теперь закрыта каждая щель, а без свежего воздуха там спать нельзя. |
+| 9 | So before they go to bed, he pushes a pipe down through the snow. | Поэтому перед сном он протыкает снег трубой. |
+| 12 | He runs out and shouts, but the driver can't hear him. | Он выбегает и кричит, но водитель его не слышит. |
+| 13 | So his wife ties her red scarf to a broom, and pushes it up through the pipe. | Тогда жена привязывает красный шарф к метле и высовывает её через трубу. |
+| 17 | He didn't lose his mind. He built them an igloo. | Он не сошёл с ума. Он построил им иглу. |
+
+Всего 235 слов, ~69 с. Название: **Why Is He Burying His Trampoline in a Blizzard?** (Зачем он закапывает батут в буран?) Модель девочки не нужна; нужна взрослая женщина (не найдена).
