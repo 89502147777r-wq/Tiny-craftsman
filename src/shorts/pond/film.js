@@ -3,14 +3,15 @@ import * as THREE from 'three';
 { let s = 11; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 import { V, PI, cl, ss, lin, mix, pulse, back, voice, stage, cameraPath, arms, captioner, run } from '../kit.js';
 import { buildScene, G, FG, P, TS, FX, ZC, HP, heapY, soil, liner, rho, at as rim } from './scene.js';
-import { look } from '../look.js';
+import { look, mirror } from '../look.js';
 const q = new URLSearchParams(location.search), { L, words, at } = await voice('src/shorts/pond/voice.json'), S = [0, ...L.slice(1).map((l) => l[0])], DUR = L[15][1] + 0.9;
 const T = { morn: at(1, 'morning'), gold: at(1, 'goldfish'), flop: at(1, 'flopping'), mud: at(1, 'mud'), drank: at(2, 'drank'), over: at(2, 'overnight'), and2: at(2, 'and'), nbr2: at(2, 'neighbor'), deep: at(3, 'deeper'), shelf: at(3, 'shelf'), covers: at(3, 'covers'), rubber: at(3, 'rubber'),
   sharp: at(4, 'sharp'), pokes: at(4, 'pokes'), lunch: at(4, 'lunch'), empty: at(4, 'empty'), lays: at(5, 'lays'), under: at(5, 'under'), stones5: at(5, 'stones'), reach: at(5, 'reach'), drink: at(6, 'drinking'), bec: at(6, 'because'), touch: at(6, 'touches'), lifts: at(7, 'lifts'), sets: at(7, 'sets'), stays: at(7, 'stays'), water7: at(7, 'water'),
   sub: at(8, 'subscribe'), but8: at(8, 'but'), green: at(9, 'green'), full9: at(9, 'full'), pump: at(10, 'pump'), box: at(10, 'box'), spon: at(10, 'sponges'), bact: at(10, 'bacteria'), food: at(10, 'food'), brea: at(11, 'breathe'), so11: at(11, 'so'), rocks: at(11, 'rocks'), splash: at(11, 'splash'), air: at(11, 'air'),
   algae: at(12, 'algae'), so12: at(12, 'so'), lil: at(12, 'lilies'), eat: at(12, 'eat'), perf: at(13, 'perfect'), heron: at(13, 'heron'), walks: at(13, 'walks'), ord: at(13, 'orders'), lunch13: at(13, 'lunch'), sinks: at(14, 'sinks'), pipe: at(14, 'pipe'), all: at(14, 'all'), hide: at(14, 'hide'),
   gives: at(15, 'gives'), home: at(15, 'home'), nb: at(15, 'neighbor'), dont: at(15, "doesn't"), he: at(15, 'he'), rod: at(15, 'rod') };
-const { renderer, cap, camera } = stage(q), W = await buildScene(renderer), { scene, tiny, nb } = W, LK = look(renderer, scene, camera, { radius: 0.42 });
+const { renderer, cap, camera } = stage(q), W = await buildScene(renderer), { scene, tiny, nb } = W, FXT = q.get('fx'), LK = look(renderer, scene, camera, { radius: 0.42, bloom: FXT ? 0.55 : 0 }), MR = FXT && mirror(renderer, scene, camera, () => G.lv.value, [W.water]);
+if (MR) { const f = W.waterM.onBeforeCompile, k = W.waterM.customProgramCacheKey(); W.waterM.onBeforeCompile = (s) => { f(s); MR.patch(s); }; W.waterM.customProgramCacheKey = () => k + 'mir'; W.waterM.envMapIntensity = 0.35; W.waterM.needsUpdate = true; }
 const inS = (t, a, b) => t >= a && t < b, rr = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }, Mx = new THREE.Matrix4(), Qv = new THREE.Quaternion(), UP = V(0, 1, 0), hid = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(0, -50, 0), C = new THREE.Color();
 const AT = arms(tiny, TS), AN = arms(nb, TS), gY = (x, z) => { const k = rho(x, z); return k < 1.02 ? soil(k, x, z) : 0; };
 // ==== when the ground is seen cut
@@ -138,4 +139,4 @@ const cam = cameraPath(camera, K.map(([t, a, b, f]) => [t, a.toArray(), b.toArra
 const focus = (t) => { let i = 0; while (i < K.length - 2 && t >= K[i + 1][0]) i++; return K[i][2].clone().lerp(K[i + 1][2], ss(K[i][0], K[i + 1][0], t)); };
 function world(t, dt, last) { G.time.value = t; W.sky.uniforms.tm.value = t; pond(t); people(t, dt); fish(t, dt); heron(t); things(t, last); if (!last) return; cam(t); light(t); LK.U.uFoc.value = Math.max(1.6, camera.position.distanceTo(focus(t))); caps(t); }
 const caps = captioner(cap, words.map(([a, b, w]) => [a, b, w.replace(/[":]/g, '')]), DUR, /^(pond|goldfish|drank|overnight|flopping|mud|easy|deeper|shelf|rubber|sharp|stone|hole|empty|felt|blanket|drinking|grass|lifts|flat|stones|subscribe|green|pump|sponges|bacteria|poison|food|breathe|rocks|splash|air|algae|lilies|perfect|heron|lunch|pipe|hide|home|doesn't|fishing|rod)$/i);
-run(q, DUR, world, () => LK.draw(), { T, S, L, W, G, P, K, SEC, cutAt, camAt: cam, strike, level, PC, api: { rho, soil }, camera, renderer, tiny, nb, LK });
+run(q, DUR, world, () => { MR && MR.draw(); LK.draw(); }, { T, S, L, W, G, P, K, SEC, cutAt, camAt: cam, strike, level, PC, api: { rho, soil }, camera, renderer, tiny, nb, LK });
