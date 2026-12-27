@@ -1,20 +1,22 @@
-# «Въезд» v2 — тот же сюжет и таймлайн, новые слова и картинка (хозяин 2026-12-27; ЧЕРНОВИК, ждёт «да»)
-Решение хозяина: переделывать сам ролик, а не продолжение; чинить только слабые места, прежде всего хук («у нас во всех роликах слабый хук»).
-Замер оригинала (14 348 просмотров 2026-12-27): 0–5 с — 5,2/с, 5–62 с — 0,2–1,2/с, «Congratulations» 62–66 с — 9/с. Порядок бед не менять.
-Слабость кадра 0: день, серая плита и струя, хотя название обещает полночь; ставки и срока нет.
-Новое: полночь в кадре 0, срок «30 дней», счётчик дней по ролику, другие дома, вместо соседа — соседка (модель есть), конец без «Поздравляю», петля в начало.
+# «Въезд» v2 — тот же сюжет, новые слова и картинка (хозяин 2026-12-27; ЧЕРНОВИК 2, ждёт «да»)
+Хозяин: переделывать сам ролик, чинить слабые места, прежде всего хук. Черновик 1 («У него 30 дней, чтобы спасти въезд») отклонил: «первая фраза не зацепила». Не соседка: сосед остаётся, но с новым обликом.
+Оригинал (14 348 просмотров 2026-12-27): 0–5 с — 5,2/с, 5–62 с — 0,2–1,2/с, «Congratulations» 62–66 с — 9/с. Первая беда только на 9,6 с (у AK, AL, AM, AN — 4,5–6 с).
+Правка: грузовик давит въезд уже на 5–8 с и обещает вернуться; зритель («you») — ленивый сосед, Тини — чудак за забором. Средние беды в прежнем порядке.
+Облик соседа: новая модель (CC0/CC-BY) — только с согласия хозяина.
 
 ## Голос
-- This man has thirty days to save his driveway, so he waters it every hour, even at midnight.
-- His neighbor poured the same concrete on the same day, and she thinks he's lost his mind.
-- On day one, he turned the hose on too soon. The concrete was still wet, and the top washed into mud.
-- So he scraped off the mud, dusted dry cement over it like flour, and rubbed it smooth until it shined.
-- On day two, it's hard enough to water. But the sun dries it in an hour, so he waters it again, and again, all night long.
+- If you let the sun dry your new driveway, you can park on it by the weekend.
+- But then a heavy truck pulls in, and it crumbles like a stale cookie.
+- So you pour it all over again, and the guy next door pours his the same day.
+- That truck comes back in thirty days, and at midnight, you catch him watering his driveway like a garden.
+- He started too soon, though. The concrete was still soft, and the water turned the top into mud.
+- So he scrapes it off, dusts dry cement over it like flour, and rubs it until it shines.
+- By day two it's hard enough, but the sun dries it out in an hour. So he waters it again, all day and all night.
 - Easy! He tucks it in under wet blankets.
-- But the wind rips them off, and wraps them right around his neighbor.
-- Easy! He rolls out a plastic sheet and pins the edges down with heavy boards, so the water can't get out.
-- By day seven, she's skipping rope on hers, and every jump kicks up a little puff of dust.
+- But the wind rips them off and wraps them around your head.
+- Easy! He rolls out a plastic sheet and pins it down with boards, so the water can't escape.
+- By day seven, you're already playing basketball on yours, and every bounce kicks up a little dust.
 - On day thirty, he pulls off the plastic, and both driveways look exactly the same.
-- Then a heavy truck turns in. Hers crumbles like a stale cookie. His doesn't even get a scratch.
-- Because concrete doesn't get hard by drying. It gets hard by drinking, and hers was thirsty for thirty days.
-- So tonight, at midnight, there are two people out here with hoses. And one of them is watering rubble.
+- Then the truck comes back. Yours crumbles all over again. And his doesn't even get a scratch.
+- Because concrete doesn't get hard by drying. It gets hard by drinking, and yours was thirsty for thirty days.
+- So tonight, at midnight, there are two people out here with hoses. And you're the one watering rubble.
