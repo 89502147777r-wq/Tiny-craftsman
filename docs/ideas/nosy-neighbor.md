@@ -76,3 +76,10 @@
 - Комментарий: When did you first spot her? (Когда ты впервые её заметил?)
 - Смотреть после выкладки: 0–4 с (соседка в кадре 0), 26–37 с (дым и труба), конец: пересматривают ли.
 - Занятость сюжета: поиск YouTube 2026-12-26 отвечал «квота исчерпана», проверить до выкладки.
+
+## ДЛЯ ВЫКЛАДКИ v3 (2026-12-27; mp4 72,2 с, −14,1 LUFS, яркость 0,483)
+- Название: Why Is This Man Eating a Burger Behind a Steel Door?
+- Описание, отличие от v2: «…neither does a roof, six tons of concrete, or four locks. So she starts digging. Then every camera shows an empty yard. So where did she go?»
+- Авторы, добавить: Plasticbucket — Alexander.Treiner (CC BY 4.0).
+- Комментарий: Would you have checked who was handing you the buckets?
+- still.js: 68,4–70,3 с на пороге (1,9 с), в кадре она поднимает ведро.
