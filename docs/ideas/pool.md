@@ -54,5 +54,19 @@
 
 После разбора K, AP, AQ: утка уже есть в конце AQ → у нас фламинго. Сосед в бассейне героя — конец K и AQ → у нас он стоит у ЗАПЕРТОЙ калитки. Чаша всплывает и в AQ (30–35 с) → наше: всплывает и у соседа, это развязка. Сосед в кадре в каждой беде.
 
-## Модели (показаны хозяину 2026-12-27, ждут «да»; в репозиторий не положены)
+## Модели (хозяин 2026-12-27: «Давай» — взяты, записаны в CREDITS.md)
 1. Фламинго — «Flamingo Pool Float 3D Model», Mohammad Rajabloo, CC BY, d1c4beb004c6415d8b04de9cf7a74163. 2. Лягушка — ffish.asia / floraZia.com, CC0, 218caec043db49d4b41855ab7e92765d, с движением. 3. Лесенка — «CC0 - Pool Ladder 3», plaggy, на сайте CC BY (в описании CC0), 43cbe4e6e68140e1ad202cf8a3e53650. Насос и фильтр — построить самому.
+
+## Круг реалиста (2026-12-27, один, 34 пункта, внесён пачкой)
+Сделано: всплывшую чашу ломают и строят заново (раньше опускалась назад), клапан ставят при новой стройке; чаша ниже травы грязная, вокруг взломанный дёрн и жижа; мокрый грунт в разрезе остаётся землёй, вода в нём поднимается на глазах, чаша трогается при −0,30 м; оползень с крутым срывом, вода уходит; лента под стенами, пустоты в блоках со сталью, бетон течёт от рукава; облицовка, борт, лесенка и вода появляются по очереди; налёт после дождя бурый, щётка оставляет чистую полосу; Тини в грязи; клапан меньше, на щебне, крышка приоткрыта; трубы фильтра сорваны; прыжок с настоящим падением.
+Оставлено, решает хозяин: подъём чаши 0,66–0,78 м (по весу вышло бы ~0,3 м); у насоса нет кабеля и корзины-ловушки; уступы копки крупные.
+Поймано проверкой кадров: швы блоков просвечивали сквозь облицовку (блоки отодвинуты на 24 мм); на «Easy!» героя не было в кадре.
+
+## ДЛЯ ВЫКЛАДКИ
+- Название: **His Neighbor Locked the Pool. Big Mistake.** (Сосед запер бассейн. Зря.)
+- Описание: «It's a hundred degrees, and the neighbor just locked his pool. So this man digs his own. The ground drinks it, the walls slide in, a frog moves in, and after three days of rain the whole pool comes up like a boat. Why would a pool leave the ground? And what did the neighbor do wrong?» (Жара под сорок, а сосед только что запер бассейн. И этот человек копает свой. Воду выпивает земля, стены сползают, вселяется лягушка, а после трёх дней дождя весь бассейн всплывает, как лодка. Почему бассейн уходит из земли? И в чём ошибся сосед?)
+- Оговорка: «The story is made up. An empty pool can really float after heavy rain, so never drain one without checking the ground water. Never enter an unshored pit, and always fence a pool.» (История выдумана. Пустой бассейн после ливней и правда может всплыть: не сливайте его, не проверив воду в земле. Не спускайтесь в яму без креплений и всегда огораживайте бассейн.)
+- Авторы (CC BY): Tiny (hero) — generated with image-to-3d.ai; Flamingo Pool Float — Mohammad Rajabloo; Pool Ladder — plaggy; Popcorn bucket — itsbroccoletto; Garden Shovel — ivankov.danila (Sketchfab); sounds — andersmmg, Glen_Dorner, DanielMarais, Quezthepoet, jorickhoofd, Clearwavsound (Freesound). Changes were made.
+- Хэштеги: #pool #neighbor #backyard #diy #shorts
+- Теги: pool, swimming pool, diy pool, backyard pool, neighbor, build a pool, pool floating, pool pop up, ground water, hydrostatic valve, concrete block pool, green pool, pool filter, heat wave, how it works, 3d animation, animated story
+- Комментарий: Would you unlock the gate for him? (Ты бы открыл ему калитку?)

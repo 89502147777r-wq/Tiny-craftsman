@@ -79,3 +79,6 @@
 
 ## «Соседка за забором» (`FILM=nosy`)
 Всё с `FILM=nosy`; звук: `scripts/shorts/nosy-mix.py voice.wav out.wav`; проверка: `check.mjs scripts/shorts/nosy-clash.js 0 700` и т. д., тремя частями сразу. Прыжки соседки и Тини на 21.30, 33.86 и 37.03 — смена декорации, камера в этот миг в земле, в трубе или под крышей.
+
+## «Сосед запер бассейн» (`FILM=pool`)
+Всё с `FILM=pool`; звук: `scripts/shorts/pool-mix.py voice.wav out.wav`; проверка: `check.mjs scripts/shorts/pool-clash.js 0 640` и т. д., тремя частями сразу. «Tiny in the ground» там, где он копает, в грязи, моет стену и на краю ямы, — ложное: функция земли у самой стенки считает склон. Зеркальная вода и сияние — `mirror()` и `bloom` из `look.js`.

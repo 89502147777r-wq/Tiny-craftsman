@@ -156,6 +156,7 @@ Tiny Craftsman — браузерная 3D-игра-стройка на Three.js
 - Четырнадцатый — «Тайная комната» (2026-12-26, 61 с, ветка та же): `src/shorts/secret/`, `FILM=secret`, `docs/ideas/secret-room.md`.
 - Пятнадцатый — «Батут → иглу» (2026-12-26, 73 с, ветка та же): `src/shorts/snow/`, `FILM=snow`, `docs/ideas/snow-family.md`.
 - Шестнадцатый — «Соседка за забором» (2026-12-26, 69 с, ветка та же): `src/shorts/nosy/`, `FILM=nosy`, `docs/ideas/nosy-neighbor.md`.
+- Семнадцатый — «Сосед запер бассейн» (2026-12-27, 63 с, ветка та же): `src/shorts/pool/`, `FILM=pool`, `docs/ideas/pool.md`; первый с зеркальной водой и сиянием.
 - План следующих 5 роликов — `docs/ideas/plan-5.md`.
 - Третий с озвучкой — «Подпорная стена» (2026-12-23, 72 с, ветка та же), отдан хозяину: `src/shorts/wall/`, `FILM=wall`, сценарий — `docs/ideas/retaining-wall.md`; общее для новых роликов (голос, камера, руки, титры) — `src/shorts/kit.js`. Тему в тренде повторять можно и нужно, но в нашем стиле, не 1 в 1 (хозяин 2026-12-23).
 - Четвёртый с озвучкой — «Поливал въезд, как грядку» (2026-12-23, 69 с, ветка та же): `src/shorts/drive/`, `FILM=drive`, сценарий — `docs/ideas/driveway-watering.md`.
