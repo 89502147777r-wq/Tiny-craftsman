@@ -40,6 +40,7 @@
 
 ## Before the final frames (the owner's findings, 2026-12-24)
 - `python3 scripts/shorts/angles.py <film>` must say `ok`: no view longer than 5 s. The speed of the camera does not show a view that only slides nearer and further.
+- `FILM=<film> node scripts/shorts/check.mjs scripts/shorts/still.js` must say `camera ok`: no stretch over 1.8 s where the picture moves slower than 8 % of its width a second (the owner, 2026-12-27: the camera of the igloo film hung at 3–6 s; `angles.py` misses it).
 - Frame 0: is every thing in it already explained? A hole, a box, a crane may not be there before the words that bring them. The yard is whole, the action begins at once.
 - A screen in the picture shows a moving broadcast rendered on the glass itself (`NEWS` in `src/shorts/bunker/film.js`), without the model's own brand.
 - A whole draft first (`DPR=0.75`, about 35 min for two films), all its frames looked through, then the final one.

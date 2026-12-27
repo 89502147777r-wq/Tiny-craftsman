@@ -1,6 +1,6 @@
 # The sound of «He only wanted one burger»: python3 scripts/shorts/nosy-mix.py <voice.wav> <out.wav> (numpy, soundfile). The voice is not in the repository.
 import sys,os,re,json,subprocess,numpy as np,soundfile as sf
-SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/nosy/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[18][1]+.5;N=int(DUR*SR);E=lambda n:L[n][0]
+SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/nosy/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[20][1]+.5;N=int(DUR*SR);E=lambda n:L[n][0]
 def at(n,w,k=0):return [a[0] for a in W if L[n][0]-.12<=a[0]<L[n][1] and re.sub("[^a-z'-]","",a[2].lower())==w][k]
 def g(f):return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',A+f+'.mp3','-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout,np.float32).copy()
 fx=np.zeros(N+SR*4)
@@ -21,7 +21,7 @@ def many(f,k,ts,db,rate=1,ln=.2,fo=.08):
   for i,t in enumerate(ts):put('%s-%d'%(f,i%k),max(0,t),db-(i%2),rate=rate*(1+.03*(i%3)),ln=ln,fo=fo)
 lsp=lambda a,b,n:[a+(b-a)*i/max(1,n-1) for i in range(n)]
 # the yard, then the shut room: birds stop when the walls are tight
-put('birds-0',0,-23,ln=E(5),fi=.1,fo=.4);put('birds-1',E(7),-25,ln=at(12,'build')-E(7),fi=.3,fo=.5);put('crickets-0',at(12,'build'),-27,ln=at(13,'door')-at(12,'build'),fi=.4,fo=.1)
+put('birds-0',0,-23,ln=E(5),fi=.1,fo=.4);put('birds-1',E(7),-25,ln=at(12,'build')-E(7),fi=.3,fo=.5);put('crickets-0',at(12,'build'),-27,ln=at(14,'steel')-at(12,'build'),fi=.4,fo=.1)
 # the grill: from frame 0; louder when it burns; indoors
 put('fire-0',0,-12,ln=E(3),fi=.01,fo=.3);put('foam-0',0,-15,rate=1.5,ln=2.2,fi=.01,fo=.5);put('fire-0',E(3),-20,ln=E(4)-E(3)+.3,fo=.2);put('foam-0',at(4,'tells'),-11,rate=1.35,ln=E(5)-at(4,'tells')+.2,fi=.1,fo=.3);put('fire-0',E(8),-20,ln=E(11)-E(8),fi=.2,fo=.4)
 # 2: boards one after another; the ladder
@@ -60,27 +60,34 @@ for i in range(7):
 # 12: sand; the inner walls
 put('sand_pour-0',at(12,'fill')+.28,-9,ln=at(12,'build')-at(12,'fill')-.25,fi=.05,fo=.2)
 for k,o in enumerate((0,.42,.2,.62)):put('plank-%d'%(k%3),at(12,'build')+o+.36,-8,rate=.7,ln=.35,fo=.2)
-# 13: the door, four bolts, the cameras
-put('gate_open-0',E(13)-.05,-12,rate=.8,ln=at(13,'door')-E(13)+.1,fo=.05);put('car_door-0',at(13,'door')+.08,-3,rate=.7,ln=.8,fo=.4)
-fo=at(13,'four');lk=at(13,'locks')+.28
+# 13-14: the crowbar, the wooden door, the steel one, four bolts, the cameras
+put('metal_hit-0',at(13,'door')+.02,-9,rate=1.3,ln=.2,fo=.1);put('creak-0',at(13,'door')+.10,-8,rate=1.1,ln=.5,fo=.2)
+put('wood_crack-0',at(13,'door')+.10,-7,ln=.35,fo=.15);put('wood_crack-2',at(13,'crowbar')+.02,-5,ln=.35,fo=.15);put('wood_crack-0',at(13,'crowbar')+.34,-4,rate=.9,ln=.5,fo=.2)
+put('wind-0',E(14)+.02,-12,rate=1.5,ln=.45,fi=.1,fo=.2);put('plank-0',E(14)+.40,-6,rate=.7,ln=.35,fo=.2)
+put('gate_open-0',at(14,'hang')-.10,-12,rate=.8,ln=.4,fo=.05);put('car_door-0',at(14,'steel')+.10,-3,rate=.7,ln=.8,fo=.4);put('metal_hit-1',at(14,'one')+.02,-3,rate=.9,ln=.7,fo=.4)
+fo=at(14,'four');lk=at(14,'locks')+.28
 for i in range(4):put('gate_latch-%d'%(i%3),fo+i*(lk-fo)/4+.05,-4,rate=.85,ln=.25,fo=.1)
-c0=at(13,'camera');c1=at(13,'corner')
+# 15-16: the tunnel, the head through the floor, the bars, four buckets
+dig([E(15)+.1+.36*i for i in range(7) if E(15)+.1+.36*i<at(15,'floor')],-9,.2);put('collapse-1',at(15,'dirt')-.02,-5,ln=.7,fo=.4);many('debris',4,[at(15,'dirt')+.05,at(15,'dirt')+.3],-11,1,.4,.2)
+dig([E(16)+.05],-11,.25);put('pipe-0',at(16,'rebar')+.14,-7,rate=1.2,ln=.45,fo=.2);put('metal_hit-0',at(16,'rebar')+.17,-10,rate=1.3,ln=.25,fo=.1)
+for t in (at(16,'pour')-.10,at(16,'concrete')+.12,at(16,'whole')-.10,at(16,'floor')-.02):put('concrete-0',t+.36,-7,rate=1.15,ln=.34,fi=.03,fo=.15);put('metal_hit-0',t+.10,-19,rate=1.6,ln=.1)
+c0=at(14,'camera');c1=at(14,'corner')
 for i in range(4):put('screwdriver-%d'%(i%2),c0+.05+i*(c1-c0)/4,-13,rate=1.7,ln=.2,fo=.08)
 def beep(t,f=1250,db=-17,d=.07):
   n=int(d*SR);u=np.arange(n)/SR;i=int(t*SR);fx[i:i+n]+=np.sin(2*np.pi*f*u)*np.hanning(n)*10**(db/20)
-for i in range(4):beep(at(14,'every')-.43+.09*i,1100+90*i)
+for i in range(4):beep(at(17,'every')-.43+.09*i,1100+90*i)
 # 15-17: a dead room; the bite; the salt
-put('plank-1',E(15)+.42,-15,rate=.8,ln=.25,fo=.1);[chew(at(16,'bite')+.02+.23*i,-6) for i in range(5)]
+put('plank-1',at(17,'gone')+.78,-15,rate=.8,ln=.25,fo=.1);[chew(at(18,'bite')+.02+.23*i,-6) for i in range(5)]
 for i in range(9):
-  t=at(17,'needs')+.18*i
-  if t<at(17,'salt')+.5:
+  t=at(19,'needs')+.18*i
+  if t<at(19,'salt')+.5:
     n=int(.07*SR);u=np.arange(n)/SR;x=np.random.RandomState(i).randn(n);X=np.fft.rfft(x);X[:int(4000*n/SR)]=0;x=np.fft.irfft(X,n)*np.exp(-u/.018);j=int(t*SR);fx[j:j+n]+=x/np.abs(x).max()*10**(-15/20)
-put('stone-2',at(18,'handing')+.05,-13,rate=.9,ln=.3,fo=.15)
-steps(at(13,'camera')-.1,at(13,'camera')+.4,-22,.2,1.4)
+put('metal_hit-0',at(20,'handing')+.05,-15,rate=.8,ln=.2,fo=.1)
+steps(at(14,'camera')-.1,at(14,'camera')+.4,-22,.2,1.4)
 def wh(t,d=.55,db=-21):
   global fx
   n=int(d*SR);x=np.random.RandomState(int(t*10)).randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/700))/1.1)**2);x=np.fft.irfft(X,n)*np.hanning(n)**1.5;x/=np.abs(x).max();i=max(0,int(t*SR));fx[i:i+n]+=x*10**(db/20)
-for t in (at(1,'notice')+.1,E(2)-.1,at(2,'ladder')-.35,E(3)-.1,at(3,'knothole')-.45,at(4,'tells')-.1,E(5)+.1,at(5,'solid')+.1,at(6,'patio')-.15,at(6,'right')-.1,E(7)-.12,at(7,'start')-.1,E(8)-.12,at(9,'second')-.1,E(10)+.05,at(10,'see')-.2,E(11)-.05,at(11,'wall')-.2,E(12)-.1,at(12,'touches')-.3,E(13)-.05,at(13,'camera')-.2,at(14,'every')-.3,E(15)-.05,at(15,'burger')-.4,at(16,'voice')+.1,at(18,'who')):wh(t)
+for t in (at(1,'notice')+.1,E(2)-.1,at(2,'ladder')-.35,E(3)-.1,at(3,'knothole')-.45,at(4,'tells')-.1,E(5)+.1,at(5,'solid')+.1,at(6,'patio')-.15,at(6,'right')-.1,E(7)-.12,at(7,'start')-.1,E(8)-.12,at(9,'second')-.1,E(10)+.05,at(10,'see')-.2,E(11)-.05,at(11,'wall')-.2,E(12)-.1,at(12,'touches')-.3,E(13)-.05,at(14,'hang')-.1,at(14,'camera')-.2,E(15)-.12,at(15,'floor')-.1,E(16)+.05,at(17,'every')-.3,at(17,'gone')+.4,at(18,'voice')+.1,at(20,'who')):wh(t)
 # tension and turns (the owner, 2026-12-26; both fox films do it), all synthesised here: hit on a turn, riser into it, low pulse under a threat, off when it ends. Harmonics up to 400 Hz: a phone plays nothing below 150
 def lay(x,t,db):
   i=max(0,int(t*SR));x=x[:len(fx)-i];tn[i:i+len(x)]+=x/np.abs(x).max()*10**(db/20)
@@ -95,12 +102,12 @@ def pulse(a,b,db=-12,e0=.95,e1=.55):      # two beats like a heart, quicker towa
     for o,k in ((0,0),(.17,-4)):
       n=int(.24*SR);u=np.arange(n)/SR;lay(sat(np.sin(2*np.pi*(58+40*np.exp(-u/.03))*u)+.5*np.sin(2*np.pi*150*u),1.7)*np.exp(-u/.06)*np.minimum(1,u/.004),t+o,db+k)
     t+=e0+(e1-e0)*(t-a)/(b-a)
-hit(at(1,'watching')-.02,-6,1.2);hit(at(3,'knothole')-.02,-7,1.);rise(at(6,'weigh'),at(6,'cracks')-.05,-13);hit(at(6,'cracks')-.02,-2,1.6);hit(at(9,'looking')-.35,-4,1.3);hit(at(13,'door')+.08,-5,1.2);pulse(at(14,'shows'),at(16,'take')-.1,-11,.95,.60);hit(at(14,'gone')-.03,-4,1.5);rise(at(16,'voice'),E(17)-.10,-13);hit(E(17)-.05,-3,1.5)
+hit(at(1,'watching')-.02,-6,1.2);hit(at(3,'knothole')-.02,-7,1.);rise(at(6,'weigh'),at(6,'cracks')-.05,-13);hit(at(6,'cracks')-.02,-2,1.6);hit(at(9,'looking')-.35,-4,1.3);hit(at(13,'crowbar')+.30,-7,1.);hit(at(14,'steel')+.10,-5,1.2);pulse(E(15),at(15,'dirt')-.1,-12,.8,.5);hit(at(15,'dirt')-.02,-3,1.4);pulse(at(17,'shows'),at(18,'take')-.1,-11,.95,.60);hit(at(17,'gone')-.03,-4,1.5);rise(at(18,'voice'),E(19)-.10,-13);hit(E(19)-.05,-3,1.5)
 if '--plain' in sys.argv:tn[:]=0
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v,np.zeros(N)])[:N]
 mu=g('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,9)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165;tm=np.arange(N)/SR;env=np.ones(N)
 def quiet(a,b,k):env[(tm>a)&(tm<b)]=k      # the march steps back: dark, the plow
-quiet(at(14,'shows'),E(17)+.1,.12);quiet(at(1,'notice'),E(2)-.1,.35);quiet(at(11,'hear'),E(12)-.1,.3)
+quiet(at(17,'shows'),E(19)+.1,.12);quiet(at(1,'notice'),E(2)-.1,.35);quiet(at(11,'hear'),E(12)-.1,.3)
 mu*=np.convolve(env,np.ones(9600)/9600,'same')
 e=np.sqrt(np.convolve(v**2,np.ones(4800)/4800,'same'));duck=1/(1+(e/.03));duck=np.convolve(duck,np.ones(7200)/7200,'same');fx=fx[:N]*(.36+.64*duck);k=.38;tn=tn[:N]*(.7+.3*duck)*1.0;o=v+fx*k*2+mu*1.9+tn
 act=e>.03;rms=lambda x:20*np.log10(np.sqrt((x[act]**2).mean()));print('voice over the rest under it, dB: %.1f'%(rms(v)-rms(fx*k*2+mu*1.9+tn)))
