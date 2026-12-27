@@ -72,3 +72,4 @@
 - Описание: «It's snowing, the power is on, and his house is warm. So why is he sleeping in the doghouse? It started with one dog, two floors and a balcony. Then it started raining inside.» (Идёт снег, свет есть, в доме тепло. Почему же он спит в собачьей будке? Всё началось с одной собаки, двух этажей и балкона. А потом внутри пошёл дождь.)
 - Хэштеги, теги, авторы — выше, без изменений.
 - Комментарий: How many dogs would you let into your bed? (Сколько собак ты бы пустил в свою кровать?)
+- Сделано 2026-12-27: 73,4 с, −14,1 LUFS, 30 МБ, голос v1; хозяин: не менять — отданный mp4 окончательный.
