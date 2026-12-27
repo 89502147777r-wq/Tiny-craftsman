@@ -64,5 +64,7 @@
 Кадр 0: шесть рыбок бьются в грязи, вода уходит, Тини в ужасе; на 1,2 с прыгает к ним с ведром; на 5-й с в разрезе земли вода уходит вниз. Строки 1–2 новые, 3–15 те же слова, голос начитан заново весь, 69,5 с.
 - Название: **Something Drank His Whole Pond Overnight** (Что-то выпило весь его пруд за ночь). Запас: «His Goldfish Woke Up in the Mud» (Его рыбки проснулись в грязи); «One Neighbor Watched Him Build the Whole Pond» (Один сосед смотрел, как он строит весь пруд).
 - Описание: «He filled his pond at night. By morning it was empty, and his goldfish were flopping in the mud. The neighbor swears it wasn't him. So who drank it? And why does the neighbor keep bringing his chair closer?» (Вечером он наполнил пруд. К утру пруд пуст, а рыбки бьются в грязи. Сосед клянётся, что это не он. Кто же его выпил? И почему сосед всё ближе ставит свой стул?)
-- Оговорка, авторы, хэштеги, теги — выше, без изменений.
+- Оговорка, хэштеги, теги — выше, без изменений.
+- Авторы: CC BY 4.0: Comet goldfish — somitsu; Great blue heron — faerbogdan99; Popcorn bucket — itsbroccoletto; Plasticbucket — Alexander.Treiner; Garden Shovel — ivankov.danila; Tiny (hero) — generated with image-to-3d.ai; sounds — andersmmg, Glen_Dorner, DanielMarais (Freesound). CC BY 3.0: sound — Quezthepoet (Freesound). Changes were made.
+- Сделано: mp4 69,4 с, −14,3 LUFS, 37 МБ, отдан хозяину 2026-12-27.
 - Комментарий: Who stole more fish: the heron or the neighbor? (Кто украл больше рыбы: цапля или сосед?)
