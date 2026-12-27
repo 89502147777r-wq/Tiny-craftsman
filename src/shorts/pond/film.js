@@ -14,7 +14,7 @@ const { renderer, cap, camera } = stage(q), W = await buildScene(renderer), { sc
 const inS = (t, a, b) => t >= a && t < b, rr = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }, Mx = new THREE.Matrix4(), Qv = new THREE.Quaternion(), UP = V(0, 1, 0), hid = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(0, -50, 0), C = new THREE.Color();
 const AT = arms(tiny, TS), AN = arms(nb, TS), gY = (x, z) => { const k = rho(x, z); return k < 1.02 ? soil(k, x, z) : 0; };
 // ==== when the ground is seen cut
-const SEC = [[S[2] - 0.05, T.and2 - 0.02], [T.sharp - 0.30, T.lunch - 0.05], [T.stones5 - 0.15, S[6] - 0.10], [T.bec - 0.10, S[7] - 0.12], [S[14] + 0.02, S[15] - 0.10]], cutAt = (t) => SEC.some(([a, b]) => inS(t, a, b));
+const SEC = [[S[2] - 0.09, T.and2 - 0.02], [T.sharp - 0.30, T.lunch - 0.05], [T.stones5 - 0.15, S[6] - 0.10], [T.bec - 0.10, S[7] - 0.12], [S[14] + 0.02, S[15] - 0.10]], cutAt = (t) => SEC.some(([a, b]) => inS(t, a, b));
 
 // ==== the state of the pond
 const EM = -1.2, seg = (t, ...k) => { let v = k[0][1]; for (let i = 1; i < k.length; i++) if (t >= k[i - 1][0]) v = mix(k[i - 1][1], k[i][1], ss(k[i - 1][0], k[i][0], t)); return v; };

@@ -7,7 +7,7 @@ WORD = r"^(laugh|giggl|chuckl|scream|yell|shout|whistl|snor|sneez|cough|sob|clap
 SILENT = {('flood', 'yells'): 'he shouts the line the narrator reads', ('bunker', 'knocked'): 'knocked out the power',
           ('coder', 'cracks'): '"No more cracks!"', ('dogs', 'whistles'): 'whis(E(11))'}
 # the owner, 2026-12-26: the word «congratulations» in no film, no moral «that's why»; a false win and its «but» in one breath. The films before that day are out already
-OLD = {'mouse', 'coder', 'wall', 'drive', 'bunker', 'shelter', 'bees', 'wood', 'dogs', 'horse', 'flood', 'pond'}
+OLD = {'mouse', 'coder', 'wall', 'drive', 'bunker', 'shelter', 'bees', 'wood', 'flood'}
 MIX = {'bunker': 'bunkers', 'shelter': 'bunkers'}; bad = 0
 for p in sorted(glob.glob('src/shorts/*/voice.json')):
     f = p.split('/')[2]; m = f'scripts/shorts/{MIX.get(f, f)}-mix.py'
