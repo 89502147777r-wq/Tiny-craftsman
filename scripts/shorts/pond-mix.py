@@ -21,7 +21,6 @@ def pumps(a,b,db=-19,rate=1.5):put(g('pump-0'),a,db,rate=rate,ln=b-a,fi=.12,fo=.
 def river(a,b,db=-20):put(g('flood-0'),a,db,ln=b-a,fi=.15,fo=.25)
 def splash(t,db=-14,rate=1):put(g('water_pour-0'),t,db,rate=rate,ln=.6,fi=.02,fo=.4)
 def crack(t,db=-10,rate=.8):put(g('stone-%d'%(int(t*10)%4)),t,db,rate=rate,ln=.35,fo=.2);put(g('snap-%d'%(int(t*7)%2)),t,db-5,rate=.7,ln=.25,fo=.15)
-fi,dr,gf=at(1,'fills'),at(1,'drops'),at(1,'goldfish')
 def dig(a,b):
   k=0
   for i in range(200):
@@ -29,14 +28,17 @@ def dig(a,b):
     if a<=t<b:put(g('shovel_dig-%d'%(i%7)),t,-9,ln=.32,fo=.15);put(g('soil_pour-%d'%(i%2)),t+.62,-17,ln=.35,fo=.2)
 def splash(t,db=-12,rate=1):put(g('water_pour-0'),t,db,rate=rate,ln=.55,fi=.01,fo=.4);put(g('drip-%d'%(int(t*10)%2)),t+.12,db-4,rate=.8)
 def unroll(a,b,db=-13):put(g('fabric-0'),a,db,rate=.8,ln=b-a,fi=.03,fo=.15);put(g('sheet-0'),a,db-5,rate=.8,ln=b-a,fi=.05,fo=.2)
-put(g('birds-0'),0,-25,ln=E(2)-.3,fi=.05,fo=.4);dig(0,fi-.5)
-put(g('watering-0'),fi-.12,-12,ln=dr-fi-.25,fi=.05,fo=.15)
-for i in range(6):splash(dr+.44+.085*i,-13-i%3,1.1+.07*i)
-put(g('crickets-0'),E(2)-.1,-24,ln=at(2,'morning')-E(2)+.2,fi=.15,fo=.3);put(g('birds-1'),at(2,'morning')+.1,-22,ln=E(4)-at(2,'morning'),fi=.3,fo=.4)
-da=at(2,'drank');put(g('water_pour-0'),da-.3,-14,rate=.6,ln=at(2,'and')-da+.4,fi=.2,fo=.2)
-for i in range(16):
-  t=at(2,'and')+.35+.12*i+.05*np.sin(i*7)
-  if t<E(3)-.05:put(g('concrete_splat-%d'%(i%2)),t,-13-3*(i%3),rate=1.7+.2*(i%4),ln=.13,fo=.06)
+mo,md,an=at(1,'morning'),at(1,'mud'),at(2,'and');HB=mo+.10
+put(g('birds-1'),0,-24,ln=E(4),fi=.05,fo=.4)
+for i in range(60):   # the goldfish slap in the mud, fewer as he gathers them
+  t=.02+.13*i+.045*np.sin(i*7)
+  if t<E(2)-.1:put(g('concrete_splat-%d'%(i%2)),t,-8-3*(i%3)-(5 if t>mo else 0),rate=1.6+.2*(i%4),ln=.15,fi=.002,fo=.07)
+put(g('water_pour-0'),0,-15,rate=.6,ln=mo+.4,fi=.02,fo=.5)   # the last of the water goes down into the ground
+put(g('concrete_splat-0'),HB+.44,-5,rate=.75,ln=.5,fo=.25);put(g('thud-0'),HB+.44,-13)   # he lands in the mud
+for i in range(6):
+  t=HB+.85+.27*i
+  if t<md+.4:put(g('pot-%d'%(i%4)),t,-15,rate=1.2+.08*i,ln=.18,fo=.1);put(g('drip-%d'%(i%2)),t+.02,-13,rate=1.1)
+da=at(2,'drank');put(g('water_pour-0'),da-.3,-14,rate=.6,ln=an-da+.3,fi=.2,fo=.2)
 co,bl=at(3,'covers'),at(5,'under')
 dig(E(3)+.2,co-.62);unroll(co-.2,E(4)-.45);put(g('watering-0'),E(4)-.45,-15,ln=at(4,'sharp')-E(4)+.3,fi=.1,fo=.2)
 po=at(4,'pokes');put(g('snap-0'),po-.05,-8,rate=.8,ln=.2,fo=.1);put(g('foam-0'),po,-15,ln=.5,fo=.2);put(g('water_pour-0'),po+.1,-12,rate=.75,ln=at(4,'empty')-po,fi=.05,fo=.3)
@@ -68,7 +70,7 @@ for i in range(6):put(g('footstep-%d'%(i%5)),gi+.5+.24*i,-18,rate=1.3,ln=.12,fo=
 rd_=at(15,'rod');put(g('screwdriver-0'),at(15,'he')-.05,-17,rate=1.6,ln=.7,fo=.2);splash(rd_+.25,-15,1.5);put(g('creak-0'),rd_+.1,-20,rate=1.6,ln=.4,fo=.2)
 def wh(t,d=.55,db=-20):   # a soft whoosh for a fast flight: filtered noise
   n=int(d*SR);x=np.random.RandomState(int(t*10)).randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/700))/1.1)**2);x=np.fft.irfft(X,n)*np.hanning(n)**1.5;put(x,t,db)
-for t in (fi-.5,dr-.35,E(2)-.2,at(2,'and')-.05,E(3)-.2,co-.5,at(4,'sharp')-.4,at(4,'lunch')-.2,E(5)-.2,at(5,'stones')-.2,E(6)-.2,at(6,'because')-.1,E(7)-.15,se-.1,E(8)-.3,E(9)-.25,E(10)-.3,at(10,'box')-.4,E(11)-.3,so-.2,E(12)-.25,he-.4,E(14)-.2,E(15)-.25,at(15,'neighbor')-.45):wh(t,.5,-21)
+for t in (HB-.1,E(2)-.2,at(2,'and')-.05,at(2,'neighbor')-.3,E(3)-.2,co-.5,at(4,'sharp')-.4,at(4,'lunch')-.2,E(5)-.2,at(5,'stones')-.2,E(6)-.2,at(6,'because')-.1,E(7)-.15,se-.1,E(8)-.3,E(9)-.25,E(10)-.3,at(10,'box')-.4,E(11)-.3,so-.2,E(12)-.25,he-.4,E(14)-.2,E(15)-.25,at(15,'neighbor')-.45):wh(t,.5,-21)
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v,np.zeros(N)])[:N]
 mu=rd('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,9)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165
 tm=np.arange(N)/SR;env=1-.75*((tm>lu-.35)&(tm<E(14)-.1))-.6*((tm>at(15,"doesn't")-.1)&(tm<at(15,'he')));mu*=np.convolve(env,np.ones(4800)/4800,'same')   # the music steps back for the heron's strike and the last joke
