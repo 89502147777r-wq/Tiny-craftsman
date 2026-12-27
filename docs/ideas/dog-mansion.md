@@ -65,3 +65,10 @@
 - Прежний вариант: How Six Dogs Become a Heating System.
 - 3D models, CC BY 4.0: "Tiny (hero)" generated with image-to-3d.ai, "Shiba Inu Doggy" by aaadragon, "Kitty Bowl" by Nico (ngasbarro1), "Bed - v1" by MH..., "Green_Velvet_Three_seaterSofa" by madhansanjay33, "Mario Floor Lamp" by andriano82, "Monstera Deliciosa Potted Mid-Century plant" by ChubbyPanda, "Open back bookcase" by boglarka4 (Sketchfab, modified).
 - Sounds (Freesound), CC BY 4.0: radiator hits slow — tim.kahn; Boards Fall 4 — AleXZavesa; HammerNailWood — mikaelfernstrom; Hammering Wood — JZProductions.
+
+## v2 (2026-12-27): начало и конец по новым формулам. ВЫКЛАДЫВАТЬ С ЭТИМ ТЕКСТОМ
+Кадр 0: шесть собак вышвыривают Тини из его кровати. «Congratulations» убрано, конец — «Easy! He just needs more heaters» возвращает к началу.
+- Название: **Six Dogs Kicked Him Out of His Own Bed** (Шесть собак выгнали его из собственной кровати). Запас: «He Built a Mansion for His Dog. Now He Sleeps in It.» (Он построил собаке дворец. Теперь спит в нём сам.)
+- Описание: «It's snowing, the power is on, and his house is warm. So why is he sleeping in the doghouse? It started with one dog, two floors and a balcony. Then it started raining inside.» (Идёт снег, свет есть, в доме тепло. Почему же он спит в собачьей будке? Всё началось с одной собаки, двух этажей и балкона. А потом внутри пошёл дождь.)
+- Хэштеги, теги, авторы — выше, без изменений.
+- Комментарий: How many dogs would you let into your bed? (Сколько собак ты бы пустил в свою кровать?)

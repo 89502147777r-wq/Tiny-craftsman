@@ -56,3 +56,10 @@
 - Теги: horse, horse instead of lawn mower, horse eating grass, how much land does a horse need, horse mud, mud management horses, geotextile fabric gravel, horse barn build, horse chewing wood, hay net, goat and horse, goat eating roses, lawn mowing, 3d animation, how it works
 - 3D models, CC BY 4.0: "Tiny (hero)" generated with image-to-3d.ai, "Horse" by MAXDESIGN-3D, "Goat" by GerardoA400, "Lawn Mower" by sixpence, "LCT 3000 '95" by Daniel Zhabotinsky, "Garden Shovel" by ivankov.danila, "Wheelbarrow" by Alex (Sketchfab, modified).
 - Sounds: CC BY 4.0: Goat bleat — leone (OpenGameArt); Shoveling — andersmmg; Shovel_hitting_dirt_1 — Glen_Dorner; rocks1 — mystiscool; Boards Fall 4 — AleXZavesa; HammerNailWood — mikaelfernstrom; Hammering Wood — JZProductions (Freesound). CC BY 3.0: Horse Gallop — Alan McKinney, AntumDeluge (OpenGameArt); Crickets — Clearwavsound (Freesound).
+
+## v2 (2026-12-27): начало и конец по новым формулам. ВЫКЛАДЫВАТЬ С ЭТИМ ТЕКСТОМ
+Кадр 0: косилка летит в контейнер, лошадь уже ест газон. «Congratulations» убрано.
+- Название: **He Threw Out His Mower and Bought a Horse** (Он выбросил косилку и купил лошадь). Запас: «His New Mower Never Shuts Off» (Его новая косилка никогда не выключается).
+- Описание: «She runs on grass, she never needs gas, and she never shuts off. That last part is the problem. Two weeks later he has no lawn, a yard full of mud, and a horse that's eating her own barn. So why isn't the neighbor mad?» (Она работает на траве, бензин ей не нужен, и она никогда не выключается. В последнем и беда. Через две недели у него нет газона, двор в грязи, а лошадь ест собственный сарай. Почему же сосед не злится?)
+- Хэштеги, теги, авторы — выше, без изменений.
+- Комментарий: Would you let her mow your lawn? (Ты бы пустил её косить свой газон?)

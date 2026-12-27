@@ -7,9 +7,11 @@ d=json.load(open(f'{R}/src/shorts/{f}/voice.json'));L=[None]+d['lines'];W=d['wor
 def at(n,w,k=0): return [a[0] for a in W if L[n][0]-.12<=a[0]<L[n][1] and re.sub("[^a-z'-]","",a[2].lower())==w][k]
 class N: pass
 T=N();[setattr(T,k,at(int(n),w,int(i or 0))) for k,n,w,i in [(k,n,w.strip('"'+"'"),i) for k,n,w,i in re.findall(r"""(\w+): at\((\d+), ('[^']+'|"[^"]+")(?:, (\d))?\)""",s)]]
-S=[l and l[0] for l in L];DUR=float(L[-1][1])+(.7 if f=='bunker' else .8);CL=[T.climb-.62,T.climb-.30,T.climb+.42,T.lunch+.02] if hasattr(T,'climb') else []
+S=[l and l[0] for l in L]
+if f=='dogs': S=[0]+S[2:10]+[at(9,'until')]+S[10:]   # its opening line was split in two: the film counts lines the old way
+DUR=float(L[-1][1])+(.7 if f=='bunker' else .8);CL=[T.climb-.62,T.climb-.30,T.climb+.42,T.lunch+.02] if hasattr(T,'climb') else []
 def O(g,a,e,r): a,e=math.radians(a),math.radians(e);return [[g[0]+r*math.sin(a)*math.cos(e),g[1]+r*math.sin(e),g[2]+r*math.cos(a)*math.cos(e)],g]
-CC={m[0]:eval(re.sub(r'(T\.\w+)',r'\1',m[1]),{'T':T,'S':S,'c':.1}) for m in re.findall(r'(C\d+[a-z]?) = ([ST][^,;]*)',s)} if f in('wood','dogs','horse') else {};K=s[s.index('const K = [')+10:];K=re.sub(r'//.*','',K[:K.index('\n];')+2]).replace('...','*');
+CC={m[0]:eval(re.sub(r'(T\.\w+)',r'\1',m[1]),{'T':T,'S':S,'c':.1}) for m in re.findall(r'\b(C(?:\d+[a-z]?|H)) = ([ST][^,;]*)',s)} if f in('wood','dogs','horse') else {};K=s[s.index('const K = [')+10:];K=re.sub(r'//.*','',K[:K.index('\n];')+2]).replace('...','*');
 class P: x,y,z=3.75,0,.1
 class P1: x,y,z=-1.7,0,-1.9
 class PE: x,y,z=-1.7+.4078*.95*3.6,0,-1.9+.9131*.95*3.6

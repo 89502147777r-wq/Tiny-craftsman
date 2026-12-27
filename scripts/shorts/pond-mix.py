@@ -28,7 +28,7 @@ def dig(a,b):
     if a<=t<b:put(g('shovel_dig-%d'%(i%7)),t,-9,ln=.32,fo=.15);put(g('soil_pour-%d'%(i%2)),t+.62,-17,ln=.35,fo=.2)
 def splash(t,db=-12,rate=1):put(g('water_pour-0'),t,db,rate=rate,ln=.55,fi=.01,fo=.4);put(g('drip-%d'%(int(t*10)%2)),t+.12,db-4,rate=.8)
 def unroll(a,b,db=-13):put(g('fabric-0'),a,db,rate=.8,ln=b-a,fi=.03,fo=.15);put(g('sheet-0'),a,db-5,rate=.8,ln=b-a,fi=.05,fo=.2)
-mo,md,an=at(1,'morning'),at(1,'mud'),at(2,'and');HB=mo+.10
+mo,md,an=at(1,'morning'),at(1,'mud'),at(2,'and');HB=1.20
 put(g('birds-1'),0,-24,ln=E(4),fi=.05,fo=.4)
 for i in range(60):   # the goldfish slap in the mud, fewer as he gathers them
   t=.02+.13*i+.045*np.sin(i*7)
@@ -36,8 +36,8 @@ for i in range(60):   # the goldfish slap in the mud, fewer as he gathers them
 put(g('water_pour-0'),0,-15,rate=.6,ln=mo+.4,fi=.02,fo=.5)   # the last of the water goes down into the ground
 put(g('concrete_splat-0'),HB+.44,-5,rate=.75,ln=.5,fo=.25);put(g('thud-0'),HB+.44,-13)   # he lands in the mud
 for i in range(6):
-  t=HB+.85+.27*i
-  if t<md+.4:put(g('pot-%d'%(i%4)),t,-15,rate=1.2+.08*i,ln=.18,fo=.1);put(g('drip-%d'%(i%2)),t+.02,-13,rate=1.1)
+  t=HB+.85+(E(2)-.35-HB-.62)/6*i
+  if t<md+.6:put(g('pot-%d'%(i%4)),t,-15,rate=1.2+.08*i,ln=.18,fo=.1);put(g('drip-%d'%(i%2)),t+.02,-13,rate=1.1)
 da=at(2,'drank');put(g('water_pour-0'),da-.3,-14,rate=.6,ln=an-da+.3,fi=.2,fo=.2)
 co,bl=at(3,'covers'),at(5,'under')
 dig(E(3)+.2,co-.62);unroll(co-.2,E(4)-.45);put(g('watering-0'),E(4)-.45,-15,ln=at(4,'sharp')-E(4)+.3,fi=.1,fo=.2)
