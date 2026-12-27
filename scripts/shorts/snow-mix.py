@@ -21,7 +21,7 @@ TX={k:at(n,w) for k,n,w in [('snap',6,'snap'),('piles',6,'piles'),('grass',8,'gr
 # the storm: outside loud, under the snow it is hushed
 wind(0,E(4),-15);wind(E(4),E(5)+.2,-18);wind(E(5),E(6),-24,.8);wind(E(6),E(7),-21);wind(E(7),at(12,'whole'),-31,.7);wind(at(12,'whole'),E(14),-19);wind(E(14),at(15,'where'),-30,.7);wind(at(15,'where')-.1,E(16),-18);wind(E(16),E(19)-.1,-24);wind(E(19)-.1,DUR,-26)
 # 1: the tree, the transformer, the street goes dark house by house
-th=at(1,'crashes')+.12;put('wood_crack-1',0,-7,rate=.9,ln=.45,fo=.1);put('collapse-0',th-.03,-4,ln=1.1,fo=.5);put('wood_crack-0',th,-4,rate=.8,ln=.6,fi=.002,fo=.3);put('glass_break-0',th+.18,-14,ln=.5,fo=.3);put('snap-0',th+.1,-12,ln=.25,fo=.1);put('soil_dump-1',th+.75,-13,rate=.9,ln=.7,fo=.4)
+th=.05;put('wood_crack-1',0,-7,rate=.9,ln=.45,fo=.1);put('collapse-0',th-.03,-4,ln=1.1,fo=.5);put('wood_crack-0',th,-4,rate=.8,ln=.6,fi=.002,fo=.3);put('glass_break-0',th+.18,-14,ln=.5,fo=.3);put('snap-0',th+.1,-12,ln=.25,fo=.1);put('soil_dump-1',th+.75,-13,rate=.9,ln=.7,fo=.4)
 def zap(t,d,db,s=3):
   n=int(d*SR);u=np.arange(n)/SR;r=np.random.RandomState(s);x=np.tanh(3*np.sin(2*np.pi*120*u))*(.4+.6*(np.convolve(r.randn(n),np.ones(400)/20,'same')>.3))+.8*r.randn(n)*(r.rand(n)>.93);x*=np.exp(-u/(d*.45))*np.minimum(1,u/.002);i=int(t*SR);fx[i:i+n]+=x/np.abs(x).max()*10**(db/20)
 zap(th+.06,.55,-7);zap(th+.62,.18,-15,5);zap(th+.98,.14,-17,6)
