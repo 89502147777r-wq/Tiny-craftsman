@@ -32,3 +32,12 @@
 | Мало гвоздей на кровле | ветер отрывает край | пустые места на обрешётке | протечка |
 | Красивый фасад | прячет всё | облицовка, свет | никто не проверит |
 Начало кадра: ковш крупно в котловане, не пустое поле. Дождь в последней фразе — на готовом светящемся доме.
+
+### Начала «Последнего дома» (хозяин 2026-12-28: «может, начинать с других фраз? более интригующих?»)
+Прежний хук — 20 слов, ~6 с: длинно. Новые, до ~12 слов:
+- **Совет:** This builder is cheating, and his boss knows. He just smiles. (Загадка: почему молчит? Ответ — только ключи в конце.)
+- Never buy a house from a man on his last day of work.
+- Five things are buried under this house, and nobody was supposed to find out.
+- This house is going to be beautiful. Whatever you do, don't move in.
+Отброшено: «He's building a trap, and he's the one moving in» — выдаёт развязку.
+С советом меняются строки: 2. What he doesn't know is who this house is for. 3. It's his last job after forty years, he's tired, and he wants to be done. 9. His boss walks around it once, and still says nothing. 10. Then he hands him the keys. «It's yours. I hope you built it like your own.»
