@@ -153,3 +153,6 @@
 | S | 4 тыс. | What happens if you just turn a pipe into a fire hydrant? | нет |
 | H | 3 тыс. | How a Hole in Your Yard Becomes a Basement | 425 зн. |
 | T | 3 тыс. | How to build a glass bridge | нет |
+
+## 2026-12-28: «Утка» и «Крот» — на выбор хозяину
+- «He Rebuilt This Bridge 5 Times for One Picky Duck» / «Something Was Digging Under His Lawn. It Wasn't a Mole.» — мои советы: оба про весь ролик, развязку не называют. Остальные варианты — в `docs/ideas/duck-bridge.md`, `mole-tunnel.md`. После выкладки проверить, что название на месте.

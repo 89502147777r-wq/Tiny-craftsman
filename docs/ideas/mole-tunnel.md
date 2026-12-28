@@ -12,3 +12,15 @@
 | Яма не полна | миксер 8 м³; ход 1,2 м × 20 м, слой 0,3 м = 7,2 м³ | разрез: бетон растёкся по полу | это не крот | спуститься | залил |
 | Кто-то выровнял пол | — | столбы, лампочки, гладкий пол | разгадка | идёт по ходу до кухни | бетон пригодился |
 | Новая куча | — | кадр 0 | вопрос зрителю, петля | — | — |
+
+## Прогон по формулам (2026-12-28)
+Первые 10 с (`docs/formula-10-sekund.md`): кадр 0 — вал земли уже ползёт к дому; беда названа на 1-й с, цель (дом) на 3-й; ложная разгадка «это крот» 4-я с; шесть куч — 8,5 с. Главный вопрос «кто роет» закрыт только в строке 15 и снова открыт в последней.
+Сценарий: 18 строк, 68,6 с, шесть разных бед, «Easy!» 2 раза, поворот в чужом месте (кухня) на 56-й с. Последний кадр = кадр 0. Тема 2026-12-28 (YouTube API): близкое «How a Molehill Becomes a Mole Fortress», 23 тыс., сюжет другой; соседа-крота нет.
+## Тексты для выкладки
+- Названия на выбор: «Something Was Digging Under His Lawn. It Wasn't a Mole.» (Что-то рыло под его газоном. Это был не крот.); «He Poured a Whole Truck of Concrete Down a Mole Hole» (Он вылил целую машину бетона в кротовую нору); «This Mole Kept Winning Until He Climbed Down» (Крот всё время побеждал, пока он не спустился вниз).
+- Описание: «Something is digging under this man's lawn, and it's heading straight for his house. He tries steel mesh. He tries concrete. Every fix sends it deeper, and every morning the hills get bigger. Then he climbs down to see for himself… Did you notice the clues before he did?» (Что-то роет под газоном этого человека и идёт прямо к дому. Он пробует стальную сетку. Пробует бетон. После каждой попытки оно уходит глубже, а кучи по утрам всё больше. И тогда он спускается посмотреть сам… Заметил ли ты подсказки раньше него?)
+- Оговорка: «The story is made up. Steel mesh under the turf is a real way to keep moles out. Never climb into a hole or a tunnel in loose soil: it can cave in without warning.» (История выдумана. Стальная сетка под дёрном — настоящая защита от кротов. Никогда не спускайтесь в яму или ход в рыхлой земле: она может обвалиться без предупреждения.)
+- Авторы (CC BY): Tiny (hero) — generated with image-to-3d.ai; BBQ Grills — Caboose3d; cement truck — Coolguywhodosevehicles / andskibidi; Toasted Ham Sandwich — Iffah Kashif; Kitchen props 001 — stylo0 (Sketchfab). Changes were made.
+- Хэштеги: #mole #lawn #neighbor #diy #shorts
+- Теги: mole, mole in yard, lawn, molehill, secret tunnel, tunnel under house, neighbor, concrete, concrete truck, backyard, diy, how to get rid of moles, 3d animation, animated story, mystery
+- Комментарий: When did you figure out who the mole was? (На какой секунде ты понял, кто крот?)

@@ -1,0 +1,77 @@
+# The sound of the film of the duck: python3 scripts/shorts/duck-mix.py <voice.wav> <out.wav> (numpy, soundfile). The voice is not in the repository.
+import sys,os,re,json,subprocess,numpy as np,soundfile as sf
+SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/duck/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[17][1]+.45;N=int(DUR*SR)
+def at(n,w,k=0): return [a[0] for a in W if L[n][0]-.12<=a[0]<L[n][1] and re.sub("[^a-z'-]","",a[2].lower())==w][k]
+def g(f): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',A+f+'.mp3','-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).copy()
+fx=np.zeros(N+SR*4)
+def put(x,t,db=0,rate=1,ln=None,fi=.01,fo=.05,ss=0):
+  x=x[int(ss*SR):]
+  if rate!=1:x=np.interp(np.arange(0,len(x)-1,rate),np.arange(len(x)),x)
+  if ln:n=int(ln*SR);x=np.tile(x,int(np.ceil(n/len(x))))[:n]
+  x=x.copy();x/=max(1e-6,np.abs(x).max());a=min(int(fi*SR),len(x)//2);b=min(int(fo*SR),len(x)//2);x[:a]*=np.linspace(0,1,a);x[-b:]*=np.linspace(1,0,b);i=max(0,int(t*SR));x=x[:len(fx)-i];fx[i:i+len(x)]+=x*10**(db/20)
+E=lambda n:L[n][0]
+def splash(t,db=-12,rate=1):put(g('water_pour-0'),t,db,rate=rate,ln=.55,fo=.4);put(g('drip-%d'%(int(t*10)%2)),t+.12,db-4,rate=.8)
+def card(t,db=-10,rate=1):put(g('thud-0'),t,db,rate=1.5*rate,ln=.18,fo=.1);put(g('tap-0'),t+.01,db-3,rate=.7*rate,ln=.15,fo=.08)
+def wood(t,db=-9,rate=1):put(g('stone-%d'%(int(t*10)%4)),t,db,rate=.8*rate,ln=.25,fo=.14)
+def steel(t,db=-9,rate=.7):put(g('gate_latch-%d'%(int(t*13)%3)),t,db,rate=rate,ln=.35,fo=.2);put(g('thud-0'),t,db-1,rate=.8,ln=.3,fo=.2)
+def wh(t,d=.5,db=-21):
+  n=int(d*SR);x=np.random.RandomState(int(t*10)).randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/700))/1.1)**2);put(np.fft.irfft(X,n)*np.hanning(n)**1.5,t,db)
+def quack(t,db=-8,rate=1):put(g('shorts/quack'),t,db,rate=rate,fo=.1)
+def peep(t,db=-15,ln=1.2,rate=1,ss=0):put(g('shorts/ducklings'),t,db,rate=rate,ln=ln,ss=ss,fo=.25)
+def truck(t,db=-8,ln=.9,rate=1):put(g('shorts/horn-truck'),t,db,rate=rate,ln=ln,fo=.15)
+def car(t,db=-10,ln=.35,rate=1):put(g('shorts/horn-car'),t,db,rate=rate,ln=ln,fo=.06)
+def nail(t,db=-10,rate=.9):put(g('hammer_nail-%d'%(int(t*17)%5)),t,db,rate=rate,ln=.2,fo=.12)
+def block(t,db=-10,rate=.9):put(g('block-%d'%(int(t*11)%5)),t,db,rate=rate,ln=.3,fo=.15)
+# the road all through: quieter where it is closed or she is alone in the grass
+st=at(2,'stops')+.28;hit=at(7,'taller')+.10;sg=at(11,'sag')
+put(g('shorts/highway'),0,-19,ln=st,fi=.02,fo=.5);put(g('birds-1'),E(4)-.3,-27,ln=E(9)-E(4),fi=.4,fo=.5);put(g('shorts/highway'),E(4)-.4,-24,ln=at(11,'tons')-E(4),fi=.5,fo=.8);put(g('shorts/highway'),E(13),-23,ln=DUR-E(13),fi=.6,fo=.1)
+quack(.02,-7);peep(.15,-14,1.6);truck(at(1,'traffic')-.25,-9,.8,.9);put(g('truck-0'),0,-15,ln=st,fi=.02,fo=.4)
+for i in range(5):put(g('footstep-%d'%i),at(2,'jumps')-.35+.13*i,-15,rate=1.2,ln=.1,fo=.05)
+put(g('shorts/skid'),st-.95,-8,ln=1.1,fo=.25);put(g('hydraulic-0'),st+.05,-13,rate=1.6,ln=.5,fo=.3);quack(at(2,'hands')+.1,-12,1.1)
+ho=at(3,'honking');put(g('shorts/horns'),at(3,'jam'),-15,ln=E(4)-at(3,'jam')-.1,fi=.2,fo=.35)
+for i in range(6):car(at(3,'jam')+.1+.42*i,-15+i*.7,.25,.85+.07*(i%3))
+truck(ho-.1,-5,1.0,1.05);quack(at(3,'scares')-.02,-7,1.25);peep(at(3,'scares'),-10,1.2,1.2)
+# the low bridge: posts, deck, steps
+a,b=at(4,'builds')-.3,at(4,'climb')-.1
+for i in range(int((b-a)/.115)):nail(a+.115*i,-11-(i%3)*2,.75+.05*(i%4))
+hp=at(5,'hops')-.12
+for i in range(6):put(g('plank-%d'%(i%3)),hp+.17*i+.14,-12,rate=1.6,ln=.14,fo=.08)
+quack(at(5,'babies')-.05,-10,.9)
+for i in range(9):put(g('tap-0'),at(5,'steps')+.02+.16*i,-14,rate=.8+.07*(i%3),ln=.1,fo=.06)
+peep(at(5,'steps'),-10,1.6,1.1,.3)
+r=at(6,'rips');put(g('crowbar-0'),r-.05,-6,ln=.6,fo=.2)
+for i in range(6):put(g('wood_crack-%d'%(i%3)),r+.05+.07*i,-9,rate=.8+.05*i,ln=.35,fo=.15)
+put(g('debris-0'),r+.45,-11,ln=.8,fo=.3)
+for i in range(9):nail(at(6,'builds')-.1+.125*i,-10-(i%2)*3,.8+.04*(i%4))
+peep(at(6,'gentle'),-15,1.2);truck(at(7,'truck')-.3,-9,.9);put(g('truck-0'),E(7)-.2,-12,ln=hit-E(7)+.4,fi=.3,fo=.2)
+put(g('collapse-0'),hit,-2,rate=1.3,ln=1.2,fo=.5);put(g('thud-0'),hit,-2,rate=.55)
+for i in range(9):put(g('wood_crack-%d'%(i%3)),hit+.05*i+.02,-5-(i%3)*2,rate=.7+.06*i,ln=.45,fo=.2)
+put(g('debris-1'),hit+.45,-8,ln=1.0,fo=.4);quack(hit+.35,-7,1.3);peep(hit+.3,-9,1.0,1.25)
+p=at(8,'puts')
+for i in range(12):block(p+.05+.028*3*i,-10-(i%3)*2,.7)
+put(g('thud-0'),E(8)+.35,-6,rate=.6);block(at(8,'legs')-.05,-9,.6);put(g('hydraulic-0'),E(8)+.05,-15,rate=.8,ln=1.4,fo=.4)
+quack(at(9,'look'),-10,.95);put(g('grass') if 0 else g('fabric-0'),at(9,'sits')+.02,-11,rate=1.2,ln=.4,fo=.2);peep(at(9,'sits')+.3,-15,.9);wh(at(9,'bare')-.1,.6,-18)
+truck(at(9,'loud')-.12,-5,.75);car(at(9,'loud')+.05,-8,.45);put(g('truck-0'),at(9,'loud')-.4,-12,ln=1.4,fi=.3,fo=.5);peep(at(9,'hide')-.1,-13,.8,1.1)
+w=at(10,'wider')
+for i in range(10):block(w-.15+.09*i,-9-(i%3)*2,.65+.03*(i%4))
+put(g('soil_dump-0'),at(10,'covers')+.05,-5,ln=1.1,fo=.4);put(g('soil_pour-0'),at(10,'dirt')-.25,-9,ln=1.0,fi=.1,fo=.4)
+for i in range(7):put(g('plant_dig-%d'%(i%5)),at(10,'plants')+.05+.15*i,-13,rate=1.2,ln=.2,fo=.1)
+put(g('rain-0'),E(11)+.1,-9,ln=E(12)-E(11)+.2,fi=.8,fo=.6);put(g('thunder-0'),at(11,'rain')-.15,-9,ln=2.4,fo=1);put(g('creak-0'),at(11,'tons')-.1,-4,rate=.5,ln=1.6,fi=.1,fo=.3);put(g('creak-1'),at(11,'sag')-.1,-5,rate=.6,ln=.8,fo=.3);put(g('rumble') if 0 else g('quake-0'),at(11,'bridge')-.1,-13,ln=1.6,fi=.3,fo=.6)
+ar,un=at(12,'arch')-.3,at(12,'underneath')+.1
+for i in range(12):block(ar+.1+(un-ar)*i/11+.1,-7-(i%2)*2,.75+.03*i)
+put(g('thud-0'),un+.25,-5,rate=.7)
+put(g('thud-0'),at(12,'push'),-6,rate=.6);put(g('creak-0'),at(12,'push')+.05,-15,rate=.8,ln=.4,fo=.2);put(g('thud-0'),at(12,'tighter'),-8,rate=.8)
+wa,fe=at(13,'walls'),at(13,'fence')
+for i in range(14):put(g('plank-%d'%(i%3)),wa-.15+(fe-.3-wa)*i/14,-10-(i%3)*2,rate=1.1+.05*(i%3),ln=.2,fo=.1)
+for i in range(9):put(g('gate_latch-%d'%(i%3)),fe-.2+.1*i,-12-(i%2)*2,rate=.8+.05*(i%3),ln=.25,fo=.12)
+put(g('birds-1'),E(14)-.2,-18,ln=E(16)-E(14),fi=.3,fo=.4);put(g('shorts/raccoon'),at(14,'raccoon')+.1,-14,ln=.5,fo=.2);put(g('shorts/goat'),at(14,'goat')+.05,-11,ln=.8,fo=.3)
+for i in range(18):put(g('footstep-%d'%(i%5)),E(14)+.24*i,-20,rate=.8,ln=.14,fo=.08)
+quack(at(15,'duck')-.1,-9);peep(E(15)+.3,-13,1.6);quack(E(16)+.15,-10,1.05);peep(E(16)+.4,-14,1.6);truck(at(16,'traffic')-.35,-10,.7,.9);put(g('truck-0'),E(16)-.3,-16,ln=2.6,fi=.3,fo=.4);put(g('shorts/skid'),E(17)-.75,-11,ln=.9,fo=.25);quack(DUR-.42,-9,.95)
+for t in [E(n)-.2 for n in range(2,18)]+[at(3,'jam')-.3]:wh(t)
+v,_=sf.read(sys.argv[1]);v=np.concatenate([v if v.ndim==1 else v[:,0],np.zeros(N)])[:N]
+mu=g('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,9)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165;tm=np.arange(N)/SR;env=1-.6*((tm>st-.8)&(tm<st+.4))-.8*((tm>hit-.1)&(tm<hit+.9))-.5*((tm>sg-1)&(tm<sg+.5));mu*=np.convolve(env,np.ones(4800)/4800,'same')
+e=np.sqrt(np.convolve(v**2,np.ones(4800)/4800,'same'));duck=np.convolve(1/(1+(e/.03)),np.ones(7200)/7200,'same');fx=fx[:N]*(.36+.64*duck)
+o=v+fx*.76+mu*1.9;act=e>.03;rms=lambda x:20*np.log10(np.sqrt((x[act]**2).mean()));print('voice over the rest under it, dB: %.1f'%(rms(v)-rms(fx*.76+mu*1.9)))
+sf.write(sys.argv[2]+'.raw.wav',np.stack([o,o],1)/max(1,np.abs(o).max()*1.02),SR)
+subprocess.run(['ffmpeg','-y','-v','error','-i',sys.argv[2]+'.raw.wav','-af','loudnorm=I=-14:TP=-1.2:LRA=11,aresample=48000',sys.argv[2]],check=True)
+print(subprocess.run('ffmpeg -hide_banner -i '+sys.argv[2]+' -af ebur128=peak=true:framelog=quiet -f null - 2>&1 | grep -E "I:|Peak:|LRA:" ',shell=True,capture_output=True,text=True).stdout)

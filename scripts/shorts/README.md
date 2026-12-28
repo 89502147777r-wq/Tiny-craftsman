@@ -85,3 +85,6 @@
 
 ## «Посылка бабушке» (`FILM=parcel`)
 Всё с `FILM=parcel`; звук: `scripts/shorts/parcel-mix.py voice.wav out.wav`; проверка: `check.mjs scripts/shorts/parcel-clash.js 0 540` и т. д., четырьмя частями сразу. Лодки стоят у начала координат, плывёт мир: `G.trav`. «Tiny in motor» на 25-й секунде — ложное: ловится габаритный куб мотора. Приседания дают «feet sink» до 0,12 — это не погружение в палубу. Разрез корабля — `material.clippingPlanes` только у корпуса.
+
+## «Утка» (`FILM=duck`) и «Крот» (`FILM=mole`)
+Звук: `scripts/shorts/duck-mix.py` / `mole-mix.py voice.wav out.wav`; проверка: `check.mjs scripts/shorts/duck-clash.js 0 672` / `mole-clash.js 0 690` и т. д., тремя частями сразу. Голос под сценарий — `tools/voice-fit.sh`. Разрез земли в «Кроте»: `W.cut(z)` прячет всё ближе плоскости, грунт в разрезе рисует `W.face`. Пока идёт чистовой рендер (4 процесса), листы делать не больше чем двумя процессами: иначе снимок ждёт дольше 30 с и рендер падает (готовые кадры целы, запустить снова).

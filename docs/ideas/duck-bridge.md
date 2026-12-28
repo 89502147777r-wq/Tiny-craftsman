@@ -11,3 +11,16 @@
 | Просел | 20 × 9 × 0,6 м × 2 т/м³ = 216 т мокрой земли | дождь, земля темнеет | рухнет | арка: нагрузка её сжимает | насыпал землю |
 | Утка снова на дороге | шутка | она обходит забор | кадр 0 | вопрос зрителю | всё сделано, кроме неё |
 Источники: fhwa.dot.gov (Wildlife Crossing Structures, гл. 4), IENE Handbook. Никто не пострадал: в кадре ни одного удара по животному, водитель цел.
+
+## Прогон по формулам (2026-12-28)
+Первые 10 с (`docs/formula-10-sekund.md`): кадр 0 — фура уже едет на утят; герой выскакивает на 3-й с; машина стоит у ладоней в 4,7 с; беда №2 (пробка, гудки) — 6-я с; «Easy!» и новая постройка — 11-я с. Главный вопрос «перейдёт ли утка» закрыт только в строке 15.
+Сценарий: 17 строк, 66,7 с, беды разного рода (высота ступени, удар, страх, вес, гудки), каждая — из прошлой починки. Конец — вопрос, последний кадр = кадр 0. Тема — YouTube API 2026-12-28 отвечал 429, занятость не проверена.
+Круг реалиста 2026-12-28: 12 пунктов внесены одной пачкой (арка на устоях и кружалах, замок упёрт в плиту; ступени падают прочь от утят; балки ломаются и ложатся; бортик и земля после стен; сетка с мелкой ячейкой; олень входит из-за кадра; 10 ступеней выше утёнка; сухой асфальт под мостом; ровное торможение фуры).
+## Тексты для выкладки
+- Названия на выбор: «He Rebuilt This Bridge 5 Times for One Picky Duck» (Он пять раз перестраивал этот мост ради одной привередливой утки); «One Duck Kept Saying No to His Bridge» (Одна утка всё время говорила «нет» его мосту); «He Stopped a Highway for a Duck and It Got Out of Hand» (Он остановил шоссе ради утки, и всё вышло из-под контроля).
+- Описание: «A duck is walking her babies across a highway. One man stops every car, and builds her a little bridge. She has a problem with it. So he fixes it. She has another problem. Every fix makes the bridge bigger, and every bigger bridge brings a new kind of trouble. Will she ever cross?» (Утка ведёт малышей через шоссе. Один человек останавливает все машины и строит ей мостик. Её что-то не устраивает. Он исправляет. Не устраивает снова. С каждой починкой мост больше, и каждый больший мост приносит новую беду. Перейдёт ли она когда-нибудь?)
+- Оговорка: «The story is made up. Real wildlife crossings do look like this: wide, quiet, covered with soil and plants, with fences leading to them. Never step into traffic to stop cars. Call the local animal control or highway patrol.» (История выдумана. Настоящие переходы для зверей именно такие: широкие, тихие, с землёй и растениями, с забором, который к ним ведёт. Никогда не выходите на дорогу останавливать машины — звоните в службу по животным или дорожной полиции.)
+- Авторы (CC BY): Tiny (hero) — generated with image-to-3d.ai; Mallard Duck — ucdavisterc; Low poly duckling — Tiberiu Uncu; Realistic Animated Elk — WildMesh 3D; Logistics Semi-Truck — Nez1x75; Generic passenger car pack — Comrade1280 (Sketchfab). Changes were made.
+- Хэштеги: #duck #bridge #engineering #diy #shorts
+- Теги: duck, ducklings, wildlife crossing, animal bridge, highway, how it works, arch bridge, bridge building, engineering, truck hits bridge, traffic jam, 3d animation, animated story, diy
+- Комментарий: Who should that bridge be named after? (В честь кого назвать этот мост?)

@@ -580,9 +580,23 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/sounds/shorts/raccoon.mp3` — голос енота (кусок 0,9–1,75 с) | racoon gecker.wav | h_sylvan | CC0 | https://freesound.org/s/637445/ |
 | `assets/sounds/shorts/raccoon-cubs.mp3` — енотята (кусок 4,1–6,5 с) | Small Mammals - Raccoon; Two Babies Chortling | TheKingOfGeeks360 | CC0 | https://freesound.org/s/808010/ |
 | `assets/sounds/shorts/cat-lick.mp3` — кошка вылизывает (кусок 3,5–9 с) | Cat purring & licking | peridactyloptrix | CC0 | https://freesound.org/s/213347/ |
+| `assets/sounds/shorts/quack.mp3` — утка | Freesound 418509 | Mikes-MultiMedia | CC0 | https://freesound.org/s/418509/ |
+| `assets/sounds/shorts/ducklings.mp3` — утята | Freesound 842314 | TheKingOfGeeks360 | CC0 | https://freesound.org/s/842314/ |
+| `assets/sounds/shorts/horn-truck.mp3` — гудок фуры | Freesound 131930 | mcpable | CC0 | https://freesound.org/s/131930/ |
+| `assets/sounds/shorts/horn-car.mp3` — гудок машины | Freesound 349922 | DeVern | CC0 | https://freesound.org/s/349922/ |
+| `assets/sounds/shorts/horns.mp3` — гудки пробки | Freesound 569613 | wanaki | CC0 | https://freesound.org/s/569613/ |
+| `assets/sounds/shorts/skid.mp3` — юз шин | Freesound 774265 | loganzsound | CC0 | https://freesound.org/s/774265/ |
+| `assets/sounds/shorts/highway.mp3` — шоссе | Freesound 17924 | cognito perceptu | CC0 | https://freesound.org/s/17924/ |
 | `assets/models/shorts/trampoline.glb` — батут ролика «Закопал батут» (ужат, сетка убрана, стойки срезаются в сцене) | Trampoline | 350rdlc.sl | CC BY 4.0 | https://sketchfab.com/3d-models/04505bad99204796a40e711f066b8f37 |
 | `assets/models/shorts/snowplow.glb` — снегоуборщик (ужат; надписи, марка и номер закрашены) | 1992 Kumatsu Pickup with snowplow | aduong278 | CC BY 4.0 | https://sketchfab.com/3d-models/cbc0270ba3454167aeb8f9d460942f5e |
 | `assets/models/shorts/flamingo.glb` — надувной фламинго ролика «Сосед запер бассейн» (ужат) | Flamingo Pool Float 3D Model | Mohammad Rajabloo | CC BY 4.0 | https://sketchfab.com/3d-models/d1c4beb004c6415d8b04de9cf7a74163 |
 | `assets/models/shorts/frog.glb` — лягушка, с движением (ужата) | CC0 Schlegel's Green Tree Frog | ffish.asia / floraZia.com | CC0 | https://sketchfab.com/3d-models/218caec043db49d4b41855ab7e92765d |
 | `assets/models/shorts/poolladder.glb` — лесенка бассейна (ужата) | CC0 - Pool Ladder 3 | plaggy | CC BY 4.0 | https://sketchfab.com/3d-models/43cbe4e6e68140e1ad202cf8a3e53650 |
 | `assets/models/shorts/wife.glb` — жена (ужата, лишнее убрано; куртка, штаны, варежки, шапка — свои; движение — скелет Тини) | Free Stylized Cartoon Girl Rigged Character | Canino3d | CC BY 4.0 | https://sketchfab.com/3d-models/dcaa822909ae4e04ad7eb85bc371a8c4 |
+| `assets/models/shorts/duck.glb` — утка ролика «Утка переходит шоссе» (ужата, перекрашена, движение своё) | Mallard Duck (Male) | ucdavisterc | CC BY 4.0 | https://sketchfab.com/3d-models/mallard-duck-male-16c14682b3414f34b26bf4d558d40a0f |
+| `assets/models/shorts/duckling.glb` — утёнок (ужат) | Low poly duckling | Tiberiu Uncu | CC BY 4.0 | https://sketchfab.com/3d-models/low-poly-duckling-6cf47eab249c4ed7a476341a9f4a6758 |
+| `assets/models/shorts/elk.glb` — олень, с движением (ужат) | Realistic Animated Elk 3D Model | WildMesh 3D | CC BY 4.0 | https://sketchfab.com/3d-models/realistic-animated-elk-3d-model-787834f9caa2474d9f1814b807c072d7 |
+| `assets/models/shorts/semi.glb` — фура (ужата, логотип закрашен) | Logistics Semi-Truck | Nez1x75 | CC BY 4.0 | https://sketchfab.com/3d-models/logistics-semi-truck-3d-model-cd48bf440b4d4f3a8a7c93b5926be663 |
+| `assets/models/shorts/car-*.glb` — семь легковых машин без марок (ужаты) | Generic passenger car pack | Comrade1280 | CC BY 4.0 | https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 |
+| `assets/models/shorts/mixertruck.glb` — миксер ролика «Крот» (ужат) | cement truck | Coolguywhodosevehicles / andskibidi | CC BY 4.0 | https://sketchfab.com/3d-models/cement-truck-ce80a8cbcd6f4fd8acd2a037dab59df4 |
+| `assets/models/shorts/grill.glb` — гриль (ужат, крышка опущена) | BBQ Grills | Caboose3d | CC BY 4.0 | https://sketchfab.com/3d-models/bbq-grills-99f8e23e8d38459eb75a82d5092251af |

@@ -1,0 +1,71 @@
+# The sound of the film of the mole: python3 scripts/shorts/mole-mix.py <voice.wav> <out.wav> (numpy, soundfile). The voice is not in the repository.
+import sys,os,re,json,subprocess,numpy as np,soundfile as sf
+SR=48000;H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')+'/';A=H+'assets/sounds/';D=json.load(open(H+'src/shorts/mole/voice.json'));L=[None]+D['lines'];W=D['words'];DUR=L[18][1]+.45;N=int(DUR*SR)
+def at(n,w,k=0): return [a[0] for a in W if L[n][0]-.12<=a[0]<L[n][1] and re.sub("[^a-z'-]","",a[2].lower())==w][k]
+def g(f): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',A+f+'.mp3','-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).copy()
+fx=np.zeros(N+SR*4)
+def put(x,t,db=0,rate=1,ln=None,fi=.01,fo=.05,ss=0):
+  x=x[int(ss*SR):]
+  if rate!=1:x=np.interp(np.arange(0,len(x)-1,rate),np.arange(len(x)),x)
+  if ln:n=int(ln*SR);x=np.tile(x,int(np.ceil(n/len(x))))[:n]
+  x=x.copy();x/=max(1e-6,np.abs(x).max());a=min(int(fi*SR),len(x)//2);b=min(int(fo*SR),len(x)//2);x[:a]*=np.linspace(0,1,a);x[-b:]*=np.linspace(1,0,b);i=max(0,int(t*SR));x=x[:len(fx)-i];fx[i:i+len(x)]+=x*10**(db/20)
+E=lambda n:L[n][0]
+def splash(t,db=-12,rate=1):put(g('water_pour-0'),t,db,rate=rate,ln=.55,fo=.4);put(g('drip-%d'%(int(t*10)%2)),t+.12,db-4,rate=.8)
+def wood(t,db=-9,rate=1):put(g('stone-%d'%(int(t*10)%4)),t,db,rate=.8*rate,ln=.25,fo=.14)
+def steel(t,db=-9,rate=.7):put(g('gate_latch-%d'%(int(t*13)%3)),t,db,rate=rate,ln=.35,fo=.2);put(g('thud-0'),t,db-1,rate=.8,ln=.3,fo=.2)
+def wh(t,d=.5,db=-21):
+  n=int(d*SR);x=np.random.RandomState(int(t*10)).randn(n);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=np.exp(-((np.log2(np.maximum(f,1)/700))/1.1)**2);put(np.fft.irfft(X,n)*np.hanning(n)**1.5,t,db)
+def nail(t,db=-10,rate=.9):put(g('hammer_nail-%d'%(int(t*17)%5)),t,db,rate=rate,ln=.2,fo=.12)
+def block(t,db=-10,rate=.9):put(g('block-%d'%(int(t*11)%5)),t,db,rate=rate,ln=.3,fo=.15)
+def dig(t,db=-10,rate=1):put(g('shovel_dig-%d'%(int(t*13)%6)),t,db,rate=rate,ln=.45,fo=.2)
+def earth(t,db=-8,ln=.7,rate=1):put(g('soil_pour-0'),t,db,rate=rate,ln=ln,fi=.02,fo=ln*.5)
+def pop(t,db=-7,rate=.8):put(g('soil_dump-0'),t,db,rate=rate,ln=.6,fo=.35);put(g('thud-0'),t,db-2,rate=.6*rate,ln=.3,fo=.2)
+def step(t,n,dt=.2,db=-17,rate=1):
+  for i in range(n):put(g('footstep-%d'%(i%5)),t+dt*i,db,rate=rate,ln=.13,fo=.07)
+# something digs: a low rumble and earth
+put(g('quake-0'),0,-9,ln=4.1,fi=.02,fo=.5);earth(.02,-6,1.3,.8);earth(1.2,-8,1.3,.9);earth(2.4,-7,1.5,.8);pop(at(1,'house')-.02,-5);put(g('birds-1'),0,-26,ln=E(3)-1,fi=.02,fo=.6)
+for i in range(3):dig(at(2,'shovels')-.1+.28*i,-8,1.2)
+step(at(2,'back')-.1,5,.17);put(g('door-0'),at(2,'bed')-.1,-12,ln=.6,fo=.2);put(g('crickets-0'),at(2,'bed')-.1,-15,ln=1.0,fi=.1,fo=.3);put(g('birds-0'),E(3)-.05,-20,ln=3.2,fi=.1,fo=.5)
+sx,bg=at(3,'six'),at(3,'bigger')
+for i,t in enumerate([sx-.30,sx+.05,sx+.45,sx+.85,bg-.75,bg-.20]):pop(t+.05,-10+i*1.1,1.15-.09*i)
+ly,lw=at(4,'lays'),at(4,'lawn');rl,tp=at(4,'rolls'),at(4,'top')
+put(g('rake_loop-0'),E(4)+.1,-13,ln=1.0,fo=.3);put(g('rebar-0'),ly+.15,-8,ln=.8,fo=.4);put(g('rebar-1'),ly+.7,-9,ln=.8,fo=.4);put(g('metal_hit-0'),lw,-12,ln=.3,fo=.2);put(g('fabric-0'),rl-.1,-9,rate=.7,ln=.8,fo=.3);put(g('fabric-1'),rl+.5,-9,rate=.7,ln=.8,fo=.3);put(g('compactor-0') if 0 else g('thud-0'),tp+.1,-9,rate=.8)
+c5=at(5,'come')
+for i in range(4):put(g('thud-0'),c5-.3+.2*i,-7-i,rate=.55,ln=.25,fo=.15);put(g('metal_hit-1'),c5-.3+.2*i,-17,rate=.7,ln=.2,fo=.12)
+put(g('fire-0'),at(5,'goes')-.1,-17,ln=1.7,fi=.2,fo=.1);d=at(5,'drops');put(g('quake-1'),at(5,'deeper'),-13,ln=1.4,fi=.4,fo=.4);put(g('collapse-0'),d,-4,rate=1.2,ln=1.0,fo=.4);put(g('metal_hit-0'),d+.78,-4,rate=.6,ln=.7,fo=.4);put(g('metal_hit-1'),d+.95,-8,rate=.8,ln=.5,fo=.3);put(g('debris-1'),d+.4,-10,ln=1.0,fo=.5)
+fl=at(6,'fills')
+for i in range(6):dig(E(6)+.05+.36*i,-8-(i%2)*2,1.1);earth(E(6)+.22+.36*i,-15,.3,1.2)
+put(g('mixer-0'),fl-.1,-15,ln=1.9,fi=.2,fo=.4);put(g('concrete-0'),fl+.05,-7,ln=1.5,fi=.1,fo=.5);put(g('concrete_splat-0'),at(6,'four')+.35,-11,ln=.5,fo=.3)
+pop(at(7,'hill')+.1,-4,.7);earth(at(7,'comes'),-7,.8,.8);put(g('quake-0'),at(7,'hill')-.2,-13,ln=1.2,fi=.2,fo=.5)
+rn=at(8,'rains');cv,po,ti=at(8,'caves'),at(8,'porch'),at(8,'tips');put(g('thunder-0'),rn-.1,-8,ln=2.6,fo=1.2);put(g('rain-0'),rn-.15,-9,ln=E(9)-rn+.4,fi=.3,fo=.6);put(g('collapse-1'),cv-.05,-8,ln=1.1,fo=.5);put(g('creak-0'),po-.05,-5,rate=.7,ln=.6,fo=.2);put(g('creak-1'),ti-.05,-6,rate=.7,ln=.5,fo=.2);put(g('wood_crack-0'),ti,-5,rate=.7,ln=.5,fo=.2);put(g('wood_crack-1'),ti+.15,-6,rate=.65,ln=.5,fo=.2);put(g('collapse-0'),ti+.28,-4,ln=1.0,fo=.5)
+for i in range(4):put(g('pot-%d'%i),ti+.4+.07*i,-13,ln=.3,fo=.15)
+put(g('birds-1'),E(9)+.3,-22,ln=E(11)-E(9),fi=.4,fo=.5);wood(at(9,'never')-.1,-18)
+bk,ps,em=at(10,'backs'),at(10,'pours'),at(11,'empty');put(g('truck-0'),bk-.2,-9,ln=em-bk+1.6,fi=.2,fo=.6)
+put(g('backup-0'),bk-.05,-13,ln=1.3,fo=.1);put(g('hydraulic-0'),bk+1.35,-12,rate=1.3,ln=.4,fo=.2);put(g('mixer-0'),ps-.1,-12,ln=em-ps+.1,fi=.2,fo=.4);put(g('concrete-0'),ps+.15,-5,ln=em-ps-.3,fi=.15,fo=.4)
+for i in range(3):put(g('concrete_splat-%d'%(i%2)),em-.15+.22*i,-11-i*2,ln=.3,fo=.2)
+put(g('drip-0'),em+.9,-13);put(g('drip-1'),at(11,'half'),-13,rate=.8)
+cl=at(12,'climbs')
+for i in range(8):put(g('metal_hit-%d'%(i%2)),cl+.1+.17*i,-16,rate=1.3+.05*(i%3),ln=.16,fo=.1)
+put(g('drip-1'),at(12,'look')+.3,-14);step(at(12,'look')+.45,2,.2,-13,.8);wh(at(12,'stand')-.1,.6,-17)
+wood(at(13,'posts')-.05,-10,.8);lt=at(13,'light')-.05
+for i in range(12):put(g('switch-0') if os.path.exists(A+'switch-0.mp3') else g('snap-0'),lt+.085*i,-13-(i%3),rate=1.1+.03*i,ln=.09,fo=.05)
+put(g('thud-0'),lt+.1,-10,rate=.5,ln=.8,fo=.6);step(at(13,'posts')+.1,6,.27,-15,.85)
+for i in range(3):put(g('trowel-0') if os.path.exists(A+'trowel-0.mp3') else g('screed-0'),at(13,'smoothed')-.1+.45*i,-13,ln=.4,fo=.2)
+step(E(14),16,.19,-13,.85)
+for i in range(7):put(g('metal_hit-%d'%(i%2)),at(14,'ladder')-.12+.13*i,-15,rate=1.35,ln=.14,fo=.09)
+rt=at(14,'right');put(g('creak-1'),rt-.15,-9,rate=1.2,ln=.3,fo=.1);put(g('plank-0'),rt+.2,-6,rate=.8,ln=.3,fo=.15)
+for i in range(4):put(g('gravel_dig-%d'%(i%6)),at(15,'eating')+.05+.32*i,-17,rate=1.9,ln=.12,fo=.07)
+wh(at(15,'mole')-.15,.5,-16);step(E(16)-.1,3,.18,-15)
+fi,wo,to=at(16,'fill'),at(16,'whole'),at(16,'together')
+for i in range(6):dig(at(16,'they')+.35+.27*i,-9-(i%2)*2,1.1)
+put(g('soil_dump-0'),fi,-6,ln=1.4,fi=.1,fo=.6);earth(wo-.1,-8,1.4,.8);put(g('collapse-1'),wo,-13,ln=1.2,fi=.2,fo=.5)
+put(g('birds-1'),E(17)-.1,-17,ln=2.0,fi=.2,fo=.2);put(g('crickets-0'),at(17,'and')-.2,-13,ln=.6,fi=.1,fo=.2);put(g('birds-0'),at(17,'morning')-.15,-17,ln=1.6,fi=.1,fo=.4)
+nw=at(17,'new');put(g('quake-0'),nw-.1,-8,ln=DUR-nw+.1,fi=.2,fo=.03);pop(nw+.2,-4,.75);earth(nw+.1,-7,1.2,.8);earth(E(18)+.1,-7,DUR-E(18)-.1,.8);hit=d;sg=ti;st=-9
+for t in [E(n)-.2 for n in range(2,19)]:wh(t)
+v,_=sf.read(sys.argv[1]);v=np.concatenate([v if v.ndim==1 else v[:,0],np.zeros(N)])[:N]
+mu=g('shorts/march');mu=mu[np.argmax(np.abs(mu)>.02):];mu=np.tile(mu,9)[:N];mu/=np.sqrt((mu**2).mean());mu*=.0165;tm=np.arange(N)/SR;env=1-.6*((tm>st-.8)&(tm<st+.4))-.8*((tm>hit-.1)&(tm<hit+.9))-.5*((tm>sg-1)&(tm<sg+.5));mu*=np.convolve(env,np.ones(4800)/4800,'same')
+e=np.sqrt(np.convolve(v**2,np.ones(4800)/4800,'same'));duck=np.convolve(1/(1+(e/.03)),np.ones(7200)/7200,'same');fx=fx[:N]*(.36+.64*duck)
+o=v+fx*.76+mu*1.9;act=e>.03;rms=lambda x:20*np.log10(np.sqrt((x[act]**2).mean()));print('voice over the rest under it, dB: %.1f'%(rms(v)-rms(fx*.76+mu*1.9)))
+sf.write(sys.argv[2]+'.raw.wav',np.stack([o,o],1)/max(1,np.abs(o).max()*1.02),SR)
+subprocess.run(['ffmpeg','-y','-v','error','-i',sys.argv[2]+'.raw.wav','-af','loudnorm=I=-14:TP=-1.2:LRA=11,aresample=48000',sys.argv[2]],check=True)
+print(subprocess.run('ffmpeg -hide_banner -i '+sys.argv[2]+' -af ebur128=peak=true:framelog=quiet -f null - 2>&1 | grep -E "I:|Peak:|LRA:" ',shell=True,capture_output=True,text=True).stdout)
