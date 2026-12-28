@@ -20,11 +20,11 @@ def wave(t):  # the wave of light: a low rise, air, a chime of three glasses
 def snuff(t,db=-9):put(g('boil-0'),t,db,rate=1.5,ln=.35,fo=.3);noise(t,.4,db-4,2500,.8)
 def step(t,n,dt=.26,db=-17,rate=1):
   for i in range(n):put(g('footstep-%d'%(i%5)),t+dt*i,db,rate=rate,ln=.13,fo=.07)
-OUT=[at(1,'goes')+.12,E(4)+.02,at(6,'valve')+.34,L[7][1]-.02,L[9][1]-.05,at(11,'wind')+.12,L[13][1]-.05];ON=[at(1,'whole')-.02,E(4)+.42,at(6,'valve')+.78,L[7][1]+.16,L[9][1]+.13,E(12)+.10,at(16,'light')-.10]
+OUT=[at(1,'goes')+.12,E(4)+.02,at(6,'valve')+.34,L[7][1]-.02,L[9][1]-.05,at(11,'wind')+.12,L[13][1]-.05];ON=[at(1,'out')+.42,E(4)+.42,at(6,'valve')+.78,L[7][1]+.16,L[9][1]+.13,E(12)+.10,at(16,'light')-.10]
 for t in ON:wave(t)
 # 2026, 1925
 click(OUT[0]-.02,-3);put(g('truck-1'),0,-30,ln=ON[0],fo=.2);put(g('clocktick-0'),E(3)+.1,-13,ln=OUT[1]-E(3)-.1,fo=.05);put(g('truck-0'),ON[0]+.5,-27,rate=1.3,ln=3,fi=.6,fo=.8)
-put(g('glass_break-0'),OUT[1],-4,ln=.7,fo=.4);put(g('snap-0'),OUT[1],-3,ln=.15,fo=.08);put(g('thud-0'),OUT[1],-5,rate=.7,ln=.4,fo=.3)
+put(g('glass_break-0'),OUT[1],-19,rate=1.7,ln=.25,fo=.2);put(g('snap-0'),OUT[1],-3,ln=.15,fo=.08);put(g('thud-0'),OUT[1],-5,rate=.7,ln=.4,fo=.3)
 # 1880: the gas hisses, the horse goes by, he blows, the tap
 step(ON[1]+.25,4,.25,-14);put(g('torch-0'),ON[1]+.1,-17,ln=OUT[2]-ON[1]-.1,fi=.3,fo=.25)
 for i in range(16):put(g('stone-%d'%(i%4)),ON[1]+.8+.31*i+(.1 if i%2 else 0),-25,rate=1.6,ln=.1,fo=.07)

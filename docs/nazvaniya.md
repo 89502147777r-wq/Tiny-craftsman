@@ -160,3 +160,6 @@
 
 ## 2026-12-28: «Кольцо в озере» — на выбор хозяину («Последний дом» хозяин отменил)
 - «He Built a Dry Room in the Middle of a Lake to Find One Ring» / «He Cheated on Every Part of This House. His Boss Just Smiled.» — мои советы: оба про весь ролик, развязку не называют. Остальные варианты — в `docs/ideas/ring-lake.md`, `timelapse-story.md`. После выкладки проверить, что название на месте.
+
+## 2026-12-29: «Свет назад во времени» — на выбор хозяину
+- «Every Time His Light Goes Out, He Falls Further Back in Time» — мой совет: весь ролик в одной строке, развязка не названа. Остальные варианты, описание и теги — `docs/ideas/light-back.md`. После выкладки проверить, что название на месте.
