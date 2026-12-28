@@ -30,3 +30,12 @@
 ## 8.0: узлы по порядку (технология)
 направляющая рама → шпунт с замками, забит ниже дна → обвязка и распорки ДО откачки (он ставит после: ошибка) → пробка подводным бетоном через трубу, низ трубы всегда в бетоне → выдержка → откачка → сухо. Толщина: 2,5 м воды / 2,4 ≈ 1,05 м, показываем 1,2 м. Насос с сеткой, слив наружу.
 Источник: dot.ca.gov, Foundation Manual, глава 12 (Cofferdams and Seal Courses); WSDOT, Garlich 2017.
+
+## Тексты для выкладки
+- Названия на выбор: «He Built a Dry Room in the Middle of a Lake to Find One Ring» (Он построил сухую комнату посреди озера, чтобы найти одно кольцо) — совет; «He Dropped His Wife's Ring in a Lake. Then He Tried to Move the Lake.» (Уронил кольцо жены в озеро. И решил подвинуть озеро); «His Wife Still Doesn't Know What's at the Bottom of the Lake» (Жена до сих пор не знает, что лежит на дне озера).
+- Описание: «His wife's wedding ring is at the bottom of the lake, and she doesn't know yet. He can't see it. He can't pump the lake dry. So he comes up with something much bigger… and every time he's almost there, the lake pushes back. Would you tell her?» (Обручальное кольцо жены на дне озера, а она ещё не знает. Разглядеть его нельзя. Выкачать озеро нельзя. И тогда он придумывает кое-что посерьёзнее… но каждый раз, когда кольцо почти рядом, озеро отвечает. А вы бы ей сказали?)
+- Оговорка: «The story is made up. Steel sheet pile walls, bracing and underwater concrete are how bridge builders really work in water, but only with engineers, permits and rescue crews. Never climb into a pit below water level.» (История выдумана. Стенка из шпунта, распорки и подводный бетон — так правда строят опоры мостов, но с инженерами, разрешениями и спасателями. Никогда не спускайтесь в котлован ниже уровня воды.)
+- Авторы (CC BY): Tiny (hero) — generated with image-to-3d.ai; Free Stylized Cartoon Girl — Canino3d; cement truck — Coolguywhodosevehicles / andskibidi (Sketchfab). Changes were made.
+- Хэштеги: #lake #weddingring #engineering #diy #shorts
+- Теги: wedding ring, lost ring, ring in the lake, cofferdam, how bridges are built underwater, underwater concrete, sheet pile, dry room in a lake, engineering, water pump, husband and wife, diy, 3d animation, animated story, construction
+- Комментарий: Would you tell her or start digging? (Вы бы ей сказали или начали долбить?)

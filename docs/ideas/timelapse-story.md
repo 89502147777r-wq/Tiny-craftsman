@@ -74,3 +74,12 @@
 15. And that night, it starts to rain.
 16. So which wall is he checking first?
 Узлы по порядку: разметка → траншея → арматура → подошва → стена подвала → (пропущены мембрана и труба) → засыпка → плита → блоки, перемычки → мауэрлат, стропила → обшивка, ковёр, черепица → окна, дверь → кирпич → жёлоба, отмостка, газон, свет. Четыре гвоздя на лист битумной черепицы — обычная норма США; четыре фута — глубина промерзания в холодных штатах.
+
+### Тексты для выкладки «Последнего дома»
+- Названия на выбор: «He Cheated on Every Part of This House. His Boss Just Smiled.» (Он схалтурил в каждой части этого дома. Начальник только улыбался) — совет; «The Prettiest House He Ever Built Was Also the Worst» (Самый красивый дом, который он построил, был и самым плохим); «His Boss Saw Every Shortcut and Never Said a Word» (Начальник видел каждую халтуру и не сказал ни слова).
+- Описание: «After forty years on the job, he just wants to be done. So on his last house he cuts every corner, one by one, and his boss watches it happen without a word. Watch the boss, not the builder. Which shortcut is the worst one?» (После сорока лет работы он хочет просто закончить. И на последнем доме халтурит на каждом шаге, а начальник молча смотрит. Следите за начальником, а не за строителем. Какая халтура самая страшная?)
+- Оговорка: «Inspired by an old parable about a carpenter's last house. The story is made up, the shortcuts are real: footing depth, steel, waterproofing, drainage and nailing depend on your local code. Don't skip them.» (По мотивам старой притчи о последнем доме плотника. История выдумана, а халтура бывает настоящей: глубина подошвы, арматура, гидроизоляция, дренаж и гвозди — по местным нормам. Не пропускайте их.)
+- Авторы (CC BY): Tiny (hero) — generated with image-to-3d.ai; Excavator — sarvesh777; cement truck — Coolguywhodosevehicles / andskibidi; Generic passenger car pack — Comrade1280; Garden Shovel — ivankov.danila (Sketchfab). Changes were made.
+- Хэштеги: #construction #house #builder #story #shorts
+- Теги: house building, construction, building a house, time lapse, builder, contractor, bad construction, foundation, footing depth, waterproofing, roof shingles, last house, carpenter story, parable, 3d animation, animated story
+- Комментарий: Which wall would you check first? (Какую стену вы бы проверили первой?)

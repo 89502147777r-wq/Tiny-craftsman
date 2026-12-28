@@ -5,7 +5,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), M4 = new THREE.Ma
 // boxes(scene, material, n, { bev, grain, tone, uniforms, frag, key }): set(i, x, y, z, sx, sy, sz, rx, ry, rz), hide(i), color(i, hex), done(). grain: the texture runs along the longest side (wood)
 export function boxes(scene, mat, n, o = {}) {
   const m = mat.clone(), im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, n), b = (o.bev ?? 0.012).toFixed(4);
-  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, o.uniforms || {}); const V3 = 'varying vec3 bP,bS,bN,bW; varying vec3 bX,bY,bZ; varying float bI;\n';
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, o.uniforms || {}); const V3 = 'varying vec3 bP,bS,bN,bW; varying vec3 bX,bY,bZ; flat varying float bI;\n';
     s.vertexShader = V3 + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { mat3 I=mat3(instanceMatrix); bS=vec3(length(I[0]),length(I[1]),length(I[2])); bP=position*bS; bN=normal; bI=float(gl_InstanceID); bX=normalize(normalMatrix*(I[0]/max(bS.x,1e-5))); bY=normalize(normalMatrix*(I[1]/max(bS.y,1e-5))); bZ=normalize(normalMatrix*(I[2]/max(bS.z,1e-5))); bW=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz; }`);
     s.fragmentShader = V3 + (o.decl || '') + NOISE + '\n' + s.fragmentShader.replace('#include <map_fragment>', `

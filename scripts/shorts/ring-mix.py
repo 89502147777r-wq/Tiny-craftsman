@@ -31,8 +31,9 @@ put(g('birds-1'),at(1,'she'),-19,ln=1.4,fi=.1,fo=.3);step(E(2)-.1,2,.17,-12);dv=
 mv=at(3,'move');put(g('cord-0'),E(3)-.05,-11,ln=.4,fo=.1);put(g('pump-0'),E(3)+.2,-13,ln=at(4,'pump')+.7-E(3)-.2,fi=.2,fo=.5);cr=at(4,'creek');put(g('waves-0'),cr-.3,-9,ln=1.9,fi=.3,fo=.4);put(g('water_pour-0'),mv+.1,-15,ln=1.2,fi=.2,fo=.3);put(g('birds-1'),E(5),-22,ln=5,fi=.4,fo=.5);put(g('wood_crack-0') if 0 else g('snap-0'),at(5,'hits')+.25,-12,ln=.2,fo=.1);wh(at(5,'only'),.6,-15)
 for i in range(9):put(g('radtick-%d'%(i%3)),at(5,'one')-.35+.09*i,-20,ln=.06,fo=.03)
 # the steel: a blow for every drop of the weight
-q=E(6)+.12;end=at(6,'square')+.2;put(g('rebar-1'),q-.1,-10,ln=.7,fo=.3)
-while q<end:pile(q,-9+(int(q*5)%3));q+=.1923
+s0=E(6)+.10;end=at(6,'square')+.15;h0=s0+.3*(end-s0);put(g('rebar-1'),s0-.1,-10,ln=.7,fo=.3)
+for i in range(24):put(g('metal_hit-%d'%(i%2)),s0+.4*(end-s0)*i/23+.14,-17+i%3,rate=.9,ln=.2,fo=.12)
+for j in range(8):pile(h0+(end-h0)*(j+.48)/8,-7+j%2)
 for w in ('steel','locks','square'):steel(at(6,w),-9)
 pm=at(6,'pumps');put(g('pump-0'),pm,-13,ln=E(8)-pm-.1,fi=.2,fo=.5);put(g('water_pour-0'),pm+.2,-12,ln=1.4,fi=.2,fo=.4)
 for i in range(6):put(g('metal_hit-%d'%(i%2)),E(7)-.05+.17*i,-16,rate=1.3,ln=.14,fo=.09)
