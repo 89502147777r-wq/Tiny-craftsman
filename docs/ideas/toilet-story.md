@@ -51,3 +51,9 @@
 14. He runs, trips over a rusty handle in the grass, and pulls it as hard as he can.
 15. The lights come on, the seat is warm, and he has never been so happy to hear that song.
 16. There's just one problem. How is he going to flush?
+## Есть ли такие (2026-12-28, вопрос хозяина)
+YouTube API — 429, лимит до 08:00 UTC. Запасной сканер (`niche-scan.py`, ~50 запросов вместе с yt-dlp) дал:
+- вперёд, «эволюция туалета»: zABVQ6pe7EQ «The Evolution Of The Bathroom» 154 тыс. (156 с); gJODPrCtXF4 7,3 тыс.; MwWwLk2GWyg «From Holes in the Ground to Smart Toilets» 1,7 тыс.; N8Bj0TYTwPI 0,4 тыс.;
+- длинное TED-Ed 0dYk99S98Jc «A brief history of toilets» 6,4 млн; изгиб трубы zGofkKOP2SU «How Do P-Traps Work?» 2,5 млн;
+- назад, от сегодняшнего к первому, с потерей по одному изобретению: не нашёл ни про туалет, ни про другую вещь.
+Сканер дырявый: известный ролик @badream112 на 7,4 млн он тоже НЕ нашёл. «Не нашёл» ≠ «нет». Повторить через API после 08:00 UTC, до отправки ролика.
