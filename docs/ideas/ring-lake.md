@@ -1,0 +1,32 @@
+# «Кольцо в озере» — `FILM=ring` (2026-12-28, хозяин: «давай ещё 2»)
+Образец темы: «Яма у моря становится сухим доком», 16,8 млн. Своё: причина (кольцо жены, она не знает) и конец.
+## Голос
+1. He just dropped his wife's wedding ring in the lake, and she doesn't know yet.
+2. He dives in, but his feet kick up the mud, and now he can't see a thing.
+3. Easy! He'll just move the lake.
+4. But a creek fills it back up as fast as he can pump.
+5. Then it hits him. He doesn't need a dry lake, he only needs one dry spot.
+6. So he hammers steel sheets into the bottom, locks them into a square, and pumps out the middle.
+7. But the whole lake is still pushing from outside, and the steel starts to bend.
+8. So he jams thick steel beams from wall to wall, and it holds.
+9. Easy! He can even see the ring. And then the bottom starts to boil.
+10. The water is sneaking in under the walls, and it's bringing the sand with it.
+11. Three seconds later, his dry spot is a swimming pool.
+12. So he does what bridge builders do, and pours concrete through a long pipe, right under the water.
+13. It sets into a thick gray plug, he pumps one last time, and finally, it's bone dry.
+14. He did it. He built a dry room in the middle of a lake.
+15. Then he looks down at the concrete, and remembers what's under it.
+16. And that's when his wife comes walking down the dock.
+17. So who's going to tell her?
+## 8.0: беды
+| Беда | Правда | Причина видна | Значение | Решение | Связь |
+|---|---|---|---|---|---|
+| Кольцо упало | быт | кадр 0 | жена не знает | нырнуть | начало |
+| Муть | ил поднимается от ног | облако ила | не видно кольца | убрать воду | нырнул |
+| Озеро наполняется | приток несёт не меньше насоса | ручей в кадре | насос впустую | сухое место, а не озеро | насос |
+| Стенку гнёт | вода давит только снаружи: на 2,5 м глубины 2,5 т на м² | уровни внутри и снаружи разные | раздавит | обвязка и распорки | откачал середину |
+| Дно кипит | напор снаружи гонит воду под шпунтом, песок теряет вес | пузыри песка | затопило, кольцо засосало | бетон под водой через трубу | откачал без пробки |
+| Кольцо под бетоном | — | кольцо видно на песке до заливки | кадр 0 | вопрос зрителю | пробка |
+## 8.0: узлы по порядку (технология)
+направляющая рама → шпунт с замками, забит ниже дна → обвязка и распорки ДО откачки (он ставит после: ошибка) → пробка подводным бетоном через трубу, низ трубы всегда в бетоне → выдержка → откачка → сухо. Толщина: 2,5 м воды / 2,4 ≈ 1,05 м, показываем 1,2 м. Насос с сеткой, слив наружу.
+Источник: dot.ca.gov, Foundation Manual, глава 12 (Cofferdams and Seal Courses); WSDOT, Garlich 2017.

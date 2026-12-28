@@ -55,3 +55,22 @@
 - Просто таймлапсы дома: 2,1 тыс., 1,6 тыс., 1,1 тыс., 778, 455, 180.
 - Вывод (догадка, роликов мало): голый таймлапс не тянет; история человека + стройка — тянет, но здесь история ПОКАЗАНА, а не только рассказана. mp4 8S_rGdGBEws нужен для разбора.
 - ПОПРАВКА хозяина 2026-12-28: оба «сильных» — другие форматы, картинка сгенерирована ИИ, первый вообще не про стройку как фон. Примером для нас НЕ считать, вывод выше снят, mp4 не нужен. Точного аналога (3D-стройка одним планом + посторонний рассказ, вертикально) кроме AR не найдено; его просмотры неизвестны.
+
+# «Последний дом» — `FILM=last`, голос в работу (2026-12-28, хозяин: «давай ещё 2»)
+1. This builder is cheating, and his boss knows. He just smiles.
+2. What the builder doesn't know is who this house is for.
+3. It's his last job after forty years, and he just wants to be done.
+4. The footing should go four feet deep. Easy! He stops at two.
+5. Half of the steel stays on the truck, because concrete hides everything.
+6. He skips the waterproofing, and the drain pipe never even leaves the box.
+7. His boss stops by, looks right at it, and says, nice work.
+8. So the walls fly up, and nobody checks if they're straight.
+9. Every shingle needs four nails. He uses two.
+10. Easy! A little brick, big windows, warm lights, and you'd never know.
+11. It's the prettiest house he ever built, and the worst.
+12. On the last day, his boss walks around it once, and still says nothing.
+13. Then he drops the keys into the builder's hand, and says, it's yours.
+14. A gift, for forty years of honest work.
+15. And that night, it starts to rain.
+16. So which wall is he checking first?
+Узлы по порядку: разметка → траншея → арматура → подошва → стена подвала → (пропущены мембрана и труба) → засыпка → плита → блоки, перемычки → мауэрлат, стропила → обшивка, ковёр, черепица → окна, дверь → кирпич → жёлоба, отмостка, газон, свет. Четыре гвоздя на лист битумной черепицы — обычная норма США; четыре фута — глубина промерзания в холодных штатах.
