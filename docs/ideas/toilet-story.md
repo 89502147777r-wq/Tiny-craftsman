@@ -32,3 +32,22 @@
 Упрощение: путь человечества не прямая линия; оговорка в описании. Без вульгарности: дверь закрыта, горшок с крышкой, показываем лицо и последствия.
 Источники: Камминг, часовщик, патент 1775, вода в изгибе — en.wikipedia.org/wiki/Alexander_Cumming, historyhit.com. Горшки из окон — источник найти до сцены.
 Новое: модель унитаза и ночного горшка (CC0/CC BY), нужно согласие хозяина. Дальше серией: дверной замок, лифт, окно, кран.
+
+# ВАРИАНТ 2, главный (хозяин 2026-12-28: «а может даже наоборот, от привычной вещи до самой первой?») — ЖДЁТ «да»
+Чем лучше первого: кадр 0 знаком каждому, а дальше не удобнее, а всё страшнее — напряжение растёт само. Чтобы беды не стали просто списком эпох, есть двигатель: каждый смыв отнимает одно изобретение, и видно, ЗАЧЕМ оно было. Конец — ловушка: чтобы жить, надо смыть.
+1. Every time this man flushes, his toilet goes back in time.
+2. One flush, and the warm seat, the music, and the lights are gone.
+3. Easy! He can live without music, so he flushes again.
+4. Now the bend in the pipe is gone, and the smell of the whole city walks into his house.
+5. That little bit of water in the bowl was never there to wash it. It was a door.
+6. He holds his nose, and flushes again, and now there's no pipe at all, just a pot under his bed.
+7. Easy! He empties it out the window, like everybody else did.
+8. But everybody else includes the neighbor upstairs.
+9. He slams the lid down, and the pot turns into a wooden shack at the far end of the yard.
+10. It's midnight, it's snowing, and it's fifty steps away.
+11. So he drags it right up to the house, and by summer, the smell gets inside before he does.
+12. He slams that door, too, and the walls fall off, and then even the hole is gone.
+13. Ten thousand years of bathrooms, and all he has left is a bush. And something in it is growling.
+14. He runs, trips over a rusty handle in the grass, and pulls it as hard as he can.
+15. The lights come on, the seat is warm, and he has never been so happy to hear that song.
+16. There's just one problem. How is he going to flush?
