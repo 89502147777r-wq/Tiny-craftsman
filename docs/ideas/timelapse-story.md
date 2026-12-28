@@ -41,3 +41,9 @@
 - This house is going to be beautiful. Whatever you do, don't move in.
 Отброшено: «He's building a trap, and he's the one moving in» — выдаёт развязку.
 С советом меняются строки: 2. What he doesn't know is who this house is for. 3. It's his last job after forty years, he's tired, and he wants to be done. 9. His boss walks around it once, and still says nothing. 10. Then he hands him the keys. «It's yours. I hope you built it like your own.»
+
+### Есть ли такое на YouTube (поиск 2026-12-28, yt-dlp; YouTube API — 429, после 8 запросов поиск закрылся, 403)
+- 3D-стройка дома без рассказа есть: лучшие найденные 207 тыс. (eLC8L5lhhQI, вальмовая крыша, 30 с), 130 тыс. (CP6xetNWfQk, 59 с), 69 тыс. (aCxOPinuIrw), 43 тыс. (u5mXzx4MUR8). Из 30 найденных 19 — меньше 1 100. Одна картинка миллионов не даёт.
+- Стройка дома с рассказом про людей не найдена; это не значит, что её нет: искали мало.
+- Притча «The Carpenter's Last House» на Shorts есть (nO02E0xSDxs, 6 просмотров).
+- Правило YouTube «inauthentic content» (support.google.com/youtube/answer/1311392): шаблонные и массовые ролики, рассказы с поверхностными отличиями — без монетизации, и решение касается всего канала. Поэтому один фон под разные рассказы НЕ ставить: каждому рассказу своя стройка.
