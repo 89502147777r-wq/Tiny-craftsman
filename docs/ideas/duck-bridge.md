@@ -24,3 +24,5 @@
 - Хэштеги: #duck #bridge #engineering #diy #shorts
 - Теги: duck, ducklings, wildlife crossing, animal bridge, highway, how it works, arch bridge, bridge building, engineering, truck hits bridge, traffic jam, 3d animation, animated story, diy
 - Комментарий: Who should that bridge be named after? (В честь кого назвать этот мост?)
+## Отзыв хозяина 2026-12-28
+«В целом понравилось», ролик не переделывать. Не хватило правды в технологии (ливнёвка и так далее). Чего не показали: гидроизоляция плиты, слой гравия и дренаж под землёй, водоотвод с моста в трубу и кювет, отбойники у опор. Правило для следующих — `docs/formula-svodnaya.md`, 8.0.
