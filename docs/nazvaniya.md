@@ -157,5 +157,5 @@
 ## 2026-12-28: «Утка» и «Крот» — на выбор хозяину
 - «He Rebuilt This Bridge 5 Times for One Picky Duck» / «Something Was Digging Under His Lawn. It Wasn't a Mole.» — мои советы: оба про весь ролик, развязку не называют. Остальные варианты — в `docs/ideas/duck-bridge.md`, `mole-tunnel.md`. После выкладки проверить, что название на месте.
 
-## 2026-12-28: «Кольцо в озере» и «Последний дом» — на выбор хозяину
+## 2026-12-28: «Кольцо в озере» — на выбор хозяину («Последний дом» хозяин отменил)
 - «He Built a Dry Room in the Middle of a Lake to Find One Ring» / «He Cheated on Every Part of This House. His Boss Just Smiled.» — мои советы: оба про весь ролик, развязку не называют. Остальные варианты — в `docs/ideas/ring-lake.md`, `timelapse-story.md`. После выкладки проверить, что название на месте.
