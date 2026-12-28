@@ -25,3 +25,5 @@
 - Хэштеги: #mole #lawn #neighbor #diy #shorts
 - Теги: mole, mole in yard, lawn, molehill, secret tunnel, tunnel under house, neighbor, concrete, concrete truck, backyard, diy, how to get rid of moles, 3d animation, animated story, mystery
 - Комментарий: When did you figure out who the mole was? (На какой секунде ты понял, кто крот?)
+## Состояние
+Отдан хозяину 2026-12-28: 69,03 с, 2071 кадр, −14,1 LUFS, пик −1,1; кадры были темноваты (0,378 из-за сцен под землёй), при сборке подняты средние тона: `GRADE="curves=all='0/0.02 0.08/0.125 0.25/0.325 0.5/0.57 0.8/0.84 1/1',eq=saturation=1.16,colorbalance=rm=0.02:bm=-0.02"` → 0,436.
