@@ -42,6 +42,7 @@
 |---|---|---|---|---|---|
 | Въезд | 77,8 % | This man is watering his driveway. Like a garden. | стоит со шлангом, вода льётся | 9,6 с | 5,2 (0–5) |
 | Стена | 72,0 % | If your yard is a hill, you just stack some blocks | кладёт блок, стена уже готова, спиной | 4,4 с | 3,8 (0–8) |
+| Бункер настоящий | 63,6 % | This bunker is supposed to save his life. But today, a sandwich did. | вылезает из ямы по лестнице | 4,6 с | 5,0 (0–5) |
 | Пчёлы | 61,6 % | This man drills a hole for a picture. And honey comes out. | сверлит стену, первые 1,5 с один кадр | ~7 с | 4,3 (0–8) |
 | Мыши | 60,1 % | If you just fill the hole in your wall with foam | пенит дыру, предмет мелкий | 5,5 с | см. раздел 9 сводной |
 | Программист | 53,5 % | What if a programmer had to build your house? | сидит в офисе, стройки нет | 8,0 с | 4,9 (0–8) |
