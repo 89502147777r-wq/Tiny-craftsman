@@ -82,3 +82,6 @@
 
 ## «Сосед запер бассейн» (`FILM=pool`)
 Всё с `FILM=pool`; звук: `scripts/shorts/pool-mix.py voice.wav out.wav`; проверка: `check.mjs scripts/shorts/pool-clash.js 0 640` и т. д., тремя частями сразу. «Tiny in the ground» там, где он копает, в грязи, моет стену и на краю ямы, — ложное: функция земли у самой стенки считает склон. Зеркальная вода и сияние — `mirror()` и `bloom` из `look.js`.
+
+## «Посылка бабушке» (`FILM=parcel`)
+Всё с `FILM=parcel`; звук: `scripts/shorts/parcel-mix.py voice.wav out.wav`; проверка: `check.mjs scripts/shorts/parcel-clash.js 0 540` и т. д., четырьмя частями сразу. Лодки стоят у начала координат, плывёт мир: `G.trav`. «Tiny in motor» на 25-й секунде — ложное: ловится габаритный куб мотора. Приседания дают «feet sink» до 0,12 — это не погружение в палубу. Разрез корабля — `material.clippingPlanes` только у корпуса.

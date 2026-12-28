@@ -45,5 +45,5 @@
 - Комментарий: What would you send your grandma across the ocean? (А что бы ты отправил своей бабушке через океан?)
 
 ## Состояние
-Декорация и 5 пробных кадров: `src/shorts/parcel/`, `FILM=parcel`. Голос v2 готов (70,3 с, 235 слов, `voice.json`; звук — scratchpad `voice/gfin/voice.wav`), отдан хозяину послушать. Модели на согласовании: бабушка — Cartoon Old Woman, frkndgr, CC BY, 532c8c8fad884f979cfe212521ae00c3 (21 тыс., с ходьбой); запас — Grandma, shreyhaldkar0, CC BY, 616452b4932f45dca5450ac3f81c4d6a; мотор — Outboard motor, Horrd, CC BY, 49c5388faac64eb6a1aef085f35cee87. Контейнер есть (`container.glb`), дома свои.
-Исправить: у контейнеров видны одни рамы без стенок; облачко мыслей — слишком шарами; подарок в шторм висит за бортом; на облачке нужна сцена с бабушкой.
+Всё с `FILM=parcel`: `src/shorts/parcel/`, звук `scripts/shorts/parcel-mix.py voice.wav out.wav`, проверка `scripts/shorts/parcel-clash.js`. Голос v2, 70,3 с. Модели согласованы хозяином 2026-12-28: бабушка (Cartoon Old Woman, frkndgr) и мотор (Horrd). У бабушки кожа в glb Sketchfab порвана — модель собрана из исходного FBX автора через Blender.
+Круг реалиста 2026-12-28: 15 пунктов, внесены одной пачкой. Не сделано из его списка: сходня у причала, лопнувшие клапаны коробок, сварочные искры и складка поперёк стенки картона. Преувеличение осознанное: корабль за два месяца.
