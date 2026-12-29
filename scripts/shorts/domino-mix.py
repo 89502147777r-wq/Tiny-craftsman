@@ -38,6 +38,7 @@ for n,t in J['A']:hit(n,t,1)
 f=at(4,'fifth');hit(4,f-.05,2);noise(at(4,'slides')-.1,.8,-9,1500,.9);put(g('rake-0'),at(4,'slides')-.1,-13,rate=1.2,ln=.6,fo=.3)
 # the concrete
 p=at(5,'pours')-.1;q=E(6)-1.6;put(g('mixer-0'),E(5)-.2,-17,ln=q-E(5)+.4,fi=.2,fo=.5);put(g('concrete-0'),p,-10,ln=q-p,fi=.15,fo=.4);put(g('concrete_splat-0'),p,-9,ln=.6,fo=.3);put(g('thud-0'),at(5,'got'),-9,rate=1.3,ln=.3,fo=.2);put(g('stone-1'),at(5,'grip')-.05,-9,rate=.6,ln=.25,fo=.15)
+for t in (at(5,'now')-.5,at(7,'crane')-.5):put(g('clocktick-0'),t,-13,rate=2,ln=.45,fo=.1);wh(t,.5,-14)
 # number ten
 hit(10,E(6)+.12,-6);y=at(6,'weighs')
 for i in range(3):put(g('creak-1'),y+.1+.55*i,-15,rate=.7,ln=.4,fo=.25)
@@ -64,7 +65,7 @@ step(at(16,'runs')-.15,4,.17,-12,1.1);put(g('stone-0'),at(16,'runs')+.35,-10,rat
 for n,t in J['D']:hit(n,t,2)
 step(J['D'][0][1]+.45,13,.155,-12,1.1)
 # the blow, the fall, the ground
-h=J['hits'];G=J['ground'];hit(13,h,5);put(g('collapse-0'),h,-8,ln=1.2,fo=.7);creak(h+.15,-6,.3,1.6);bits(h+.2,-9);creak(h+1.3,-7,.26,1.5);noise(G-1.7,1.8,-5,260,.9,.5);put(g('explosion-0'),G-.02,-5,rate=.8,ln=1.6,fo=1.2);put(g('collapse-1'),G-.03,-2,ln=2.2,fo=1.4);put(g('quake-1'),G-.05,-7,ln=1.8,fo=1.2);tone(G,1.4,52,30,-3,.3,2);put(g('debris-1'),G+.3,-9,ln=1.6,fo=1.0);put(g('debris-2'),G+.8,-14,ln=1.6,fo=1.0)
+h=J['hits'];G=J['ground'];hit(13,J['land'],3);hit(13,h,5);put(g('collapse-0'),h,-8,ln=1.2,fo=.7);creak(h+.15,-6,.3,1.6);bits(h+.2,-9);creak(h+1.3,-7,.26,1.5);noise(G-1.7,1.8,-5,260,.9,.5);put(g('explosion-0'),G-.02,-5,rate=.8,ln=1.6,fo=1.2);put(g('collapse-1'),G-.03,-2,ln=2.2,fo=1.4);put(g('quake-1'),G-.05,-7,ln=1.8,fo=1.2);tone(G,1.4,52,30,-3,.3,2);put(g('debris-1'),G+.3,-9,ln=1.6,fo=1.0);put(g('debris-2'),G+.8,-14,ln=1.6,fo=1.0)
 put(g('paper-0'),at(18,'forty')-.4,-9,ln=.5,fo=.3);put(g('cash-0'),at(18,'thousand'),-11,ln=.7,fo=.4);put(g('birds-0'),at(18,'crew'),-23,ln=DUR-at(18,'crew'),fi=.8,fo=.1);put(g('tile-0'),at(18,'domino')+.02,-6,rate=1.7,ln=.14,fo=.1)
 for t in [E(n)-.2 for n in (3,5,7,9,12,13,18)]:wh(t)
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v if v.ndim==1 else v[:,0],np.zeros(N)])[:N]
