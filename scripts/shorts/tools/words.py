@@ -2,7 +2,7 @@
 import sys,os,json,re,soundfile as sf,subprocess,difflib
 P,TXT,FILM=sys.argv[1:4];ROOT=str(__import__('pathlib').Path(__file__).resolve().parents[3])
 from faster_whisper import WhisperModel
-L=json.load(open(P+'/lines.json'));T=[l.strip() for l in open(TXT) if l.strip()];m=WhisperModel('small',device='cpu',compute_type='int8',cpu_threads=4)
+L=json.load(open(P+'/lines.json'));T=[l.strip() for l in open(TXT) if l.strip()];m=WhisperModel(__import__('os').environ.get('FW','small'),device='cpu',compute_type='int8',cpu_threads=4)
 subprocess.run(f'ffmpeg -y -v error -i {P}/voice.wav -ac 1 -ar 16000 {P}/w16.wav',shell=True);a,_=sf.read(P+'/w16.wav',dtype='float32');out=[]
 n=lambda s:re.sub("[^a-z0-9]","",s.lower())
 for (t0,t1),t in zip(L,T):
