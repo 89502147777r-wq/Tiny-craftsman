@@ -28,8 +28,7 @@ for i in range(4):put(g('metal_hit-%d'%(i%2)),at(3,'just')+.42*i,-24,rate=1.7,ln
 put(g('paper-0'),at(3,'lunch')-.1,-16,ln=.5,fo=.3)
 # the radio: a click, his voice as a squawk of the speaker in the cab
 put(g('pin-0'),at(4,'radio'),-9,rate=1.6,ln=.08);noise(at(4,'radio')+.1,.3,-16,2600,.7);y=at(4,'comes');wh(y-.35,.6,-15);put(g('pin-0'),y+.1,-10,rate=1.2,ln=.08);
-for i in range(7):
-  t=y+.2+.16*i;tone(t,.12,420+90*((i*5)%4),360+70*((i*3)%5),-19,.9)
+sc=g('shorts/scream');put(sc,at(4,'yells')-.05,-11,rate=.8,ln=.55,fo=.2,ss=.4);X=np.fft.rfft(sc);f=np.fft.rfftfreq(len(sc),1/SR);r=np.tanh(np.fft.irfft(X*((f>600)&(f<2800)),len(sc))*30);put(r,at(4,'out'),-10,rate=.8,ln=.9,fo=.3)
 noise(y+.15,1.5,-19,2400,.6,.5);put(g('wind-0'),y,-26,ln=E(6)-y,fi=.3,fo=.4)
 # the brake
 bk=at(5,'brake')-.05;creak(at(5,'leaves')+.4,-16,.9,.6);put(g('gate_latch-0'),bk-.03,-4,rate=.75,ln=.35,fo=.25);put(g('thud-0'),bk,-7,rate=.6,ln=.5,fo=.4);creak(at(5,'turn')-.1,-9,.42,1.5)
