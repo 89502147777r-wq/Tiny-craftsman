@@ -52,7 +52,7 @@ v0=at(8,'falls')-.2;noise(v0,at(8,'hits')-v0+.1,-9,340,.9,.6);put(g('thud-0'),at
 for i in range(11):put(g('stone-%d'%(i%4)),J['turn'][i]+.04,-17+i*.6,rate=max(.45,1.5-.1*i),ln=.2,fo=.12);put(g('tile-%d'%(i%6)),J['turn'][i]+.40,-15+i*.7,rate=max(.45,1.7-.12*i),ln=.16,fo=.12)
 tone(E(9),1.9,110,86,-18,.6);hit(11,at(9,'turns')+.95,-6)
 # the cat
-put(g('shorts/meow'),at(10,'cat')-.05,-11,ln=.8,fo=.3);put(g('footstep-2'),at(10,'one')-.03,-15,rate=1.6,ln=.1,fo=.07);wh(at(10,'jumps'),.4,-19)
+put(g('shorts/meow'),at(10,'cat')-.05,-11,ln=.8,fo=.3);put(g('footstep-2'),at(10,"jumps")+.44,-15,rate=1.6,ln=.1,fo=.07);wh(at(10,'jumps'),.4,-19)
 for n,t in J['B']:hit(n,t)
 hit(12,J['Bend'],2);put(g('debris-0'),J['Bend']+.05,-9,ln=.9,fo=.6);put(g('shorts/meow'),J['B'][5][1],-13,rate=1.25,ln=.5,fo=.2)
 # one out, set aside
