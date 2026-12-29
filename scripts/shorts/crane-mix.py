@@ -18,7 +18,7 @@ def tone(t,d,f0,f1,db,w=.3,k=0):
 def creak(t,db=-12,rate=.6,ln=.7):put(g('creak-0'),t,db,rate=rate,ln=ln,fi=.03,fo=.35)
 def step(t,n,dt=.3,db=-15,rate=1):
   for i in range(n):put(g('footstep-%d'%(i%5)),t+dt*i,db,rate=rate,ln=.13,fo=.07)
-RISE=E(3)+1.0;tp=E(10)+.30;tc=at(10,'clears')+.28;tg=at(12,'arms')+.02;tpop=at(15,'clip')+.10;tland=tpop+.75
+RISE=E(3)+1.0;tc=at(10,'inch')+.18;tg=at(12,'arms')+.02;P=(tg-tc)/2;tp=tc-P;tpop=at(15,'clip')+.10;tland=tpop+.75
 # the lift: the winch, the block, the air; the street stays below
 tone(0,RISE,92,128,-19,.6);put(g('hydraulic-0'),0,-20,ln=RISE,fi=.02,fo=.4);put(g('metal_hit-0'),0,-9,rate=1.2,ln=.4,fo=.3);creak(.25,-10,.8,.6);put(g('truck-1'),0,-24,ln=6,fo=4);wh(at(1,'twirled'),.45,-17);wh(at(1,'twirled')+.5,.45,-17);wh(at(2,'crane'),.4,-19)
 put(g('fabric-0'),at(2,'twisted')-.1,-13,ln=.5,fo=.3);noise(E(3)-.2,1.6,-15,500,1.1);put(g('metal_hit-1'),RISE,-10,rate=.8,ln=.5,fo=.4);creak(RISE+.05,-11,.55,.9)
@@ -31,7 +31,7 @@ put(g('pin-0'),at(4,'radio'),-9,rate=1.6,ln=.08);noise(at(4,'radio')+.1,.3,-16,2
 sc=g('shorts/scream');put(sc,at(4,'yells')-.05,-11,rate=.8,ln=.55,fo=.2,ss=.4);X=np.fft.rfft(sc);f=np.fft.rfftfreq(len(sc),1/SR);r=np.tanh(np.fft.irfft(X*((f>600)&(f<2800)),len(sc))*30);put(r,at(4,'out'),-10,rate=.8,ln=.9,fo=.3)
 noise(y+.15,1.5,-19,2400,.6,.5);put(g('wind-0'),y,-26,ln=E(6)-y,fi=.3,fo=.4)
 # the brake
-bk=at(5,'brake')-.05;creak(at(5,'leaves')+.4,-16,.9,.6);put(g('gate_latch-0'),bk-.03,-4,rate=.75,ln=.35,fo=.25);put(g('thud-0'),bk,-7,rate=.6,ln=.5,fo=.4);creak(at(5,'turn')-.1,-9,.42,1.5)
+bk=at(5,'brake')-.05;creak(at(5,'leaves')+.4,-16,.9,.6);creak(bk,-12,.7,.5);creak(at(5,'turn')-.1,-9,.42,1.5)
 # the wind; it takes a breath
 put(g('hurricane-0'),E(6)-.15,-11,ln=at(14,'breath')-E(6)+.3,fi=.5,fo=.35);put(g('wind-0'),at(15,'flies')-.1,-15,ln=DUR-at(15,'flies'),fi=.4,fo=.1);noise(at(6,'picks')-.3,1.2,-8,420,1.1);put(g('fabric-1'),at(6,'picks'),-15,ln=.8,fo=.4)
 # the balcony
@@ -39,15 +39,14 @@ put(g('watering-0'),at(7,'past'),-15,ln=at(8,'back')-at(7,'past'),fi=.4,fo=.5);p
 for i in range(4):wh(at(8,'starts')+.36*i,.42,-14+i*.4)
 creak(at(9,'stops')-.2,-12,.7,.6);put(g('thud-0'),at(9,'tank'),-10,rate=.5,ln=.7,fo=.6);creak(at(9,'straight'),-13,.4,.9)
 # the swing: air at the middle of each, the strap at the ends; over the tank
-P1=(tc-tp)/max(1,round((tc-tp)/2.6));P2=(tg-tc)/3
-for t0,P,n in ((tp,P1,round((tc-tp)/P1)),(tc,P2,3)):
+for t0,n in ((tp,1),(tc,2)):
   for i in range(int(n)):
     for h in (.25,.75):noise(t0+P*(i+h)-.4,.8,-13 if t0==tp else -11,480,1.0)
     creak(t0+P*(i+1)-.15,-15,.75,.4)
-put(g('plank-0'),tc-.02,-13,rate=1.5,ln=.15,fo=.1);noise(tc-.25,.5,-10,1500,.9)
+put(g('plank-0'),tc-.60,-13,rate=1.5,ln=.15,fo=.1);noise(tc-.85,.5,-10,1500,.9)
 # the column
 put(g('thud-0'),tg,-1,rate=.9,ln=.45,fo=.35);put(g('block-1'),tg+.01,-8,ln=.25,fo=.15);put(g('fabric-0'),tg+.05,-11,ln=.4,fo=.25)
-put(g('metal_hit-0'),at(13,'clipped'),-8,rate=1.6,ln=.3,fo=.25);tone(at(13,'elephants')-.05,1.0,62,48,-9,.8,1.2);creak(at(13,'leaving')-.4,-8,.4,1.6)
+put(g('gate_latch-0'),at(3,'operator')-.1,-9,rate=.75,ln=.35,fo=.25);put(g('metal_hit-0'),at(13,'clipped'),-8,rate=1.6,ln=.3,fo=.25);tone(at(13,'elephants')-.05,1.0,62,48,-9,.8,1.2);creak(at(13,'leaving')-.4,-8,.4,1.6)
 tt=at(14,'tight');put(g('cord-0'),tt-.05,-6,rate=.6,ln=.5,fo=.4);tone(tt,at(14,'breath')-tt-.35,70,150,-15,.9);creak(tt+.3,-9,.5,1.2);creak(tt+1.6,-10,.6,1.2)
 for i in range(7):put(g('stone-%d'%(i%4)),at(14,'slip')-.1+.11*i,-14,rate=2.0,ln=.07,fo=.05)
 # loose, the clip, the hook away, the jump
