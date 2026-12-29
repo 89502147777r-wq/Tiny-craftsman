@@ -73,16 +73,16 @@ function seven(t) {
 }
 const R7Y = 0.25, near = (a, b) => b + Math.atan2(Math.sin(a - b), Math.cos(a - b));
 // ==== Tiny
-const B = new Body(tiny, TS, { arm: 1.25 }), HT = B.clips.Walk_Loop.length - 1, SW = strike(B, 'Walk_Loop'); B.solid();
+const B = new Body(tiny, TS, { arm: 1.28 }), HT = B.clips.Walk_Loop.length - 1, SW = strike(B, 'Walk_Loop'); B.solid();
 const D0 = dir(R0[0].yaw), beh = (P, d) => P.p.clone().addScaledVector(dir(P.yaw), -d), aside = (P, b, q) => beh(P, b).add(V(Math.cos(P.yaw) * q, 0, -Math.sin(P.yaw) * q)), P1 = aside(R0[0], 0.32, 0.20), P8 = beh(R0[7], 0.415), P1b = aside(R1[0], 0.32, 0.20), side = dir(R1[6].yaw).applyAxisAngle(Y, -PI / 2);
-const P6s = PM[6].p.clone().addScaledVector(dir(PM[6].yaw), -0.26).add(V(0.17, 0, 0.17)), y7 = PI * 0.75 + 0.55 - 2 * PI;
+const P6s = PM[6].p.clone().addScaledVector(dir(PM[6].yaw), -0.27).add(V(0.12, 0, 0.12)), y7 = PI * 0.75 + 0.55 - 2 * PI;
 // [t, x, z, yaw]; a new list = he is somewhere else (never in the picture when it changes)
 const SEG = [
   [0, S[2] + 0.3, [[0, X0.x, X0.z, 0.10], [S[2] + 1, X0.x, X0.z, 0.10]]],
   [S[2] + 0.3, S[5], [[S[2], P1.x, P1.z, R0[0].yaw], [S[5], P1.x, P1.z, R0[0].yaw]]],
   [S[5], T.now5 - 0.3, [[S[5] - 0.1, -7.6, 14.5, PI - 0.2], [T.slab + 0.2, -7.3, 14.2, PI - 0.5], [T.now5 + 1, -7.3, 14.2, PI - 0.5]]],
   [T.now5 - 0.3, S[6] + 0.0, [[T.now5 - 0.4, P8.x, P8.z, R0[7].yaw], [S[6] + 1, P8.x, P8.z, R0[7].yaw]]],
-  [S[6], S[7] + 0.15, [[S[6] - 0.1, -4.86, 10.75, -PI / 2], [S[7] + 1, -4.86, 10.75, -PI / 2]]],
+  [S[6], S[7] + 0.15, [[S[6] - 0.1, -4.89, 10.75, -PI / 2], [S[7] + 1, -4.89, 10.75, -PI / 2]]],
   [S[7] + 0.15, S[8], [[S[7], 1.55, 14.2, PI * 0.72], [S[8] + 1, 1.55, 14.2, PI * 0.72]]],
   [S[8], S[9], [[S[8] - 0.1, -4.1, 8.6, PI * 0.75], [T.hits8, -4.1, 8.6, PI * 0.72], [S[9] + 1, -4.1, 8.6, PI * 0.72]]],
   [S[9], S[10] - 0.1, [[S[9] - 0.1, -9.2, 7.6, PI * 0.6], [tT(8), -8.95, 7.75, PI * 0.6], [tT(4), -4.2, 12.6, PI * 0.5], [S[10] + 1, -3.4, 12.6, PI * 0.5]]],
@@ -115,7 +115,7 @@ function man(t, dt) {
   { const k2 = win(t, T.pours7, S[8] - 0.1, 0.3), an = t * 6; hand('R', a, 0.26 + 0.05 * Math.cos(an), 1.06, 0.10 + 0.05 * Math.sin(an), k2, { curl: 1.2, fwd: V(0.05 * Math.cos(an), 1, 0.1) }); index('R', k2); hand('L', a, 0.22, 0.46, 0.05, k2, { fwd: V(-0.8, -0.2, 0.2), curl: 0.6, out: 2 }); }
   if (push8 > 0.01) { const d = W.D[7]; d.updateMatrixWorld(true); for (const h of ['L', 'R']) { const q2 = h === 'L' ? 1 : -1; wgrip(h, d.localToWorld(V(q2 * 0.13, H[7] * 0.86, -TH[7] - 0.004)), push8, dir(a.yaw).multiplyScalar(0.25).add(V(0, 1, 0)), rotY(V(-q2, 0, 0), a.yaw), 0.12); } }
   if (heave > 0.01) { const d = W.D[9]; d.updateMatrixWorld(true); for (const h of ['L', 'R']) { const q2 = h === 'L' ? 1 : -1; wgrip(h, d.localToWorld(V(-q2 * 0.24, H[9] + 0.012, -TH[9] * 0.55)), heave, dir(a.yaw).multiplyScalar(0.4).add(V(0, -1, 0)), rotY(V(-q2, 0, 0), a.yaw), 0.9); } }
-  if (carry > 0.01 || psh > 0.01) { const d = W.D[6]; d.updateMatrixWorld(true); for (const h of ['L', 'R']) { const q2 = h === 'L' ? 1 : -1; if (carry > 0.01) { const l0 = rotY(V(q2, 0, 0), a.yaw), sx = Math.sign(l0.dot(V(1, 0, 0).applyQuaternion(d.quaternion))) || 1, near1 = V(0, 0, 0); void near1; wgrip(h, d.localToWorld(V(sx * (WD[6] / 2 + 0.004), H[6] * 0.42, -TH[6] / 2)), carry * (1 - psh), dir(a.yaw).add(V(0, -0.15, 0)), V(0, 1, 0), 0.35); } } if (psh > 0.01) { const f = dir(PM[6].yaw); for (const h of ['L', 'R']) wgrip(h, d.localToWorld(V((h === 'L' ? 1 : -1) * 0.06, H[6] * 0.80, -TH[6] - 0.004)), psh * (h === 'R' && 0 ? 0.6 : 1) * (1 - ss(T.push16 + 0.25, T.push16 + 0.42, t)), f.clone().add(V(0, 0.8, 0)), rotY(V(h === 'L' ? -1 : 1, 0, 0), a.yaw), 0.15); } }
+  if (carry > 0.01 || psh > 0.01) { const d = W.D[6]; d.updateMatrixWorld(true); for (const h of ['L', 'R']) { const q2 = h === 'L' ? 1 : -1; if (carry > 0.01) { const l0 = rotY(V(q2, 0, 0), a.yaw), sx = Math.sign(l0.dot(V(1, 0, 0).applyQuaternion(d.quaternion))) || 1, near1 = V(0, 0, 0); void near1; wgrip(h, d.localToWorld(V(sx * (WD[6] / 2 + 0.004), H[6] * 0.62, -TH[6] / 2)), carry * (1 - psh), dir(a.yaw).add(V(0, -0.15, 0)), V(0, 1, 0), 0.35); } } if (psh > 0.01) { const f = dir(PM[6].yaw); for (const h of ['L', 'R']) wgrip(h, d.localToWorld(V((h === 'L' ? 1 : -1) * 0.06, H[6] * 0.80, -TH[6] - 0.004)), psh * (h === 'R' && 0 ? 0.6 : 1) * (1 - ss(T.push16 + 0.25, T.push16 + 0.42, t)), f.clone().add(V(0, 0.8, 0)), rotY(V(h === 'L' ? -1 : 1, 0, 0), a.yaw), 0.15); } }
   // proud, frightened, sad
   { const hip = Math.max(win(t, S[10], T.jumps - 0.1, 0.2), win(t, S[13], T.street + 0.2, 0.25)); for (const h of ['L', 'R']) hand(h, a, 0.21, 0.50, 0.06, hip, { fwd: V(h === 'L' ? -0.7 : 0.7, -0.3, 0.3), curl: 0.6, out: 2 }); for (const h of ['L', 'R']) hand(h, a, 0.15, 0.93 - 0.30 * duck, 0.10 + 0.22 * duck, Math.max(duck, win(t, T.jumps + 0.2, tB + 0.2, 0.2), win(t, T.stops + 0.1, T.forgot + 0.5, 0.2), up8), { fwd: V(h === 'L' ? -0.45 : 0.45, 0.8, -0.2), curl: 0.35, out: 1.5 }); }
   { const pt = win(t, T.back - 0.1, S[16] - 0.1, 0.2) * 0; void pt; const g2 = win(t, T.hits - 1.3, T.hits - 0.1, 0.2) * runK; for (const h of ['L', 'R']) { const ph = Math.sin(t * 15) * (h === 'L' ? 1 : -1); hand(h, a, 0.28, 0.72 + 0.12 * ph, 0.12 + 0.22 * ph, Math.max(g2, runK * win(t, T.runs - 0.05, bk[0] - 0.1, 0.1)), { curl: 1.0, fwd: V(0, 0.4, 0.9) }); } }
@@ -176,4 +176,4 @@ function world(t, dt, lastF) {
   if (!lastF) return; cam(t); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); W.sky.position.copy(camera.position); W.dustM.uniforms.px.value = innerHeight * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * PI / 360)); const f2 = V(0, 0, -1).applyQuaternion(camera.quaternion), tg = V(...tgt(t)), d = camera.position.distanceTo(tg), sz = cl(d * 1.5, 3.2, 26), ct = tg.clone(); void f2; { const c = W.sun.shadow.camera; if (Math.abs(c.right - sz) > 0.01) { c.left = c.bottom = -sz; c.right = c.top = sz; c.updateProjectionMatrix(); } } W.sun.target.position.copy(ct); W.sun.position.copy(ct).add(V(13, 37, 29)); LK.U.uFoc.value = Math.max(2.2, d * 1.6); caps(t);
 }
 const tgt = (() => { const m = moves(K.map((k) => [k[0], { x: k[2][0], y: k[2][1], z: k[2][2] }])); return (t) => { const o = m(t); return [o.x, o.y, o.z]; }; })();
-run(q, DUR, world, () => LK.draw(), { W, B, T, S, G, K, H, WD, TH, world, camAt: cam, st, tB, tC, tD, tA, tG, FA, FB, FC, FD, FALL, R0, R1, PM, camera, tiny, miss: () => st.miss, SEG, track });
+run(q, DUR, world, () => LK.draw(), { W, B, T, S, G, K, H, WD, TH, world, kA, kB, kD, tT, hC: () => Object.keys(FC.hit).filter((i) => i !== "end").map((i) => { let t = tC; while (kC(t) < FC.hit[i] && t < S[15]) t += 0.01; return [+i + 1, +t.toFixed(2)]; }), camAt: cam, st, tB, tC, tD, tA, tG, FA, FB, FC, FD, FALL, R0, R1, PM, camera, tiny, miss: () => st.miss, SEG, track });
