@@ -1,0 +1,21 @@
+// A building yard to try Tiny's motion on: a pad of packed gravel, blocks, a sand heap with a barrow, a bench.
+import * as THREE from 'three';
+import { GL, tex, std, soft, mesh, NOISE } from '../coder/scene.js';
+import { Tiny } from '../../hero/tiny.js';
+export { std, soft, mesh };
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
+export async function buildScene(renderer) {
+  const scene = new THREE.Scene(), W = { scene }, add = (o) => { scene.add(o); return o; }; W.add = add;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;${NOISE}\nvoid main(){vec3 n=normalize(d);float h=clamp(n.y,0.,1.);vec3 c=mix(vec3(.74,.84,.92),vec3(.22,.45,.78),pow(h,.55));vec2 q=n.xz/(n.y+.18)*1.6;float k=smoothstep(.50,.78,fb(q)*.65+fb(q*2.7)*.35)*smoothstep(.02,.22,h);c=mix(c,vec3(1.),k*.8);gl_FragColor=vec4(c,1.);}` })); add(sky); sky.frustumCulled = false;
+  const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(sky.clone()); { const g = new THREE.Mesh(new THREE.CircleGeometry(200, 24).rotateX(-PI / 2).translate(0, -3, 0), new THREE.MeshBasicMaterial({ color: 0x8a8068 })); es.add(g); } scene.environment = pm.fromScene(es, 0.02).texture; scene.environmentIntensity = 0.55;
+  const sun = W.sun = new THREE.DirectionalLight(0xfff0d8, 3.4); sun.position.set(-4, 7.5, 5.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = c.bottom = -4.5; c.right = c.top = 4.5; c.near = 0.5; c.far = 25; sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.012; sun.shadow.radius = 3; add(sun); add(sun.target); add(W.hemi = new THREE.HemisphereLight(0xcfe2f5, 0x8a7a5c, 0.7));
+  const [grav, lawn, plank, sandT, conc] = await Promise.all(['gravel_floor_02/diff.jpg', 'lawn/col.jpg', 'raw_plank_wall/diff.jpg', 'coast_sand_01/diff.jpg', 'rough_concrete/diff.jpg'].map((u) => tex('textures/' + u, true).catch(() => null))); W.tx = { grav, lawn, plank, sandT, conc };
+  const gm = std({ map: grav, roughness: 0.97 }); gm.onBeforeCompile = (s) => { s.uniforms.uL = { value: lawn }; s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = `uniform sampler2D uL; varying vec3 vW;\n${NOISE}\n` + s.fragmentShader.replace('#include <map_fragment>', `{ vec2 q=vW.xz; float n=fb(q*.7), e=max(abs(q.x)-6.,abs(q.y)-3.4)+.9*(fb(q*1.7)-.5); vec3 a=texture2D(map,q*.62).rgb*vec3(1.02,.96,.86)*(.75+.5*n); vec3 g=mix(texture2D(uL,q*.42).rgb*texture2D(uL,q*.093+.3).rgb*6.2,vec3(.16,.21,.055),.5)*vec3(1.05,1.,.62)*(.78+.42*n); diffuseColor.rgb=mix(a,g,smoothstep(-.12,.2,e)); }`); };
+  const gr = add(new THREE.Mesh(new THREE.PlaneGeometry(240, 240).rotateX(-PI / 2), gm)); gr.receiveShadow = true;
+  // a plank fence far enough to give the depth
+  { const m = std({ map: plank, color: 0xb8a68c }), g = new THREE.Group(); for (let i = 0; i < 64; i++) { const b = mesh(new THREE.BoxGeometry(0.235, 1.45 + 0.03 * Math.sin(i * 7), 0.028), m); b.position.set(-8 + i * 0.25, 0.76, -5.4); g.add(b); } for (const y of [0.35, 1.2]) { const b = mesh(new THREE.BoxGeometry(16.2, 0.09, 0.05), m); b.position.set(0, y, -5.44); g.add(b); } add(g); }
+  const put = W.put = (o, { h, along = 'y', rx = 0, ry = 0, rz = 0 }) => { const g = new THREE.Group(), i = o.clone(true); i.rotation.set(rx, ry, rz); g.add(i); g.updateMatrixWorld(true); let b = new THREE.Box3().setFromObject(g, true); const k = h / b.getSize(V())[along]; i.scale.multiplyScalar(k); g.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(g, true); i.position.add(V(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2)); return soft(g); };
+  const L = {}; await Promise.all(Object.entries({ tiny: 'hero/tiny', ual: 'hero/ual/ual2', scoop: 'scoop', barrow: 'site/barrow', pallet: 'site/cinderpallet' }).map(async ([k, f]) => { L[k] = await GL.loadAsync(`assets/models/${f}.glb`); })); L.ham = await GL.loadAsync('assets/models/tools/cross_pein_hammer/cross_pein_hammer.gltf'); W.L = L;
+  soft(L.tiny.scene); W.tiny = new Tiny(L.tiny); add(W.tiny.root);
+  return W;
+}
