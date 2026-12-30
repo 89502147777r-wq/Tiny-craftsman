@@ -1,33 +1,35 @@
-# «Лифт прошёл проверку, НО» (2026-12-30). НЕ утверждён
-Кран на небоскрёбе хозяин отклонил: «не все воспримут небоскрёб как свой». Лифт — вещь, в которой был почти каждый.
-## Голос
+# «Лифт прошёл проверку, НО» (2026-12-30). v2, НЕ утверждён
+Хозяин о v1: «Первый пункт ок, но на втором сразу угроза снимается (лифт не падает, тебя держат ещё тросы) и я пролистываю». Первая фраза сохранена дословно, вторая усиливает угрозу; дальше ни одна починка не даёт выдохнуть до конца ролика.
+## Голос v2
 1. This elevator passed inspection this morning, but a cable just snapped, and you're inside.
-2. You don't fall, because four more cables are still holding you.
-3. But the loose one whips around the motor and jams the brake wide open.
-4. And that's worse, because there's a stack of iron on the other end, and it's heavier than you.
-5. So you don't fall down, you fall up.
-6. Nine, ten, eleven, and the roof is coming.
-7. But a little wheel up top spins along with you, and it can tell you're going too fast.
-8. It trips, steel jaws bite the rails, and the cabin slams to a stop.
-9. Now you can't fall up or down, but you can't get out either.
-10. The power's cut, and you're hanging in the dark between two floors.
-11. So you pry the doors open, and there's a gap just big enough to crawl through.
-12. But right under that gap is eleven floors of nothing.
-13. You try the hatch in the ceiling, but it's locked from the outside, on purpose.
-14. So you sit down, press the button, and wait, because air still gets in.
-15. An hour later they crank you down, and your coffee is still standing there.
-16. They swap the cable, free the brake, and the elevator passes inspection again.
-17. So next time, do you wait, or do you crawl?
-Петля: «снова прошёл проверку» → кадр 0.
+2. The loose end whips into the brake, and now nothing can stop you.
+3. But you're not falling down, you're falling up, because the iron weight on the other end is heavier than you.
+4. Nine, ten, eleven, and you've got five seconds until you hit the roof.
+5. You smash every button, but the buttons only talk to the motor, and the motor isn't what's pulling you.
+6. Two seconds from the top, a little wheel feels you going too fast, and steel jaws bite the rails.
+7. You slam to a stop, your coffee hits the ceiling, and the lights go out.
+8. You're stuck between two floors, so you pry the doors open, and there's a gap just big enough to crawl through.
+9. You put one leg out, and under it is an empty shaft, eleven floors deep.
+10. Then the cabin jerks.
+11. You yank your leg back in, and the gap closes right where it was.
+12. Now you're sitting in the dark, and something above you is creaking.
+13. And then somebody knocks from the outside.
+14. They crank you down by hand, change the cable, and fix the brake.
+15. The next morning, it passes inspection again, so are you getting in?
+Петля: вопрос → «Этот лифт утром прошёл проверку, НО…».
+## Угроза по строкам (проверка по замечанию хозяина)
+1 трос; 2 тормоза нет; 3 летишь; 4 срок 5 с; 5 кнопки бесполезны; 6 спасение и сразу 7 удар и темнота; 8 выход-ловушка; 9 пустота; 10–11 чуть не отрезало; 12 скрип; 13 первое облегчение, около 53-й с.
 ## 8.0
-| Беда | Причина в кадре | Правда | Решение | Что оно испортило |
-|---|---|---|---|---|
-| Лопнул трос | нить за нитью на блоке | тросов несколько; сколько держит один — ПРОВЕРИТЬ | держат остальные | конец хлещет по тормозу |
-| Тормоз не держит | обрывок застрял | может ли трос заклинить тормоз — ПРОВЕРИТЬ, самое слабое место | — | противовес тянет вверх |
-| Летишь вверх | груз уходит вниз | противовес ≈ кабина + 40–50 % загрузки (Technical Safety BC); разгон вверх при потере тормоза описан (MSHA, paper4) | ограничитель и захваты (TK Elevator: срабатывает в обе стороны, около 115–125 % скорости) | заперт между этажами |
-| Не выйти | щель, под ней шахта | лезть опасно: общеизвестно, источник НУЖЕН | сидеть и звать | — |
-## Лист из 17 (`formula-edinaya.md`)
-Да: 1 (трос рвётся в кадре 0), 2, 3, 4 (0-я с), 5, 6, 7, 9 (этажи на табло), 10, 12 (лифт снова работает), 13 (ждать или лезть), 15 («fall up»), 16 (стакан кофе), 17. Нет: 11 (живого нет, только вещи), 14 (цены нет). Под вопросом: 8. Итого 14, обязательный 8 закрыть до озвучки.
+| Беда | Правда | Чем не снимает угрозу |
+|---|---|---|
+| Трос сломал тормоз | может ли обрывок заклинить тормоз — НЕ подтверждено; закрыть до озвучки или сменить причину | остановить нечем |
+| Летишь вверх | противовес ≈ кабина + 40–50 % загрузки (Technical Safety BC); разгон вверх описан MSHA; Сантьяго, 2014: 31 этаж за 15 с, удар в крышу, пассажир тяжело ранен (theweek.com, cbsnews.com); причина той аварии НЕ найдена | срок до крыши |
+| Кнопки не помогают | логика, источника нет | надежда отнята |
+| Захваты | ограничитель срабатывает в обе стороны (TK Elevator) | заперт в темноте |
+| Лезть в щель | «оставайтесь внутри», двери не разжимать (Texas TDLR); кабина может снова поехать, так погиб мужчина 37 лет (выдача поиска: ansi/technicalsafetybc) | кабина дёргается |
+Кофе в потолок: кабина летит вверх и резко встаёт, всё незакреплённое летит дальше.
+## Лист из 17
+Нет: 11 (живого нет), 14 (цены нет). Не закрыт: 8 (тормоз). Остальные 14 — да (моя оценка по тексту). Угроза не снимается до 13-й фразы.
 ## Спрос (YouTube API, US, 500 дней, 2026-12-30)
 Застрявшие и падающие лифты: 41,4 млн (Zack D. Films), 16,7 при 28 тыс. подписчиков, 11,9; 11,5; 8,2 при 13,8 тыс.; 7,9; 7,3. Почти все про падение ВНИЗ и «поможет ли прыжок»; падения вверх в просмотренной выдаче не было. Свежие ролики «лопнул трос» декабря — по 30–50 тыс., тема занята.
 ## Вид
