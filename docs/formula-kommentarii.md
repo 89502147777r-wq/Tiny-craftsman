@@ -134,3 +134,6 @@
 | [The Tunnel Base No Soldier Could Get Into 😳](https://www.youtube.com/shorts/uYsblxFBvAg) | Liam3d | 21.9 | 654 | 0.03 | Ф |
 | [How a Bookshelf Becomes a Hidden Room](https://www.youtube.com/shorts/lS_y1YZgiTY) | From The Ground Up | 17.1 | 521 | 0.03 | С |
 | [How a River Becomes an Underwater Hideout 😳 #shorts](https://www.youtube.com/shorts/H-nKE4k38hQ) | Ink Tested | 15.5 | 488 | 0.03 | С |
+
+### Дополнение 2026-12-30: AU–AZ
+Комментариев на 1000 просмотров: экскаватор 0,20 (раздут игрой слов «digger»), бур 0,08, каньон 0,004, зигзаг 0,003. Миллионы бывают и у молчаливых. У бура спор родила нелогичность: «почему второй нельзя разобрать так же».
