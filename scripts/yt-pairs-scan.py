@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Strong against weak Shorts inside the same channels (YouTube Data API v3, env YOUTUBE_API_KEY).
   python3 -I scripts/yt-pairs-scan.py queries.txt out.json [--days 365] [--channels 60] [--uploads 100]
-queries.txt: «group<TAB>query» per line. 1) search each query (100 units), 2) the channels that came up most (English titles, by views),
+queries.txt: «group<TAB>query» per line. 1) search each query (own limit: 100 searches a day), 2) the channels that came up most (English titles, by views),
 3) their latest uploads (1-3 units a channel): <= 180 s, 7+ days old. Every video gets r = views / the median of its channel's Shorts here.
 out.json: {"found": [...search hits...], "uploads": [...]}.
 """

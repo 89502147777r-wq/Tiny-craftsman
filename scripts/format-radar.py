@@ -5,15 +5,17 @@
   1. новые ролики каналов-первых и те, что перешли порог (1 млн или 3 середины канала при 200 тыс.+);
   2. новые каналы: за 45 дней не меньше 3 роликов, из них от 1 млн — 2 и больше, подписчиков до 500 тыс.;
   3. начала названий, которые за 14 дней повторили 3+ канала (ход пошёл в копии).
-Квота: поиск 100 единиц на запрос (8 запросов = 800 из 10 000 в сутки), остальное ~1 единица на канал. Сброс — 08:00 UTC зимой, 07:00 летом.
+Квота в сутки: 100 ПОИСКОВ (отдельный лимит; здесь 8) и 10 000 единиц на всё остальное (здесь ~100). Сброс — полночь по Тихоокеанскому: 08:00 UTC зимой, 07:00 летом.
 --no-search — без поиска, --dry — память не менять.
 """
 import argparse, collections as C, datetime as dt, json, os, re, statistics as st, sys, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(ROOT, 'docs/radar/state.json')
 QUERIES = ['3d animation building construction', 'why would you build this 3d animation', 'they built this on purpose 3d', 'how to build your own 3d animation house',
            'engineering 3d animation shorts', 'architecture 3d animation shorts', 'house 3d animation problem solved', 'how it was built 3d animation']
+EMPTY = set('how to do does did you a an the what if we i is are can could would why this that they it my your build make built'.split())
 FAIL = []
 
 
@@ -45,6 +47,10 @@ def uploads(cid, n):
     return videos([i['contentDetails']['videoId'] for i in r.get('items', [])])
 
 
+def several(cids):
+    with ThreadPoolExecutor(6) as t: return dict(zip(cids, t.map(lambda c: uploads(c, 30), cids)))
+
+
 def age(v): return (NOW - dt.datetime.fromisoformat(v['at'].replace('Z', '+00:00'))).total_seconds() / 86400
 
 
@@ -58,9 +64,9 @@ seen, hits, known = set(S['seen']), set(S['hits']), set(S['known'])
 print(f"Радар {NOW:%Y-%m-%d %H:%M} UTC; прошлый запуск: {S.get('last') or 'не было'}")
 
 print('\n## 1. Каналы-первые')
-recent, checked = [], 0
+recent, checked = [], 0; U = several(list(S['watch']))
 for cid, name in S['watch'].items():
-    V = uploads(cid, 30)
+    V = U[cid]
     if not V: print(f'- {name}: НЕ ПРОВЕРЕН'); continue
     checked += 1; med = st.median(v['v'] for v in V); recent += [v for v in V if age(v) <= 14]
     new = [v for v in V if v['id'] not in seen]
@@ -84,13 +90,13 @@ if not a.no_search:
     cand = [c for c, n in best.most_common() if c not in known and n >= 5e5][:40]; info = {}
     if cand:
         for c in get('channels', part='snippet,statistics', id=','.join(cand)).get('items', []): info[c['id']] = c
-    n = 0
+    n = 0; U = several([c for c in cand if c in info and int(info[c]['statistics'].get('subscriberCount', 0) or 0) <= 5e5])
     for cid in cand:
         c = info.get(cid)
         if not c: continue
         subs = int(c['statistics'].get('subscriberCount', 0) or 0)
         if subs > 5e5: known.add(cid); continue
-        V = [v for v in uploads(cid, 30) if age(v) <= 45]; big = sorted((v for v in V if v['v'] >= 1e6), key=lambda v: -v['v'])
+        V = [v for v in U[cid] if age(v) <= 45]; big = sorted((v for v in V if v['v'] >= 1e6), key=lambda v: -v['v'])
         if len(V) >= 3 and len(big) >= 2:   # с одной удачей не запоминаем: проверим снова, когда подрастёт
             n += 1; known.add(cid); recent += [v for v in V if age(v) <= 14]
             print(f"- {c['snippet']['title']} ({cid}): от 1 млн {len(big)} из {len(V)} за 45 дней, подписчиков {subs}, канал создан {c['snippet']['publishedAt'][:10]}")
@@ -101,7 +107,7 @@ if not a.no_search:
     P = C.defaultdict(dict)
     for v in recent:
         w = re.findall(r"[a-z']+", re.sub(r'#\S+', '', v['t'].lower()))
-        if len(w) >= 4: P[' '.join(w[:3])][v['id']] = v
+        if len(w) >= 4 and set(w[:3]) - EMPTY: P[' '.join(w[:3])][v['id']] = v
     old = S['patterns']; m = 0
     for k, D in sorted(P.items(), key=lambda x: -len({v['cid'] for v in x[1].values()})):
         n = len({v['cid'] for v in D.values()})
