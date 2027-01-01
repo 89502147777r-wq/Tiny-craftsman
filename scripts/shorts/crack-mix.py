@@ -67,7 +67,7 @@ for k in range(5):put(g('turf-%d'%(k%5)),E(16)+.1+.45*k,-14,ln=.25,fo=.15)
 put(g('snap-0'),E(16)-.02,-14,rate=1.4,ln=.1)
 x=E(17);put(g('flood-0'),x+.3,-9,ln=E(18)-x-.35,fi=.6,fo=.1);put(g('water_pour-0'),x+.5,-8,ln=E(18)-x-.55,fi=.5,fo=.1)
 # twenty dollars
-put(g('birds-0'),E(18)-.05,-22,ln=1.0,fo=.2);put(g('pipe-0'),E(18)+.05,-9,ln=.5,fo=.3);put(g('snap-1'),E(18)+.68,-8,ln=.2,fo=.1);put(g('trowel-0'),E(18)+.95,-9,ln=at(18,'crack')-E(18)-1.05,fo=.15);put(g('cash-0'),at(18,'dollars'),-15,ln=.6,fo=.3)
+put(g('birds-0'),E(18)-.05,-22,ln=1.0,fo=.2);put(g('pipe-0'),E(18)+.05,-9,ln=.5,fo=.3);put(g('snap-1'),E(18)+.68,-8,ln=.2,fo=.1);put(g('trowel-0'),E(18)+.95,-16,ln=at(18,'crack')-E(18)-1.05,fo=.15);[(put(g('thud-0'),t,-7,rate=1.25,ln=.2,fo=.15),put(g('concrete_splat-%d'%(i%2)),t,-13,ln=.3,fo=.2)) for i,t in enumerate([E(18)+.85+(at(18,'crack')-.05-E(18)-.85)*(i+.38)/2.99 for i in range(3)])];put(g('cash-0'),at(18,'dollars'),-15,ln=.6,fo=.3)
 put(g('clocktick-0'),at(18,'crack'),-15,rate=1.4,ln=E(19)-at(18,'crack')-.2,fo=.2)
 u=at(19,'buyer')-.15;put(g('birds-0'),E(19)-.1,-20,ln=u-E(19)+.1,fi=.05,fo=.2);step(u+.1,3,.42,-17);put(g('fabric-0'),at(19,'reaches'),-15,ln=.6,fo=.3);put(g('plank-0'),E(20),-13,rate=.8,ln=.35,fo=.25);creak(E(20)+.2,-13,.6,.9)
 for n in (2,3,8,10,13,16,18,19):wh(E(n)-.2,.45,-23)
