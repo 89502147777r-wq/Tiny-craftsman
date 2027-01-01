@@ -19,7 +19,7 @@ export class Quad {
   aim(b, n, from, to) { this.setW(b, Q().setFromUnitVectors(from, to).multiply(this.rq.clone().multiply(this.R[n].wq))); }
   // o: s way gone (m), w how much of a walk 0…1, drop the body lower (m), pitch + the chest up, bend sideways, neck / head pitch (+ up), yaw / roll of the head, tail [up, side], ears, sit 0…1, lie 0…1, run, breath t, feet: { FL|FR|HL|HR: { p: world point, dir, k, mx } }, shift [x,y,z] of the body
   pose(o = {}) {
-    const { s = 0, w = 0, drop = 0, pitch = 0, bend = 0, neck = 0, head = 0, yaw = 0, roll = 0, tail = [0, 0], ears = 0, sit = 0, lie = 0, t = 0, feet = {}, arch = 0, shift = [0, 0, 0], lap = 0.62, broll = 0, noleg = false, lx = 1 } = o, K = this.k, B = this.B, R = this.R;
+    const { s = 0, w = 0, drop = 0, pitch = 0, bend = 0, neck = 0, head = 0, yaw = 0, roll = 0, tail = [0, 0], ears = 0, sit = 0, lie = 0, t = 0, feet = {}, arch = 0, shift = [0, 0, 0], lap = 0.62, broll = 0, noleg = false, lx = 1, tuck = 0 } = o, K = this.k, B = this.B, R = this.R;
     for (const n in B) { B[n].quaternion.copy(R[n].q); B[n].position.copy(R[n].p); } this.root.updateMatrixWorld(true); this.rq = this.root.getWorldQuaternion(Q());
     const ph = s / (this.stride * K), hh = R.hips.wp.y, bob = w * 0.012 * Math.sin(ph * 4 * PI), br = 0.004 * Math.sin(t * 2.4), dy = -(drop / K) - sit * hh * 0.52 - lie * hh * 0.56 + bob, P = pitch + sit * 0.72 + 0.02 * w * Math.sin(ph * 4 * PI + 1);
     { const h = B.hips, p = R.hips.wp.clone().add(V(shift[0] / K + w * 0.010 * (this.sway - 1) * Math.sin(ph * 2 * PI), dy + shift[1] / K, shift[2] / K - sit * 0.0)); h.position.copy(h.parent.worldToLocal(this.root.localToWorld(p.clone()))); h.updateMatrixWorld(true); }
@@ -33,7 +33,7 @@ export class Quad {
     for (const l of this.L) {
       const key = (l.fore ? 'F' : 'H') + (l.a.endsWith('L') ? 'L' : 'R'), f = feet[key], u = (((ph + l.ph) % 1) + 1) % 1, st = this.stride, d = lap; let z = 0, y = 0, tip = 0;
       if (u < d) z = st * (d / 2 - u); else { const v = (u - d) / (1 - d); z = st * (-d / 2 + d * sm(v)); y = this.lift * Math.sin(v * PI) ** 1.2 / K * 1; tip = 0.9 * Math.sin(v * PI); }
-      const p = V(l.side * l.lx * lx, l.foot + y * w, l.z0 + z * w); if (sit) p.z += sit * (l.fore ? -0.18 * this.len * 1.2 : 0.10); if (lie) { p.z += lie * (l.fore ? 0.09 : 0.06); p.x *= 1 + 0.12 * lie; }
+      const p = V(l.side * l.lx * lx, l.foot + y * w, l.z0 + z * w); if (sit) p.z += sit * (l.fore ? -0.18 * this.len * 1.2 : 0.10); if (lie) { p.z += lie * (l.fore ? 0.09 : 0.06); p.x *= 1 + 0.12 * lie; if (tuck) { p.z += tuck * lie * (l.fore ? -0.13 : 0.17) * this.len / 0.25; p.x *= 1 - 0.1 * tuck; } }
       let T = this.root.localToWorld(p), foot = R[l.c].wq; let pd = 0; if (f && f.k !== 0) { T.lerp(f.p, f.k ?? 1); }
       const A = B[l.a].getWorldPosition(V()), D = T.clone().sub(A); let la = l.la * K, lb = l.lb * K, mx = f?.mx ?? 1.12, L = D.length(), full = (la + lb) * 0.995, e = 1; if (L > full) { e = Math.min(mx, L / full); la *= e; lb *= e; L = Math.min(L, (la + lb) * 0.995); } B[l.b].position.copy(R[l.b].p).multiplyScalar(e); B[l.c].position.copy(R[l.c].p).multiplyScalar(e);
       D.normalize(); const pole = (f?.pole ? f.pole.clone() : fw.clone().multiplyScalar(l.bend).addScaledVector(up, 0.12)), q = pole.addScaledVector(D, -pole.dot(D)).normalize(), ca = cl((la * la + L * L - lb * lb) / (2 * la * L), -1, 1), E = A.clone().addScaledVector(D, la * ca).addScaledVector(q, la * Math.sqrt(1 - ca * ca)), W = A.clone().addScaledVector(D, L);

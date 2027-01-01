@@ -40,7 +40,7 @@ def snap(t,db=-3):put(g('wood_crack-%d'%(int(t*10)%3)),t,db,ln=.45,fo=.25)
 def alarm(t,n,db=-13):
   for k in range(n):tone(t+.5*k,.3,3150,3150,db,.15)
 def clock(a,b,db=-20):[put(g('clocktick-0'),a+.5*k,db,ln=.12,fo=.06) for k in range(int((b-a)/.5))]
-T1=at(1,'table')-.05
+T1=at(1,'throw')-.05
 fire(0,E(2),-10);blow(0,E(2),-22);creak(.05,-12,.7,.6);snap(T1,-1);burn(T1,14,.05)
 # 2: the storm, the wire, silence
 p=at(2,'takes')+.1;blow(E(2)-.2,at(2,'furnace')-.3,-9);put(g('wire-0'),p,-3,ln=.7,fo=.4);[put(g('welding-%d'%(k%2)),p+.06+.2*k,-6-3*k,ln=.18,fo=.1) for k in range(3)];put(g('thud-0'),p+.08,-4,rate=.5,ln=.9,fo=.7)
@@ -54,7 +54,7 @@ l=at(5,'light');put(g('fabric-0'),l-.02,-12,rate=1.6,ln=.25,fo=.15);noise(l+.1,.
 # 6: up the chimney
 blow(E(6)-.1,at(6,'fire')-.1,-17);frost(E(6)+.1,1.2,-15);fire(at(6,'fire')-.1,at(6,'up')-.1,-12);noise(at(6,'pulling')-.1,1.2,-14,300);blow(at(6,'up')-.1,E(7),-9)
 # 7: the doors
-c=E(7)+.55+.45*(at(7,'give')-E(7)-.55);slam(at(7,'doors')-.02);slam(c+.30);[put(g('fabric-%d'%k),t+.35,-9,ln=.3,fo=.15) for k,t in enumerate((at(7,'doors')-.02,c+.30))];fire(E(7),E(8),-15);blow(at(7,'give'),E(8),-15)
+d1=E(7)+.72;d2=E(7)+1.40;slam(d1);slam(d2);[put(g('fabric-%d'%k),t+.35,-9,ln=.3,fo=.15) for k,t in enumerate((d1,d2))];fire(E(7),E(8),-15);blow(at(7,'give'),E(8),-15)
 # 8: smoke, the alarm
 fire(E(8),at(8,'flames'),-13);noise(at(8,'smoke')-.5,2.2,-17,240,1.0);[put(g('footstep-%d'%k),E(8)+.45+.24*k,-25,rate=1.9,ln=.1,fo=.06) for k in range(4)];a=at(8,'alarm');alarm(a,int((at(9,'window')+.4-a)/.5)+1,-15)
 # 9: the window
