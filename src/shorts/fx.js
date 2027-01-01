@@ -34,10 +34,3 @@ export function puddles(mat, M, o = {}) {
       .replace('#include <lights_physical_fragment>', 'normal=normalize(mix(normal,(viewMatrix*vec4(pN,0.)).xyz,pW));\n#include <lights_physical_fragment>')
       .replace('#include <opaque_fragment>', `${M ? '{ vec4 mp=uMirM*vec4(vFx,1.); vec3 mc=min(texture2D(tMir,clamp(mp.xy/mp.w+(pN.xz)*.35,.002,.998)).rgb,vec3(4.)); float c=clamp(dot(normalize(cameraPosition-vFx),pN),0.,1.); outgoingLight=mix(outgoingLight,mc,pW*(.10+.90*pow(1.-c,2.6))); }' : ''}\n#include <opaque_fragment>`); }); return { U };
 }
-// Light that goes into a thing and comes out of it: snow, leaves, wax, skin. light: the directional light; wrap: how far it creeps round into the shade; through: how much shines through from behind
-export function inner(mat, light, o = {}) {
-  const U = { iK: { value: 1 }, iC: { value: new THREE.Color(o.color ?? 0x9fd0ff) }, iL: { value: new THREE.Vector3(0, 1, 0) }, iS: { value: new THREE.Color() }, iP: { value: new THREE.Vector4(o.wrap ?? 0.45, o.through ?? 0.9, o.sharp ?? 2.5, o.bend ?? 0.35) } }, a = new THREE.Vector3();
-  chain(mat, 'inner' + (o.sparkle ? 's' : ''), U, 'uniform float iK; uniform vec3 iC,iL,iS; uniform vec4 iP;', (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 n=normalize((vec4(normal,0.)*viewMatrix).xyz), v=normalize(cameraPosition-vFx); float d=dot(n,iL), w=max(0.,(d+iP.x)/(1.+iP.x))-max(0.,d); float t=pow(clamp(dot(v,-normalize(iL+n*iP.w)),0.,1.),iP.z)*iP.y*smoothstep(.75,-.35,d);
-      outgoingLight+=diffuseColor.rgb*iS*iC*(w*.34+t*.55)*iK;${o.sparkle ? ` vec3 c=floor(vFx*${(1 / o.sparkle).toFixed(1)}); float r=dh(c), g=pow(max(0.,sin(r*40.+dot(v,vec3(23.,31.,17.))*6.)),40.)*step(.975,r); outgoingLight+=iS*g*1.4*iK*clamp(d+.3,0.,1.)*(1.-smoothstep(1.5,6.,length(vViewPosition)));` : ''} }\n#include <opaque_fragment>`); });
-  return { U, sync() { light.updateMatrixWorld(); light.target.updateMatrixWorld(); U.iL.value.setFromMatrixPosition(light.matrixWorld).sub(a.setFromMatrixPosition(light.target.matrixWorld)).normalize(); U.iS.value.copy(light.color).multiplyScalar(light.intensity); } };
-}
