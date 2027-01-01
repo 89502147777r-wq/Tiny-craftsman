@@ -1,5 +1,5 @@
 # «Трещина за картиной» — история, НЕ утверждена (завязка хозяина 2027-01-01: «Ты замечаешь трещину на стене у себя дома»)
-Вид «ты», людей нет, только руки. Полный текст на английском и лист `formula-edinaya.md` — после «да».
+Вид «ты», людей нет; **рук тоже нет (хозяин 2027-01-01: «Давай без рук»)** — вещи двигаются сами. Полный текст на английском и лист `formula-edinaya.md` — после «да».
 
 ## Сценарий v5 (хозяин 2027-01-01: «Давай, но добавь ещё пару решений и проблем… шпатлюем ещё раз, но уже с сеткой»; проверено прорабом). Ждёт «да» хозяина
 Голос говорит, ЧТО видно; трубу вслух не называет, её видно в строках 16–18. Новые решения: сетка, строгание двери, домкрат под пол, пена.
@@ -24,7 +24,7 @@
 19. A year later you're selling, and the buyer reaches for the picture.
 20. Would you tell him?
 Счёт: 260 слов, фраза в среднем 11.8 слова, коротких 3 из 22, около 75 с при 3,45 слова/с.
-Петля: в кадре 0 рука снимает картину, в последнем к ней тянется рука покупателя.
+Петля: в кадре 0 картина сама уходит со стены, в последнем — снова; покупатель — только тень на стене.
 Подсказка с первых планов: за окном над углом капает труба без отвода, под ней размытая ямка.
 
 ## 8.0 (проверка прораба 2027-01-01; его числа — практика, не источник)
@@ -62,7 +62,7 @@
 - Названия на выбор: «The Last Owner Knew What Was Behind This Picture» (Прежний хозяин знал, что за этой картиной) — совет; «Somebody Hid This Crack and Wrote Down Every Date» (Кто-то спрятал эту трещину и записал каждую дату); «Never Buy a House Without Looking Behind the Picture» (Не покупай дом, не заглянув за картину).
 - Описание: «Behind the picture there's a crack, and somebody has been dating it in pencil. The last mark is from the day before they sold you the house. You fill it, you mesh it, you jack up the floor, you cut down a hundred-year-old oak. Then the fall rains come, and there's another one in the next room. What would you check first?» (За картиной трещина, и кто-то отмечал её карандашом. Последняя отметка — за день до продажи дома. Ты шпатлюешь, клеишь сетку, поднимаешь пол домкратом, пилишь столетний дуб. А потом приходят осенние дожди, и в соседней комнате появляется ещё одна. Что бы ты проверил первым?)
 - Оговорка: «The story is made up. If a crack keeps growing, call a structural engineer. Don't dig under a foundation, jack up a floor or cut down a big tree yourself.» (История выдумана. Если трещина растёт — зовите инженера. Не копайте под фундаментом, не поднимайте пол и не валите большие деревья сами.)
-- Авторы (CC BY): Fists (2025) — 1Matzh; Putty knife — jaromir.ternavskiy; Simple Roller, Simple Pencil — Blender3D; Classic hand plane — gaufrette; Chainsaw — rescue3d; Flashlight — bumstrum; Fancy Picture Frame 02 — mohamedhussien; Vintage Striped Rubber Ball — Crazy00Cat; Oak tree — greg-l (Sketchfab, CC BY 4.0); sounds: LG, joedeshon, DanielMarais, hnieminen, tim.kahn, Artninja, AleXZavesa (CC BY 4.0), JorgenJak, sonatorio, Quezthepoet, Clearwavsound (CC BY 3.0), Freesound. Changes were made.
+- Авторы (CC BY): Putty knife — jaromir.ternavskiy; Simple Roller, Simple Pencil — Blender3D; Classic hand plane — gaufrette; Chainsaw — rescue3d; Fancy Picture Frame 02 — mohamedhussien; Vintage Striped Rubber Ball — Crazy00Cat; Oak tree — greg-l (Sketchfab, CC BY 4.0); sounds: LG, joedeshon, DanielMarais, hnieminen, tim.kahn, Artninja, AleXZavesa (CC BY 4.0), JorgenJak, sonatorio, Quezthepoet, Clearwavsound (CC BY 3.0), Freesound. Changes were made.
 - Хэштеги: #house #homeowner #crack #mystery #shorts
 - Теги: crack in the wall, behind the picture, house secret, previous owner, buying a house, foundation crack, diagonal crack, sticking door, sloping floor, home inspection, house settling, homeowner mistakes, 3d animation, animated story, construction
 - Первый комментарий: Would you tell the buyer, or hang the picture back? (Ты бы сказал покупателю или повесил картину обратно?)
@@ -71,3 +71,6 @@
 ## Круг реалиста (2027-01-01), внесено
 Тёмная середина трещины, ответвления, ломаный перескок через ленту; пила вокруг упора с пропилом, падение дуба по расчёту с ударом; кора с бороздами; домкрат упёрт в сталь под лагой, поднимает лагу и настил; опорный брус под лагами; кисть под лентой у самой кромки; рубанок от себя; вода языком, капли 2–6 мм, лужа с кругами; карандаш в щепоти; телефон на пальцах; корни под пеной, один главный корень; комья и камни; бетон набивают бруском по промыву; руки на отводе поменяны; рукав с манжетой; шарик 1,4 м без ковра; картина сначала вверх с гвоздя; пень серый; дождь ярок только в луче; окна днём с небом.
 Не внесено: верх стремянки в кадре, выемка на дальней стороне дуба (с камеры не видна), хвост ленты от рулона, след стёртой краски на двери, пустоты в блоке под домкратом.
+
+## Без рук (хозяин 2027-01-01)
+Руки и фонарь-предмет убраны из всех планов, инструменты работают сами, от фонаря остался луч. Заменено: палец по трещине → камера поднимается от снятой картины на тумбе к трещине; ладонь по сетке → шпатель закрывает сетку вторым слоем; рука в щель → камера сама заходит под ленту («your whole hand goes in» в голосе осталось); палец на корни → наезд; рука покупателя → его тень.

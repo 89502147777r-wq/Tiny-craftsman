@@ -601,7 +601,7 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/car-*.glb` — семь легковых машин без марок (ужаты) | Generic passenger car pack | Comrade1280 | CC BY 4.0 | https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 |
 | `assets/models/shorts/mixertruck.glb` — миксер ролика «Крот» (ужат) | cement truck | Coolguywhodosevehicles / andskibidi | CC BY 4.0 | https://sketchfab.com/3d-models/cement-truck-ce80a8cbcd6f4fd8acd2a037dab59df4 |
 | `assets/models/shorts/grill.glb` — гриль (ужат, крышка опущена) | BBQ Grills | Caboose3d | CC BY 4.0 | https://sketchfab.com/3d-models/bbq-grills-99f8e23e8d38459eb75a82d5092251af |
-| `assets/models/shorts/hand.glb` — ролик «Трещина за картиной»: руки от первого лица (ужаты) | Fists (2025) — First Person Animations | 1Matzh | CC BY 4.0 | https://sketchfab.com/3d-models/c7e8f959c4094be991b02213d4e66c20 |
+| `assets/models/shorts/hand.glb` — руки от первого лица (ужаты); в ролики пока не вошли | Fists (2025) — First Person Animations | 1Matzh | CC BY 4.0 | https://sketchfab.com/3d-models/c7e8f959c4094be991b02213d4e66c20 |
 | `assets/models/shorts/putty.glb` — ролик «Трещина за картиной»: шпатель | Putty knife | jaromir.ternavskiy | CC BY 4.0 | https://sketchfab.com/3d-models/4014604c7857427c9f5465a1385123c3 |
 | `assets/models/shorts/roller.glb` — ролик «Трещина за картиной»: малярный валик | Simple Roller | Blender3D | CC BY 4.0 | https://sketchfab.com/3d-models/9a4c9d19a1bc4bb5820e9fb5e98e9b29 |
 | `assets/models/shorts/plane.glb` — ролик «Трещина за картиной»: рубанок | Classic hand plane | gaufrette | CC BY 4.0 | https://sketchfab.com/3d-models/8703b53b44ca408b8c8bb9b357238b79 |
