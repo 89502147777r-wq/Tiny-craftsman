@@ -83,3 +83,10 @@ But the next day, there are dozens of empty buckets lined up at your gate. The o
 - Хэштеги: #house #onedollarhouse #renovation #story #shorts
 - Теги: one dollar house, 1 euro house, abandoned house, old stone house, house renovation, fixer upper, hidden room, cistern under house, floor collapse, tie rods, stone vault, drought, home restoration, 3d animation, animated story
 - Первый комментарий: Would you open the gate, or keep the water? (Ты бы открыл ворота или оставил воду себе?)
+
+## Поправка хозяина (2027-01-01): «Лучше купил дом с ветхой крышей, чем вообще без крыши»
+В начале дом со старой крышей: провис, дыры, мох, обвален один угол. Строка 4 из-за этого изменена: «But these old walls can't take a new roof, and the weight is pushing them apart.» (Но эти старые стены не держат новую крышу, и её вес распирает их.)
+
+## Круг реалиста (2027-01-01), внесено
+Ведро на дужке и верёвке, черпает с наклоном; перемычки и дверь едут со стеной, крен не больше 0,045; зубчатый угол; трещина по швам свода; разрез с кладкой, подошвами и забутовкой; борт пролома с камнями; порядок провала, муть и мешки на дне; штукатурка до угла и крыши; люк заподлицо; кованые кресты с резьбой, муфта с просветом; камни свода опускают через проём; мелкие трещины глины; вёдра разные, засов в скобе; вентиль, гвозди, ставни на петлях, терракота.
+Не внесено: ступенчатые трещины на фронтоне, стопка снятых плит, парные клинья под стойками, вёдра на боку.
