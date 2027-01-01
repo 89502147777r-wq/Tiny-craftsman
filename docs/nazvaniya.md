@@ -180,3 +180,9 @@
 
 ## 2027-01-01: «Дом за один доллар» — на выбор хозяину
 - «Your $1 House Comes With a Three-Year Deadline» — мой совет; ещё «You Bought a $1 House. Then the Kitchen Floor Fell In», «There's Something Under Your $1 House». Описание, теги, комментарий — `docs/ideas/dollar-house.md`.
+
+## 2027-01-01: «Одна ночь без света» — на выбор хозяину
+- «If This House Freezes Tonight, It Floods Tomorrow» — мой совет: угроза и странная связь «замёрзнет — затопит» в одной строке, ответ только в ролике. Остальные варианты, описание и теги — `docs/ideas/one-night.md`. После выкладки проверить, что название на месте.
+
+## 2027-01-01: «Дом, который не прикреплён к земле» — на выбор хозяину
+- «Why Would You Build a House That Isn't Attached to the Ground?» — мой совет: странный вопрос «зачем», как у хита-образца (журнал, раздел O). Остальные варианты, описание и теги — `docs/ideas/amphibious-house.md`. После выкладки проверить, что название на месте.
