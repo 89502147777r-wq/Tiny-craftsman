@@ -73,7 +73,7 @@ const SHOTS = [
   [T.now8 - 0.10, 'day', mv([-7.6, 3.0, 10.6], [-6.6, 2.6, 10.3], [0.0, 2.3, 0], [0.1, 2.3, 0], 56), (t) => HOUSE({ roof: ROOF(lin(T.now8 - 0.5, S[9] - 0.15, t)), rods: 1 })],
   // 9. in the head again
   [S[9] - 0.06, 'day', mv([4.9, 1.3, 9.2], [4.4, 1.4, 8.8], [0.2, 3.3, 0], [0.15, 3.2, 0], 62), (t) => { HOUSE({ rods: 1 }); BUB.on = ['f', lin(S[9] + 0.25, T.seal + 0.1, t), ss(S[9] + 0.02, S[9] + 0.32, t)]; }],
-  [T.seal - 0.02, 'day', mv([6.8, 1.7, 9.8], [6.4, 1.8, 10.2], [0.6, 1.9, 1], [0.5, 1.9, 1], 56), (t) => { HOUSE({ cem: lin(T.seal - 0.1, S[10] - 0.25, t), rods: 1 }); BUB.pop = t - T.seal + 0.02; }],
+  [T.seal - 0.02, 'day', mv([-6.6, 1.7, 9.6], [-6.0, 1.8, 10.0], [-0.4, 1.9, 1], [-0.2, 1.9, 1], 56), (t) => { HOUSE({ cem: lin(T.seal - 0.1, S[10] - 0.25, t), rods: 1 }); BUB.pop = t - T.seal + 0.02; }],
   // 10. black
   [S[10] - 0.06, 'day', mv([6.8, 1.6, 9.9], [5.6, 1.4, 7.9], [0.6, 1.9, 1], [0.9, 1.7, 1.5], 56), (t) => { const k = ss(S[10] + 0.05, T.black + 0.25, t); HOUSE({ cem: 1, black: 1.22 * k }); light('day', 14 * lin(S[10], T.old, t)); }],
   [T.old - 0.08, 'in', mv([1.95, 0.75, -0.95], [1.60, 0.62, -1.35], [0.95, 0.62, -2.4], [0.88, 0.50, -2.4], 58), (t) => { const k = lin(T.old - 0.3, T.and10 + 0.3, t); HOUSE({ cem: 1, black: 1, plaster: 1, mold: 0.75 + 0.3 * k, tuft: 0.25 + 0.75 * k }); W.hemi.intensity = 4.0; }],
@@ -85,7 +85,7 @@ const SHOTS = [
   // 12. nowhere
   [S[12] - 0.05, 'near', mv([1.55, -0.20, 3.94], [1.75, -0.35, 3.94], [2.8, -0.88, 3.52], [2.8, -0.90, 3.50], 60), (t) => { HOUSE({ dig: 1 }); W.newPipe.visible = false; W.gravel(0); TORN(0); W.torn.visible = false; W.gush.visible = W.foul.visible = true; W.foul.position.y = TR.y + 0.08 + 0.10 * lin(S[12], T.and12, t); W.gush.scale.set(1 + 0.05 * Math.sin(t * 21), 1, 1); for (let i = 0; i < 46; i++) { const v = (t * 1.9 + ho(i, 1)) % 1 * 0.5, a = ho(i, 2) * 6.28; DROP(PIPE.x + Math.cos(a) * 0.5 * v, W.foul.position.y + 1.5 * v * ho(i, 3) - 4.9 * v * v * 0.6 + 0.01, TR.z0 + 0.36 + Math.sin(a) * 0.5 * v, 0.006); } }],
   [T.and12 - 0.06, 'sec', mv([10.4, 0.25, 1.7], [9.6, -0.05, 2.1], [0, 0.35, 1.9], [0, -0.1, 2.3], 46), (t) => { HOUSE({ sink: 1 }); CUTX(); W.SU.sK.value = 0.9 * ss(T.fif - 0.1, T.right + 0.6, t); W.slugs(t); }],
-  [T.fif - 0.06, 'sec', mv([8.1, -0.35, 2.9], [7.5, -0.55, 2.8], [0, -0.55, 2.9], [0, -0.65, 2.75], 42), (t) => { HOUSE({ sink: 1 }); CUTX(); W.SU.sK.value = 0.12 + 1.05 * ss(T.fif - 0.1, S[13] - 0.3, t); W.slugs(t); }],
+  [T.fif - 0.06, 'sec', mv([4.55, -0.62, 4.35], [4.95, -0.85, 4.25], [SX, -0.80, 3.05], [SX, -1.00, 2.80], 62), (t) => { HOUSE({ sink: 1 }); CUTX(); W.SU.sK.value = 0.12 + 1.05 * ss(T.fif - 0.1, S[13] - 0.3, t); W.slugs(t); }],
   // 13. the town calls
   [S[13] - 0.06, 'dusk', mv([6.3, 4.6, 8.9], [5.2, 4.1, 8.9], [1.6, 0.6, 2.6], [1.5, 0.6, 2.8], 58), (t) => { HOUSE({ dig: 1 }); W.newPipe.visible = false; W.gravel(0); TORN(1); W.foul.position.y = TR.y + 0.22; const zm = (TR.z0 + TR.z1) / 2; W.exc.visible = true; W.exc.position.set(7.35, G0, zm); W.exc.rotation.y = -PI / 2; W.reach(V(4.4, G0 + 0.05, zm), 0.35); }],
   [T.town - 0.10, 'dusk', mv([2.12, 1.24, 3.42], [2.06, 1.18, 3.26], [2.0, 0.955, 2.84], [2.0, 0.955, 2.84], 48), (t) => { HOUSE({ dig: 1 }); W.newPipe.visible = false; PHONE([2.0, 0.935, 2.84], [-1.12, 0.10, 0.04], true, t); W.spot.intensity = 0; }],
