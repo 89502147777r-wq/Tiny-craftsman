@@ -28,8 +28,8 @@ f=at(4,'fill');put(g('plaster-0'),E(4)-.1,-9,ln=at(4,'paint')-E(4)-.1,fi=.05,fo=
 put(g('clocktick-0'),at(4,'month')+.1,-14,rate=1.8,ln=.7,fo=.2)
 def crk(t,d,db=-9):put(g('wood_crack-%d'%(int(t*10)%3)),t,db,rate=.75,ln=min(d,.5),fo=.3);creak(t,db-5,.33,d);[put(g('stone-%d'%(i%4)),t+.1+.11*i,db-10-i,rate=1.9,ln=.06,fo=.04) for i in range(4)]
 crk(at(4,'back')-.15,.6,-7);crk(at(4,'longer')-.3,.6,-9)
-# the phone, the mesh, a hand on the wall
-put(g('radtick-0'),E(5)+.05,-14,ln=.12);put(g('tape-0'),at(5,'put')-.25,-8,ln=E(6)-at(5,'put')-.2,fo=.15);put(g('thud-0'),E(6)+.05,-18,rate=1.6,ln=.2,fo=.15);noise(E(6)+.1,.9,-20,2600,.7,.8)
+# the phone, the mesh, the knife over the mesh
+put(g('radtick-0'),E(5)+.05,-14,ln=.12);put(g('tape-0'),at(5,'put')-.25,-8,ln=E(6)-at(5,'put')-.2,fo=.15);put(g('trowel-0'),E(6)-.1,-9,ln=at(6,'crack')-E(6)+.1,fo=.15)
 crk(at(6,'crack')-.05,at(6,'beside')-at(6,'crack')+.3,-5)
 p=at(6,'now')+.25
 for k in range(7):noise(p+.17*k,.15,-14,4200,.5,.7,k)
