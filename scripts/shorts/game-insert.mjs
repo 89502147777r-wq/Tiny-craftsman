@@ -1,5 +1,5 @@
 // A piece of the game itself for a thought cloud in a narrated short (the owner 2027-01-01: «вставить в облачках вставки из нашей игры»):
-//   node scripts/shorts/game-insert.mjs <roof|slab|facade> <out dir> <frames> [from] [to] [size]   → 000.jpg …: a small house gets its roof / a slab is poured / its walls get their plaster, all drawn by the game
+//   node scripts/shorts/game-insert.mjs <roof|slab|facade|eps|insul|dawn> <out dir> <frames> [from] [to] [size]   → 000.jpg …: a small house gets its roof / a slab is poured / its walls get their plaster, its insulation board by board (eps), the coats over it (insul), the sun comes up over it done (dawn), all drawn by the game
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import url from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright'), root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '../..');
 const [what, out, N, from = 0, to = N, size = 720] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
@@ -12,7 +12,7 @@ await page.evaluate(async () => { window.requestAnimationFrame = () => 0; await 
 console.log(await page.evaluate(async (what) => {
   const tc = window.__tc, SC = (await import('/src/config.js')).MODEL_SCALE, S = 1 / 1000 / SC, T = await import('three'), cl = (x) => Math.max(0, Math.min(1, x)), ss = (a, b, x) => { const u = cl((x - a) / (b - a)); return u * u * (3 - 2 * u); }; let C, draw;
   const view = (t, yaw, pitch, dist) => { const r = tc.rig; r.limits.minDist = 0.001; r.goal.target.set(...t); r.target.set(...t); r.goal.yaw = r.yaw = yaw; r.goal.pitch = r.pitch = pitch; r.goal.dist = r.dist = dist / SC; };
-  if (what === 'roof' || what === 'facade') {
+  const FAC = ['facade', 'eps', 'insul', 'dawn'].includes(what); if (what === 'roof' || FAC) {
     const X = -0.1, Z = 0.1, y0 = tc.terrain.heightAt(X, Z), q = [0, 0, 0, 1], qz = [0, Math.SQRT1_2, 0, Math.SQRT1_2], L = [], R = 11, A = 3900, B = 2700;
     const unit = (x, y, z, l, turn) => L.push({ type: 'unit', free: true, kind: 'block', p: [X + x * S, y, Z + z * S], q: turn ? qz : q, s: [l * S, 250 * S, 300 * S], bedT: 3 * S });
     const holes = { s: [[-2700, -1500], [-600, 600], [1500, 2700]], n: [], w: [[-600, 600]], e: [[-600, 600]] };
@@ -22,10 +22,17 @@ console.log(await page.evaluate(async (what) => {
     for (let i = 0; i < 4; i++) tc.simulate(1 / 30); const { findHouse } = await import('/src/tools/pitchedTool.js'), H = findHouse(tc, new T.Vector3(X + (A - 150) * S, y0 + (R * 253) * S, Z)); if (!H) return 'NO HOUSE';
     const P = await import('/src/world/pitched.js'), col = Object.keys(P.COVER_COLOURS.shingle); const rec = { type: 'proof', ...H, style: 'gable', pitch: 35, cover: { kind: 'shingle', col: col.find((c) => /red|cherry|brown/.test(c)) || col[0] }, gut: { kind: 'round', col: 'graphite' }, done: { plate: true, joists: true, ridge: true } }; let id; tc.journal.act('r', {}, tc.clock, () => { id = tc.objects.add(rec)?.id ?? tc.objects.all('proof')[0].id; }); id = tc.objects.all('proof')[0].id;
     const w = H.wings[0], lo = -(w.A + 500 * S), len = 2 * w.A + 1000 * S, sp = (k) => (k <= 0 ? undefined : k >= 1 ? true : [[0, lo, lo + len * k]]); C = [X, y0 + 2500 * S, Z];
-    if (what === 'facade') {   // (grey coat, then the white one behind it, wall after wall)
+    if (FAC) {   // (grey coat, then the white one behind it, wall after wall)
       tc.objects.update(id, { done: Object.fromEntries(P.STAGES.map((s) => [s[0], true]).concat([['gut', true], ['gutter', true], ['trim', true]])) }); tc.wallView.proofDirty = true; for (let i = 0; i < 3; i++) tc.simulate(1 / 30);
       const FA = await import('/src/world/facade.js'), K = FA.CELL, fs = tc.wallView.facadeFaces().filter((F) => !F.ceil && F.y1 - F.y0 > 1000 * S), FT = tc.wallTool.facade, L2 = []; const key = FA.ck;
       for (const F of fs) { const out = F.sg * (F.nx * X + F.nz * Z) - F.sg * F.P < 0; if (!out) continue; const cells = []; for (let i = Math.floor(F.a0 / K); i <= Math.floor(F.a1 / K); i++) for (let j = Math.floor(F.y0 / K); j <= Math.floor(F.y1 / K); j++) cells.push([key(i, j), (i * K - F.a0) / (F.a1 - F.a0), (j * K - F.y0) / (F.y1 - F.y0), i, j]); L2.push({ F, cells }); }
+      if (what !== 'facade') {   // (insulation boards in the tool's own staggered slots, the front first, row by row)
+        const stepA = FA.FACADE.epsL * S, stepY = FA.FACADE.epsW * S; for (const L of L2) { const { F } = L; L.sl = []; for (let y = F.y0 + stepY * 0.3; y < F.y1 + stepY; y += stepY * 0.5) for (let a = F.a0 + stepA * 0.1; a < F.a1 + stepA * 0.5; a += stepA * 0.25) { const q = FA.slotAt(F, a, y, 'eps'); if (!q || L.sl.some((o) => FA.sameSlot(o, q)) || !FA.cutPiece(F, q, FA.OFF.eps).length) continue; L.sl.push(q); } L.sl.sort((p, q) => p[1] - q[1] || p[0] - q[0]); }
+        const setF = (L, k, g, w) => FT._save(L.F, { eps: L.sl.slice(0, Math.round(k * L.sl.length)), glue: g, emb: g, pl: w.length ? { [window.__pl || 'bark:sand']: w } : {} }, 'x'), part = (L, f) => (f <= 0 ? [] : FA.runsOf(new Set(L.cells.filter(([, a, y, i, j]) => a * 0.6 + y * 0.4 + 0.03 * Math.sin(i * 0.7 + j * 0.4) + 0.02 * Math.sin(j * 0.9) < f).map((c) => c[0]))));
+        if (what === 'dawn') for (const L of L2) setF(L, 1, part(L, 2), part(L, 2));
+        window.__draw = (u) => { if (what === 'dawn') tc.sky.setHour(4.6 + 3.6 * ss(0, 0.9, u)); else { for (const L of L2) what === 'eps' ? setF(L, 0.06 + 0.94 * cl(u / 0.92), [], []) : setF(L, 1, part(L, 1.15 * cl(u / 0.45)), part(L, 1.15 * cl((u - 0.30) / 0.50))); tc.wallView.facadeDirty = true; } what === 'dawn' ? view([X, y0 + 2700 * S, Z], -0.42 + 0.30 * u, 0.10, 20 - 2.5 * u) : view([X, y0 + 1900 * S, Z], -0.34 + 0.30 * u, 0.13, 15 - 1.6 * u); };
+        return JSON.stringify({ faces: L2.length, slots: L2.map((l) => l.sl.length) });
+      }
       const on = (L, f) => FA.runsOf(new Set(L.cells.filter(([, a, y, i, j]) => a * 0.6 + y * 0.4 + 0.03 * Math.sin(i * 0.7 + j * 0.4) + 0.02 * Math.sin(j * 0.9) < f).map((c) => c[0])));
       window.__draw = (u) => { for (const L of L2) { const g = on(L, 1.1 * cl(u / 0.50)), w = on(L, 1.1 * cl((u - 0.34) / 0.50)); FT._save(L.F, { eps: [], bare: true, glue: g, emb: g, pl: w.length ? { 'bark:sand': w } : {} }, 'x'); } tc.wallView.facadeDirty = true; view(C, -0.10 + 0.26 * u, 0.20, 14.0 - 1.6 * u); };
       return JSON.stringify({ faces: L2.length, cells: L2.map((l) => l.cells.length) });
