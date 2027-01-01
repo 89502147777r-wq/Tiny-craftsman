@@ -29,3 +29,18 @@
 - Герметизировать выше 3 футов нельзя, стены могут рухнуть — [памятка города Хомер](https://www.cityofhomer-ak.gov/sites/default/files/fileattachments/planning/page/7539/floodproof_your_building.pdf); у нас 4 фута — стену вдавило.
 - Плавучесть нашей коробки: 8×5×2,35 м вытесняет до 94 т; бетон ≈55 т + деревянный дом ≈25 т = осадка ≈2 м, так и в кадре.
 - «Две мили», сорванный дом и сюжет — выдумка рассказа, не случай.
+
+## Тексты для выкладки
+Названия:
+1. **Why Would You Build a House That Isn't Attached to the Ground?** (Зачем строить дом, который не прикреплён к земле?) — мой совет: странный вопрос, как у образца, ответ только в ролике.
+2. Why Does This House Have Two Giant Steel Poles? (Зачем этому дому два огромных стальных столба?)
+3. What If Your House Could Ride Out a Flood? (А если бы твой дом мог переждать наводнение на плаву?)
+
+Описание:
+> Every spring the river comes into the living room. Sealing the doors works, until it doesn't. So what happens if you stop fighting the water and change the house instead?
+>
+> Amphibious houses are real: in Maasbommel, the Netherlands, homes were built this way and were first tested by a real flood in 2011. The story in this video is fiction. A real one needs engineers, permits and the right site.
+
+Хэштеги: #house #flood #engineering
+Теги: amphibious house, floating house, flood proof house, flood, river house, house on stilts, concrete foundation, buoyancy, 3d animation, how it works, construction
+Первый комментарий: Would you sleep through the flood, or be standing at the window the whole night? (Ты бы проспал наводнение или всю ночь простоял у окна?)

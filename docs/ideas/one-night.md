@@ -86,3 +86,20 @@ What would you burn first?
 # Рассказ v3 (2027-01-01). Хозяин на черновик: «Я не понял, в чём смысл ролика и почему в конце полилась вода?» Ошибка сценария: цель не названа, связь «лопнуло — лёд держит — растаяло — потоп» проскочила за три секунды, хук обещал одно («самый умный поступок»), а спасло другое (слитая вода). Предложен рассказ с одной угрозой «замёрзнет — затопит», хозяин: «Переделывай ночь».
 Урок всем сценариям: угрозу и цель назвать в первых 7 секундах; хук должен сойтись с тем, что на самом деле спасло; причина развязки показана КАДРОМ до развязки.
 Новые планы: медь вздувается (строка 3), капля из-под льда (10), перекрытый вентиль (11 и 16), тающий лёд в трубе соседей и струя (14). Последний вопрос — «знаешь, где у тебя перекрывается вода?». Английский — `src/shorts/night/delivery.json`.
+
+## Тексты для выкладки (2027-01-02, рассказ v3)
+Названия:
+1. **If This House Freezes Tonight, It Floods Tomorrow** (Если этот дом замёрзнет сегодня, завтра его затопит) — мой совет: весь ролик в одной строке, развязка не названа.
+2. At 4 A.M., You'll Burn Your Own Dinner Table (В четыре утра ты сожжёшь собственный обеденный стол)
+3. One Night Without Power. One Room Left to Save. (Одна ночь без света. Осталось спасти одну комнату.)
+
+Описание:
+> A blizzard takes out the power at nine. By morning, the cold will have gone through every room of this house, and the pipes are next. You have one fireplace, one cat and not enough wood. Can you keep the water inside the pipes until sunrise?
+>
+> If you ever need a fireplace during an outage, keep a working battery carbon monoxide alarm in the room, and never burn painted or treated wood.
+>
+> The story is fiction; the way pipes freeze, split and leak after the thaw is real.
+
+Хэштеги: #house #winter #howitworks
+Теги: frozen pipes, burst pipe, power outage, blizzard, winter storm, house without power, fireplace, shut off water, 3d animation, how it works, home
+Первый комментарий: Do you know where the main water valve is in your home? Be honest. (Ты знаешь, где у тебя дома главный вентиль воды? Только честно.)
