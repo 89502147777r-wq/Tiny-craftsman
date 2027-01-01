@@ -14,7 +14,7 @@ export function crackWall(mat, { A, B, axis = 'x', seed = 3, hop = [0.56, 0.60],
   const T = new THREE.DataTexture(D, N, N, THREE.RGBAFormat, THREE.HalfFloatType); T.magFilter = T.minFilter = THREE.LinearFilter; T.needsUpdate = true;
   const v2u = (x = 0, y = 0, z = 0, w = 0) => ({ value: new THREE.Vector4(x, y, z, w) }), U = { cT: { value: T }, cB: v2u(x0, y0, W, H), cC: v2u(A[0], A[1], e[0], e[1]), cL: { value: L },
     c1: v2u(0.36, 0.66, 0.0011), c2: v2u(0.3, 0.3, 0.0011),   // a crack: from s, to s, half width (m), hidden 0…1 by what is laid on it
-    cP1: v2u(-1, 0.05), cTp: v2u(-1, 0.025), cP2: v2u(-1, 0.09), cPt: v2u(0, 0, 0, 0), cWet: { value: 0 }, cLift: { value: 0 }, cLen: { value: sign } };   // first filler (to s, half width), tape (to s), second filler, paint (from s, to s by the roller; covered k)
+    cP1: v2u(-1, 0.05, -0.06), cTp: v2u(-1, 0.025, -0.04), cP2: v2u(-1, 0.09, -0.1), cPt: v2u(0, 0, 0, 0), cWet: { value: 0 }, cLift: { value: 0 }, cLen: { value: sign } };   // first filler (to s, half width), tape (to s), second filler, paint (from s, to s by the roller; covered k)
   const ax = axis === 'x' ? 'vCw.xy' : 'vCw.zy', was = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => { was?.call(mat, s, r); Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCw;').replace('#include <project_vertex>', '#include <project_vertex>\nvCw=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -26,9 +26,9 @@ export function crackWall(mat, { A, B, axis = 'x', seed = 3, hop = [0.56, 0.60],
     .replace('#include <map_fragment>', `#include <map_fragment>
       { vec2 q=${ax}, r=q-cC.xy, c=vec2(dot(r,cC.zw)/cL,dot(r,vec2(cC.w,-cC.z))); vec2 tu=(q-cB.xy)/cB.zw; if(tu.x>0.&&tu.y>0.&&tu.x<1.&&tu.y<1.){
         vec3 paint=diffuseColor.rgb; float ed=(dn(vec3(q*26.,3.))-.5)*.022+(dn(vec3(q*110.,5.))-.5)*.006;
-        float p1=(1.-smoothstep(cP1.y-.003,cP1.y+.002,abs(c.y)+ed))*step(.0,cP1.x)*smoothstep(-.06,-.03,c.x+ed)*(1.-smoothstep(cP1.x-.004,cP1.x+.004,c.x+ed*.4));
-        float tp=(1.-smoothstep(.0247,.0252,abs(c.y)))*step(-.04,c.x)*step(c.x,cTp.x)*step(0.,cTp.x);
-        float p2=(1.-smoothstep(cP2.y-.003,cP2.y+.002,abs(c.y)+ed*1.3))*step(.0,cP2.x)*smoothstep(-.10,-.07,c.x+ed)*(1.-smoothstep(cP2.x-.004,cP2.x+.004,c.x+ed*.4));
+        float p1=(1.-smoothstep(cP1.y-.003,cP1.y+.002,abs(c.y)+ed))*step(.0,cP1.x)*smoothstep(cP1.z,cP1.z+.03,c.x+ed)*(1.-smoothstep(cP1.x-.004,cP1.x+.004,c.x+ed*.4));
+        float tp=(1.-smoothstep(.0247,.0252,abs(c.y)))*step(cTp.z,c.x)*step(c.x,cTp.x)*step(0.,cTp.x);
+        float p2=(1.-smoothstep(cP2.y-.003,cP2.y+.002,abs(c.y)+ed*1.3))*step(.0,cP2.x)*smoothstep(cP2.z,cP2.z+.03,c.x+ed)*(1.-smoothstep(cP2.x-.004,cP2.x+.004,c.x+ed*.4));
         float tw=trow(c); vec3 fil=vec3(.83,.82,.79)*(.9+.16*tw); diffuseColor.rgb=mix(diffuseColor.rgb,fil,p1);
         vec2 g=abs(fract(vec2(c.x*cL,c.y)/.0031)-.5); float fw=fwidth(c.y)/.0031, th=max(smoothstep(.36-fw,.36+fw,g.x),smoothstep(.36-fw,.36+fw,g.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.80,.74),tp*mix(th,.6,smoothstep(.3,1.2,fw)));
         diffuseColor.rgb=mix(diffuseColor.rgb,fil*.985,p2);
@@ -42,8 +42,8 @@ export function crackWall(mat, { A, B, axis = 'x', seed = 3, hop = [0.56, 0.60],
           float dk=0.; for(int i=1;i<=5;i++){ vec4 f2=ct(q-vt*.0032*float(i)); float d2=abs((k==0?f2.x:f2.z)+jg(q-vt*.0032*float(i)))-w; if(d2>0.) break; dk+=.2; }
           vec3 inn=mix(vec3(.36,.33,.29)*(.7+.6*dn(vec3(q*400.,8.))),vec3(.008),smoothstep(.15,.85,dk)); diffuseColor.rgb=mix(diffuseColor.rgb,inn,m); cSh=max(cSh,m*dk); }
         // the edge of the tape lifts where the crack jumps over it
-        float lf=cLift*exp(-pow((c.x-.58)/.045,2.))*smoothstep(.034,.022,abs(c.y)); cH0+=lf*(1.-abs(c.y)/.03)*3.; cN+=vec2(cC.w,-cC.z)*lf*sign(c.y)*.55;
-        float rdg=exp(-pow((abs(c.y)-.0255)/.0016,2.))*step(0.,cTp.x)*step(c.x,cTp.x)*.10; cN+=vec2(cC.w,-cC.z)*sign(c.y)*rdg; } }`)
+        float lf=cLift*exp(-pow((c.x-.58)/.022,2.))*smoothstep(.034,.022,abs(c.y)); cH0+=lf*(1.-abs(c.y)/.03)*3.; cN+=vec2(cC.w,-cC.z)*lf*sign(c.y)*.16;
+        float rdg=exp(-pow((abs(c.y)-.0255)/.0016,2.))*step(0.,cTp.x)*step(cTp.z,c.x)*step(c.x,cTp.x)*.10; cN+=vec2(cC.w,-cC.z)*sign(c.y)*rdg*1.3; } }`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 a=${axis === 'x' ? 'vec3(cN,0.)' : 'vec3(0.,cN.y,cN.x)'}; vec3 dp1=dFdx(-vViewPosition), dp2=dFdy(-vViewPosition); vec2 dh=vec2(dFdx(cH0),dFdy(cH0))*.0011; vec3 r1=cross(dp2,normal), r2=cross(normal,dp1); float dt=dot(dp1,r1); normal=normalize(normal+(viewMatrix*vec4(a,0.)).xyz-clamp(1.,0.,1.)*sign(dt)*(dh.x*r1+dh.y*r2)/max(abs(dt),1e-9)); }`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,1.,cSh);')
     .replace('#include <opaque_fragment>', 'outgoingLight*=1.-cSh*.94;\n#include <opaque_fragment>'); };
