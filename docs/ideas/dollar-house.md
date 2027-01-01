@@ -65,3 +65,12 @@
 Остаётся последнее лето, и в город приходит засуха. Воду отключают, и стройка встаёт: без воды не замесить даже ведра раствора. До срока тридцать дней. И тут ты вспоминаешь, что всё это время вода была у тебя под ногами.
 Ведро за ведром ты поднимаешь её из-под кухни, и дом оживает: стены, полы, окна. В последний вечер в нём впервые за пятьдесят лет загорается свет. Утром город подписывает бумаги. Дом твой.
 А на следующий день ты видишь у своих ворот десятки пустых вёдер. Воды в городе больше нет. Она осталась только под твоей кухней. Ещё вчера этот город ждал, что ты не справишься. Ты откроешь ему ворота?
+
+## Сценарий v3, английский (показан хозяину 2027-01-01, ждёт «да»)
+You just bought a house for one dollar, but there's a catch. You have three years to turn this ruin into a real home, or the town takes it back, along with every penny you put in.
+You start with the roof. How hard can it be? [cloud 1] But these walls haven't carried a roof in fifty years, and the weight is pushing them apart. So you run steel rods right through the house and cinch the walls together like a belt.
+The walls hold, but that cost you a whole year. To catch up, you stack a ton of cement in the kitchen, and the floor caves in. You shine a flashlight down the hole, and there's a stone chamber down there, flooded with water. It's not on any of your papers.
+You figure you'll just pour concrete over it and forget you ever saw it. [cloud 2] But half the house is sitting on that old vault, and it's already cracking. So you rebuild it stone by stone, and there goes your second year and almost all your money.
+Now it's your last summer, and the town is in a drought. They shut the water off, and without water you can't mix a single bucket of mortar. You have thirty days left. And then it hits you. You've been standing on water this whole time.
+Bucket by bucket, you haul it up, and the house comes back to life. On the very last night, the lights come on for the first time in fifty years. By morning, the papers are signed, and it's yours.
+But the next day, there are dozens of empty buckets lined up at your gate. The only water left in town is under your kitchen. And this is the same town that was waiting for you to fail. Do you open the gate?
