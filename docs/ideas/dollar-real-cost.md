@@ -22,6 +22,16 @@
 17. А утром у соседнего дома новая табличка. Один доллар.
 18. Трое его уже вернули. Берёшь?
 Загадка («почему вернули?») держится до 13-й строки: каждая беда может быть причиной, ответ — звонок с выходом. Угроза не снимается до 15-й.
+## Вопрос хозяина о черновой сцене (2027-01-01): «Почему солд аж 3 таблички ?»
+Три покупки — три таблички SOLD; на «all three gave it back» они перечёркиваются, на «number four» вешается четвёртая. Без звука первые 4 с смысл может быть неясен; запас — одна табличка, которую трижды срывают и вешают.
+
+## Тексты для выкладки (черновик 2027-01-01)
+- Названия на выбор: «Three People Gave This $1 House Back» (Трое вернули этот дом за доллар) — совет; «You Bought a $1 House. Here's the Real Bill» (Ты купил дом за доллар. Вот настоящий счёт); «This $1 House Has Been Sold Four Times» (Этот дом за доллар продали четыре раза).
+- Описание: «Three people bought this house for one dollar, and all three gave it back. You're number four. The roof goes first. Then the walls, and then the digger finds something nobody mentioned. Would you keep paying, or hand back the keys?» (Трое купили этот дом за доллар, и все трое его вернули. Ты четвёртый. Сначала рушится крыша. Потом стены, а потом экскаватор находит то, о чём никто не сказал. Ты бы платил дальше или вернул ключи?)
+- Хэштеги: #house #onedollarhouse #renovation #story #shorts
+- Теги: one dollar house, 1 euro house, abandoned house, old stone house, house renovation cost, fixer upper, money pit, rubble stone wall, roof collapse, cement render damp, black mold, broken sewer pipe, home restoration, 3d animation, animated story
+- Первый комментарий: At what number would you have walked away? (На какой сумме ты бы ушёл?)
+
 ## Рассказ v1 (отклонён в части 35 тысяч и некруглых сумм)
 Слова хозяина: «давай мы его восстановим и покажем сколько денег на это ушло, с учетом постоянно возникающих проблем, без колодца под полом и других фантазий».
 Без людей и рук, сцена «Доллара». Счётчик денег на экране всё время, щёлкает на каждой беде. Около 65–70 с. Без договора, срока, резервуара, засухи, вёдер.
