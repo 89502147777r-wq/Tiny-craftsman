@@ -41,12 +41,12 @@ def alarm(t,n,db=-13):
   for k in range(n):tone(t+.5*k,.3,3150,3150,db,.15)
 def clock(a,b,db=-20):[put(g('clocktick-0'),a+.5*k,db,ln=.12,fo=.06) for k in range(int((b-a)/.5))]
 T1=at(1,'throw')-.05
-fire(0,E(2),-10);blow(0,E(2),-22);creak(.05,-12,.7,.6);snap(T1,-1);burn(T1,14,.05)
+fl=at(1,'floods');fire(0,fl,-10);blow(0,E(2),-22);creak(.05,-12,.7,.6);snap(T1,-1);burn(T1,14,.05);bd(fl-.35,E(2)-.05,'flood-0',-5,fi=.2,fo=.3);noise(fl,.9,-14,2400,1.2)
 # 2: the storm, the wire, silence
 p=at(2,'takes')+.1;blow(E(2)-.2,at(2,'furnace')-.3,-9);put(g('wire-0'),p,-3,ln=.7,fo=.4);[put(g('welding-%d'%(k%2)),p+.06+.2*k,-6-3*k,ln=.18,fo=.1) for k in range(3)];put(g('thud-0'),p+.08,-4,rate=.5,ln=.9,fo=.7)
 f=at(2,'furnace');tone(f-.3,1.1,98,42,-15,.5,.6);put(g('metal_hit-0'),f+.75,-17,rate=.8,ln=.3,fo=.2);blow(f-.3,E(3),-23);frost(at(2,'cold')-.2,1.4)
 # 3: the kitchen, the bowl, the pipes
-blow(E(3),E(4),-22);frost(E(3)+.1,1.5,-16);frost(at(3,"cat's"),1.6,-12);frost(at(3,'pipes')-.1,.8,-13);creak(at(3,'pipes'),-15,1.4,.5)
+blow(E(3),E(4),-22);frost(E(3)+.1,1.5,-16);frost(at(3,"cat's"),1.6,-12);frost(at(3,'pipes')-.1,.8,-13);creak(at(3,'pipes'),-15,1.4,.5);z=at(3,'rip')-.5;creak(z,-8,1.5,1.0);[put(g('metal_hit-0'),z+x,-14+3*k,rate=.7+.1*k,ln=.25,fo=.15) for k,x in enumerate((.35,.8,1.25))];frost(z,1.3,-15)
 # 4: last summer, in the game
 b=at(4,'were',1);wh(E(4)+.1,.5,-17);put(g('birds-0'),E(4)+.2,-17,ln=max(.5,b-E(4)),fi=.2,fo=.2);[put(g('plank-%d'%(k%3)),E(4)+.45+k*(b-E(4)-.5)/9,-16,rate=1.5,ln=.12,fo=.07) for k in range(9)];frost(b-.25,.5,-9);put(g('glass_break-0'),b+.25,-7,ln=.6,fo=.4);blow(b,E(5),-14)
 # 5: the fire, the cat
@@ -60,18 +60,18 @@ fire(E(8),at(8,'flames'),-13);noise(at(8,'smoke')-.5,2.2,-17,240,1.0);[put(g('fo
 # 9: the window
 w=at(9,'window')-.1;put(g('creak-1'),w,-8,rate=1.2,ln=.35,fo=.15);put(g('thud-0'),w+.28,-8,rate=1.3,ln=.3,fo=.2);blow(w+.1,E(10)-.1,-6);noise(at(9,'heat')-.2,1,-15,500)
 # 10: the pipe
-k=at(10,'cracks');clock(E(10),k,-16);put(g('wood_crack-1'),k,0,rate=.7,ln=.5,fo=.35);put(g('metal_hit-0'),k+.01,-7,rate=.6,ln=.6,fo=.45);q=at(10,'pipe')+.02;put(g('metal_hit-1'),q,-5,rate=.8,ln=.5,fo=.4);put(g('glass_break-1'),q+.03,-13,rate=1.4,ln=.4,fo=.3);frost(q+.2,1.4,-12);creak(at(10,'only'),-10,1.3,1.2)
+k=at(10,'cracks');clock(E(10),k,-16);put(g('wood_crack-1'),k,0,rate=.7,ln=.5,fo=.35);put(g('metal_hit-0'),k+.01,-7,rate=.6,ln=.6,fo=.45);q=at(10,'pipe')+.02;put(g('metal_hit-1'),q,-5,rate=.8,ln=.5,fo=.4);put(g('glass_break-1'),q+.03,-13,rate=1.4,ln=.4,fo=.3);frost(q+.2,1.4,-12);creak(at(10,'plugging'),-10,1.3,1.0);z=at(10,'melts');bd(z,at(10,'under')+.5,'flood-0',-6,fi=.5,fo=.3)
 # 11: drained; the cold comes
-put(g('tap-0'),E(11)+.05,-8,ln=.2,fo=.1);put(g('water_pour-0'),E(11)+.15,-8,ln=max(.4,at(11,'safe')-E(11)-.4),fi=.05,fo=.3);tone(at(11,'safe')-.5,.9,420,140,-20,.6,1);blow(at(11,'now')-.1,E(12),-13);tone(at(11,'now')-.1,1.9,55,41,-13,.4)
+q0=at(11,'drain')-.35;[(put(g('creak-1'),E(11)+.12+k*(q0-E(11)-.12)/3,-10,rate=1.7,ln=.28,fo=.12),put(g('metal_hit-1'),E(11)+.3+k*(q0-E(11)-.12)/3,-21,rate=1.7,ln=.12,fo=.08)) for k in range(3)];put(g('water_pour-0'),q0+.1,-8,ln=max(.4,at(11,'safe')-.6-q0),fi=.05,fo=.3);tone(at(11,'safe')-.6,.9,420,140,-20,.6,1);z=at(11,"you're");blow(z-.1,E(12),-13);tone(z-.1,1.5,55,41,-12,.4)
 # 12: everything goes in
 g0=at(12,'log');put(g('plank-1'),g0+.5,-6,rate=.8,ln=.3,fo=.2);noise(g0+.5,.9,-14,420,1.2);fire(E(12),at(12,'sunrise')-.1,-15);z=at(12,'sunrise');blow(z-.1,at(12,'bookshelf')-.4,-9);wh(z-.05,.4,-17);tone(z+.05,1.0,330,495,-22,.3,.5);put(g('glass_break-0'),at(12,'bookshelf')-.7,-10,rate=1.2,ln=.4,fo=.3);fire(at(12,'bookshelf')-.4,E(13),-9)
 for t,n,st in ((at(12,'bookshelf')-.05,14,.035),(at(12,'chairs')-.06,16,.03),(at(12,'table')-.02,14,.03)):snap(t,-2);burn(t,n,st,-8)
 # 13: the street
 h=at(13,'lights');[put(g('metal_hit-1'),h-.25+x,-9,rate=1.6,ln=.2,fo=.12) for x in (0,.13)];tone(h-.12,1.6,100,120,-18,.6);[tone(h-.1+.09*k,1.4,f0,f0,-17,.25,2.2) for k,f0 in enumerate((392,494,587,784))];bd(E(13),E(14),'wind-0',-18)
 # 14: the thaw
-bd(E(14),E(15),'birds-0',-22);[put(g('drip-%d'%(k%2)),E(14)+.1+.33*k,-11,ln=.4,fo=.25) for k in range(4)];bd(at(14,'pipes')-.2,E(15)+.1,'flood-0',-9);bd(at(14,'water')-.3,E(15)+.1,'water_pour-0',-9)
+bd(E(14),at(14,'ice')-.4,'birds-0',-16);z=at(14,'melts')-.15;[put(g('drip-%d'%(k%2)),at(14,'ice')-.3+.2*k,-10,ln=.35,fo=.2) for k in range(3)];put(g('glass_break-1'),z,-12,rate=1.3,ln=.3,fo=.2);noise(z,at(14,'water')-z+.3,-7,3000,1.3,.4);bd(z,E(15)+.1,'flood-0',-8);bd(at(14,'water')-.3,E(15)+.1,'water_pour-0',-8)
 # 15, 16
-bd(E(15),E(16),'birds-0',-20);wh(E(15)+.3,.45,-18);[put(g('trowel_tap-0'),E(15)+.6+.28*k,-15,ln=.2,fo=.1) for k in range(4)];fire(E(15),E(16),-24);fire(E(16)-.05,DUR,-11);blow(E(16),DUR,-22);creak(at(16,'burn')-.1,-11,.7,.6)
+bd(E(15),E(16),'birds-0',-20);wh(E(15)+.3,.45,-18);[put(g('trowel_tap-0'),E(15)+.6+.28*k,-15,ln=.2,fo=.1) for k in range(4)];bd(E(16),DUR,'birds-0',-24);q=(DUR-.5-E(16)-.35)/3;[(put(g('creak-1'),E(16)+.35+q*k,-11,rate=1.7,ln=.28,fo=.12),put(g('metal_hit-1'),E(16)+.5+q*k,-22,rate=1.7,ln=.12,fo=.08)) for k in range(3)]
 for n in (2,5,6,9,10,14,15):wh(E(n)-.2,.45,-23)
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v if v.ndim==1 else v[:,0],np.zeros(N)])[:N]
 # music: our own — a low chord that breathes, a slow bell; quiet where nothing moves, gone before the last question
@@ -85,7 +85,7 @@ for k in range(int(DUR/B)+1):
     i=a+int(o*SR);m=min(N-i,int(1.6*SR))
     if m>0:z=np.arange(m)/SR;mu[i:i+m]+=.34*np.exp(-z*3.2)*np.minimum(1,z/.004)*(np.sin(2*np.pi*f*z)+.3*np.sin(2*np.pi*2.01*f*z))
 mu/=np.sqrt((mu**2).mean());mu*=.0165
-env=(.75+.5*tm/DUR)*(1-.7*((tm>E(10)-.1)&(tm<at(10,'pipe')))-.8*((tm>E(13)-.1)&(tm<at(13,'lights')-.2))-.6*(tm>at(16,'burn')-.3));mu*=np.convolve(env,np.ones(9600)/9600,'same')
+env=(.75+.5*tm/DUR)*(1-.7*((tm>E(10)-.1)&(tm<at(10,'pipe')))-.8*((tm>E(13)-.1)&(tm<at(13,'lights')-.2))-.6*(tm>E(16)-.1));mu*=np.convolve(env,np.ones(9600)/9600,'same')
 e=np.sqrt(np.convolve(v**2,np.ones(4800)/4800,'same'));duck=np.convolve(1/(1+(e/.03)),np.ones(7200)/7200,'same');fx=fx[:N]*(.36+.64*duck)
 o=v+fx*.76+mu*1.9;act=e>.03;rms=lambda x:20*np.log10(np.sqrt((x[act]**2).mean()));print('voice over the rest under it, dB: %.1f'%(rms(v)-rms(fx*.76+mu*1.9)))
 sf.write(sys.argv[2]+'.raw.wav',np.stack([o,o],1)/max(1,np.abs(o).max()*1.02),SR)
