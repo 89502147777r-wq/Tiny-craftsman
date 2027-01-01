@@ -177,3 +177,6 @@
 
 ## 2027-01-01: «Трещина за картиной» — на выбор хозяину
 - «The Last Owner Knew What Was Behind This Picture» — мой совет: картина в кадре 0, вопрос «что он знал» закрыт только в конце. Остальные варианты, описание и теги — `docs/ideas/crack-behind-picture.md`. После выкладки проверить, что название на месте.
+
+## 2027-01-01: «Дом за один доллар» — на выбор хозяину
+- «Your $1 House Comes With a Three-Year Deadline» — мой совет; ещё «You Bought a $1 House. Then the Kitchen Floor Fell In», «There's Something Under Your $1 House». Описание, теги, комментарий — `docs/ideas/dollar-house.md`.

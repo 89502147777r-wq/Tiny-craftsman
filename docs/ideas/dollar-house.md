@@ -1,4 +1,4 @@
-# «Дом за один доллар» (предложено хозяину 2027-01-01, НЕ утверждено)
+# «Дом за один доллар» (предложено хозяину 2027-01-01, утверждён 2027-01-01: «давай попробуем как есть»)
 Формат без людей и рук, как «Трещина». «Счётчик» (`empty-house-meter.md`) хозяин отклонил: сначала «А другую развязку?», потом «Давай другой сценарий».
 ## Слова хозяина на v1 (2027-01-01): «Давай, измени развязку и попробуй вставить в облачках вставки из нашей игры»
 Ниже история v1 — прежняя развязка (письмо с деньгами) снята; действует сценарий v2 в конце файла.
@@ -66,7 +66,7 @@
 Ведро за ведром ты поднимаешь её из-под кухни, и дом оживает: стены, полы, окна. В последний вечер в нём впервые за пятьдесят лет загорается свет. Утром город подписывает бумаги. Дом твой.
 А на следующий день ты видишь у своих ворот десятки пустых вёдер. Воды в городе больше нет. Она осталась только под твоей кухней. Ещё вчера этот город ждал, что ты не справишься. Ты откроешь ему ворота?
 
-## Сценарий v3, английский (показан хозяину 2027-01-01, ждёт «да»)
+## Сценарий v3, английский (показан хозяину 2027-01-01, утверждён, «как есть»)
 You just bought a house for one dollar, but there's a catch. You have three years to turn this ruin into a real home, or the town takes it back, along with every penny you put in.
 You start with the roof. How hard can it be? [cloud 1] But these walls haven't carried a roof in fifty years, and the weight is pushing them apart. So you run steel rods right through the house and cinch the walls together like a belt.
 The walls hold, but that cost you a whole year. To catch up, you stack a ton of cement in the kitchen, and the floor caves in. You shine a flashlight down the hole, and there's a stone chamber down there, flooded with water. It's not on any of your papers.
