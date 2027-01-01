@@ -9,6 +9,7 @@ const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURICom
 const [mode, out, a, b, c] = process.argv.slice(2), sheet = mode === 'sheet', w = sheet ? +(b || 360) : 360, dpr = sheet ? 1 : +(process.env.DPR || 3);   // (DPR=0.75: a quick draft)
 let up = false; const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await (await br.newContext({ viewport: { width: w, height: Math.round(w * 16 / 9) }, deviceScaleFactor: dpr })).newPage();
 p.on('pageerror', (e) => { console.log('ERR', e.stack?.slice(0, 600)); if (!up) process.exit(1); }); p.on('console', (m) => { if (m.type() === 'error' || /^table|^gap/.test(m.text())) console.log('ERR', m.text().slice(0, 900)); });
+p.setDefaultTimeout(170000);   // motion blur draws a frame many times over
 await p.goto(`http://127.0.0.1:${srv.address().port}/shorts.html?film=${process.env.FILM||"mouse"}&offline=1&dpr=${dpr}${process.env.Q || ""}`); await p.waitForFunction(() => window.__rz?.ready, null, { timeout: 100000 }); up = true;
 if (sheet) { const ts = a.split(',').map(Number), d = fs.mkdtempSync('/tmp/sh-'); for (let i = 0; i < ts.length; i++) { await p.evaluate((t) => window.__rz.film(t), ts[i]); await p.screenshot({ path: `${d}/${String(i).padStart(3, '0')}.jpg`, type: 'jpeg', quality: 90 }); }
   execFileSync('montage', [...ts.map((t, i) => ['-label', String(t), `${d}/${String(i).padStart(3, '0')}.jpg`]).flat(), '-tile', `${Math.min(6, ts.length)}x`, '-geometry', '+3+3', out]); fs.rmSync(d, { recursive: true }); }
