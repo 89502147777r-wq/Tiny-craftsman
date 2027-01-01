@@ -36,7 +36,7 @@ wh(E(3)+.1,.5,-17)
 for k in range(8):put(g('hammer_nail-%d'%(k%8)),E(3)+.45+k*(E(4)-E(3)-.7)/8,-16,ln=.2,fo=.12)
 put(g('lid-0'),E(4)-.1,-9,rate=1.6,ln=.12,fo=.08);cash(E(4)+.05,.75)
 # 4, 5: the night, the ceiling
-a=at(4,'and');c=at(5,'rotten')+.05;rn(a-.1,at(5,'lying')-.1,-9);put(g('thunder-0') if os.path.exists(A+'thunder-0.mp3') else g('quake-0'),a+.5,-4,ln=2.2,fo=1.0);drips(at(4,'pours')-.9,c,-10,.27);creak(c-1.1,-6,.4,1.0);crash(c+.55);put(g('flood-0'),c+.6,-7,ln=1.0,fo=.7);drips(at(5,'lying'),E(6),-10,.45)
+a=at(4,'and');c=at(5,'rotten')-.55;rn(a-.1,at(5,'lying')-.1,-9);put(g('thunder-0') if os.path.exists(A+'thunder-0.mp3') else g('quake-0'),a+.5,-4,ln=2.2,fo=1.0);drips(at(4,'pours')-.9,c,-10,.27);creak(c-1.1,-6,.4,1.0);crash(c+.55);put(g('flood-0'),c+.6,-7,ln=1.0,fo=.7);drips(at(5,'lying'),E(6),-10,.45)
 # 6: the chisel; the wall pours
 tp=at(6,'and')-.15;th=E(6)+.45;per=(tp-th)/3.
 for k in range(4):strike(th+per*(k+.28),-3);rocks(th+per*(k+.28)+.1,2,.2,-15,1.6)
@@ -68,7 +68,7 @@ a=E(15);put(g('pipe-0'),a+.2,-7,ln=.5,fo=.3);put(g('sand_pour-0'),a+.35,-9,ln=.7
 b=at(15,'bathroom')+.22;put(g('thud-0'),b,-3,rate=.9,ln=.4,fo=.25);put(g('metal_hit-0'),b,-13,rate=.5,ln=.8,fo=.6);cash(b+.05,.5)
 al=at(15,'lights');put(g('crickets-0'),at(15,'and'),-15,ln=E(16)-at(15,'and'),fi=.1,fo=.3);[put(g('pin-0'),al+.1+x,-5-i*3,rate=.7,ln=.15,fo=.1) for i,x in enumerate((0,.13))];[tone(al+.2+.09*i,1.6,f,f,-19-i,.3,2.4) for i,f in enumerate((523,659,784,1047))]
 # 16…18: morning, the bill, the next one
-put(g('birds-0'),E(16),-18,ln=E(18)-E(16)+1,fi=.3,fo=.5);put(g('thud-0'),at(16,'thousand')+.3,-4,rate=.7,ln=.5,fo=.4);wh(at(16,'finished')-.2,.6,-17);put(g('wind-0'),E(17),-16,ln=E(18)-E(17)+2,fi=.3,fo=.8);o=at(17,'one');put(g('mallet-1'),o,-5,ln=.2,fo=.1);creak(E(18),-12,.7,.8);t=at(18,'do')+.25
+put(g('birds-0'),E(16),-18,ln=E(18)-E(16)+1,fi=.3,fo=.5);put(g('thud-0'),at(16,'thousand')+.3,-4,rate=.7,ln=.5,fo=.4);wh(at(16,'finished')-.2,.6,-17);put(g('wind-0'),E(17),-16,ln=E(18)-E(17)+2,fi=.3,fo=.8);put(g('thud-0'),at(17,'sign'),-1,rate=.9,ln=.4,fo=.3);[(put(g('thud-0'),h,-4,rate=1.3,ln=.25,fo=.15),put(g('paper-0'),h-.08,-13,rate=1.6,ln=.15,fo=.08)) for h in (at(18,'people'),at(18,'already')+.05,at(18,'back'))];creak(E(18),-12,.7,.8);t=at(18,'do')+.25
 put(g('wood_crack-0'),t,-7,rate=.8,ln=.4,fo=.3);[put(g('tile-%d'%(k%6)),t+.75+.09*k,-8,ln=.25,fo=.15) for k in range(4)]
 for n in (2,5,7,10,13,16,17):wh(E(n)-.2,.45,-23)
 v,_=sf.read(sys.argv[1]);v=np.concatenate([v if v.ndim==1 else v[:,0],np.zeros(N)])[:N]
