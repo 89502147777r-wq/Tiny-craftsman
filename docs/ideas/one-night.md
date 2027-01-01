@@ -103,3 +103,5 @@ What would you burn first?
 Хэштеги: #house #winter #howitworks
 Теги: frozen pipes, burst pipe, power outage, blizzard, winter storm, house without power, fireplace, shut off water, 3d animation, how it works, home
 Первый комментарий: Do you know where the main water valve is in your home? Be honest. (Ты знаешь, где у тебя дома главный вентиль воды? Только честно.)
+
+Чистовая отдана хозяину 2027-01-01: 91,3 с, 2740 кадров, −14,1 LUFS, пик −0,8; средние тона подняты: `GRADE="curves=all='0/0.015 0.08/0.115 0.25/0.30 0.5/0.55 0.8/0.84 1/1',eq=saturation=1.12"`.
