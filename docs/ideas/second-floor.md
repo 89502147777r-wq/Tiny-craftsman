@@ -53,22 +53,22 @@
 1 — кладка ряд за рядом под висящей крышей; 2 — фасад двухэтажного дома; 3 — лестница в комнате. Готовых таких нет: `game-insert.mjs` умеет roof, slab, facade, eps, insul, dawn на одноэтажном доме; дописать.
 
 ## Английский текст v1 (после «Пиши» хозяина 2027-01-02)
-317 слов, в среднем 17.6 на фразу.
-1. If you jack up the roof of your own house and slide some walls under it, you've got a second floor.
-2. But one corner goes up faster than the others, and the whole roof twists until the beams start to crack.
-3. So you link all the jacks together, and now it rises dead level, like an elevator.
-4. Only now your roof is standing on skinny legs, and the first little wind starts to rock it.
-5. So you tie it to the ground with steel cables, and it goes completely still.
-6. Now you just stack some blocks under it, row by row, like a toy set.
-7. But the blocks weigh more than the roof does, and a crack comes crawling down your old wall.
-8. So out come the blocks, in goes a light wooden frame, and the crack stops right there.
-9. But light walls sway in the wind right along with the roof, and now your new door won't even close.
-10. So you cover the frame with thick wooden sheets, and the whole floor goes stiff as a box.
-11. The roof comes down onto it, the cables come off, and you're already picking a color for the outside.
-12. Then the forecast says there's a storm tonight, and your whole new floor is held on by nothing but nails.
-13. So you run steel straps from the roof all the way down to the foundation: first corner, second corner, third.
+274 слов, в среднем 15.2 на фразу, около 86 с.
+1. If you jack up your own roof and slide some walls under it, you've got a second floor.
+2. But one corner goes up faster, and the whole roof twists until the beams start to crack.
+3. So you link all the jacks together, and now it rises like an elevator.
+4. Only now it's standing on skinny legs, and the first little wind starts to rock it.
+5. So you tie it down with steel cables, and it goes completely still.
+6. Now you just stack some blocks under it, like a toy set.
+7. But they weigh more than the roof does, and a crack comes crawling down your old wall.
+8. So you swap them for a light wooden frame, and the crack stops right there.
+9. But light walls sway in the wind, and now your new door won't close.
+10. So you cover them with thick wooden sheets, and the whole floor goes stiff as a box.
+11. The roof comes down, the cables come off, and you're already picking a color.
+12. Then the forecast says storm tonight, and your new floor is held on by nothing but nails.
+13. So you run steel straps from the roof down to the foundation: first corner, second, third.
 14. You're one corner short when the wind hits, and the nails start sliding out, one by one.
-15. You throw the last cable over that corner, and it hums like a guitar string until morning.
-16. By sunrise nothing has moved, and you have a second floor, two bedrooms, and a view of the whole street.
+15. You throw the last cable over that corner, and it hums like a guitar until morning.
+16. By sunrise, you have a second floor, two bedrooms, and a view of the whole street.
 17. Now you just have to get up there, and the only place the stairs will fit is your kitchen.
-18. So, would you give up the kitchen?
+18. So, would you give it up?
