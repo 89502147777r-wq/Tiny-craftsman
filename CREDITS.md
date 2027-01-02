@@ -611,3 +611,6 @@ glTF 1k, текстуры ужаты до 512 px. Дрель — в руке ш�
 | `assets/models/shorts/picture-frame.glb` — ролик «Трещина за картиной»: рама картины | Fancy Picture Frame 02 4k | mohamedhussien | CC BY 4.0 | https://sketchfab.com/3d-models/da2233e783d747ae8a87d52358e46465 |
 | `assets/models/shorts/ball-striped.glb` — ролик «Трещина за картиной»: полосатый мяч | Vintage Striped Rubber Ball | Crazy00Cat | CC BY 4.0 | https://sketchfab.com/3d-models/70b76f46bff1401fbbfe0a4c0f902a8a |
 | `assets/models/shorts/oak.glb` — ролик «Трещина за картиной»: дуб (материал пересчитан) | Oak tree | greg-l | CC BY 4.0 | https://sketchfab.com/3d-models/3dc59560f2d24345bdbe65c44636453b |
+| `assets/models/shorts/dude.glb` — взрослый герой роликов (ужат, материалы исправлены; движения — Quaternius UAL 1 и 2, CC0) | Dude - LOD Man character (Adobe Fuse, скелет Mixamo) | egunoff | CC BY 4.0 | https://sketchfab.com/3d-models/4ab926f1e07b487dae52eab0e167941e |
+| `assets/models/shorts/dumpster.glb` — мусорный контейнер, крышки отдельно (ужат) | Low Poly \| Dumpsters | Den1121 | CC BY 4.0 | https://sketchfab.com/3d-models/b9ec48bea3544743a72590a979c68a63 |
+| `assets/models/shorts/bags.glb` — мусорные мешки (ужаты; мнутся по `src/shorts/softbag.js`) | Plastic Garbage Bags | Den1121 | CC BY 4.0 | https://sketchfab.com/3d-models/51cb07645ffa494e9bb67b292f4df86e |

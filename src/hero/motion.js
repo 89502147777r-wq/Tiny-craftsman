@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Y = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1);
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, t) => { const u = cl((t - a) / (b - a)); return u * u * (3 - 2 * u); }, mix = (a, b, k) => a + (b - a) * k;
-const S = { hips: 'pelvis', 'spine001': 'spine_01', 'spine002': 'spine_02', 'spine003': 'spine_03', neck: 'neck_01', head: 'Head' };
-for (const s of ['L', 'R']) { const l = '_' + s.toLowerCase(); Object.assign(S, { ['shoulder' + s]: 'clavicle' + l, ['upper_arm' + s]: 'upperarm' + l, ['forearm' + s]: 'lowerarm' + l, ['hand' + s]: 'hand' + l, ['thigh' + s]: 'thigh' + l, ['shin' + s]: 'calf' + l, ['foot' + s]: 'foot' + l, ['toe' + s]: 'ball' + l }); }
+const UAL = { hips: 'pelvis', 'spine001': 'spine_01', 'spine002': 'spine_02', 'spine003': 'spine_03', neck: 'neck_01', head: 'Head' };
+for (const s of ['L', 'R']) { const l = '_' + s.toLowerCase(); Object.assign(UAL, { ['shoulder' + s]: 'clavicle' + l, ['upper_arm' + s]: 'upperarm' + l, ['forearm' + s]: 'lowerarm' + l, ['hand' + s]: 'hand' + l, ['thigh' + s]: 'thigh' + l, ['shin' + s]: 'calf' + l, ['foot' + s]: 'foot' + l, ['toe' + s]: 'ball' + l }); }
 const NEXT = { upper_arm: 'forearm', forearm: 'hand', thigh: 'shin', shin: 'foot' }, FPS = 30;
 const frame = (y, x) => { const Yv = y.clone().normalize(), Zv = x.clone().cross(Yv).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(Yv.clone().cross(Zv), Yv, Zv)); };
 
@@ -28,14 +28,14 @@ export class Body {
     for (let i = 0; i <= Math.round(c.duration * FPS); i++) { m.setTime(Math.min(i / FPS, c.duration - 1e-4)); this.root.updateMatrixWorld(true); const p = this._read(this.names.map((n) => [n, this.b[n]]), Q()); p.hip = this.b.hips.getWorldPosition(V()); F.push(p); }
     a.stop(); m.uncacheClip(c); save.forEach(([o, q, p]) => { o.quaternion.copy(q); o.position.copy(p); }); this.root.updateMatrixWorld(true); this.clips[name] = F;
   }
-  library(g, only) {   // UAL 2: its bones' turns from its T-pose, put on his bones; the bones that point elsewhere at rest are lined up first
+  library(g, only, S = UAL, MD = (f, s) => `${f}_01_${s.toLowerCase()}`) {   // UAL 2: its bones' turns from its T-pose, put on his bones; the bones that point elsewhere at rest are lined up first
     const R = g.scene, B = {}; R.traverse((o) => { B[o.name] ??= o; }); const A = Object.fromEntries(g.animations.map((c) => [c.name, c])), m = new THREE.AnimationMixer(R), P = (n) => B[n].getWorldPosition(V());
-    const T = m.clipAction(A.A_TPose); T.play(); m.setTime(0); R.updateMatrixWorld(true); const s0 = {}, al = {}, hip0 = P('pelvis'), kh = this.rp.hips.y / hip0.y;
+    const T = m.clipAction(A.A_TPose); T.play(); m.setTime(0); R.updateMatrixWorld(true); const s0 = {}, al = {}, hip0 = P(S.hips), kh = this.rp.hips.y / hip0.y;
     for (const [n, s] of Object.entries(S)) { s0[n] = B[s].getWorldQuaternion(Q()).invert(); al[n] = Q(); const side = n.slice(-1), base = n.slice(0, -1);
       if (NEXT[base]) al[n].setFromUnitVectors(this.rp[NEXT[base] + side].clone().sub(this.rp[n]).normalize(), P(S[NEXT[base] + side]).sub(P(s)).normalize());
-      if (base === 'hand') { const l = '_' + side.toLowerCase(); al[n] = frame(P('middle_01' + l).sub(P(s)), P('index_01' + l).sub(P('pinky_01' + l))).multiply(frame(this.rp['f_middle01' + side].clone().sub(this.rp[n]), this.rp['f_index01' + side].clone().sub(this.rp['f_pinky01' + side])).invert()); } }
+      if (base === 'hand') { al[n] = frame(P(MD('middle', side)).sub(P(s)), P(MD('index', side)).sub(P(MD('pinky', side)))).multiply(frame(this.rp['f_middle01' + side].clone().sub(this.rp[n]), this.rp['f_index01' + side].clone().sub(this.rp['f_pinky01' + side])).invert()); } }
     T.stop(); for (const name of only) { const c = A[name], a = m.clipAction(c), F = []; a.play();
-      for (let i = 0; i <= Math.round(c.duration * FPS); i++) { m.setTime(Math.min(i / FPS, c.duration - 1e-4)); R.updateMatrixWorld(true); const p = { hip: P('pelvis').sub(hip0).multiplyScalar(kh).add(this.rp.hips), q: {} };
+      for (let i = 0; i <= Math.round(c.duration * FPS); i++) { m.setTime(Math.min(i / FPS, c.duration - 1e-4)); R.updateMatrixWorld(true); const p = { hip: P(S.hips).sub(hip0).multiplyScalar(kh).add(this.rp.hips), q: {} };
         for (const [n, s] of Object.entries(S)) p.q[n] = B[s].getWorldQuaternion(Q()).multiply(s0[n]).multiply(al[n]).multiply(this.rq[n]);
         for (const n of this.names) if (!p.q[n]) { const h = 'hand' + n.slice(-1); p.q[n] = p.q[h].clone().multiply(this.rq[h].clone().invert()).multiply(this.rq[n]); }   // fingers go with the hand; grip() bends them
         F.push(p); } a.stop(); this.clips[name] = F; }
