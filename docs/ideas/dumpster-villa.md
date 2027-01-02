@@ -1,5 +1,26 @@
-# «Мусорный контейнер → вилла с бассейном» (2027-01-02, рассказ v3, ждёт «да»)
+# «Мусорный контейнер → вилла с бассейном» (2027-01-02, рассказ v3 одобрен)
 Слова хозяина: «начать с угрозы: за тобой гонятся грабители и ты прячешься в мусорном контейнере»; «нужно именно превращения»; «а как расширить пространство?»; «Давай». Без людей: грабители — лучи фонарей, тени, шаги, стук.
+
+## Английский текст v1 (после «Давай» хозяина 2027-01-02; 335 слов, около 99 с; черновик был 378 слов — ужат без потери событий)
+1. Robbers are chasing you, so you dive into a dumpster, bury yourself in trash bags, and watch their flashlights search the next one.
+2. A minute later it pours, and now you're sitting in ice water.
+3. You quietly pull the lid shut, and the rain's not your problem anymore.
+4. But an hour later your back and legs go numb, some bag is digging into your spine, and they're still circling.
+5. So you cut through into the next dumpster, and finally stretch your legs.
+6. But by midnight the stink is so bad you can't breathe, so you toss the worst bags down the row, and the robbers jump right on them.
+7. You keep the boards, a mattress, and an old window, but the second it's in, a flashlight hits it.
+8. You slam a shutter and cover everything in boards, and the beam slides past: they want a dumpster, and this is just some shed.
+9. In the morning you stand up, and crack your head on the lid.
+10. So off come the lids, two more dumpsters go on top, upside down, and now you can walk around.
+11. But it's a hallway, not a house. You cut out the middle wall, but it was holding up the roof, and the ceiling folds.
+12. So you slide in steel beams, pull the halves fifteen feet apart, and put a glass living room in between.
+13. But there's nowhere to sleep, so you lift the biggest dumpster you can find on top, and the rain fills it right up.
+14. The roof cracks, because full, it would weigh twenty tons, so you stand it on its own steel columns.
+15. And you quit fighting the rain. A liner, some stairs, a lounge chair, and now you have a villa with a pool.
+16. Then one night, there's a knock. Same flashlights.
+17. "Sorry, have you seen some dumpsters around here? We threw a bag in one."
+18. They were never chasing you. And that bag was under your back the whole time.
+19. So, do you give it back?
 
 ## Рассказ v3 (правки хозяина: без долгих сроков «через неделю», просто «но»; во время облачка действие идёт; «что случилось с мусором?»)
 Мусор: в нём ты прячешься → он воняет → мешки уходят в дальний бак, и грабители роются там → доски, старое окно и матрас из него идут в дело. Сроки только короткие: минута, час, полночь, утро.
